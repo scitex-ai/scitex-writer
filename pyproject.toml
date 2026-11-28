@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scitex-writer"
-version = "2.47.1"
+version = "2.48.0"
 description = "LaTeX manuscript compilation system for scientific documents with MCP server"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -40,9 +40,11 @@ classifiers = [
 ]
 dependencies = [
     # Plugin discovery imports SDK metadata even in a base install.
+    # SDK 0.5.0 supplies the operation `exposure` ceiling, priority classes
+    # and the public limits profiles the /api/v1/writer compile API uses.
     # SDK 0.3.17 supplies the public PDF page surfaces/text/link layers used
     # through LivePaper's public provider.
-    "scitex-sdk>=0.3.17",
+    "scitex-sdk>=0.5.0",
     "click>=8.0",
     "fastmcp>=2.0.0",
     # FLOOR IS 0.67.0: an unset SCITEX_STORE_DSN resolves to the per-user
@@ -171,6 +173,9 @@ dev = [
     # get a scholar whose verify_cites can actually return VERIFIED.
     "scitex-scholar>=1.5.2",
     "openpyxl",           # writes the .xlsx fixture for the tables xlsx stage
+    # scitex-sdk's assert_contract validates the generated OpenAPI document
+    # (API-O002) for the /api/v1/writer plugin test.
+    "openapi-spec-validator>=0.7",
     # Claims (sw.claim / writer_claim_*) are STORED in scitex-clew -- the one
     # claim store, so every \vclaim back-traces through clew's DAG. No local
     # fallback exists: without clew, claim calls fail loudly. Same floor as
@@ -196,6 +201,10 @@ scitex-writer = "scitex_writer._cli:main"
 # The host mounts `scitex_writer._django.urls` at the manifest route
 # (apps/writer/) and lists the launcher tile from `_django/manifest.json`.
 writer = "scitex_writer._django.apps:WriterEditorConfig"
+
+[project.entry-points."scitex.apis"]
+# The /api/v1/writer REST API + MCP tools (scitex-sdk operation contract).
+writer = "scitex_writer._rest:PLUGIN"
 
 [project.entry-points."scitex_dev.docs"]
 scitex-writer = "scitex_writer"

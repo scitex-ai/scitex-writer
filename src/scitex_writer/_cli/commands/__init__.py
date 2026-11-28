@@ -21,6 +21,7 @@ from .._core import (
 
 # Import every command module — decorators register onto main_group.
 from . import (  # noqa: F401
+    api,
     bib,
     checks,
     compile,
