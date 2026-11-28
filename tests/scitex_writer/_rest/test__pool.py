@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# Test file for: src/scitex_writer/_rest/_pool.py
+
+"""The spool and the worker: pick order, janitor, and a real sandboxed compile.
+
+The compile tests start the REAL worker (``_pool.py``) as a subprocess and let
+it run latexmk; nothing about TeX is mocked. They skip, saying why, on a
+machine with neither a TeX installation nor the writer TeX Live SIF.
+"""
+
+from __future__ import annotations
+
+import subprocess
+from datetime import timedelta
+
+import pytest
+
+from scitex_writer._rest import _pool
+
+from ._support import HELLO, NO_TEX, worker_command
+
+TEX = pytest.mark.skipif(worker_command("/nonexistent") is None, reason=NO_TEX)
+
+
+def _record(job_id, klass, created, **extra):
+    record = {
+        "id": job_id,
+        "owner": "o",
+        "pool": "member",
+        "priority_class": klass,
+        "state": "queued",
+        "main": "main.tex",
+        "created_at": created,
+        "updated_at": created,
+        "wall_seconds": 120.0,
+        "max_pages": 50,
+        "max_pdf_bytes": 20_000_000,
+    }
+    record.update(extra)
+    return record
+
+
+def _enqueue(spool, record, source=HELLO, pool="member"):
+    _pool.submit(spool, pool, record, [("main.tex", source)])
+
+
+def test_paid_jobs_are_claimed_before_older_member_jobs(tmp_path):
+    # Arrange
+    _enqueue(tmp_path, _record("m" * 22, "member", "2026-01-01T00:00:00Z"))
+    _enqueue(tmp_path, _record("p" * 22, "paid", "2026-01-02T00:00:00Z"))
+    root = _pool.pool_dir(tmp_path, "member")
+    # Act
+    claimed = _pool.claim(root)
+    # Assert
+    assert claimed[1]["id"] == "p" * 22
+
+
+def test_a_claimed_job_moves_to_running(tmp_path):
+    # Arrange
+    _enqueue(tmp_path, _record("m" * 22, "member", "2026-01-01T00:00:00Z"))
+    root = _pool.pool_dir(tmp_path, "member")
+    # Act
+    _pool.claim(root)
+    # Assert
+    assert (root / "running" / ("m" * 22)).is_dir()
+
+
+def test_the_janitor_deletes_expired_outputs(tmp_path):
+    # Arrange
+    root = _pool.pool_dir(tmp_path, "public")
+    done = root / "done" / ("d" * 22)
+    done.mkdir()
+    old = _pool.iso(_pool.utcnow() - timedelta(hours=1))
+    _pool.write_json(
+        done / "job.json", _record("d" * 22, "public", old, expires_at=old)
+    )
+    # Act
+    _pool.janitor(root)
+    # Assert
+    assert not done.exists()
+
+
+def test_the_janitor_fails_a_job_a_dead_worker_left_running(tmp_path):
+    # Arrange
+    root = _pool.pool_dir(tmp_path, "public")
+    running = root / "running" / ("r" * 22)
+    running.mkdir()
+    old = _pool.iso(_pool.utcnow() - timedelta(hours=1))
+    _pool.write_json(running / "job.json", _record("r" * 22, "public", old))
+    # Act
+    _pool.janitor(root)
+    # Assert
+    record = _pool.read_json(root / "done" / ("r" * 22) / "job.json")
+    assert (record["state"], record["error"]["code"]) == (
+        "failed",
+        "writer.internal_error",
+    )
+
+
+def test_a_job_id_that_is_not_a_token_is_never_looked_up(tmp_path):
+    # Arrange
+    # Act
+    found = _pool.find_job(tmp_path, "../../etc")
+    # Assert
+    assert found is None
+
+
+def test_the_tex_environment_disables_shell_escape(tmp_path):
+    # Arrange
+    # Act
+    env = _pool.tex_env(tmp_path)
+    # Assert
+    assert (env["shell_escape"], env["openin_any"], env["openout_any"]) == (
+        "f",
+        "p",
+        "p",
+    )
+
+
+def _run_once(spool, record, source):
+    _enqueue(spool, record, source, pool="public")
+    subprocess.run(worker_command(spool, "public", "--once"), timeout=300, check=True)
+    return _pool.read_json(spool / "public" / "done" / record["id"] / "job.json")
+
+
+@TEX
+def test_the_worker_compiles_hello_world(tmp_path):
+    # Arrange
+    record = _record("h" * 22, "public", _pool.iso(_pool.utcnow()), pool="public")
+    # Act
+    done = _run_once(tmp_path, record, HELLO)
+    # Assert
+    assert (done["state"], done["result"]["pages"]) == ("succeeded", 1)
+
+
+@TEX
+def test_shell_escape_is_really_off_in_the_worker(tmp_path):
+    # Arrange: bypass validation; the source tries to create a file via a shell.
+    marker = tmp_path / "pwned"
+    source = (
+        b"\\documentclass{article}\\begin{document}x"
+        b"\\immediate\\write18{touch " + str(marker).encode() + b"}"
+        b"\\end{document}\n"
+    )
+    record = _record("s" * 22, "public", _pool.iso(_pool.utcnow()), pool="public")
+    # Act
+    done = _run_once(tmp_path, record, source)
+    # Assert: TeX saw the request and refused it; the file was not created.
+    log = (tmp_path / "public" / "done" / record["id"] / "log.txt").read_text()
+    assert (done["state"], ")...disabled." in log, marker.exists()) == (
+        "succeeded",
+        True,
+        False,
+    )
+
+
+@TEX
+def test_too_many_pages_fail_with_limits_exceeded(tmp_path):
+    # Arrange
+    source = b"\\documentclass{article}\\begin{document}a\\newpage b\\end{document}\n"
+    created = _pool.iso(_pool.utcnow())
+    record = _record("l" * 22, "public", created, pool="public", max_pages=1)
+    # Act
+    done = _run_once(tmp_path, record, source)
+    # Assert
+    assert (done["error"]["code"], done["error"]["limit"]) == (
+        "writer.limits_exceeded",
+        "max_pages",
+    )

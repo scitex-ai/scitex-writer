@@ -1,0 +1,47 @@
+# SciTeX Writer - sandboxed PDF compile worker (writer.compiles.create)
+#
+# TeX Live + latexmk + a bare Python 3: the worker file
+# src/scitex_writer/_rest/_pool.py imports only the standard library, so the
+# image needs no pip install and no network at run time.
+#
+# Build (from the repository root):
+#   docker build -f scripts/containers/Dockerfile.compile-worker \
+#       -t scitex-writer-compile-worker .
+#
+# Run (one container per worker slot; two for the public pool):
+#   docker run --network none --read-only --tmpfs /tmp \
+#       --security-opt no-new-privileges --cap-drop ALL --user 1000:1000 \
+#       --pids-limit 256 --memory 2g --cpus 2 \
+#       -v /srv/writer-spool:/spool scitex-writer-compile-worker \
+#       --spool /spool --pool public
+#
+# See docs/05_DESIGN_PUBLIC_COMPILE_POOL.md.
+
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    PYTHONDONTWRITEBYTECODE=1
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    texlive-latex-base \
+    texlive-latex-recommended \
+    texlive-latex-extra \
+    texlive-fonts-recommended \
+    texlive-science \
+    texlive-bibtex-extra \
+    texlive-publishers \
+    biber \
+    latexmk \
+    python3 \
+    && rm -rf /var/lib/apt/lists/*
+
+# The worker file is copied in, read-only, owned by root. A host may instead
+# bind-mount a checkout at /scitex-writer and run that file directly.
+COPY src/scitex_writer/_rest/_pool.py /opt/scitex-writer/_pool.py
+
+USER 1000:1000
+WORKDIR /tmp
+ENTRYPOINT ["python3", "/opt/scitex-writer/_pool.py"]
+CMD ["--spool", "/spool", "--pool", "public"]

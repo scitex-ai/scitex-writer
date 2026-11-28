@@ -1,0 +1,135 @@
+# Public PDF compile: the out-of-process pool
+
+`POST /api/v1/writer/compiles` (`writer.compiles.create`) compiles an uploaded
+LaTeX source bundle to PDF for any caller the host's public tier admits,
+including anonymous callers. Running untrusted TeX is the riskiest thing the
+writer API does, so the web process never runs it.
+
+## Flow
+
+1. **Validate** (web process, `_rest/_bundle.py`). The body is
+   `{files: [{path, content_base64}], main}`. Refused:
+   - absolute paths, `..`, `.`, empty segments, backslashes and NUL;
+   - segments outside `[A-Za-z0-9._-]` or starting with `.`;
+   - extensions other than `.tex .bib .bst .cls .sty .bbx .cbx .png .jpg .jpeg .pdf .eps .txt .csv .dat`;
+   - more than 200 files or 20 000 000 decoded bytes for the public class
+     (`call.limits`, profile `pdf-compile-public`), or 1000 files / 100 MB
+     for members;
+   - text sources using `\write18`, `\directlua` and the other Lua hooks,
+     `\ShellEscape`, `\input|` and pipe opens, or `^^5c` escapes.
+   The primitive scan is defence in depth. Shell escape is also off in the
+   worker, and the worker runs in the sandbox below.
+2. **Spool** (web process, `_rest/_pool.py:submit`). The bundle is written to
+   `<spool>/<pool>/tmp/<id>/` and renamed into `queued/<id>/`. The pool is
+   `public` for the public class and `member` for members and paid callers.
+   The request answers 202 `{"job": Job}`. The job id is
+   `secrets.token_urlsafe(24)`, and the job stores a SHA-256 of the caller
+   identity; any other caller gets the same 404 as for an absent job.
+3. **Refusals instead of stalls.**
+   - No worker heartbeat younger than 30 s in the pool: 503
+     `writer.compile_unavailable` with `Retry-After: 60`.
+   - 20 or more queued jobs: 503 `writer.queue_full` with `Retry-After: 30`.
+   - No spool configured: 503 `writer.compile_unavailable`.
+4. **Compile** (worker). The worker claims the next job by atomic rename
+   `queued/ -> running/`, picking paid before member before public and then
+   the oldest. It copies the sources into a fresh temp dir and runs:
+
+   ```
+   latexmk -norc -pdf -no-shell-escape -interaction=nonstopmode \
+           -halt-on-error -file-line-error -cd <main>
+   ```
+
+   The environment is minimal: `openin_any=p openout_any=p shell_escape=f`,
+   with `HOME`, `TEXMFOUTPUT`, `TEXMFVAR` and `TMPDIR` set to the temp dir.
+   Nothing else is inherited from the worker's environment. The child gets
+   these limits:
+   - `RLIMIT_AS` 2 GiB, `RLIMIT_CPU` 240 s, `RLIMIT_FSIZE` 64 MB, no core
+     dumps;
+   - a wall clock of 120 s (public) or 300 s (member), enforced by killing
+     the process group.
+
+   The page count is read from pdfTeX's `Output written on ... (N pages, B
+   bytes)` log line. A PDF over 50 pages or 20 MB (public) fails the job
+   with `writer.limits_exceeded`, and the problem's `limit` names which
+   limit. The worker writes `job.json`, `output.pdf` and the last 4 KiB of
+   the log into `done/<id>/`, then deletes the temp dir and the sources.
+5. **Read back** (web process). `GET /api/v1/writer/jobs/{id}` returns the
+   API-J001 Job: `priority_class`, `queued_seconds`, `queue_position` while
+   queued, and `result = {compile_id, pages, pdf_bytes, expires_at}` on
+   success. `GET /api/v1/writer/compiles/{compile_id}` returns the PDF as
+   `pdf_base64` and the `log_tail`. The compile id is the job id.
+6. **Expire.** A janitor pass in each worker deletes finished jobs 24 h after
+   they finished. It also fails jobs that a dead worker left in `running/`.
+
+The heartbeat file is `<spool>/<pool>/worker-<host>-<pid>.heartbeat`. Each
+worker touches it every 5 s, including during a compile.
+
+## The sandbox container (hub compose)
+
+The worker file `_rest/_pool.py` imports only the standard library. The image
+needs TeX Live (`latexmk`, `pdflatex`, `bibtex`/`biber`) and Python ≥ 3.10.
+The worker can be started either way:
+
+```
+scitex-writer api serve-compiles --spool /spool --pool public
+python3 /path/to/scitex_writer/_rest/_pool.py --spool /spool --pool public
+```
+
+Run two worker processes for the public pool (2 slots), each in a container
+like this:
+
+```
+docker run --network none --read-only --tmpfs /tmp \
+  --security-opt no-new-privileges --cap-drop ALL --user 1000:1000 \
+  --pids-limit 256 --memory 2g --cpus 2 \
+  -v /srv/writer-spool:/spool \
+  <texlive image> scitex-writer api serve-compiles --spool /spool --pool public
+```
+
+- The default seccomp profile stays on (no `--security-opt seccomp=unconfined`).
+- Only `/spool` and the tmpfs `/tmp` are writable.
+- The web container mounts the same spool and sets
+  `SCITEX_WRITER_COMPILE_SPOOL=/spool` (Django setting or environment).
+- The host must accept request bodies of at least 28 MiB on this route
+  (`DATA_UPLOAD_MAX_MEMORY_SIZE`), the size of a base64-encoded 20 MB bundle.
+
+The member pool runs the same image with `--pool member`. Paid jobs share
+that pool and are claimed first.
+
+**Image.** Build `scripts/containers/Dockerfile.compile-worker`: Ubuntu 24.04,
+the Debian TeX Live packages, `latexmk`, `biber` and a bare `python3`.
+Nothing is installed with pip, and the worker file is copied to
+`/opt/scitex-writer/_pool.py`. Build it from the repository root:
+
+```
+docker build -f scripts/containers/Dockerfile.compile-worker -t scitex-writer-compile-worker .
+```
+
+A host can also bind-mount a checkout read-only and run the file directly:
+
+```
+python3 /scitex-writer/src/scitex_writer/_rest/_pool.py --spool /spool --pool public
+```
+
+That invocation was verified with every flag above, as uid 1000. It
+compiled a hello-world bundle, and `\immediate\write18` was logged as
+`runsystem(...)...disabled.`. The general `scripts/containers/Dockerfile` is
+not suitable: it copies a `requirements/python.txt` that the repository
+does not contain, and `latexmk` is not in its package list.
+
+The Apptainer recipe `_cli/container_recipes/texlive.def`
+(`scitex-writer containers install texlive`) is the same toolchain as a SIF.
+The writer test suite runs the worker inside that SIF when the host has no
+TeX.
+
+## Shell escape
+
+Shell escape is off at three levels:
+
+- latexmk's `-no-shell-escape`;
+- the `shell_escape=f` texmf variable;
+- the sandbox's lack of network and privileges.
+
+A worker-level test compiles a document that runs
+`\immediate\write18{touch <file>}`, with validation bypassed, and asserts
+that the file was not created.

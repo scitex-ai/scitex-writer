@@ -174,4 +174,5 @@ def test_the_sdk_floor_covers_the_jail_contract():
         for item in dependencies
         if Requirement(item).name == "scitex-sdk"
     )
-    assert ("0.3.17" in sdk.specifier, "0.3.16" in sdk.specifier) == (True, False)
+    # The floor may rise (0.5.0: the API exposure contract); 0.3.16 never.
+    assert ("0.5.0" in sdk.specifier, "0.3.16" in sdk.specifier) == (True, False)

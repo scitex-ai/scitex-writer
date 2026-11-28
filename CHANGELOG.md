@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `/api/v1/writer` REST API (`scitex.apis` entry point `writer`, scitex-sdk
+  operation contract), with three operations:
+  - `writer.compiles.create`: a 202 Job that compiles an uploaded source
+    bundle;
+  - `writer.jobs.get`;
+  - `writer.compiles.get`: the PDF and the log tail, kept for 24 h.
+
+  All three are `public_eligible`. The compile runs out of process, in a
+  sandboxed worker pool fed through a spool directory
+  (`SCITEX_WRITER_COMPILE_SPOOL`). The worker is the new
+  `scitex-writer api serve-compiles` command. Shell escape is off, file
+  access is paranoid, and rlimits plus a wall timeout apply. Bundles are
+  validated before spooling: safe relative paths, a closed extension list,
+  size and count caps, and refusal of `\write18`/Lua/pipe primitives. See
+  `docs/05_DESIGN_PUBLIC_COMPILE_POOL.md`.
+- Requires `scitex-sdk>=0.5.0`.
+
 ### Fixed
 
 - `git_strategy="parent"` now removes the template clone's `.git`, as its
