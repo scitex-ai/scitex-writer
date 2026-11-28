@@ -79,7 +79,7 @@ def test_workspace_shell_has_one_required_sdk_distribution_requires_sdk_dependen
     # Act: exercise the real scenario.
     data = tomllib.loads(_PYPROJECT.read_text())['project']
     # Assert
-    assert 'scitex-sdk>=0.6.0' in data['dependencies']
+    assert 'scitex-sdk>=0.5.0' in data['dependencies']
 
 def test_workspace_shell_has_one_required_sdk_distribution_excludes_retired_distributions():
     # Arrange: pytest fixtures and local setup.

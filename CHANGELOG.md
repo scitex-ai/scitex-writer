@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   validated before spooling: safe relative paths, a closed extension list,
   size and count caps, and refusal of `\write18`/Lua/pipe primitives. See
   `docs/05_DESIGN_PUBLIC_COMPILE_POOL.md`.
-- Requires `scitex-sdk>=0.6.0`.
+- Requires `scitex-sdk>=0.5.0`.
 
 ### Fixed
 
