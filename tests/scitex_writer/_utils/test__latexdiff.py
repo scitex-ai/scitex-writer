@@ -54,6 +54,25 @@ needs_latexdiff = pytest.mark.skipif(
 
 
 @needs_latexdiff
+def test_labels_replace_file_paths_in_the_header(tmp_path):
+    # Arrange: the old side is a temp-style path that must not reach the header.
+    old = tmp_path / "tmpabc123.tex"
+    new = tmp_path / "new.tex"
+    old.write_text(_OLD, encoding="utf-8")
+    new.write_text(_NEW, encoding="utf-8")
+    # Act
+    diff = _latexdiff.run_latexdiff(
+        old,
+        new,
+        tmp_path / "diff.tex",
+        old_label="abc1234:01_manuscript/manuscript.tex",
+        new_label="def5678:01_manuscript/manuscript.tex",
+    )
+    # Assert
+    assert str(tmp_path) not in diff.read_text(encoding="utf-8")
+
+
+@needs_latexdiff
 class TestRunLatexdiff:
     def test_diff_marks_added_text(self, diffed):
         # Arrange
