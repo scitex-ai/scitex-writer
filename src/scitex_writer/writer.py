@@ -59,6 +59,7 @@ class Writer:
         git_strategy: Optional[str] = "child",
         branch: Optional[str] = None,
         tag: Optional[str] = None,
+        template_url: Optional[str] = None,
     ):
         """
         Initialize for project directory.
@@ -83,12 +84,17 @@ class Writer:
         tag : str, optional
             Specific tag/release of template repository to clone.
             If None, clones the default branch. Mutually exclusive with branch.
+        template_url : str, optional
+            Template repository to clone when creating a new project (any URL
+            or path ``git clone`` accepts). Defaults to
+            ``$SCITEX_WRITER_TEMPLATE_URL``, then the public template.
         """
         self.project_name = name or Path(project_dir).name
         self.project_dir = Path(project_dir)
         self.git_strategy = git_strategy
         self.branch = branch
         self.tag = tag
+        self.template_url = template_url
 
         ref_info = ""
         if branch:
@@ -157,7 +163,11 @@ class Writer:
 
         # Initialize project directory structure
         success = clone_writer_project(
-            str(self.project_dir), self.git_strategy, self.branch, self.tag
+            str(self.project_dir),
+            self.git_strategy,
+            self.branch,
+            self.tag,
+            template_url=self.template_url,
         )
 
         if not success:
