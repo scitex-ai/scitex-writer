@@ -7,7 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.46.1] - 2026-11-28
+## [2.47.0] - 2026-11-28
+
+### Added
+
+- The template a new project is cloned from is configurable (#550): `Writer(...,
+  template_url=...)`, `clone_writer_project(..., template_url=...)`, or the
+  `SCITEX_WRITER_TEMPLATE_URL` environment variable (any URL or path `git
+  clone` accepts: a mirror, a self-hosted copy, a local bare repository). The
+  public GitHub template stays the default. Offline hosts and tests no longer
+  need the network to create a project.
 
 ### Fixed
 
@@ -40,12 +49,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   template's example figures and tables are left out, and template links that
   would leave the workspace are skipped. Repeat calls keep the author's edits.
   Previously such a workspace was returned unchanged and could not compile.
-- The template a new project is cloned from is configurable: `Writer(...,
-  template_url=...)`, `clone_writer_project(..., template_url=...)`, or the
-  `SCITEX_WRITER_TEMPLATE_URL` environment variable (any URL or path `git
-  clone` accepts: a mirror, a self-hosted copy, a local bare repository). The
-  public GitHub template stays the default. Offline hosts and tests no longer
-  need the network to create a project.
 
 ## [2.45.3] - 2026-11-28
 
