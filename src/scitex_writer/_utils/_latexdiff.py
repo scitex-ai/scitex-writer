@@ -71,14 +71,29 @@ def _clean_stderr(text: str) -> str:
     return "\n".join(lines)
 
 
-def run_latexdiff(old_tex: Path, new_tex: Path, out_tex: Path) -> Path:
+def run_latexdiff(
+    old_tex: Path,
+    new_tex: Path,
+    out_tex: Path,
+    old_label: Optional[str] = None,
+    new_label: Optional[str] = None,
+) -> Path:
     """Write the latexdiff of ``old_tex`` -> ``new_tex`` to ``out_tex``.
+
+    ``old_label`` / ``new_label`` name the two sides in the ``%DIF DEL`` /
+    ``%DIF ADD`` header (latexdiff ``--label``) instead of their file paths. The
+    old side is usually a temp file, and the diff is usually tracked: its path
+    (``/tmp/tmpXXXX.tex``, ``/home/<user>/.cache/...``) would name the build
+    host and change on every run.
 
     Raises :class:`LatexdiffUnavailableError` when the binary is missing, and
     :class:`LatexdiffFailedError` when it fails or yields an empty document (the
     shell warned and carried on -- leaving a stale PDF to be mistaken for fresh).
     """
     binary = require_latexdiff()
+    labels = []
+    if old_label is not None and new_label is not None:
+        labels = [f"--label={old_label}", f"--label={new_label}"]
     proc = subprocess.run(
         [
             binary,
@@ -86,6 +101,7 @@ def run_latexdiff(old_tex: Path, new_tex: Path, out_tex: Path) -> Path:
             "--type=UNDERLINE",
             "--disable-citation-markup",
             "--append-safecmd=cite,cite,citet",
+            *labels,
             str(old_tex),
             str(new_tex),
         ],

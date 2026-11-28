@@ -141,7 +141,14 @@ def take_diff_tex(
     try:
         handle.write(old_text)
         handle.close()
-        run_latexdiff(old_tex, compiled_tex, diff_tex)
+        # Name both sides by commit + project path, never by the temp file.
+        run_latexdiff(
+            old_tex,
+            compiled_tex,
+            diff_tex,
+            old_label=f"{old_hash}:{rel_tex}",
+            new_label=f"{new_label}:{rel_tex}",
+        )
     finally:
         old_tex.unlink(missing_ok=True)
 
