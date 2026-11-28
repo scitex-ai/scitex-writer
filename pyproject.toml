@@ -173,6 +173,9 @@ dev = [
     # get a scholar whose verify_cites can actually return VERIFIED.
     "scitex-scholar>=1.5.2",
     "openpyxl",           # writes the .xlsx fixture for the tables xlsx stage
+    # scitex-sdk's assert_contract validates the generated OpenAPI document
+    # (API-O002) for the /api/v1/writer plugin test.
+    "openapi-spec-validator>=0.7",
     # Claims (sw.claim / writer_claim_*) are STORED in scitex-clew -- the one
     # claim store, so every \vclaim back-traces through clew's DAG. No local
     # fallback exists: without clew, claim calls fail loudly. Same floor as
