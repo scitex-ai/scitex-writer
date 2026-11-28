@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.47.1] - 2026-11-29
+
+### Fixed
+
+- The version diff (`compile diff`, run by every compile) works in a writer
+  project nested in a larger repository (`<repo>/.scitex/writer`) (#551). It
+  failed with "`02_supplementary/supplementary.tex` does not exist at commit
+  X" because the old version was looked up from the repository top level, so
+  such projects never regenerated their `*_diff.tex`. Its latexdiff header
+  names both sides by `<commit>:<project path>` instead of the temp file that
+  held the old version (`%DIF DEL /tmp/tmpXXXX.tex ...`), which named the
+  build host and changed on every run.
+
 ## [2.47.0] - 2026-11-28
 
 ### Added
