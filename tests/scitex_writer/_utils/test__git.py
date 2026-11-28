@@ -174,6 +174,20 @@ class TestHistoryQueries:
         # Assert
         assert content == "one\n"
 
+    def test_show_file_resolves_path_inside_a_nested_project(self, tmp_path):
+        # Arrange: a writer project nested in a larger repository; the path is
+        # relative to the project, as previous_commit's `-- <path>` is.
+        repo = _init_repo(tmp_path)
+        project = repo / ".scitex" / "writer"
+        (project / "01_manuscript").mkdir(parents=True)
+        _commit(repo, ".scitex/writer/01_manuscript/m.tex", "one\n", "first")
+        _commit(repo, ".scitex/writer/01_manuscript/m.tex", "two\n", "second")
+        previous = _git.previous_commit(project, "01_manuscript/m.tex")
+        # Act
+        content = _git.show_file(project, previous, "01_manuscript/m.tex")
+        # Assert
+        assert content == "one\n"
+
     def test_show_file_of_untracked_path_returns_none(self, tmp_path):
         # Arrange
         repo = _init_repo(tmp_path)
