@@ -101,8 +101,14 @@ def previous_commit(repo: Path, rel_path: str) -> Optional[str]:
 
 
 def show_file(repo: Path, commit: str, rel_path: str) -> Optional[str]:
-    """The content of ``rel_path`` at ``commit``, or None when it is not there."""
-    proc = _run(repo, ["show", f"{commit}:{rel_path}"])
+    """The content of ``rel_path`` at ``commit``, or None when it is not there.
+
+    ``rel_path`` is relative to ``repo`` (like the ``git log -- <path>`` of
+    :func:`previous_commit`), not to the repository's top level: ``<rev>:./path``
+    resolves against the ``-C`` directory, so a writer project nested in a
+    larger repository (``<repo>/.scitex/writer``) finds its own files.
+    """
+    proc = _run(repo, ["show", f"{commit}:./{rel_path}"])
     if proc.returncode != 0:
         return None
     return proc.stdout
