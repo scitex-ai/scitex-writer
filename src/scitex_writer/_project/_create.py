@@ -10,6 +10,7 @@ Handles creating new writer projects from template.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -34,12 +35,28 @@ TEMPLATE_REPO_URL = "https://github.com/scitex-ai/scitex-writer.git"
 # the latest merged fixes (the refresh keeps the workspace in step regardless).
 DEFAULT_TEMPLATE_BRANCH = "develop"
 
+#: Environment variable naming an alternate template source (any URL or path
+#: ``git clone`` accepts: a mirror, a Gitea copy, a local bare repository).
+TEMPLATE_URL_ENV = "SCITEX_WRITER_TEMPLATE_URL"
+
+
+def resolve_template_url(template_url: Optional[str] = None) -> str:
+    """Return the template source to clone.
+
+    Precedence: the explicit ``template_url`` argument, then the
+    ``SCITEX_WRITER_TEMPLATE_URL`` environment variable, then
+    :data:`TEMPLATE_REPO_URL`. Lets offline hosts, mirrors and tests clone
+    from a local or self-hosted copy instead of GitHub.
+    """
+    return template_url or os.environ.get(TEMPLATE_URL_ENV) or TEMPLATE_REPO_URL
+
 
 def clone_writer_project(
     project_dir: str,
     git_strategy: Optional[str] = "child",
     branch: Optional[str] = None,
     tag: Optional[str] = None,
+    template_url: Optional[str] = None,
 ) -> bool:
     """
     Initialize a new writer project directory from scitex-writer template.
@@ -56,6 +73,8 @@ def clone_writer_project(
             If None, clones the default branch. Mutually exclusive with tag.
         tag: Specific tag/release of the template repository to clone (optional)
             If None, clones the default branch. Mutually exclusive with branch.
+        template_url: Template repository to clone (optional). Defaults to
+            ``$SCITEX_WRITER_TEMPLATE_URL``, then :data:`TEMPLATE_REPO_URL`.
 
     Returns:
         True if successful, False otherwise
@@ -87,7 +106,7 @@ def clone_writer_project(
             # so a fresh workspace tracks the latest merged fixes.
             cmd.extend(["--branch", DEFAULT_TEMPLATE_BRANCH])
 
-        cmd.extend([TEMPLATE_REPO_URL, str(project_path)])
+        cmd.extend([resolve_template_url(template_url), str(project_path)])
 
         # Execute git clone
         result = subprocess.run(cmd, capture_output=True, text=True)
@@ -199,8 +218,10 @@ def ensure_project_exists(
 __all__ = [
     "DEFAULT_TEMPLATE_BRANCH",
     "TEMPLATE_REPO_URL",
+    "TEMPLATE_URL_ENV",
     "clone_writer_project",
     "ensure_project_exists",
+    "resolve_template_url",
 ]
 
 # EOF
