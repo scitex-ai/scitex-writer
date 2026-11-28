@@ -96,9 +96,28 @@ docker run --network none --read-only --tmpfs /tmp \
 The member pool runs the same image with `--pool member`. Paid jobs share
 that pool and are claimed first.
 
-**Image.** `scripts/containers/Dockerfile` (Ubuntu 24.04 plus the Debian
-TeX Live packages, `latexmk`, and Python) already holds everything the
-worker needs. The Apptainer recipe `_cli/container_recipes/texlive.def`
+**Image.** Build `scripts/containers/Dockerfile.compile-worker`: Ubuntu 24.04,
+the Debian TeX Live packages, `latexmk`, `biber` and a bare `python3`.
+Nothing is installed with pip, and the worker file is copied to
+`/opt/scitex-writer/_pool.py`. Build it from the repository root:
+
+```
+docker build -f scripts/containers/Dockerfile.compile-worker -t scitex-writer-compile-worker .
+```
+
+A host can also bind-mount a checkout read-only and run the file directly:
+
+```
+python3 /scitex-writer/src/scitex_writer/_rest/_pool.py --spool /spool --pool public
+```
+
+That invocation was verified with every flag above, as uid 1000. It
+compiled a hello-world bundle, and `\immediate\write18` was logged as
+`runsystem(...)...disabled.`. The general `scripts/containers/Dockerfile` is
+not suitable: it copies a `requirements/python.txt` that the repository
+does not contain, and `latexmk` is not in its package list.
+
+The Apptainer recipe `_cli/container_recipes/texlive.def`
 (`scitex-writer containers install texlive`) is the same toolchain as a SIF.
 The writer test suite runs the worker inside that SIF when the host has no
 TeX.
