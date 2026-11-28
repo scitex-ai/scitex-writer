@@ -7,14 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.47.0] - 2026-11-28
+
+### Added
+
+- The template a new project is cloned from is configurable (#550): `Writer(...,
+  template_url=...)`, `clone_writer_project(..., template_url=...)`, or the
+  `SCITEX_WRITER_TEMPLATE_URL` environment variable (any URL or path `git
+  clone` accepts: a mirror, a self-hosted copy, a local bare repository). The
+  public GitHub template stays the default. Offline hosts and tests no longer
+  need the network to create a project.
+
 ### Fixed
 
+- The generated `.tex` files most projects commit (the flattened
+  `manuscript.tex` / `supplementary.tex`, `00_shared/clew_rendered.tex`, the
+  `*_diff.tex`) no longer name the absolute path of the checkout that compiled
+  them (#547). `\clew@link` is made project-relative at render time (a file
+  outside the project is shown as `external: <file name>`); figure
+  `\includegraphics` and table `\input` paths are `./`-relative to the project
+  root; flatten comments and the latexdiff header name files by project path
+  (and commit, for the diff). Tectonic gets the project root on its search path
+  (`-Z search-path`) instead of absolute paths in the file. Previously every
+  rebuild in another checkout rewrote these tracked files and they leaked the
+  authors' home, scratch and worktree paths.
 - `git_strategy="parent"` now removes the template clone's `.git`, as its
-  documentation says ("use parent git repository"). The clone kept its own
-  repository, so the enclosing project committed `.scitex/writer` as a gitlink
-  with no `.gitmodules`: the project's repository held a dangling pointer
-  instead of the manuscript, and the workspace's origin was the template
-  repository. Only `"origin"` keeps the template history now.
+  documentation says ("use parent git repository") (#549). The clone kept its
+  own repository, so the enclosing project committed `.scitex/writer` as a
+  gitlink with no `.gitmodules`: the project's repository held a dangling
+  pointer instead of the manuscript, and the workspace's origin was the
+  template repository. Only `"origin"` keeps the template history now.
+
+## [2.46.0] - 2026-11-28
 
 ### Added
 
@@ -25,12 +49,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   template's example figures and tables are left out, and template links that
   would leave the workspace are skipped. Repeat calls keep the author's edits.
   Previously such a workspace was returned unchanged and could not compile.
-- The template a new project is cloned from is configurable: `Writer(...,
-  template_url=...)`, `clone_writer_project(..., template_url=...)`, or the
-  `SCITEX_WRITER_TEMPLATE_URL` environment variable (any URL or path `git
-  clone` accepts: a mirror, a self-hosted copy, a local bare repository). The
-  public GitHub template stays the default. Offline hosts and tests no longer
-  need the network to create a project.
 
 ## [2.45.3] - 2026-11-28
 
