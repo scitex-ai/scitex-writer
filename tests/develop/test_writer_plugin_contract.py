@@ -141,7 +141,7 @@ def test_base_install_provides_sdk_and_runtime_valid_plugin_metadata_requires_sd
     # Assert
     from packaging.requirements import Requirement
     sdk = next(Requirement(item) for item in project['dependencies'] if Requirement(item).name == 'scitex-sdk')
-    assert ('0.3.17' in sdk.specifier, '0.3.16' in sdk.specifier) == (True, False)
+    assert ('0.6.0' in sdk.specifier, '0.3.16' in sdk.specifier) == (True, False)
 
 
 def test_base_install_provides_sdk_and_runtime_valid_plugin_metadata_uses_sdk_app_config():

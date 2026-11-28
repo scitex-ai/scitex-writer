@@ -40,9 +40,11 @@ classifiers = [
 ]
 dependencies = [
     # Plugin discovery imports SDK metadata even in a base install.
+    # SDK 0.6.0 supplies the operation `exposure` ceiling, priority classes
+    # and the public limits profiles the /api/v1/writer compile API uses.
     # SDK 0.3.17 supplies the public PDF page surfaces/text/link layers used
     # through LivePaper's public provider.
-    "scitex-sdk>=0.3.17",
+    "scitex-sdk>=0.6.0",
     "click>=8.0",
     "fastmcp>=2.0.0",
     # FLOOR IS 0.67.0: an unset SCITEX_STORE_DSN resolves to the per-user
@@ -196,6 +198,10 @@ scitex-writer = "scitex_writer._cli:main"
 # The host mounts `scitex_writer._django.urls` at the manifest route
 # (apps/writer/) and lists the launcher tile from `_django/manifest.json`.
 writer = "scitex_writer._django.apps:WriterEditorConfig"
+
+[project.entry-points."scitex.apis"]
+# The /api/v1/writer REST API + MCP tools (scitex-sdk operation contract).
+writer = "scitex_writer._rest:PLUGIN"
 
 [project.entry-points."scitex_dev.docs"]
 scitex-writer = "scitex_writer"
