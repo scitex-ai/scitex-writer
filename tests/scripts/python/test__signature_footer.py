@@ -418,4 +418,35 @@ def test_footer_injected_once_when_both_sources_on(tmp_path):
     assert out_tex.read_text(encoding="utf-8").count(SIGNATURE_FOOTER_SENTINEL) == 1
 
 
+def test_package_stamp_footer_suppresses_the_per_page_footer(tmp_path):
+    """The package stamp draws the last-page footer; the per-page one stays out."""
+    # Arrange: the stamp is inlined into the flattened TeX, as packages.tex does.
+    from scitex_writer._mcp.handlers._version_truth import version_stamp_tex
+
+    stamp = tmp_path / "00_shared" / "scitex_writer_version.tex"
+    _write(stamp, version_stamp_tex("4.2.0", footer=True))
+    base_tex = _make_project_with_preamble(
+        tmp_path, "\\input{../00_shared/scitex_writer_version.tex}"
+    )
+    out_tex = tmp_path / "out.tex"
+    # Act
+    _flatten(base_tex, out_tex, signature_footer=True)
+    # Assert
+    assert SIGNATURE_FOOTER_SENTINEL not in out_tex.read_text(encoding="utf-8")
+
+
+def test_package_stamp_sentinel_matches_the_scripts_copy():
+    """The scripts cannot import the package, so the literal is kept twice."""
+    # Arrange
+    from _signature_footer import STAMP_FOOTER_SENTINEL as scripts_copy
+
+    # Act
+    from scitex_writer._mcp.handlers._version_truth import (
+        STAMP_FOOTER_SENTINEL as package_copy,
+    )
+
+    # Assert
+    assert scripts_copy == package_copy
+
+
 # EOF

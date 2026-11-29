@@ -25,6 +25,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   size and count caps, and refusal of `\write18`/Lua/pipe primitives. See
   `docs/05_DESIGN_PUBLIC_COMPILE_POOL.md`.
 - Requires `scitex-sdk>=0.5.0`.
+- The compiled PDF now records the versions that built it. `/Creator` is
+  `SciTeX Writer vX.Y.Z (scitex vA.B.C)` and `/Producer` is
+  `SciTeX Writer vX.Y.Z`. These are written on every compile.
+- A small grey footer line on the last page only: `Compiled with SciTeX Writer
+  vX.Y.Z · scitex vA.B.C`. It is a zero-size overlay, so the page count and
+  layout do not change. It is on by default. Turn it off with
+  `signature_footer: false` (project or user `config.yaml`) or
+  `SCITEX_WRITER_SIGNATURE_FOOTER=0`. When this footer is drawn, the older
+  opt-in per-page footer is not added.
 
 ### Fixed
 

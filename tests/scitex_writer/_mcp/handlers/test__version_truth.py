@@ -25,6 +25,7 @@ run against real values with no mock and no monkeypatch (PA-306 / STX-NM002).
 """
 
 import functools
+import re
 from pathlib import Path
 
 import pytest
@@ -32,6 +33,7 @@ import pytest
 from scitex_writer._mcp.handlers._version_truth import (
     _source_tree_version,
     describe_ambiguous_metadata,
+    project_stamp_tex,
     resolve_stamp_version,
     stamp_version,
     version_stamp_tex,
@@ -168,7 +170,7 @@ class TestStampRendersTheVersion:
         tex = version_stamp_tex(version)
 
         # Assert
-        assert "pdfcreator={Compiled by SciTeX Writer v2.37.0}" in tex
+        assert "pdfcreator={SciTeX Writer v2.37.0}" in tex
 
 
 class TestTheRunningSourceTreeBeatsStaleMetadata:
@@ -246,7 +248,7 @@ class TestBothWritersRenderOneStamp:
         # Assert
         assert (
             tmp_path / "00_shared" / "scitex_writer_version.tex"
-        ).read_text() == version_stamp_tex("1.2.3")
+        ).read_text() == project_stamp_tex(tmp_path, "1.2.3")
 
     def test_the_macros_are_written_in_exactly_one_place(self):
         # Arrange: a literal in a second module is a second template, and the
@@ -269,4 +271,4 @@ class TestBothWritersRenderOneStamp:
         # Act
         text = version_stamp_tex("4.5.6")
         # Assert
-        assert text.count("4.5.6") == 2
+        assert set(re.findall(r"\d+\.\d+\.\d+", text)) == {"4.5.6"}
