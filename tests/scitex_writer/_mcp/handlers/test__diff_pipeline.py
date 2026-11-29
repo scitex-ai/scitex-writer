@@ -14,6 +14,8 @@ silent degradation: it diffed the file against ITSELF and shipped an unmarked PD
 which a reviewer cannot tell apart from "nothing changed".
 """
 
+import contextlib
+import os
 import shutil
 import subprocess
 
@@ -251,3 +253,144 @@ class TestEndToEnd:
         result = _diff_pipeline.process(str(project), "manuscript", diff_from="HEAD~1")
         # Assert
         assert result["success"] is True, result.get("error")
+
+
+# ---- a failed or impossible compile never deletes a tracked diff PDF -----
+
+_OLD_PDF = b"%PDF-1.4 previous diff\n"
+_OLD_DIFF_TEX = "previous diff tex\n"
+
+needs_latexdiff = pytest.mark.skipif(
+    shutil.which("latexdiff") is None, reason="latexdiff is required"
+)
+
+
+@contextlib.contextmanager
+def _search_path(value):
+    """Run the block with ``PATH`` set to ``value``; restore it afterwards."""
+    saved = os.environ["PATH"]
+    os.environ["PATH"] = value
+    try:
+        yield
+    finally:
+        os.environ["PATH"] = saved
+
+
+def _with_previous_outputs(project, track_pdf):
+    """Seed the outputs of an earlier diff run; optionally commit the PDF."""
+    pdf = project / "01_manuscript" / "manuscript_diff.pdf"
+    tex = project / "01_manuscript" / "manuscript_diff.tex"
+    pdf.write_bytes(_OLD_PDF)
+    tex.write_text(_OLD_DIFF_TEX, encoding="utf-8")
+    if track_pdf:
+        _git_cmd(project, "add", "-f", str(pdf))
+        _git_cmd(project, "commit", "-q", "-m", "track the diff pdf")
+    return pdf, tex
+
+
+def _path_without_latexmk(tmp_path):
+    """A PATH holding only git: latexmk (and latexdiff) are absent."""
+    bin_dir = tmp_path / "bin_git_only"
+    bin_dir.mkdir()
+    (bin_dir / "git").symlink_to(shutil.which("git"))
+    return str(bin_dir)
+
+
+def _path_with_failing_latexmk(tmp_path):
+    """The real PATH, shadowed by a real latexmk script that always fails."""
+    bin_dir = tmp_path / "bin_failing_latexmk"
+    bin_dir.mkdir()
+    fake = bin_dir / "latexmk"
+    fake.write_text("#!/bin/sh\necho 'latexmk: forced failure' >&2\nexit 12\n")
+    fake.chmod(0o755)
+    return f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
+
+
+class TestLatexmkMissing:
+    @pytest.fixture
+    def run(self, tmp_path):
+        (tmp_path / "proj").mkdir()
+        project = _seed_project(tmp_path / "proj")
+        pdf, tex = _with_previous_outputs(project, track_pdf=True)
+        with _search_path(_path_without_latexmk(tmp_path)):
+            result = _diff_pipeline.process(str(project), "manuscript")
+        return pdf, tex, result
+
+    def test_missing_latexmk_returns_the_install_hint(self, run):
+        # Arrange
+        _, _, result = run
+        # Act
+        error = result.get("error", "")
+        # Assert
+        assert result["success"] is False and "latexmk not found" in error
+
+    def test_missing_latexmk_keeps_the_previous_diff_pdf(self, run):
+        # Arrange
+        pdf, _, _ = run
+        # Act
+        content = pdf.read_bytes() if pdf.is_file() else None
+        # Assert
+        assert content == _OLD_PDF
+
+    def test_missing_latexmk_leaves_the_diff_tex_untouched(self, run):
+        # Arrange
+        _, tex, _ = run
+        # Act
+        content = tex.read_text(encoding="utf-8")
+        # Assert
+        assert content == _OLD_DIFF_TEX
+
+
+def _failed_compile(tmp_path, track_pdf):
+    (tmp_path / "proj").mkdir()
+    project = _seed_project(tmp_path / "proj")
+    pdf, _ = _with_previous_outputs(project, track_pdf=track_pdf)
+    with _search_path(_path_with_failing_latexmk(tmp_path)):
+        result = _diff_pipeline.process(str(project), "manuscript")
+    return pdf, result
+
+
+@needs_latexdiff
+class TestCompileFailure:
+    def test_failed_compile_keeps_a_tracked_diff_pdf(self, tmp_path):
+        # Arrange
+        track_pdf = True
+        # Act
+        pdf, _ = _failed_compile(tmp_path, track_pdf)
+        # Assert
+        assert pdf.read_bytes() == _OLD_PDF
+
+    def test_failed_compile_names_the_kept_pdf_as_stale(self, tmp_path):
+        # Arrange
+        track_pdf = True
+        # Act
+        _, result = _failed_compile(tmp_path, track_pdf)
+        # Assert
+        assert result["success"] is False and "STALE" in result["error"]
+
+    def test_failed_compile_removes_an_untracked_diff_pdf(self, tmp_path):
+        # Arrange
+        track_pdf = False
+        # Act
+        pdf, _ = _failed_compile(tmp_path, track_pdf)
+        # Assert
+        assert not pdf.exists()
+
+
+class TestDropStalePdf:
+    def test_absent_pdf_needs_no_note(self, tmp_path):
+        # Arrange
+        project = _seed_project(tmp_path)
+        # Act
+        note = _diff_pipeline.drop_stale_pdf(project, project / "absent.pdf")
+        # Assert
+        assert note is None
+
+    def test_tracked_pdf_is_kept_with_a_note(self, tmp_path):
+        # Arrange
+        project = _seed_project(tmp_path)
+        pdf, _ = _with_previous_outputs(project, track_pdf=True)
+        # Act
+        note = _diff_pipeline.drop_stale_pdf(project, pdf)
+        # Assert
+        assert pdf.is_file() and "tracked by git" in note
