@@ -28,6 +28,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Diff pipeline: a failed or impossible diff compile no longer deletes a
+  git-tracked diff PDF. `latexmk` availability is checked before the diff
+  `.tex` is written, so a host without latexmk leaves every existing output
+  untouched. After a real compile failure, an untracked stale diff PDF is
+  still removed, but a tracked one is kept and the error names it as STALE.
+  The shell `process_diff.sh` applies the same rule.
+
 - `git_strategy="parent"` now removes the template clone's `.git`, as its
   documentation says ("use parent git repository"). The clone kept its own
   repository, so the enclosing project committed `.scitex/writer` as a gitlink

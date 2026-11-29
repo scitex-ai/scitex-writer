@@ -260,8 +260,15 @@ cleanup() {
 
     if [ "$compile_result" -ne 0 ]; then
         echo_error "    Diff PDF compilation failed (exit code: $compile_result)"
-        # Remove stale PDF from previous compilation to avoid false positive
-        [ -f "$SCITEX_WRITER_DIFF_PDF" ] && rm -f "$SCITEX_WRITER_DIFF_PDF"
+        # A stale PDF from a previous compilation reads as a fresh one: remove
+        # it, unless git tracks it (never delete a version-controlled file).
+        if [ -f "$SCITEX_WRITER_DIFF_PDF" ]; then
+            if git ls-files --error-unmatch -- "$SCITEX_WRITER_DIFF_PDF" >/dev/null 2>&1; then
+                echo_warning "    $SCITEX_WRITER_DIFF_PDF is tracked by git: KEPT, but STALE"
+            else
+                rm -f "$SCITEX_WRITER_DIFF_PDF"
+            fi
+        fi
         return 1
     fi
 
