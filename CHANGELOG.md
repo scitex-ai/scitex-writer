@@ -7,7 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.49.0] - 2026-12-03
+## [2.49.1] - 2026-12-03
+
+### Fixed
+
+- Release only: the release workflow uses the organisation release driver
+  that registers 2.49's updated release-identity helper. 2.49.0 was tagged
+  but never published: its release run stopped at the driver's byte pin of
+  that helper. 2.49.1 has the same package contents as the 2.49.0 notes below.
+
+## [2.49.0] - 2026-12-03 (tagged, not published)
 
 ### Changed
 
