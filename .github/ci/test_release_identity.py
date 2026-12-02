@@ -75,6 +75,8 @@ CONFIG_BYTES = git("show", SOURCE + ":src/" + CONFIG)
 SCRIPT_BYTES = git(
     "show", SOURCE + ":scripts/shell/modules/check_dependancy_commands.sh"
 )
+#: The compile engine's top-level files (2.49: the wheel IS the engine).
+ENGINE_BYTES = {name: git("show", SOURCE + ":" + name) for name in RELEASE.ENGINE_FILES}
 
 
 @functools.lru_cache(maxsize=1)
@@ -218,7 +220,13 @@ def wheel(
     entry_points_body=None,
 ):
     bodies = (
-        {CONFIG: CONFIG_BYTES, SCRIPT: SCRIPT_BYTES} if files is None else dict(files)
+        {
+            CONFIG: CONFIG_BYTES,
+            SCRIPT: SCRIPT_BYTES,
+            **{"scitex_writer/" + name: body for name, body in ENGINE_BYTES.items()},
+        }
+        if files is None
+        else dict(files)
     )
     bodies[metadata_owner + "/METADATA"] = (
         metadata(version) if metadata_body is None else metadata_body
@@ -261,6 +269,7 @@ def sdist(
         {
             "src/" + CONFIG: CONFIG_BYTES,
             "scripts/shell/modules/check_dependancy_commands.sh": SCRIPT_BYTES,
+            **ENGINE_BYTES,
         }
         if files is None
         else dict(files)
