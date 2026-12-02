@@ -51,15 +51,15 @@ def test_collect_excludes_package_src(tmp_path):
     assert not any(key.startswith("src/scitex_writer") for key in files)
 
 
-def test_collect_includes_engine_scripts(tmp_path):
-    # Arrange
+def test_collect_never_syncs_the_engine_into_a_project(tmp_path):
+    # Arrange: since 2.49 the engine runs from the installed package.
     template = _fake_template(tmp_path)
     project = tmp_path / "project"
     project.mkdir()
     # Act
     files = collect_sync_files(template, project)
     # Assert
-    assert "scripts/shell/compile_core.sh" in files
+    assert not any(k == "compile.sh" or k.startswith("scripts/") for k in files)
 
 
 def test_collect_keys_styles_by_active_compiled_path(tmp_path):

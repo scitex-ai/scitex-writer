@@ -1,13 +1,16 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
-# ROLE: engine-vendored — DO NOT edit here. `scitex-writer update-project`
-# overwrites this file on every re-vendor; fix it upstream in the
-# scitex-writer package instead (local edits are lost, and update-project
-# may set it read-only in the consumer workspace after vendoring).
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
 # File: process_figures_modules/02_format_conversion.sh
 # Format conversion functions for figures
 
 # Convert PPTX to TIF using LibreOffice
+# Engine files (scripts/, config/load_config.sh) live beside this script, which
+# may be the installed package rather than the project (see workspace_layout).
+: "${SCITEX_WRITER_ENGINE_ROOT:=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)}"
+export SCITEX_WRITER_ENGINE_ROOT
+
 pptx2tif() {
     local p2t="$1"
     [ "$p2t" != true ] && return 0
@@ -97,7 +100,7 @@ png2jpg() {
                 magick "$work_png_file" -background white -flatten -quality 95 "$jpg_file"
             elif command -v convert >/dev/null 2>&1; then
                 convert "$work_png_file" -background white -flatten -quality 95 "$jpg_file"
-            elif ! python3 ./scripts/python/png_to_jpg.py "$jpg_file" --src "$work_png_file"; then
+            elif ! python3 "$SCITEX_WRITER_ENGINE_ROOT"/scripts/python/png_to_jpg.py "$jpg_file" --src "$work_png_file"; then
                 echo_error "Failed to convert ${base_name}.png to JPG: no ImageMagick (magick/convert) and the Pillow fallback failed. Install ImageMagick or run 'pip install pillow'."
             fi
 

@@ -23,11 +23,10 @@ logger = getLogger(__name__)
 # Template repository URL.
 #
 # canonical source of truth is the scitex-ai org (where releases land), NOT the
-# historical personal repo. A workspace is a full clone of this template, so the
-# clone's scripts/ must match the installed package; the vendored-script
-# refresh (scitex_writer._vendored_scripts) also overwrites any stale clone
-# from the installed package on load, so this URL is the fresh-workspace SSOT
-# and the refresh is the self-heal for existing ones.
+# historical personal repo. A workspace starts as a clone of this template with
+# the compile engine removed: the engine runs from the installed package
+# (scitex_writer.workspace_layout.engine_root), so a workspace never carries a
+# copy that could go stale.
 TEMPLATE_REPO_URL = "https://github.com/scitex-ai/scitex-writer.git"
 
 # The template's default branch when no branch/tag is given. develop is the
@@ -114,6 +113,13 @@ def clone_writer_project(
         if result.returncode != 0:
             logger.error(f"Git clone failed: {result.stderr}")
             return False
+
+        # The template repository carries the engine; the project must not.
+        # "origin" keeps the template as-is (it is for working ON the template).
+        if git_strategy != "origin":
+            from ..workspace_layout import prune_vendored_engine
+
+            prune_vendored_engine(project_path)
 
         # Handle git strategy. Only "origin" keeps the template's own history.
         # "parent" means the enclosing repository tracks the workspace, so the

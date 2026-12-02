@@ -29,13 +29,19 @@ degradation, never a working path:
   ``previous_tex`` to the CURRENT tex and compiled "current vs current" -- a PDF
   with zero diff markup, indistinguishable from "nothing changed since the last
   version". A reviewer cannot tell those apart, so we refuse to emit it.
-* ONE latexdiff backend and ONE compile backend (``latexdiff`` / ``latexmk``),
-  each fail-loud with an install hint. The shell resolved both through a
-  native/module/container cascade whose lower rungs silently emitted un-runnable
-  command strings, and its engine switch defaulted an unknown engine to latexmk
-  with a warning nobody reads.
+* ONE latexdiff backend and ONE compile engine (``latexdiff`` / ``latexmk``),
+  each fail-loud with an install hint. latexmk is found the way the main
+  document finds it -- native first, then the pinned TeX Live container (see
+  :mod:`scitex_writer._utils._latexmk`) -- so a host that compiles the
+  manuscript in the container compiles the diff there too. The shell's engine
+  switch defaulted an unknown engine to latexmk with a warning nobody reads.
 * A failed compile no longer leaves a stale PDF behind, and a compile that
-  reports success but writes no PDF is an error rather than a shrug.
+  reports success but writes no PDF is an error rather than a shrug. A diff
+  PDF that git TRACKS is never deleted: it is kept and the error names it as
+  stale (deleting a version-controlled file is the caller's decision).
+* The compile precondition (a latexmk backend: native or container) is checked
+  BEFORE any stage runs, so a host without one leaves every existing output
+  untouched.
 
 Robust by construction: pathlib only; every write target is resolved and asserted
 to live INSIDE the project root; fail-loud (explicit error dict + actionable hint)
@@ -51,7 +57,7 @@ from typing import Optional, Tuple
 from ..._dataclasses import DiffResult
 from ..._utils import _git
 from ..._utils._latexdiff import add_signature, run_latexdiff
-from ..._utils._latexmk import DEFAULT_TIMEOUT_SEC, compile_tex
+from ..._utils._latexmk import DEFAULT_TIMEOUT_SEC, compile_tex, require_latexmk
 from ..utils import resolve_project_path
 from ._engine_paths import DOC_DIRS, load_doc_config, resolve_paths
 
@@ -179,6 +185,26 @@ def collect_pdf(built_pdf: Path, diff_pdf: Path) -> int:
     return size
 
 
+def drop_stale_pdf(project_path: Path, diff_pdf: Path) -> Optional[str]:
+    """After a failed compile: remove an UNTRACKED previous diff PDF.
+
+    A stale diff PDF beside a failed compile reads as a fresh one, so an
+    untracked one is removed. A git-tracked one is kept (deleting a
+    version-controlled file is not a build step) and the returned note says it
+    is stale; ``None`` when there was nothing to keep.
+    """
+    if not diff_pdf.is_file():
+        return None
+    if _git.is_tracked(project_path, diff_pdf):
+        return (
+            f"{diff_pdf} is tracked by git and was KEPT, but it is now STALE "
+            "(it predates this failed compile). Fix the compile and rebuild, or "
+            "remove the file from git deliberately."
+        )
+    diff_pdf.unlink()
+    return None
+
+
 def process(
     project_dir: str,
     doc_type: str = "manuscript",
@@ -251,6 +277,10 @@ def process(
         old_commit, old_hash, new_label = resolve_versions(
             project_path, compiled_tex, diff_from
         )
+        # Precondition before the first write: without a latexmk backend
+        # (native or the TeX Live container) nothing is compiled, so no output
+        # (diff .tex or PDF) may change.
+        require_latexmk(project_path)
         diff_tex = take_diff_tex(
             project_path,
             compiled_tex,
@@ -267,10 +297,12 @@ def process(
                 project_root=project_path,
                 timeout_sec=timeout_sec,
             )
-        except Exception:
-            # Drop the PREVIOUS run's PDF: a stale diff_pdf sitting beside a failed
-            # compile is read as a fresh one (the shell's own `rm -f` on failure).
-            paths["diff_pdf"].unlink(missing_ok=True)
+        except Exception as exc:
+            # A stale diff_pdf beside a failed compile reads as a fresh one:
+            # drop an untracked one, keep (and name) a tracked one.
+            note = drop_stale_pdf(project_path, paths["diff_pdf"])
+            if note:
+                raise RuntimeError(f"{type(exc).__name__}: {exc} {note}") from exc
             raise
         pdf_bytes = collect_pdf(built_pdf, paths["diff_pdf"])
 

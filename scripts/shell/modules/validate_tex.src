@@ -1,17 +1,20 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
-# ROLE: engine-vendored — DO NOT edit here. `scitex-writer update-project`
-# overwrites this file on every re-vendor; fix it upstream in the
-# scitex-writer package instead (local edits are lost, and update-project
-# may set it read-only in the consumer workspace after vendoring).
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
 # File: scripts/shell/modules/validate_tex.src
 # shellcheck disable=SC2034  # THIS_DIR exported for parity with other modules
+
+# Engine files (scripts/, config/load_config.sh) live beside this script, which
+# may be the installed package rather than the project (see workspace_layout).
+: "${SCITEX_WRITER_ENGINE_ROOT:=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
+export SCITEX_WRITER_ENGINE_ROOT
 
 THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # ---------------------------------------
 
 # shellcheck source=/dev/null
-source ./config/load_config.sh "$SCITEX_WRITER_DOC_TYPE"
+source "$SCITEX_WRITER_ENGINE_ROOT/config/load_config.sh" "$SCITEX_WRITER_DOC_TYPE"
 
 # Make sure echo_error_soft is defined if not already defined
 echo_error_soft() { echo -e "${RED}Error: $1${NC}"; }

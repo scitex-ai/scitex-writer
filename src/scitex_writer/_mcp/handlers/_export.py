@@ -15,13 +15,18 @@ def export_manuscript(
     format: str = "arxiv",
 ) -> dict:
     """Export manuscript as arXiv-ready tarball."""
+    from ...workspace_layout import EngineNotFoundError, engine_env, engine_root
+
     project_path = resolve_project_path(project_dir)
-    export_script = project_path / "scripts" / "shell" / "export_arxiv.sh"
+    try:
+        export_script = engine_root() / "scripts" / "shell" / "export_arxiv.sh"
+    except EngineNotFoundError as exc:
+        return {"success": False, "error": str(exc)}
 
     if not export_script.exists():
         return {
             "success": False,
-            "error": f"export_arxiv.sh not found at {export_script}",
+            "error": f"export_arxiv.sh not found in the writer engine at {export_script}",
         }
 
     cmd = ["env", "-u", "BASH_ENV", "/bin/bash", str(export_script)]
@@ -33,6 +38,7 @@ def export_manuscript(
         result = subprocess.run(
             cmd,
             cwd=str(project_path),
+            env=engine_env(project_path),
             capture_output=True,
             text=True,
             timeout=60,

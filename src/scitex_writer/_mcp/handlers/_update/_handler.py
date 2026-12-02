@@ -19,29 +19,7 @@ from ._git_safety import (
 )
 from ._source import find_package_root, read_version
 from ._source_check import outdated_source_error, source_report
-
-# Dedicated, compile-immutable vendor stamp. Read by check_version_freshness.py
-# (writer compile gate) + scitex-dev's fleet stale-install audit. Do NOT reuse
-# 00_shared/scitex_writer_version.tex (the compile rewrites that from the
-# installed version for PDF metadata).
-VENDOR_STAMP_PATH = "00_shared/.scitex-writer-vendored-version"
-
-
-def _write_vendor_stamp(project_path: Path, pkg_version: str) -> None:
-    """Stamp the version this tree was vendored FROM (best-effort)."""
-    try:
-        stamp = project_path / VENDOR_STAMP_PATH
-        stamp.parent.mkdir(parents=True, exist_ok=True)
-        stamp.write_text(
-            f"{pkg_version}\n"
-            f"# scitex-writer vendored-from version (written by update-project).\n"
-            f"# The compile-time freshness gate compares this to the installed\n"
-            f"# scitex-writer; re-vendor (scitex-writer update-project) when behind.\n",
-            encoding="utf-8",
-        )
-    except OSError:
-        pass
-
+from ....workspace_layout import prune_vendored_engine, vendored_engine_paths
 
 def _restamp_version_tex(project_path: Path, pkg_version: str) -> None:
     """Re-stamp 00_shared/scitex_writer_version.tex to the vendored version.
@@ -58,13 +36,15 @@ def _restamp_version_tex(project_path: Path, pkg_version: str) -> None:
     not: this used to write both macros itself, which is how one PDF came to
     carry two claims that could drift apart (2026-08-18 card).
     """
-    from .._version_truth import version_stamp_tex
+    from .._version_truth import project_stamp_tex
 
     try:
         version_tex = project_path / "00_shared" / "scitex_writer_version.tex"
         if not version_tex.parent.exists():
             return
-        version_tex.write_text(version_stamp_tex(pkg_version), encoding="utf-8")
+        version_tex.write_text(
+            project_stamp_tex(project_path, pkg_version), encoding="utf-8"
+        )
     except OSError:
         pass
 
@@ -77,11 +57,14 @@ def update_project(
     force: bool = False,
     allow_outdated: bool = False,
 ) -> dict:
-    """Update engine files of an existing scitex-writer project.
+    """Update the template files of an existing scitex-writer project.
 
-    Syncs engine/template files (scripts, build scripts, base.tex, styles,
-    Makefile) from the installed scitex-writer package to the project. The
-    package's own src/ is never vendored in; user content is never modified.
+    Syncs template files (base.tex, styles, Makefile) from the installed
+    scitex-writer package to the project, and REMOVES the compile-engine copies
+    a project created before 2.49 carries (compile.sh, scripts/,
+    config/load_config.sh): the engine runs from the installed package, so
+    ``pip install -U scitex-writer`` alone upgrades it. User content is never
+    modified.
 
     THE VENDOR SOURCE IS THE INSTALLED PACKAGE. Running this on an outdated
     scitex-writer vendors an outdated engine and reports success — the project
@@ -171,12 +154,18 @@ def update_project(
             if is_temp:
                 shutil.rmtree(str(source_dir.parent), ignore_errors=True)
 
-        # Stamp the vendored-FROM version so the compile-time freshness gate
-        # (check_version_freshness.py) and the fleet stale-install audit can
-        # detect a stale vendored tree. Distinct from scitex_writer_version.tex
-        # (which the compile rewrites from the installed version for PDF
-        # metadata) -- this stamp is written ONLY here and reflects the version
-        # update-project vendored from. Absent => a pre-feature vendor (stale).
+        # MIGRATION (2.49): the engine runs from the installed package, so the
+        # copies an older release vendored in (compile.sh, scripts/,
+        # config/load_config.sh, the vendor stamp) are dead weight that only
+        # misleads a reader about which engine runs. Remove them -- listed in
+        # the result, recoverable from git, never user content.
+        engine_removed = [
+            str(p.relative_to(project_path))
+            for p in vendored_engine_paths(project_path)
+        ]
+        if not dry_run and engine_removed:
+            prune_vendored_engine(project_path)
+
         # The scaffolded engine CHANGELOG.md is in no sync list, so it freezes at
         # the version the project was created on and then keeps NAMING it -- a
         # second, lying answer to "what engine is this?" (a tree stamped 2.24.7
@@ -187,8 +176,7 @@ def update_project(
         )
 
         if not dry_run:
-            _write_vendor_stamp(project_path, pkg_version)
-            # Also refresh the visible colophon / PDF-Creator stamp so it shows
+            # Refresh the visible colophon / PDF-Creator stamp so it shows
             # the vendored version immediately (without waiting for a recompile).
             _restamp_version_tex(project_path, pkg_version)
 
@@ -196,6 +184,7 @@ def update_project(
             "success": True,
             "dry_run": dry_run,
             "fossil_changelog_neutralised": fossil_neutralised,
+            "engine_removed": engine_removed,
             "git_safe": git_safe,
             "warnings": warnings,
             "source": str(source_dir),
@@ -215,7 +204,8 @@ def update_project(
             **source_info,
             "message": _build_message(
                 project_path, modified, added, unchanged, dry_run, backup_dir
-            ),
+            )
+            + _engine_removed_message(engine_removed, dry_run),
         }
 
     except Exception as e:
@@ -321,6 +311,17 @@ def _set_engine_readonly(project_path: Path, written_rels: list[str]) -> None:
             dst.chmod(0o555 if executable else 0o444)
         except OSError:
             pass
+
+
+def _engine_removed_message(engine_removed: list[str], dry_run: bool) -> str:
+    """One line on the vendored engine copies, or nothing when there were none."""
+    if not engine_removed:
+        return ""
+    verb = "Would remove" if dry_run else "Removed"
+    return (
+        f"\n{verb} {len(engine_removed)} vendored engine file(s) (compile.sh, "
+        "scripts/ ...): compiles run the installed scitex-writer package."
+    )
 
 
 def _build_message(

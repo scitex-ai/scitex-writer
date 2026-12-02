@@ -52,24 +52,8 @@ def run_compile_script(
         new_attempt_id,
         record_event,
     )
-    from ..workspace_layout import refresh_vendored_scripts
+    from ..workspace_layout import EngineNotFoundError, engine_env, engine_root
 
-    # Self-heal the workspace's vendored scripts from the INSTALLED package
-    # before the engine runs. A workspace is a full template clone that would
-    # otherwise keep stale scripts forever (2026-09-14 hub repro: an EXISTING
-    # workspace — created before the fix — carried the OLD
-    # check_dependancy_commands.sh, so the conditional dep-check never reached
-    # the compile and it refused on xlsx2csv/csv2latex). run_compile_script is
-    # the single choke point every compile (MCP handler AND the _django editor
-    # path) flows through, so healing here covers fresh and existing workspaces
-    # alike. Idempotent + version-gated: a no-op when already in step; touches
-    # only <workspace>/scripts/..., never user content.
-    try:
-        refresh_vendored_scripts(project_dir)
-    except Exception:  # pragma: no cover - defensive: never block a compile
-        pass
-
-    compile_script = project_dir / "compile.sh"
     attempt_id = new_attempt_id()
     record_event(
         project_dir,
@@ -81,8 +65,24 @@ def run_compile_script(
         extra={"engine": engine, "draft": draft, "timeout_s": timeout},
     )
 
-    if not compile_script.exists():
-        error = f"compile.sh not found at {compile_script}"
+    # The ENGINE is the installed package; the project holds only content. A
+    # project created before 2.49 may still carry a vendored compile.sh and
+    # scripts/ -- they are ignored, so `pip install -U scitex-writer` is the
+    # whole upgrade (scitex_writer.workspace_layout).
+    refusal = None
+    try:
+        compile_script = engine_root() / "compile.sh"
+        if not compile_script.is_file():
+            refusal = f"compile.sh not found in the writer engine at {compile_script}"
+    except EngineNotFoundError as exc:
+        compile_script, refusal = None, str(exc)
+    if refusal is None and not (Path(project_dir) / "00_shared").is_dir():
+        refusal = (
+            f"{project_dir} is not a writer workspace (no 00_shared/). Pass the "
+            "workspace (<project>/.scitex/writer) or create it with "
+            "scitex_writer.ensure_workspace(<project root>)."
+        )
+    if refusal is not None:
         record_event(
             project_dir,
             EVENT_REFUSAL,
@@ -90,13 +90,13 @@ def run_compile_script(
             doc_type=doc_type,
             entry_point="mcp",
             attempt_id=attempt_id,
-            detail=error,
+            detail=refusal,
         )
         return {
             "success": False,
-            "error": error,
+            "error": refusal,
             "diagnostics": diagnose_exception(
-                error, cause="missing-file", hint=MISSING_COMPILE_SCRIPT_HINT
+                refusal, cause="missing-file", hint=MISSING_COMPILE_SCRIPT_HINT
             ),
         }
 
@@ -120,10 +120,9 @@ def run_compile_script(
     if track_changes and doc_type == "revision":
         cmd.append("--track_changes")
 
-    # Set engine via environment variable (compile.sh reads SCITEX_WRITER_ENGINE)
-    import os
-
-    env = os.environ.copy()
+    # Point the installed engine at this project; SCITEX_WRITER_ENGINE picks
+    # the LaTeX engine (compile.sh reads it).
+    env = engine_env(project_dir)
     if engine:
         env["SCITEX_WRITER_ENGINE"] = engine
 

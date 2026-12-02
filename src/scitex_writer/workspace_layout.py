@@ -9,8 +9,9 @@ A writer project has TWO roots and they are not the same directory::
     <project_dir>/                       the project root the user names
     <project_dir>/.scitex/writer/        the writer WORKSPACE
 
-Everything writer owns — ``scripts/``, ``01_manuscript/``, ``config/`` — hangs
-off the WORKSPACE. That one hidden segment is the whole content of this module,
+Everything the author owns — ``00_shared/``, ``01_manuscript/``, ``config/`` —
+hangs off the WORKSPACE. The compile ENGINE (``compile.sh``, ``scripts/``) is not
+in the project at all: it ships in the installed package (:func:`engine_root`). That one hidden segment is the whole content of this module,
 and it exists because it was being re-typed.
 
 WHY THIS MODULE EXISTS (measured 2026-08-17, prod). Full compilation was dead
@@ -41,9 +42,7 @@ was trusted most.
 
 from __future__ import annotations
 
-import hashlib
 import os
-import stat
 from pathlib import Path
 from typing import Optional, Union
 
@@ -51,15 +50,21 @@ __all__ = [
     "WORKSPACE_RELPATH",
     "SHELL_SCRIPTS_RELPATH",
     "COMPILE_SCRIPT_RELPATHS",
+    "ENGINE_RELPATHS",
+    "ENGINE_ROOT_ENV",
+    "LOG_RELPATH",
     "workspace_dir",
     "compile_script_relpath",
-    "compile_script",
     "is_workspace",
     "resolve_workspace",
     "NotAWriterWorkspaceError",
+    "EngineNotFoundError",
+    "engine_root",
+    "engine_script",
+    "engine_env",
     "package_scripts_dir",
-    "vendored_script_sha256",
-    "refresh_vendored_scripts",
+    "vendored_engine_paths",
+    "prune_vendored_engine",
     "is_inside",
 ]
 
@@ -73,13 +78,13 @@ dotfile convention, which is exactly why callers forget the segment exists.
 """
 
 SHELL_SCRIPTS_RELPATH = Path("scripts") / "shell"
-"""The compile scripts' directory, relative to the WORKSPACE."""
+"""The compile scripts' directory, relative to the ENGINE root."""
 
 COMPILE_SCRIPT_RELPATHS = {
     doc_type: SHELL_SCRIPTS_RELPATH / f"compile_{doc_type}.sh"
     for doc_type in ("manuscript", "supplementary", "revision")
 }
-"""doc_type -> compile script, relative to the WORKSPACE.
+"""doc_type -> compile script, relative to the ENGINE root.
 
 Derived from one pattern rather than written out three times: three literal
 entries are three chances to update two of them.
@@ -113,11 +118,10 @@ def workspace_dir(project_dir: PathLike) -> Path:
 
 
 def compile_script_relpath(doc_type: str) -> Path:
-    """The compile script for ``doc_type``, relative to the WORKSPACE.
+    """The compile script for ``doc_type``, relative to the ENGINE root.
 
-    Relative on purpose: a caller that already holds the workspace — a
-    container bind, a remote path, a URL prefix — needs the tail, not an
-    absolute path computed against whichever root this module guessed.
+    The absolute path is :func:`engine_script`; it lives in the installed
+    package, not the project.
 
     Parameters
     ----------
@@ -139,11 +143,6 @@ def compile_script_relpath(doc_type: str) -> Path:
     --------
     >>> compile_script_relpath("manuscript").as_posix()
     'scripts/shell/compile_manuscript.sh'
-
-    An absolute path, from a project root:
-
-    >>> (workspace_dir("/tmp/paper") / compile_script_relpath("manuscript")).as_posix()
-    '/tmp/paper/.scitex/writer/scripts/shell/compile_manuscript.sh'
     """
     try:
         return COMPILE_SCRIPT_RELPATHS[doc_type]
@@ -152,51 +151,6 @@ def compile_script_relpath(doc_type: str) -> Path:
             f"unknown doc_type {doc_type!r}; "
             f"choose from {sorted(COMPILE_SCRIPT_RELPATHS)}"
         ) from None
-
-
-def compile_script(project_root: PathLike, doc_type: str) -> Path:
-    """The absolute compile script path for ``doc_type`` inside a PROJECT ROOT.
-
-    The one call a caller outside this package should need: hand it the
-    directory the user named, get back the script to run. Nothing about
-    ``.scitex/writer`` or ``scripts/shell`` has to be known — or re-typed —
-    anywhere else. That re-typing is what killed full compilation for every
-    user in 2026-08.
-
-    This COMPOSES the two halves above; it does not inspect anything. A
-    workspace passed here yields a nested path that does not exist, which is
-    the intended failure — see the module docstring on why nothing here tries
-    to detect which root it was handed.
-
-    The returned path is NOT checked for existence. A caller about to execute
-    it should say so loudly when it is missing, naming both the path and the
-    root it was derived from: ``bash: … No such file or directory`` names the
-    symptom and hides which of the two roots the caller was holding, and that
-    is precisely how the original defect read in production.
-
-    Parameters
-    ----------
-    project_root : str or pathlib.Path
-        The project root — the directory the user names, NOT the workspace.
-    doc_type : str
-        One of ``manuscript``, ``supplementary``, ``revision``.
-
-    Returns
-    -------
-    pathlib.Path
-        Absolute path to the compile script.
-
-    Raises
-    ------
-    ValueError
-        If ``doc_type`` is not a known document type.
-
-    Examples
-    --------
-    >>> compile_script("/workspace", "manuscript").as_posix()
-    '/workspace/.scitex/writer/scripts/shell/compile_manuscript.sh'
-    """
-    return workspace_dir(project_root) / compile_script_relpath(doc_type)
 
 
 def is_workspace(path: PathLike) -> bool:
@@ -262,83 +216,200 @@ class NotAWriterWorkspaceError(ValueError):
 
 
 # ---------------------------------------------------------------------------
-# Vendored-scripts refresh: keep a workspace's package-owned scripts/ in step
-# with the INSTALLED package. A workspace is a full clone of the template, so
-# it carries its own scripts/shell/... which would otherwise stay stale forever
-# (2026-09-14 hub live repro: workspace check_dependancy_commands.sh = old hash
-# c78358d5 while the installed package carried the new conditional check
-# 796ca4da). The refresh overwrites those scripts from the installed package.
+# The ENGINE lives in the installed package, never in the project.
+#
+# Operator decision (2026-11-29): upgrading Writer is `pip install -U
+# scitex-writer` and nothing else. A project used to carry a full copy of the
+# engine (`compile.sh`, `scripts/`, `config/load_config.sh`), and keeping those
+# copies in step took a content-hashed refresh, a re-vendor command and a
+# freshness check -- and still let workspaces compile with stale scripts
+# (2026-09-14 hub repro). Now every compile runs the installed package's engine
+# against the project, and the project holds only what the author owns:
+# manuscript text, styles, media and the config YAML.
 # ---------------------------------------------------------------------------
 
+ENGINE_RELPATHS = (
+    Path("compile.sh"),
+    Path("scripts"),
+    Path("config") / "load_config.sh",
+)
+"""Engine-owned paths, relative to the engine root -- and, in a project created
+before 2.49, the vendored copies a project may still carry."""
 
-def package_scripts_dir() -> Optional[Path]:
-    """The installed package's canonical ``scripts/`` directory (or ``None``).
+ENGINE_ROOT_ENV = "SCITEX_WRITER_ENGINE_ROOT"
+"""Names the engine explicitly; the compile scripts export it to each other."""
 
-    Resolves for both install modes:
+LOG_RELPATH = Path("logs")
+"""Where the engine's per-step logs go, relative to the WORKSPACE."""
 
-    * wheel  — ``pyproject`` force-includes the repo ``scripts/`` as
-      ``scitex_writer/scripts``, so ``<package>/scripts`` exists;
-    * editable — the package lives in the repo, so the repo-root ``scripts/``
-      (``<package>.parent.parent/scripts``) exists.
+_SCRIPTS_SENTINEL = ".scitex_writer_scripts_version"
+"""Marker the retired vendored-script refresh left in ``<workspace>/scripts``."""
 
-    The hub's dev container is an editable install, so refresh is effective
-    there immediately without a rebuild; a wheel install picks it up once the
-    force-include is in the released wheel.
+_VENDOR_STAMP_RELPATH = Path("00_shared") / ".scitex-writer-vendored-version"
+"""Stamp the retired re-vendor wrote (the version the copied engine came from)."""
+
+
+class EngineNotFoundError(RuntimeError):
+    """The installed package carries no engine (a stripped or broken install)."""
+
+
+def engine_root() -> Path:
+    """The installed package's engine root (holds ``compile.sh``, ``scripts/``,
+    ``config/load_config.sh``).
+
+    ``SCITEX_WRITER_ENGINE_ROOT`` names another engine explicitly (a checkout
+    under development, or a test's own engine); it must be an existing
+    directory. Otherwise this resolves for both install modes: a wheel
+    force-includes the three into the package directory; an editable install
+    runs from the repository root.
+
+    Raises
+    ------
+    EngineNotFoundError
+        Naming the places looked at, when none carries the engine.
     """
+    override = os.environ.get(ENGINE_ROOT_ENV)
+    if override:
+        if not Path(override).is_dir():
+            raise EngineNotFoundError(
+                f"{ENGINE_ROOT_ENV}={override} is not a directory. Unset it to use "
+                "the installed package's engine."
+            )
+        return Path(override).resolve()
+
     import scitex_writer
 
     pkg = Path(scitex_writer.__file__).resolve().parent
-    candidates = [pkg / "scripts", pkg.parents[1] / "scripts"]
+    candidates = (pkg, pkg.parents[1])
     for candidate in candidates:
-        try:
-            if (candidate / "shell").is_dir():
-                return candidate
-        except OSError:
-            continue
-    return None
+        if all((candidate / rel).exists() for rel in ENGINE_RELPATHS):
+            return candidate
+    raise EngineNotFoundError(
+        "the installed scitex-writer carries no compile engine (looked for "
+        f"{', '.join(str(r) for r in ENGINE_RELPATHS)} under "
+        f"{' and '.join(str(c) for c in candidates)}). Reinstall it: "
+        "`pip install --force-reinstall scitex-writer`."
+    )
 
 
-def _sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(65536), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def vendored_script_sha256(workspace: Path, relpath: str) -> Optional[str]:
-    """sha256 of a workspace's vendored script at ``relpath`` (or ``None``)."""
-    f = Path(workspace) / "scripts" / relpath
-    if not f.is_file():
+def package_scripts_dir() -> Optional[Path]:
+    """The installed engine's ``scripts/`` directory, or ``None`` if absent."""
+    try:
+        return engine_root() / "scripts"
+    except EngineNotFoundError:
         return None
-    return _sha256(f)
 
 
-_SCRIPTS_SENTINEL = ".scitex_writer_scripts_version"
-_SCRIPTS_KEY_FILE = "shell/modules/check_dependancy_commands.sh"
+def engine_script(doc_type: str) -> Path:
+    """The installed engine's compile script for ``doc_type``.
 
+    Run it with :func:`engine_env` so it knows which project to compile.
 
-def _source_sentinel_hash(scripts_dir: Path) -> str:
-    """Content hash identifying the installed package's ``scripts/``.
-
-    Hashes the key file (``check_dependancy_commands.sh``) when present — the
-    exact file the 2026-09-14 hub repro showed going stale — falling back to an
-    aggregate over the whole tree if the key file is renamed/absent, so the
-    sentinel is always stable and content-dependent. Deliberately NOT the
-    installed ``__version__``: the hub's editable dev container reports a stale
-    version (2.43.0) even at current code, so a version marker would never fire
-    for a script change that didn't bump the version.
+    Examples
+    --------
+    >>> engine_script("manuscript").name
+    'compile_manuscript.sh'
     """
-    key = scripts_dir / _SCRIPTS_KEY_FILE
-    if key.is_file():
-        return _sha256(key)
-    h = hashlib.sha256()
-    for p in sorted(f for f in scripts_dir.rglob("*") if f.is_file()):
-        h.update(str(p.relative_to(scripts_dir)).encode("utf-8"))
-        h.update(b"\0")
-        h.update(_sha256(p).encode("ascii"))
-        h.update(b"\0")
-    return h.hexdigest()
+    return engine_root() / compile_script_relpath(doc_type)
+
+
+def engine_env(workspace: PathLike, base: Optional[dict] = None) -> dict:
+    """Environment that points the installed engine at ``workspace``.
+
+    Sets ``SCITEX_WRITER_ENGINE_ROOT`` (where the scripts are),
+    ``SCITEX_WRITER_PROJECT_ROOT`` and the retired ``PROJECT_ROOT`` (what to
+    compile), and ``SCITEX_WRITER_LOG_DIR`` (``<workspace>/logs``, created), so
+    nothing is ever written into the package directory.
+    """
+    env = dict(os.environ if base is None else base)
+    ws = Path(workspace).resolve()
+    log_dir = ws / LOG_RELPATH
+    log_dir.mkdir(parents=True, exist_ok=True)
+    env[ENGINE_ROOT_ENV] = str(engine_root())
+    env["SCITEX_WRITER_PROJECT_ROOT"] = str(ws)
+    env["PROJECT_ROOT"] = str(ws)
+    env["SCITEX_WRITER_LOG_DIR"] = str(log_dir)
+    return env
+
+
+def vendored_engine_paths(workspace: PathLike) -> list[Path]:
+    """Engine copies a workspace created before 2.49 still carries.
+
+    ``compile.sh``, ``config/load_config.sh``, the retired vendor stamp and
+    refresh marker, and
+    every file under ``scripts/`` whose path the installed engine also owns,
+    plus everything under ``scripts/shell`` and ``scripts/python`` (wholly
+    engine; older releases shipped files that have since been retired). A file
+    the author added elsewhere under ``scripts/`` is NOT listed.
+    """
+    ws = Path(workspace)
+    found: list[Path] = []
+    for rel in (
+        Path("compile.sh"),
+        Path("config") / "load_config.sh",
+        _VENDOR_STAMP_RELPATH,
+    ):
+        if (ws / rel).is_file() or (ws / rel).is_symlink():
+            found.append(ws / rel)
+    ws_scripts = ws / "scripts"
+    if not ws_scripts.is_dir() or ws_scripts.is_symlink():
+        return found
+    engine_scripts = package_scripts_dir()
+    wholly_engine = ("shell", "python")
+    for path in sorted(ws_scripts.rglob("*")):
+        if path.is_dir() and not path.is_symlink():
+            continue
+        rel = path.relative_to(ws_scripts)
+        if (
+            rel.name == _SCRIPTS_SENTINEL
+            or rel.parts[0] in wholly_engine
+            or (engine_scripts is not None and (engine_scripts / rel).exists())
+        ):
+            found.append(path)
+    return found
+
+
+def prune_vendored_engine(workspace: PathLike, dry_run: bool = False) -> list[Path]:
+    """Remove the vendored engine copies from a workspace; return what went.
+
+    The one-time migration for projects created before the package became the
+    engine. Compiles ignore these copies either way; removing them makes the
+    project say what it is. Only paths from :func:`vendored_engine_paths` are
+    removed, each re-checked to resolve inside the workspace, then any
+    directory under ``scripts/`` left empty. Refuses a workspace reached
+    through a symlink, and the engine root itself (the scitex-writer
+    repository is a workspace too).
+    """
+    ws = Path(workspace)
+    if ws.is_symlink():
+        raise ValueError(f"refusing to prune through a symlinked workspace: {ws}")
+    try:
+        if ws.resolve() == engine_root().resolve():
+            raise ValueError(f"refusing to prune the engine itself: {ws}")
+    except EngineNotFoundError:
+        pass
+    targets = [p for p in vendored_engine_paths(ws) if is_inside(p.parent, ws)]
+    if dry_run:
+        return targets
+    removed: list[Path] = []
+    for path in targets:
+        try:
+            path.unlink()
+            removed.append(path)
+        except FileNotFoundError:
+            continue
+    ws_scripts = ws / "scripts"
+    if ws_scripts.is_dir() and not ws_scripts.is_symlink():
+        for directory in sorted(
+            (d for d in ws_scripts.rglob("*") if d.is_dir() and not d.is_symlink()),
+            key=lambda d: len(d.parts),
+            reverse=True,
+        ):
+            if not any(directory.iterdir()):
+                directory.rmdir()
+        if not any(ws_scripts.iterdir()):
+            ws_scripts.rmdir()
+    return removed
 
 
 def is_inside(child: PathLike, parent: PathLike) -> bool:
@@ -446,117 +517,5 @@ def _vendored_script_mode(source: Path) -> int:
     """
     return 0o755 if source.suffix == ".sh" or source.stat().st_mode & 0o111 else 0o644
 
-
-def _vendored_mode_matches(destination: Path, mode: int) -> bool:
-    try:
-        actual = destination.lstat().st_mode
-        # Keep update-project's readonly444/555 protection when bytes match.
-        return stat.S_ISREG(actual) and actual & 0o111 == mode & 0o111
-    except OSError:
-        return False
-
-
-def refresh_vendored_scripts(
-    workspace: Path,
-    scripts_dir: Optional[Path] = None,
-) -> list[Path]:
-    """Overwrite a workspace's package-owned ``scripts/`` from the installed
-    package, gated on the scripts' content hash. Idempotent.
-
-    Fast path: a marker file (``<workspace>/scripts/.scitex_writer_scripts_
-    version``) stores the content hash the workspace was last synced against.
-    If it equals :func:`_source_sentinel_hash` of the installed scripts, the
-    workspace is in step and executable metadata is checked before skipping. On a mismatch — a fresh
-    workspace, a script change, or an OLD marker (a version string from the
-    pre-hash gate) — every installed ``scripts/`` file is hash-compared against
-    its workspace copy and the missing/differing ones overwritten.
-
-    THE MARKER MEANS "EVERYTHING IS IN STEP", so it is written only when every
-    destination actually completed: a refusal or a failed write leaves the
-    previous marker untouched and the next run retries. Writing it after a
-    partial refresh made an incomplete ``scripts/`` tree look current forever —
-    the fast path short-circuits on the marker's own hash.
-
-    Gating on the content hash (not ``__version__``) makes this robust to a
-    stale version readout: the hub's editable dev container reports
-    ``__version__`` 2.43.0 even at current code, so a version marker could
-    never detect a script that changed without a version bump.
-
-    Only ``<workspace>/scripts/...`` is read or written — the user's
-    ``01_manuscript/`` and ``00_shared/`` content is never touched. Returns the
-    list of files written (empty when already in sync).
-
-    Parameters
-    ----------
-    workspace:
-        The writer workspace (the dir that contains ``scripts/``,
-        ``00_shared/``, ``compile.sh``, ...).
-    scripts_dir:
-        Explicit source ``scripts/`` dir. Defaults to
-        :func:`package_scripts_dir` (the installed package). Injectable so
-        tests can point at a fixture without touching the real package.
-    """
-    if scripts_dir is None:
-        scripts_dir = package_scripts_dir()
-    if scripts_dir is None:
-        return []
-    scripts_dir = Path(scripts_dir)
-    ws_scripts = Path(workspace) / "scripts"
-    if not ws_scripts.is_dir():
-        return []
-
-    # A quick static refusal for the shape that needs no race to explain (a
-    # workspace or scripts/ that IS a link), so the common bad case reads as a
-    # refusal rather than as a mysterious incomplete refresh. The fd-based walk
-    # below refuses it too — that is what makes the RACE harmless.
-    if Path(workspace).is_symlink() or ws_scripts.is_symlink():
-        return []
-
-    sentinel = _source_sentinel_hash(scripts_dir)
-    marker = ws_scripts / _SCRIPTS_SENTINEL
-    source_files = sorted(p for p in scripts_dir.rglob("*") if p.is_file())
-    if marker.is_file() and marker.read_text().strip() == sentinel:
-        # A content marker cannot certify executable metadata. Older refreshes
-        # copied every helper as 0644, then permanently skipped those files.
-        if all(
-            _vendored_mode_matches(
-                ws_scripts / source.relative_to(scripts_dir),
-                _vendored_script_mode(source),
-            )
-            for source in source_files
-        ):
-            return []
-
-    written: list[Path] = []
-    incomplete = False
-    for src_file in source_files:
-        rel = src_file.relative_to(scripts_dir)
-        dst_file = ws_scripts / rel
-        # ONE READ, AND IT IS THE THING WE HASH. This used to hash the source
-        # (`_sha256(src_file)`) and then read it AGAIN to copy — two opens of a
-        # path, so an entry swapped in between made the bytes written differ from
-        # the bytes the decision was made on (the reviewer's second TOCTOU:
-        # "vendored source entry swapped between type check and copy"). With the
-        # payload in hand, the hash describes exactly what gets written.
-        try:
-            payload = src_file.read_bytes()
-        except OSError:
-            incomplete = True
-            continue
-        src_hash = hashlib.sha256(payload).hexdigest()
-        mode = _vendored_script_mode(src_file)
-        if (
-            dst_file.is_file() and _sha256(dst_file) == src_hash
-            and _vendored_mode_matches(dst_file, mode)
-        ):
-            continue  # already in step: not a skip, and not an incompletion
-        if _write_under(ws_scripts, rel.parts, payload, mode=mode):
-            written.append(dst_file)
-        else:
-            incomplete = True
-
-    if not incomplete:
-        _write_under(ws_scripts, (_SCRIPTS_SENTINEL,), (sentinel + "\n").encode("utf-8"))
-    return written
 
 # EOF

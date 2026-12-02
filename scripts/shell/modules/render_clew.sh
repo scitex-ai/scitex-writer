@@ -1,9 +1,7 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
-# ROLE: engine-vendored — DO NOT edit here. `scitex-writer update-project`
-# overwrites this file on every re-vendor; fix it upstream in the
-# scitex-writer package instead (local edits are lost, and update-project
-# may set it read-only in the consumer workspace after vendoring).
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
 # File: scripts/shell/modules/render_clew.sh
 #
 # Prepare the clew presentation-layer inputs before the manuscript is flattened:
@@ -17,13 +15,18 @@
 # Both no-op gracefully when their input is absent (clew layer optional) and
 # FAIL LOUD (non-zero) on a malformed config / claims.json.
 
+# Engine files (scripts/, config/load_config.sh) live beside this script, which
+# may be the installed package rather than the project (see workspace_layout).
+: "${SCITEX_WRITER_ENGINE_ROOT:=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
+export SCITEX_WRITER_ENGINE_ROOT
+
 THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Honor the PROJECT_ROOT the caller (compile_*.sh) already resolved + exported;
 # fall back to the install-relative root when run standalone.
 PROJECT_ROOT="${PROJECT_ROOT:-$(cd "$THIS_DIR/../../.." && pwd)}"
 PY="${SCITEX_WRITER_PYTHON:-python3}"
 
-"$PY" "$PROJECT_ROOT/scripts/python/render_clew_toggles.py" "$PROJECT_ROOT" || exit $?
+"$PY" "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/render_clew_toggles.py" "$PROJECT_ROOT" || exit $?
 
 # Refresh the canonical unified claims.json from scitex-clew's ledgers
 # (value + citation + figure claims -> ONE claims list, the frozen render
@@ -64,4 +67,4 @@ case "$_clew_pres" in
     ;;
 esac
 
-exec "$PY" "$PROJECT_ROOT/scripts/python/render_clew.py" "$PROJECT_ROOT"
+exec "$PY" "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/render_clew.py" "$PROJECT_ROOT"

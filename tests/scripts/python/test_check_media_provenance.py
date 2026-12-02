@@ -72,4 +72,19 @@ def test_vendored_media_outside_scripts_fail(tmp_path):
     )
 
 
+def test_compile_derivatives_do_not_fail_the_next_compile(tmp_path):
+    # Arrange: the figure pipeline writes JPEG copies into jpg_for_compilation/
+    # on every compile; at level=error they used to fail the SECOND compile.
+    workspace = _vendored_repo(tmp_path, "scripts/fig_out/fig.png")
+    derived = workspace / _FIG_MEDIA / "jpg_for_compilation"
+    derived.mkdir()
+    (derived / "fig.jpg").write_bytes(b"jpg")
+
+    # Act
+    proc = _run(workspace)
+
+    # Assert
+    assert (proc.returncode, "jpg_for_compilation" in proc.stdout) == (0, False)
+
+
 # EOF

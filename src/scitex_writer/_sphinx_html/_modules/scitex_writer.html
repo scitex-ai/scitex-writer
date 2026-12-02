@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer &mdash; SciTeX Writer v2.48.0</title>
+  <title>scitex_writer &mdash; SciTeX Writer v2.49.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -13,7 +13,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=0604980e"></script>
+      <script src="../_static/documentation_options.js?v=77d1d257"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -306,15 +306,19 @@
 <span class="sd">    If the directory does not exist, clones the full scitex-writer template.</span>
 
 <span class="sd">    If it exists and already holds manuscript content (``00_shared/`` or</span>
-<span class="sd">    ``01_manuscript/``) but no engine (no ``scripts/shell/``) — the layout a</span>
-<span class="sd">    project template ships when it provides only the text — the engine is</span>
-<span class="sd">    installed around that content: every template entry the workspace lacks is</span>
-<span class="sd">    added, nothing that exists is replaced, and the template's example figures</span>
-<span class="sd">    and tables are left out. Repeat calls are therefore safe on a workspace the</span>
-<span class="sd">    author has edited.</span>
+<span class="sd">    ``01_manuscript/``) but not the document scaffold (no</span>
+<span class="sd">    ``01_manuscript/base.tex``) — the layout a project template ships when it</span>
+<span class="sd">    provides only the text — the scaffold is installed around that content:</span>
+<span class="sd">    every template entry the workspace lacks is added, nothing that exists is</span>
+<span class="sd">    replaced, and the template's example figures and tables are left out.</span>
+<span class="sd">    Repeat calls are therefore safe on a workspace the author has edited.</span>
 
-<span class="sd">    Any other existing, non-empty directory is returned unchanged (apart from</span>
-<span class="sd">    the vendored-script refresh).</span>
+<span class="sd">    Any other existing, non-empty directory is returned unchanged.</span>
+
+<span class="sd">    The compile ENGINE (``compile.sh``, ``scripts/``) is never put into the</span>
+<span class="sd">    workspace: it runs from the installed package</span>
+<span class="sd">    (:func:`scitex_writer.workspace_layout.engine_root`), so upgrading Writer is</span>
+<span class="sd">    ``pip install -U scitex-writer``.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -348,38 +352,11 @@
                 <span class="n">writer_path</span><span class="p">,</span> <span class="n">branch</span><span class="o">=</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"branch"</span><span class="p">),</span> <span class="n">tag</span><span class="o">=</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tag"</span><span class="p">)</span>
             <span class="p">)</span>
         <span class="n">_maybe_scaffold_paper_symlink</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">project_dir</span><span class="p">))</span>
-        <span class="n">_refresh_workspace_scripts</span><span class="p">(</span><span class="n">writer_path</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">writer_path</span>
     <span class="n">Writer</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">writer_path</span><span class="p">),</span> <span class="n">git_strategy</span><span class="o">=</span><span class="n">git_strategy</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
     <span class="n">_maybe_scaffold_paper_symlink</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">project_dir</span><span class="p">))</span>
-    <span class="n">_refresh_workspace_scripts</span><span class="p">(</span><span class="n">writer_path</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">writer_path</span></div>
 
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_refresh_workspace_scripts</span><span class="p">(</span><span class="n">writer_path</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Overwrite the workspace's package-owned ``scripts/`` from the installed</span>
-<span class="sd">    package where they differ (idempotent).</span>
-
-<span class="sd">    A workspace is a template clone and would otherwise keep stale vendored</span>
-<span class="sd">    scripts forever; this makes the workspace's ``scripts/`` match the</span>
-<span class="sd">    installed ``scitex_writer`` version (see</span>
-<span class="sd">    :mod:`scitex_writer.workspace_layout`). Never touches user content</span>
-<span class="sd">    (``01_manuscript/``/``00_shared/``). A missing source (stripped install)</span>
-<span class="sd">    is a no-op, not an error.</span>
-<span class="sd">    """</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-
-    <span class="kn">from</span><span class="w"> </span><span class="nn">scitex_logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">getLogger</span>
-
-    <span class="kn">from</span><span class="w"> </span><span class="nn">.workspace_layout</span><span class="w"> </span><span class="kn">import</span> <span class="n">refresh_vendored_scripts</span>
-
-    <span class="k">try</span><span class="p">:</span>
-        <span class="n">refresh_vendored_scripts</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">writer_path</span><span class="p">))</span>
-    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># pragma: no cover - defensive: never break a load</span>
-        <span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span><span class="o">.</span><span class="n">exception</span><span class="p">(</span>
-            <span class="s2">"Failed to refresh vendored scripts for </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">writer_path</span>
-        <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_resolve_paper_symlink_level</span><span class="p">(</span><span class="n">project_dir</span><span class="p">):</span>

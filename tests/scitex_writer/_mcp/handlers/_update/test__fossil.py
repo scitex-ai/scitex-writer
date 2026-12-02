@@ -129,7 +129,9 @@ class TestFossilIsNeutralised:
         # Assert
         assert "2.9.0" not in (tmp_path / "CHANGELOG.md").read_text()
 
-    def test_the_replacement_points_at_the_honest_stamp(self, tmp_path):
+    def test_the_replacement_names_the_installed_package_as_the_engine(
+        self, tmp_path
+    ):
         # Arrange
         (tmp_path / "CHANGELOG.md").write_text(ENGINE_CHANGELOG)
 
@@ -137,9 +139,7 @@ class TestFossilIsNeutralised:
         neutralise_fossil_changelog(tmp_path, "2.38.0")
 
         # Assert
-        assert (
-            ".scitex-writer-vendored-version" in (tmp_path / "CHANGELOG.md").read_text()
-        )
+        assert "scitex-writer --version" in (tmp_path / "CHANGELOG.md").read_text()
 
     def test_a_second_run_is_a_no_op(self, tmp_path):
         # Arrange: the pointer must not be mistaken for a fossil.

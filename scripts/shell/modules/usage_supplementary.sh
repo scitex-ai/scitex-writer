@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ROLE: engine-vendored — refreshed by scitex-writer update-project.
+# ROLE: engine — runs from the INSTALLED scitex-writer package.
 # Help text shared by early help and the normal argument parser.
 
 usage() {

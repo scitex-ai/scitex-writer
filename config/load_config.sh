@@ -5,8 +5,19 @@
 
 ORIG_DIR="$(pwd)"
 THIS_DIR="$(cd $(dirname ${BASH_SOURCE[0]}) && pwd)"
-LOG_PATH="$THIS_DIR/.$(basename $0).log"
+LOG_PATH="${SCITEX_WRITER_LOG_DIR:-$THIS_DIR}/.$(basename $0).log"
 echo >"$LOG_PATH"
+
+# This file is ENGINE (it ships in the installed package); the YAML it reads is
+# PROJECT content. Read the project's config/ when the caller named a project,
+# else the directory beside this file (a repo checkout compiling itself).
+_STXW_PROJECT_DIR="${SCITEX_WRITER_PROJECT_ROOT:-${PROJECT_ROOT:-}}"
+if [ -n "$_STXW_PROJECT_DIR" ] && [ -d "$_STXW_PROJECT_DIR/config" ]; then
+    SCITEX_WRITER_CONFIG_DIR="$(cd "$_STXW_PROJECT_DIR/config" && pwd)"
+else
+    SCITEX_WRITER_CONFIG_DIR="$THIS_DIR"
+fi
+export SCITEX_WRITER_CONFIG_DIR
 
 GIT_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
 
@@ -55,7 +66,7 @@ _require_working_yq
 # Precedence: an already-set SCITEX_WRITER_DARK_MODE (env / CLI flag) wins.
 if [ -z "${SCITEX_WRITER_DARK_MODE:-}" ]; then
     _stxw_dt="${1:-${SCITEX_WRITER_DOC_TYPE:-manuscript}}"
-    _stxw_cfg="$THIS_DIR/config_${_stxw_dt}.yaml"
+    _stxw_cfg="$SCITEX_WRITER_CONFIG_DIR/config_${_stxw_dt}.yaml"
     if [ -f "$_stxw_cfg" ]; then
         _stxw_theme="$(yq -r '.theme' "$_stxw_cfg")"
         case "$_stxw_theme" in
@@ -97,7 +108,7 @@ fi
 
 # Manuscript Type
 SCITEX_WRITER_DOC_TYPE="${1:-$SCITEX_WRITER_DOC_TYPE}"
-CONFIG_FILE="$THIS_DIR/config_${SCITEX_WRITER_DOC_TYPE}.yaml"
+CONFIG_FILE="$SCITEX_WRITER_CONFIG_DIR/config_${SCITEX_WRITER_DOC_TYPE}.yaml"
 if [ ! -f "$CONFIG_FILE" ]; then
     echo "ERROR: Config file $CONFIG_FILE not found"
     echo "ERROR: Please check SCITEX_WRITER_DOC_TYPE is set correctly"

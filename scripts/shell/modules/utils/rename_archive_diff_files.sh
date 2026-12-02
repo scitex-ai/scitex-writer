@@ -1,12 +1,15 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
-# ROLE: engine-vendored — DO NOT edit here. `scitex-writer update-project`
-# overwrites this file on every re-vendor; fix it upstream in the
-# scitex-writer package instead (local edits are lost, and update-project
-# may set it read-only in the consumer workspace after vendoring).
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
 # Timestamp: "2025-09-26 23:30:00 (ywatanabe)"
 # File: ./paper/scripts/shell/modules/utils/rename_archive_diff_files.sh
 # Description: One-time script to rename existing diff files from manuscript_diff_vXXX to manuscript_vXXX_diff
+
+# Engine files (scripts/, config/load_config.sh) live beside this script, which
+# may be the installed package rather than the project (see workspace_layout).
+: "${SCITEX_WRITER_ENGINE_ROOT:=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)}"
+export SCITEX_WRITER_ENGINE_ROOT
 
 ORIG_DIR="$(pwd)"
 THIS_DIR="$(cd $(dirname ${BASH_SOURCE[0]}) && pwd)"
@@ -27,7 +30,7 @@ echo_header() { echo_info "=== $1 ==="; }
 # ---------------------------------------
 
 # Configuration
-source ./config/load_config.sh $SCITEX_WRITER_DOC_TYPE
+source "$SCITEX_WRITER_ENGINE_ROOT/config/load_config.sh" $SCITEX_WRITER_DOC_TYPE
 
 echo
 echo_info "Renaming archive diff files to new naming convention..."

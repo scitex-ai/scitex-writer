@@ -1,15 +1,18 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
-# ROLE: engine-vendored — DO NOT edit here. `scitex-writer update-project`
-# overwrites this file on every re-vendor; fix it upstream in the
-# scitex-writer package instead (local edits are lost, and update-project
-# may set it read-only in the consumer workspace after vendoring).
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
 # Timestamp: "$(date '+%Y-%m-%d %H:%M:%S') ($(whoami))"
 # File: ./paper/scripts/shell/watch_compile.sh
 
 # Hot-recompile script with file watching and lock management
 
 # shellcheck disable=SC2034  # ORIG_DIR retained for symmetry with module header
+# Engine files (scripts/, config/load_config.sh) live beside this script, which
+# may be the installed package rather than the project (see workspace_layout).
+: "${SCITEX_WRITER_ENGINE_ROOT:=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+export SCITEX_WRITER_ENGINE_ROOT
+
 ORIG_DIR="$(pwd)"
 THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Allow override via environment variable for moved projects
@@ -200,7 +203,7 @@ compile_with_lock() {
             echo_success "$(date '+%H:%M:%S') - Compilation successful"
             # Load configuration to get environment variables
             # shellcheck source=/dev/null
-            source ./config/load_config.sh manuscript >/dev/null 2>&1
+            source "$SCITEX_WRITER_ENGINE_ROOT/config/load_config.sh" manuscript >/dev/null 2>&1
 
             # Update symlink to latest archive version (prevents viewing corrupted PDFs during compilation)
             local archive_dir="${SCITEX_WRITER_VERSIONS_DIR}"

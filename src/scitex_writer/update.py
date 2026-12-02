@@ -19,21 +19,21 @@ def project(
     force: bool = False,
     allow_outdated: bool = False,
 ) -> dict:
-    """Update engine files in an existing scitex-writer project.
+    """Update template files in an existing scitex-writer project.
 
-    Syncs source code, build scripts, and templates from the installed
-    scitex-writer package (or GitHub if branch/tag is specified).
-    User content is never modified.
+    Syncs templates from the installed scitex-writer package (or GitHub if
+    branch/tag is specified), and removes the compile-engine copies
+    (``compile.sh``, ``scripts/``, ``config/load_config.sh``) that projects
+    created before 2.49 carry: the engine runs from the installed package, so
+    upgrading Writer is ``pip install -U scitex-writer``. User content is never
+    modified.
 
     The vendor source is the INSTALLED package, so running this on an outdated
     scitex-writer would copy a stale engine and report success. When the source
     can be proven outdated this refuses and returns the upgrade command; pass
     ``allow_outdated=True`` to override.
 
-    Files synced (engine/template only — the package itself is pip-installed,
-    never vendored into the project):
-        - scripts/                    (shell compilation scripts)
-        - compile.sh                  (main compile entry point)
+    Files synced (template only):
         - 00_shared/latex_styles/     (LaTeX style files)
         - 01_manuscript/base.tex, 02_supplementary/base.tex, etc.
         - Makefile
