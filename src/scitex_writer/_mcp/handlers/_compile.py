@@ -76,11 +76,11 @@ def _inject_version_stamp(project_path) -> None:
     that did not build it, and swallowing a write failure would make a stamp
     that never happened indistinguishable from a clean compile.
     """
-    from ._version_truth import stamp_version, version_stamp_tex
+    from ._version_truth import project_stamp_tex, stamp_version
 
     version = stamp_version()
     version_tex = project_path / "00_shared" / "scitex_writer_version.tex"
-    version_tex.write_text(version_stamp_tex(version))
+    version_tex.write_text(project_stamp_tex(project_path, version))
 
 
 def compile_manuscript(

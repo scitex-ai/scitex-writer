@@ -50,6 +50,19 @@ SIGNATURE_FOOTER_CONFIG_KEY = "signature_footer"
 # DARK_MODE_SENTINEL in compile_tex_structure.py).
 SIGNATURE_FOOTER_SENTINEL = "% SciTeX signature footer (inlined at compile time)"
 
+# The package's compile stamp (00_shared/scitex_writer_version.tex, rewritten
+# on every compile by scitex_writer._mcp.handlers._version_truth) draws the
+# "Compiled with SciTeX Writer" line on the LAST page by default and marks it
+# with this comment. Same literal as there: these scripts run without importing
+# the package. When it is present the per-page footer here is not added.
+STAMP_FOOTER_SENTINEL = "%% SciTeX compile stamp: last-page footer"
+
+
+def footer_already_present(content):
+    """True when ``content`` already carries a footer (this one or the stamp's)."""
+    return SIGNATURE_FOOTER_SENTINEL in content or STAMP_FOOTER_SENTINEL in content
+
+
 # Token in 00_shared/latex_styles/signature_footer.tex replaced with the
 # resolved writer version just before injection.
 VERSION_PLACEHOLDER = "__SCITEX_WRITER_VERSION__"
@@ -166,6 +179,8 @@ __all__ = [
     "SIGNATURE_FOOTER_ENV",
     "SIGNATURE_FOOTER_CONFIG_KEY",
     "SIGNATURE_FOOTER_SENTINEL",
+    "STAMP_FOOTER_SENTINEL",
+    "footer_already_present",
     "VERSION_PLACEHOLDER",
     "resolve_signature_footer_enabled",
     "resolve_writer_version",

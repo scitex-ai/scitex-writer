@@ -93,6 +93,22 @@ scitex-writer update --tag v2.8.0       # update to specific version
 
 Compilation uses `-synctex=1` to generate `.synctex.gz` files alongside the PDF, enabling editor-PDF synchronization (forward lookup from `.tex` line to PDF position).
 
+## Version stamp (which version made this PDF?)
+
+Every compile rewrites `00_shared/scitex_writer_version.tex` from the
+installed package, so the PDF records what built it:
+
+- PDF `/Creator` = `SciTeX Writer vX.Y.Z (scitex vA.B.C)`, `/Producer` =
+  `SciTeX Writer vX.Y.Z`. Always written. The scitex part is left out when the
+  `scitex` umbrella package is not installed. Read it with `pdfinfo`.
+- A small grey line on the **last page only**: `Compiled with SciTeX Writer
+  vX.Y.Z · scitex vA.B.C`. It is a zero-size overlay, so it never changes the
+  page count or the layout. It is drawn from the second pass on, because the
+  last page is read from the `.aux`. It is **on by default**. To turn it off,
+  set `signature_footer: false` in the project `config.yaml` (next to
+  `00_shared/`) or in `~/.scitex/writer/config.yaml`, or export
+  `SCITEX_WRITER_SIGNATURE_FOOTER=0`.
+
 ## Word Count
 
 The compile output includes word counts with comma-separated formatting and per-section breakdown.

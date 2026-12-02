@@ -28,8 +28,8 @@ from _build_id import (  # noqa: E402
 )
 from _shown_path import shown_path as _shown  # noqa: E402
 from _signature_footer import (  # noqa: E402
-    SIGNATURE_FOOTER_SENTINEL,
     build_footer_injection,
+    footer_already_present,
     resolve_signature_footer_enabled,
     resolve_writer_version,
 )
@@ -383,10 +383,11 @@ def compile_tex_structure(
     # (`signature_footer`) OR the clew-presentation `signature` toggle is active
     # (redesign: one unified knob). DRY single-stamp: the SENTINEL guard inlines
     # the block AT MOST ONCE even when BOTH sources are on. DISTINCT from the
-    # always-on invisible pdfcreator metadata (scitex_writer_version.tex).
+    # always-on pdfcreator metadata; skipped when the package stamp
+    # (scitex_writer_version.tex) already draws its last-page footer.
     clew_signature_on = bool(_CLEW_SIGNATURE_TOGGLE_RE.search(expanded_content))
     if (signature_footer or clew_signature_on) and (
-        SIGNATURE_FOOTER_SENTINEL not in expanded_content
+        not footer_already_present(expanded_content)
     ):
         styles_dir = base_tex.parent.parent / "00_shared" / "latex_styles"
         version = resolve_writer_version()
