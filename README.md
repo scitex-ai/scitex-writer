@@ -46,7 +46,7 @@ Part of the [SciTeX](https://scitex.ai) ecosystem — empowers both human resear
 
 ```bash
 git clone https://github.com/ywatanabe1989/scitex-writer.git my-paper
-cd my-paper && make manuscript   # or: ./compile.sh manuscript
+cd my-paper && make manuscript   # or: scitex-writer compile manuscript
 ```
 
 ## Mounted editor and frontend builds
@@ -292,8 +292,8 @@ scitex-writer export manuscript               # Package for arXiv upload
 scitex-writer check-references                 # Cross-refs, citations, labels, duplicate headings
 scitex-writer check-limits                     # Section word limits + reference cap (config-driven)
 
-# Update - Sync engine files from the template
-scitex-writer update-project                   # Preview drifted engine files (safe; pass --yes to apply)
+# Upgrade - `pip install -U scitex-writer` upgrades the compile engine (projects carry no copy)
+scitex-writer update-project                   # Preview template sync + removal of pre-2.49 engine copies (--yes applies)
 
 # Bibliography - Reference management
 scitex-writer bib list-files                   # List .bib files
@@ -423,10 +423,10 @@ make revision                # Compile revision
 make all                     # Compile all documents
 make manuscript-export       # Package for arXiv submission
 make clean                   # Remove build artifacts
-./compile.sh manuscript --draft       # Fast single-pass
-./compile.sh manuscript --no-figs     # Skip figures
-./compile.sh manuscript --dark-mode   # Dark mode (Monaco theme)
-./compile.sh manuscript --watch       # Hot-reload
+scitex-writer compile manuscript --draft    # Fast single-pass
+scitex-writer compile manuscript --no-figs  # Skip figures
+SCITEX_WRITER_DARK_MODE=true scitex-writer compile manuscript  # Dark mode
+make manuscript-watch                       # Hot-reload
 SCITEX_WRITER_DARK_MODE=true make manuscript
 ```
 

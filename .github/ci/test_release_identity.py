@@ -85,6 +85,8 @@ def public_source_files():
         SOURCE,
         "src/scitex_writer",
         "scripts",
+        "compile.sh",
+        "config/load_config.sh",
         "README.md",
         "CHANGELOG.md",
         "LICENSE",
@@ -114,6 +116,7 @@ def public_wheel_files():
         else "scitex_writer/" + name: body
         for name, body in public_source_files().items()
         if name.startswith(("src/scitex_writer/", "scripts/"))
+        or name in ("compile.sh", "config/load_config.sh")
     }
 
 
