@@ -28,6 +28,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The diff PDF now compiles where the main document does. It used to require
+  `latexmk` on the host and failed with "latexmk not found" on hosts where the
+  manuscript compiled in the pinned TeX Live container. The diff compile now
+  uses the main compile's backend order: native `latexmk` first, then
+  `apptainer`/`singularity` with `texlive.sif`
+  (`SCITEX_WRITER_TEXLIVE_APPTAINER_SIF`, else
+  `~/.scitex/writer/containers/texlive.sif`), with the enclosing git work tree
+  bound.
+
 - Diff pipeline: a failed or impossible diff compile no longer deletes a
   git-tracked diff PDF. `latexmk` availability is checked before the diff
   `.tex` is written, so a host without latexmk leaves every existing output
