@@ -23,6 +23,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import warnings
 from pathlib import Path
 
 import pytest
@@ -666,7 +667,9 @@ def test_the_release_build_gates_on_the_shipped_scripts():
     # Arrange: use the actual release helper and its existing archive fixtures.
     script = REPO_ROOT / ".github" / "ci" / "build-in-sif.sh"
     controls_path = script.with_name("test_release_identity.py")
-    spec = importlib.util.spec_from_file_location("writer_release_fixtures", controls_path)
+    spec = importlib.util.spec_from_file_location(
+        "writer_release_fixtures", controls_path
+    )
     controls = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(controls)
     helper = controls.RELEASE
@@ -680,7 +683,9 @@ def test_the_release_build_gates_on_the_shipped_scripts():
     body = script.read_text(encoding="utf-8")
     wheel = controls.wheel()
     sdist = controls.sdist()
-    wheel_without_script = controls.wheel(files={controls.CONFIG: controls.CONFIG_BYTES})
+    wheel_without_script = controls.wheel(
+        files={controls.CONFIG: controls.CONFIG_BYTES}
+    )
     sdist_without_script = controls.sdist(
         omit=("scripts/shell/modules/check_dependancy_commands.sh",)
     )
@@ -718,12 +723,14 @@ def test_the_release_build_gates_on_the_shipped_scripts():
 
     observed = {
         "shell_fails_on_error": "set -euo pipefail" in body,
-        "build_requires_proof": bool(re.search(
-            r'^"\$PY" -I \.github/ci/release-identity\.py write-proof '
-            r'--tag "\$RELEASE_TAG" --commit "\$RELEASE_COMMIT"$',
-            body,
-            re.MULTILINE,
-        )),
+        "build_requires_proof": bool(
+            re.search(
+                r'^"\$PY" -I \.github/ci/release-identity\.py write-proof '
+                r'--tag "\$RELEASE_TAG" --commit "\$RELEASE_COMMIT"$',
+                body,
+                re.MULTILINE,
+            )
+        ),
         "validates_before_writing_proof": proof.lineno < write_proof.lineno,
         "proof_validates_both_artifacts": {"wheel_identity", "sdist_identity"}.issubset(
             artifact_calls
@@ -745,7 +752,6 @@ def test_the_release_build_gates_on_the_shipped_scripts():
         "wheel_missing_script": "wheel lost required public payload",
         "sdist_missing_script": "sdist lost required public payload",
     }
-
 
 
 # ---------------------------------------------------------------------------
@@ -834,7 +840,10 @@ def test_write_under_lands_the_payload(tmp_path: Path):
     # Act
     landed = _write_under(ws, ("shell", "modules", "x.sh"), b"payload\n")
     # Assert
-    assert (landed, (ws / "shell" / "modules" / "x.sh").read_bytes()) == (True, b"payload\n")
+    assert (landed, (ws / "shell" / "modules" / "x.sh").read_bytes()) == (
+        True,
+        b"payload\n",
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -846,20 +855,25 @@ def test_compile_script_alias_still_names_the_vendored_location(tmp_path: Path):
     # Arrange
     expected = workspace_dir(tmp_path) / compile_script_relpath("manuscript")
     # Act
-    with pytest.warns(DeprecationWarning):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
         resolved = compile_script(tmp_path, "manuscript")
     # Assert
     assert resolved == expected
 
 
-def test_compile_script_alias_warns_with_the_replacement():
+def test_compile_script_alias_warns_with_the_replacement_and_removal():
     # Arrange
     root = "/tmp/paper"
     # Act
-    with pytest.warns(DeprecationWarning, match="engine_script") as record:
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
         compile_script(root, "manuscript")
     # Assert
-    assert "2.51" in str(record[0].message)
+    assert [
+        (w.category, "engine_script" in str(w.message), "2.51" in str(w.message))
+        for w in record
+    ] == [(DeprecationWarning, True, True)]
 
 
 def test_compile_script_alias_rejects_an_unknown_doc_type():
@@ -868,8 +882,10 @@ def test_compile_script_alias_rejects_an_unknown_doc_type():
     # Act
     raised = pytest.raises(ValueError)
     # Assert
-    with raised, pytest.warns(DeprecationWarning):
-        compile_script("/tmp/paper", bad)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        with raised:
+            compile_script("/tmp/paper", bad)
 
 
 # EOF

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# File: src/scitex_writer/_safe_write.py
+# File: src/scitex_writer/_utils/_safe_write.py
 
 """Containment and descriptor-relative, no-follow writes inside a project.
 

@@ -47,7 +47,7 @@ import warnings
 from pathlib import Path
 from typing import Optional, Union
 
-from ._safe_write import (  # noqa: F401 -- re-exported layout API
+from ._utils._safe_write import (  # noqa: F401 -- re-exported layout API
     _open_or_make_dir,
     _vendored_script_mode,
     _write_under,
