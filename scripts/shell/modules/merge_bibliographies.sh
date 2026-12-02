@@ -1,9 +1,7 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
-# ROLE: engine-vendored — DO NOT edit here. `scitex-writer update-project`
-# overwrites this file on every re-vendor; fix it upstream in the
-# scitex-writer package instead (local edits are lost, and update-project
-# may set it read-only in the consumer workspace after vendoring).
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
 # Timestamp: "2025-11-10 00:00:00 (ywatanabe)"
 # File: ./scripts/shell/modules/merge_bibliographies.sh
 
@@ -22,9 +20,14 @@
 #   source ./scripts/shell/modules/merge_bibliographies.sh
 # ============================================================================
 
+# Engine files (scripts/, config/load_config.sh) live beside this script, which
+# may be the installed package rather than the project (see workspace_layout).
+: "${SCITEX_WRITER_ENGINE_ROOT:=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
+export SCITEX_WRITER_ENGINE_ROOT
+
 BIB_DIR="./00_shared/bib_files"
 BIB_OUTPUT="bibliography.bib"
-MERGE_SCRIPT="./scripts/python/merge_bibliographies.py"
+MERGE_SCRIPT="$SCITEX_WRITER_ENGINE_ROOT/scripts/python/merge_bibliographies.py"
 
 # Count EVERY .bib file, the output included. The merge used to be skipped when
 # bibliography.bib was the only one -- but a repeated cite key INSIDE it (e.g.

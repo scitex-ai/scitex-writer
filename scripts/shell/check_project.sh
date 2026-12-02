@@ -1,9 +1,7 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
-# ROLE: engine-vendored — DO NOT edit here. `scitex-writer update-project`
-# overwrites this file on every re-vendor; fix it upstream in the
-# scitex-writer package instead (local edits are lost, and update-project
-# may set it read-only in the consumer workspace after vendoring).
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
 # Timestamp: 2026-02-09
 # File: scripts/shell/check_project.sh
 # Purpose: Validate project structure, naming conventions, and references before compilation
@@ -12,7 +10,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+PROJECT_ROOT="${SCITEX_WRITER_PROJECT_ROOT:-$(cd "$SCRIPT_DIR/../.." && pwd)}"
 
 # Colors
 GREEN='\033[0;32m'

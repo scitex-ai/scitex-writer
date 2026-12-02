@@ -24,7 +24,7 @@ from scitex_writer._project._engine import (
     holds_content,
     install_engine,
 )
-from scitex_writer.workspace_layout import compile_script_relpath
+from scitex_writer.workspace_layout import ENGINE_RELPATHS
 
 REPO = Path(__file__).resolve().parents[3]
 TEMPLATE_ENTRIES = (
@@ -76,13 +76,23 @@ def test_a_content_only_workspace_is_recognised_as_missing_its_engine(tmp_path):
     assert state == (True, False)
 
 
-def test_install_adds_the_compile_script(tmp_path, template):
+def test_install_adds_the_document_scaffold(tmp_path, template):
     # Arrange
     workspace = _content_workspace(tmp_path / "project")
     # Act
     install_engine(workspace, template)
     # Assert
-    assert (workspace / compile_script_relpath("manuscript")).is_file()
+    assert has_engine(workspace)
+
+
+def test_install_copies_no_compile_engine(tmp_path, template):
+    # Arrange: the template carries compile.sh and scripts/, but the engine
+    # runs from the installed package and must never land in a project.
+    workspace = _content_workspace(tmp_path / "project")
+    # Act
+    install_engine(workspace, template)
+    # Assert
+    assert [str(rel) for rel in ENGINE_RELPATHS if (workspace / rel).exists()] == []
 
 
 def test_install_leaves_the_authors_text_byte_identical(tmp_path, template):
@@ -187,15 +197,6 @@ def test_reinstall_restores_a_missing_engine_file_and_keeps_an_edit(tmp_path, te
         written,
         (workspace / "01_manuscript/contents/results.tex").read_text(encoding="utf-8"),
     ) == ([workspace / "01_manuscript/base.tex"], edited)
-
-
-def test_install_keeps_executable_compile_scripts_executable(tmp_path, template):
-    # Arrange
-    workspace = _content_workspace(tmp_path / "project")
-    # Act
-    install_engine(workspace, template)
-    # Assert
-    assert os.access(workspace / compile_script_relpath("manuscript"), os.X_OK)
 
 
 def test_install_refuses_a_workspace_reached_through_a_link(tmp_path, template):

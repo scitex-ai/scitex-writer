@@ -1,9 +1,7 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
-# ROLE: engine-vendored — DO NOT edit here. `scitex-writer update-project`
-# overwrites this file on every re-vendor; fix it upstream in the
-# scitex-writer package instead (local edits are lost, and update-project
-# may set it read-only in the consumer workspace after vendoring).
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
 # Timestamp: "2026-01-19 (ywatanabe)"
 # File: ./scripts/shell/modules/process_diff.sh
 # Description: Generate diff between current and previous git commit (or arbitrary commits)
@@ -14,10 +12,15 @@
 # which refuses to diff a version against itself instead of silently emitting an
 # unmarked "nothing changed" PDF. Kept for one release cycle only.
 
+# Engine files (scripts/, config/load_config.sh) live beside this script, which
+# may be the installed package rather than the project (see workspace_layout).
+: "${SCITEX_WRITER_ENGINE_ROOT:=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
+export SCITEX_WRITER_ENGINE_ROOT
+
 ORIG_DIR="$(pwd)"
 THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENGINES_DIR="${THIS_DIR}/engines"
-LOG_PATH="$THIS_DIR/.$(basename "$0").log"
+LOG_PATH="${SCITEX_WRITER_LOG_DIR:-$THIS_DIR}/.$(basename "$0").log"
 echo >"$LOG_PATH"
 
 GRAY='\033[0;90m'
@@ -37,7 +40,7 @@ echo_warning() { echo -e "${YELLOW}WARN: $1${NC}"; }
 echo_error() { echo -e "${RED}ERRO: $1${NC}"; }
 
 # shellcheck source=/dev/null
-source ./config/load_config.sh "$SCITEX_WRITER_DOC_TYPE"
+source "$SCITEX_WRITER_ENGINE_ROOT/config/load_config.sh" "$SCITEX_WRITER_DOC_TYPE"
 
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/command_switching.src"
@@ -188,9 +191,9 @@ take_diff_tex() {
         echo_success "    $SCITEX_WRITER_DIFF_TEX created (${old_hash} → ${new_hash})"
 
         # Add signature with git commit metadata
-        if [ -f "./scripts/shell/modules/add_diff_signature.sh" ]; then
+        if [ -f "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/add_diff_signature.sh" ]; then
             # shellcheck source=/dev/null
-            source ./scripts/shell/modules/add_diff_signature.sh
+            source "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/add_diff_signature.sh
             add_diff_signature "$SCITEX_WRITER_DIFF_TEX" "$old_hash" "$new_hash"
         fi
 

@@ -39,7 +39,7 @@ tags: [scitex-writer-cli-reference]
 
 | Command            | Purpose                                                |
 |--------------------|--------------------------------------------------------|
-| `update-project`   | Update engine files in a scitex-writer project         |
+| `update-project`   | Sync template files; remove pre-2.49 engine copies     |
 | `migration`        | Import / export to external platforms (Overleaf)       |
 | `export-manuscript`| Export the manuscript as an arXiv-ready tarball        |
 | `gui open`         | Open the browser-based editor (auto-starts the server) |

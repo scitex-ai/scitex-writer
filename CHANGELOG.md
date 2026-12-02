@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The compile engine is the installed package; projects carry no scripts.**
+  Upgrading Writer is now `pip install -U scitex-writer` and nothing else.
+  `compile.sh`, `scripts/` and `config/load_config.sh` ship in the wheel, and
+  every compile (CLI, Python API, MCP, Django editor, Makefile) runs them
+  against the workspace. The workspace keeps only what the author owns: text,
+  styles, media and `config/*.yaml`. The engine writes its step logs to
+  `<workspace>/logs`.
+  - New workspaces are created without `compile.sh` and `scripts/`.
+  - Existing projects keep compiling: their old copies are ignored. To remove
+    them, run `scitex-writer update-project --yes` (preview without `--yes`).
+    Removing them is optional.
+  - Run the engine's `compile.sh` directly with `SCITEX_WRITER_PROJECT_ROOT`,
+    or name an unreleased engine with `SCITEX_WRITER_ENGINE_ROOT`.
+  - Removed: the vendored-script refresh (`refresh_vendored_scripts`), the
+    re-vendor in `update-project`, the vendor stamp
+    `00_shared/.scitex-writer-vendored-version`, the version-freshness gate
+    (`SCITEX_WRITER_VERSION_FRESHNESS`) and
+    `workspace_layout.compile_script()`. Use `engine_script()` and
+    `engine_env()` instead.
+
 ### Added
 
 - `/api/v1/writer` REST API (`scitex.apis` entry point `writer`, scitex-sdk

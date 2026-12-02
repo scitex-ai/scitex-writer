@@ -1,7 +1,5 @@
-# ROLE: engine-vendored — DO NOT edit here. `scitex-writer update-project`
-# overwrites this file on every re-vendor; fix it upstream in the
-# scitex-writer package instead (local edits are lost, and update-project
-# may set it read-only in the consumer workspace after vendoring).
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
 # SciTeX Writer - Docker Container
 # Complete LaTeX environment for reproducible manuscript compilation
 # Build: docker build -t scitex-writer .

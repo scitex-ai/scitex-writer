@@ -229,7 +229,7 @@ class Writer:
         """
         Compile manuscript to PDF with optional live callbacks.
 
-        Runs scripts/shell/compile_manuscript.sh with configured settings.
+        Runs the installed engine's compile_manuscript.sh against this project.
 
         Parameters
         ----------
@@ -275,7 +275,7 @@ class Writer:
         """
         Compile supplementary materials to PDF with optional live callbacks.
 
-        Runs scripts/shell/compile_supplementary.sh with configured settings.
+        Runs the installed engine's compile_supplementary.sh against this project.
 
         Parameters
         ----------
@@ -321,7 +321,7 @@ class Writer:
         """
         Compile revision document with optional change tracking and live callbacks.
 
-        Runs scripts/shell/compile_revision.sh with configured settings.
+        Runs the installed engine's compile_revision.sh against this project.
 
         Parameters
         ----------

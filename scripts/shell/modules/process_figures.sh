@@ -1,9 +1,7 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
-# ROLE: engine-vendored — DO NOT edit here. `scitex-writer update-project`
-# overwrites this file on every re-vendor; fix it upstream in the
-# scitex-writer package instead (local edits are lost, and update-project
-# may set it read-only in the consumer workspace after vendoring).
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
 # Timestamp: "$(date +"%Y-%m-%d %H:%M:%S") ($(whoami))"
 # File: process_figures.sh
 #
@@ -17,13 +15,18 @@
 # shellcheck disable=SC1091  # Don't follow sourced files
 
 # Get script directory and resolve project root (Issue #13)
+# Engine files (scripts/, config/load_config.sh) live beside this script, which
+# may be the installed package rather than the project (see workspace_layout).
+: "${SCITEX_WRITER_ENGINE_ROOT:=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
+export SCITEX_WRITER_ENGINE_ROOT
+
 export ORIG_DIR
 ORIG_DIR="$(pwd)"
 THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MODULES_DIR="$THIS_DIR/process_figures_modules"
 
 # Resolve project root from script location (safe for nested repos)
-PROJECT_ROOT="$(cd "$THIS_DIR/../../.." && pwd)"
+PROJECT_ROOT="${SCITEX_WRITER_PROJECT_ROOT:-${PROJECT_ROOT:-$(cd "$THIS_DIR/../../.." && pwd)}}"
 export PROJECT_ROOT
 # Both names go out: the refreshed vendored helpers read the prefixed name, and
 # a workspace whose helpers have not been refreshed yet still reads this one.
@@ -31,7 +34,7 @@ export SCITEX_WRITER_PROJECT_ROOT="$PROJECT_ROOT"
 cd "$PROJECT_ROOT" || exit 1
 
 # Source configuration
-source ./config/load_config.sh manuscript >/dev/null 2>&1
+source "$SCITEX_WRITER_ENGINE_ROOT/config/load_config.sh" manuscript >/dev/null 2>&1
 
 # Source all modules
 source "$MODULES_DIR/00_common.src"

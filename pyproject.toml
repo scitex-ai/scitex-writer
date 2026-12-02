@@ -233,7 +233,12 @@ exclude = ["/src/scitex_writer/_django/frontend/node_modules"]
 # under `scitex_writer/scripts/`. Every wheel install — which is what the hub and
 # every user installs — therefore kept its stale vendored scripts; the editable
 # dev container masked it, because there the repo-root `scripts/` resolves.
-force-include = { "scripts" = "scitex_writer/scripts" }
+#
+# The package IS the engine (2026-12): projects carry no scripts. Compiles run
+# `<pkg>/compile.sh` + `<pkg>/scripts/` + `<pkg>/config/load_config.sh` from the
+# installed wheel (`workspace_layout.engine_root`), so upgrading Writer is
+# `pip install -U scitex-writer` and nothing else.
+force-include = { "scripts" = "scitex_writer/scripts", "compile.sh" = "scitex_writer/compile.sh", "config/load_config.sh" = "scitex_writer/config/load_config.sh" }
 
 [tool.scitex_dev]
 # §6a (env-var namespacing): the exemption for a bare `PROJECT_ROOT` is GONE,
@@ -262,6 +267,8 @@ include = [
     # artifact, 2026-09-17. The `tests/scripts/` tree is deliberately NOT
     # shipped: `/scripts` is anchored to the repo root.
     "/scripts",
+    "/compile.sh",
+    "/config/load_config.sh",
     "README.md",
     "CHANGELOG.md",
     "LICENSE",
@@ -281,7 +288,8 @@ exclude = [
     "/02_supplementary",
     "/03_revision",
     "/.scitex",
-    "/config",
+    "/config/*.yaml",
+    "/config/logging.conf",
     "/scripts/shell/.compile_manuscript.sh.log",
     "/scripts/shell/.compile_revision.sh.log",
     "/scripts/shell/.compile_supplementary.sh.log",

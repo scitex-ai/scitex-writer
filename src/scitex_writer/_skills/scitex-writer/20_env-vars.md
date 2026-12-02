@@ -67,7 +67,8 @@ exits non-zero.
 > | `attest` | "Provenance audited by SciTeX Clew" line at end-of-doc (opt-in) |
 > | `legend_first` | auto-emit the status-color key at the **top of page 1** (opt-in; independent of `legend`, excluded from the primary set so it never double-renders) |
 | `SCITEX_WRITER_COMPILE_ARTIFACTS` | Severity for the POST-compile verification gate (`off`/`warn`/`error`). Default `error`. Fails loud when the compiled `.tex` references `\includegraphics` (N>0) but the PDF embeds 0 images (silent figure miss), plus secondary log deficiency signals. PDF embedding check needs poppler (`pdfimages`); skipped-with-warning when absent. | `error` | enum |
-| `SCITEX_WRITER_VERSION_FRESHNESS` | Severity for the pre-compile version-freshness gate (`off`/`warn`/`error`). Default `error`. Fails loud when the vendored engine (stamped in `00_shared/.scitex-writer-vendored-version` by `update-project`) is behind the installed scitex-writer — re-vendor with `scitex-writer update-project`. Absent stamp or no installed pkg → warn (never blocks). | `error` | enum |
+| `SCITEX_WRITER_ENGINE_ROOT` | The compile engine (`compile.sh`, `scripts/`, `config/load_config.sh`) to run. Default: the installed package's. Set it only to run a checkout under development; the compile scripts export it to each other. | installed package | path |
+| `SCITEX_WRITER_LOG_DIR` | Where the engine writes its per-step logs. Set by every compile entry point to `<workspace>/logs`, so nothing is written into the package. | `<workspace>/logs` | path |
 
 > **`references` vs `ref_integrity` are separate knobs.** `references` is the
 > advisory cross-reference/citation/label *report*; `ref_integrity` is the

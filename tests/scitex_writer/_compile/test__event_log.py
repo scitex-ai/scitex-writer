@@ -328,6 +328,7 @@ def _compile_sh(workspace: Path, body: str) -> None:
     script.chmod(0o755)
 
 
+@pytest.mark.usefixtures("scripted_engine")
 class TestMcpPathRecords:
     def test_missing_compile_sh_is_a_workspace_refusal(self, tmp_path):
         # Arrange: nothing on disk
@@ -407,6 +408,7 @@ class TestMcpPathRecords:
         assert {e["entry_point"] for e in read_events(tmp_path)} == {"mcp"}
 
 
+@pytest.mark.usefixtures("scripted_engine")
 class TestRefusalAndFailureAreDistinguishable:
     """The lesson of 2026-09-05: a refusal shown as a compile error. The two
     records for the same doc_type must differ in KIND, not just in wording."""
