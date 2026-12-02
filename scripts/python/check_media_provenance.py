@@ -78,6 +78,8 @@ _DOC_DIRS = {
 # Rendered artifacts that must be symlinked, by media area.
 _FIGURE_MEDIA_EXTS = {".jpg", ".jpeg", ".png", ".pdf", ".tif", ".tiff", ".svg"}
 _TABLE_MEDIA_EXTS = {".csv"}
+#: Subdirectories of caption_and_media/ the compile writes into (never authored).
+_GENERATED_MEDIA_DIRS = frozenset({"jpg_for_compilation"})
 
 # How many offending paths to print before truncating.
 _MAX_LIST = 50
@@ -161,7 +163,11 @@ def _iter_media_files(project_dir, doc_types):
             media_dir = doc_dir / "contents" / area / "caption_and_media"
             if not media_dir.is_dir():
                 continue
-            for root, _dirs, files in os.walk(media_dir):
+            for root, dirs, files in os.walk(media_dir):
+                # Compile OUTPUT, not authored media: the figure pipeline writes
+                # its JPEG derivatives here on every compile, so counting them
+                # failed the second compile of every project at level=error.
+                dirs[:] = [d for d in dirs if d not in _GENERATED_MEDIA_DIRS]
                 for name in files:
                     p = Path(root) / name
                     if p.suffix.lower() in exts:
