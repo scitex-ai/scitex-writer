@@ -7,7 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.49.2] - 2026-12-03
+## [2.49.3] - 2026-12-03
+
+### Fixed
+
+- Release only: the release workflow runs its test and build jobs on the
+  qualified compute-01 runners (#565). This is the first published 2.49
+  release. 2.49.0, 2.49.1 and 2.49.2 were tagged but never reached PyPI.
+  2.49.0 stopped at the org driver's byte pin of the updated
+  release-identity helper. 2.49.1 and 2.49.2 waited in the queue for the
+  saturated compute-02 runner label until they were cancelled. 2.49.3
+  contains everything listed under 2.49.0 to 2.49.2.
+
+## [2.49.2] - 2026-12-03 (tagged, not published)
 
 ### Deprecated
 
@@ -17,7 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   It will be removed in 2.51. Use `engine_script()` with `engine_env()`,
   or `scitex_writer.compile.<doc_type>()`.
 
-## [2.49.1] - 2026-12-03
+## [2.49.1] - 2026-12-03 (tagged, not published)
 
 ### Fixed
 
