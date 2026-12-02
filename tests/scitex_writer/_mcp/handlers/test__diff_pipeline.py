@@ -22,6 +22,7 @@ import subprocess
 import pytest
 
 from scitex_writer._mcp.handlers import _diff_pipeline
+from scitex_writer._utils import _latexmk
 
 _CONFIG = (
     "paths:\n"
@@ -339,6 +340,45 @@ class TestLatexmkMissing:
         content = tex.read_text(encoding="utf-8")
         # Assert
         assert content == _OLD_DIFF_TEX
+
+
+def _path_with_container_but_no_tex(tmp_path):
+    """git, latexdiff and a container runtime -- but NO host latexmk/pdflatex.
+
+    The host the main compile serves through the pinned TeX Live container. The
+    diff used to refuse here with "latexmk not found" while the manuscript built.
+    """
+    bin_dir = tmp_path / "bin_container_only"
+    bin_dir.mkdir()
+    for name in ("git", "latexdiff", *_latexmk.CONTAINER_RUNTIMES):
+        found = shutil.which(name)
+        if found:
+            (bin_dir / name).symlink_to(found)
+    return str(bin_dir)
+
+
+@pytest.mark.skipif(
+    shutil.which("latexdiff") is None
+    or _latexmk.texlive_sif() is None
+    or not any(shutil.which(n) for n in _latexmk.CONTAINER_RUNTIMES),
+    reason="needs latexdiff, apptainer/singularity and an installed texlive.sif",
+)
+class TestDiffInTexLiveContainer:
+    @pytest.fixture
+    def rendered(self, tmp_path):
+        (tmp_path / "proj").mkdir()
+        project = _seed_project(tmp_path / "proj")
+        with _search_path(_path_with_container_but_no_tex(tmp_path)):
+            result = _diff_pipeline.process(str(project), "manuscript")
+        return project, result
+
+    def test_diff_compiles_in_the_container_without_host_latexmk(self, rendered):
+        # Arrange
+        project, result = rendered
+        # Act
+        pdf = project / "01_manuscript" / "manuscript_diff.pdf"
+        # Assert
+        assert result["success"] is True and pdf.stat().st_size > 0, result
 
 
 def _failed_compile(tmp_path, track_pdf):
