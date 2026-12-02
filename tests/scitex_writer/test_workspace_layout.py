@@ -40,6 +40,7 @@ from scitex_writer.workspace_layout import (
     EngineNotFoundError,
     NotAWriterWorkspaceError,
     _write_under,
+    compile_script,
     compile_script_relpath,
     engine_env,
     engine_root,
@@ -834,6 +835,41 @@ def test_write_under_lands_the_payload(tmp_path: Path):
     landed = _write_under(ws, ("shell", "modules", "x.sh"), b"payload\n")
     # Assert
     assert (landed, (ws / "shell" / "modules" / "x.sh").read_bytes()) == (True, b"payload\n")
+
+
+# ---------------------------------------------------------------------------
+# compile_script: deprecated alias kept for one release (hub imported it)
+# ---------------------------------------------------------------------------
+
+
+def test_compile_script_alias_still_names_the_vendored_location(tmp_path: Path):
+    # Arrange
+    expected = workspace_dir(tmp_path) / compile_script_relpath("manuscript")
+    # Act
+    with pytest.warns(DeprecationWarning):
+        resolved = compile_script(tmp_path, "manuscript")
+    # Assert
+    assert resolved == expected
+
+
+def test_compile_script_alias_warns_with_the_replacement():
+    # Arrange
+    root = "/tmp/paper"
+    # Act
+    with pytest.warns(DeprecationWarning, match="engine_script") as record:
+        compile_script(root, "manuscript")
+    # Assert
+    assert "2.51" in str(record[0].message)
+
+
+def test_compile_script_alias_rejects_an_unknown_doc_type():
+    # Arrange
+    bad = "bogus"
+    # Act
+    raised = pytest.raises(ValueError)
+    # Assert
+    with raised, pytest.warns(DeprecationWarning):
+        compile_script("/tmp/paper", bad)
 
 
 # EOF

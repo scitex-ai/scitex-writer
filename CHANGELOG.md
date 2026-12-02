@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Deprecated
+
+- `workspace_layout.compile_script()` is back as a deprecated alias (it was
+  removed in 2.49, which broke importers such as the hub). It returns the
+  pre-2.49 vendored script path as before and raises `DeprecationWarning`.
+  It will be removed in 2.51. Use `engine_script()` with `engine_env()`,
+  or `scitex_writer.compile.<doc_type>()`.
+
 ### Changed
 
 - **The compile engine is the installed package; projects carry no scripts.**
