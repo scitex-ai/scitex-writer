@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# ROLE: engine-vendored — DO NOT edit here. `scitex-writer update-project`
-# overwrites this file on every re-vendor; fix it upstream in the
-# scitex-writer package instead (local edits are lost, and update-project
-# may set it read-only in the consumer workspace after vendoring).
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
 # File: scripts/python/render_claims.py
 # Purpose: Pre-compile generation step -- regenerate 00_shared/claims_rendered.tex
 #          from the scitex-clew claim store (the \vclaim value SSoT; 00_shared/

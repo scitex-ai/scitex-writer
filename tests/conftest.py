@@ -369,3 +369,27 @@ def seed_card(pg_schema: str):
         return card_id
 
     return _seed
+
+
+@pytest.fixture
+def scripted_engine(tmp_path: Path) -> Iterator[Path]:
+    """Stand a scripted ``<tmp_path>/compile.sh`` in for the installed engine.
+
+    Since 2.49 every compile runs the INSTALLED package's ``compile.sh`` against
+    the workspace, never the workspace's own. Tests that pin the wrapper's
+    verdicts (exit codes, PDFs, timeouts) script that entry point, so they name
+    ``tmp_path`` as the engine through ``SCITEX_WRITER_ENGINE_ROOT`` (the seam a
+    developer uses to run an unreleased engine) and make it a workspace.
+    """
+    from scitex_writer.workspace_layout import ENGINE_ROOT_ENV
+
+    (tmp_path / "00_shared").mkdir(exist_ok=True)
+    saved = os.environ.get(ENGINE_ROOT_ENV)
+    os.environ[ENGINE_ROOT_ENV] = str(tmp_path)
+    try:
+        yield tmp_path
+    finally:
+        if saved is None:
+            os.environ.pop(ENGINE_ROOT_ENV, None)
+        else:
+            os.environ[ENGINE_ROOT_ENV] = saved

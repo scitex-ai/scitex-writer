@@ -2,12 +2,17 @@
 # -*- coding: utf-8 -*-
 # File: src/scitex_writer/_project/_engine.py
 
-"""Install the writer engine into a workspace that already holds content.
+"""Install the document scaffold into a workspace that already holds content.
+
+(The function names say "engine" for compatibility. Since 2.49 the compile
+engine -- ``compile.sh``, ``scripts/`` -- runs from the installed package and is
+never copied into a workspace; what is installed here is the scaffold: base
+``.tex`` files, styles, config YAML, empty media directories.)
 
 A project template may ship its manuscript TEXT at the writer workspace
 (``<project>/.scitex/writer/00_shared/title.tex``,
-``.../01_manuscript/contents/results.tex``, ...) without the engine around it:
-no ``scripts/``, no ``base.tex``, no styles. That is the right thing for a
+``.../01_manuscript/contents/results.tex``, ...) without the scaffold around it:
+no ``base.tex``, no styles. That is the right thing for a
 template to ship — the engine belongs to the installed writer, the text to the
 author — but :func:`scitex_writer.ensure_workspace` used to treat any
 non-empty workspace as complete and return it unchanged. Writer then had a
@@ -40,7 +45,7 @@ from pathlib import Path, PurePosixPath
 from typing import Optional
 
 from ..workspace_layout import (
-    SHELL_SCRIPTS_RELPATH,
+    ENGINE_RELPATHS,
     _open_or_make_dir,
     _vendored_script_mode,
     _write_under,
@@ -49,6 +54,7 @@ from ..workspace_layout import (
 __all__ = [
     "CONTENT_MARKERS",
     "EngineInstallError",
+    "SCAFFOLD_SENTINEL",
     "has_engine",
     "holds_content",
     "install_engine",
@@ -84,9 +90,27 @@ class EngineInstallError(RuntimeError):
     """The engine could not be installed; names the workspace and the cause."""
 
 
+#: The document scaffold's sentinel: present once the template entries are in.
+SCAFFOLD_SENTINEL = PurePosixPath("01_manuscript") / "base.tex"
+
+
 def has_engine(workspace: Path) -> bool:
-    """True when ``workspace`` carries the writer's compile scripts directory."""
-    return (Path(workspace) / SHELL_SCRIPTS_RELPATH).is_dir()
+    """True when ``workspace`` carries the document scaffold (``base.tex``).
+
+    The name predates 2.49, when the scaffold arrived together with a vendored
+    copy of the compile scripts. The scripts now run from the installed
+    package and are never copied here (see :data:`ENGINE_RELPATHS`).
+    """
+    return (Path(workspace) / SCAFFOLD_SENTINEL).is_file()
+
+
+def _is_engine_path(rel: PurePosixPath) -> bool:
+    """A template path that belongs to the installed engine, not the project."""
+    return any(
+        rel == PurePosixPath(engine.as_posix())
+        or PurePosixPath(engine.as_posix()) in rel.parents
+        for engine in ENGINE_RELPATHS
+    )
 
 
 def holds_content(workspace: Path) -> bool:
@@ -196,6 +220,10 @@ def install_engine(workspace: Path, template_dir: Path) -> list[Path]:
             source = here / name
             rel = PurePosixPath(source.relative_to(template_dir).as_posix())
             destination = workspace / rel
+            if _is_engine_path(rel):
+                if source.is_dir() and name in dirnames:
+                    dirnames.remove(name)
+                continue  # the engine runs from the installed package
             if os.path.lexists(destination):
                 continue
             if source.is_symlink():

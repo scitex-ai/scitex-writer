@@ -1,11 +1,22 @@
-# ROLE: engine-vendored — DO NOT edit here. `scitex-writer update-project`
-# overwrites this file on every re-vendor; fix it upstream in the
-# scitex-writer package instead (local edits are lost, and update-project
-# may set it read-only in the consumer workspace after vendoring).
+# ROLE: template — `scitex-writer update-project` syncs it into projects.
 # Makefile for SciTeX Writer
 # Usage: make [target]
 # Author: ywatanabe
-# Dependencies: Python 3.8+, compile scripts, Apptainer containers
+# Dependencies: Python 3.8+ with scitex-writer installed, Apptainer containers
+#
+# The compile ENGINE is the installed scitex-writer package, not this project:
+# `pip install -U scitex-writer` upgrades it. ENGINE_ROOT locates it, and
+# ENGINE runs one of its scripts against this directory.
+
+PYTHON ?= python3
+ifndef ENGINE_ROOT
+ENGINE_ROOT := $(shell $(PYTHON) -c "from scitex_writer.workspace_layout import engine_root; print(engine_root())" 2>/dev/null)
+endif
+ifeq ($(strip $(ENGINE_ROOT)),)
+# Lazy (`=`): only targets that run the engine fail, so `make help` still works.
+ENGINE_ROOT = $(error scitex-writer is not importable by $(PYTHON); run `pip install -U scitex-writer` or set PYTHON=/path/to/python)
+endif
+ENGINE = SCITEX_WRITER_PROJECT_ROOT="$(CURDIR)" SCITEX_WRITER_ENGINE_ROOT="$(ENGINE_ROOT)" bash
 
 GREEN := \033[0;32m
 CYAN := \033[0;36m
@@ -62,15 +73,15 @@ NC := \033[0m
 # ============================================================================
 manuscript-compile:
 	@echo "Compiling manuscript..."
-	./compile.sh manuscript --quiet
+	$(ENGINE) "$(ENGINE_ROOT)/compile.sh" manuscript --quiet
 
 supplementary-compile:
 	@echo "Compiling supplementary materials..."
-	./compile.sh supplementary --quiet
+	$(ENGINE) "$(ENGINE_ROOT)/compile.sh" supplementary --quiet
 
 revision-compile:
 	@echo "Compiling revision responses..."
-	./compile.sh revision --quiet
+	$(ENGINE) "$(ENGINE_ROOT)/compile.sh" revision --quiet
 
 # Backward-compatible aliases (referenced in README.md)
 manuscript: manuscript-compile
@@ -83,57 +94,57 @@ all: manuscript-compile supplementary-compile revision-compile
 # ============================================================================
 manuscript-draft:
 	@echo "Compiling manuscript (draft mode)..."
-	./compile.sh manuscript --draft --quiet
+	$(ENGINE) "$(ENGINE_ROOT)/compile.sh" manuscript --draft --quiet
 
 supplementary-draft:
 	@echo "Compiling supplementary (draft mode)..."
-	./compile.sh supplementary --draft --quiet
+	$(ENGINE) "$(ENGINE_ROOT)/compile.sh" supplementary --draft --quiet
 
 revision-draft:
 	@echo "Compiling revision (draft mode)..."
-	./compile.sh revision --draft --quiet
+	$(ENGINE) "$(ENGINE_ROOT)/compile.sh" revision --draft --quiet
 
 # ============================================================================
 # Watch mode - auto-recompile on file changes
 # ============================================================================
 manuscript-watch:
 	@echo "Starting manuscript watch mode (Ctrl+C to stop)..."
-	./compile.sh manuscript --watch
+	$(ENGINE) "$(ENGINE_ROOT)/compile.sh" manuscript --watch
 
 supplementary-watch:
 	@echo "Starting supplementary watch mode (Ctrl+C to stop)..."
-	./compile.sh supplementary --watch
+	$(ENGINE) "$(ENGINE_ROOT)/compile.sh" supplementary --watch
 
 revision-watch:
 	@echo "Starting revision watch mode (Ctrl+C to stop)..."
-	./compile.sh revision --watch
+	$(ENGINE) "$(ENGINE_ROOT)/compile.sh" revision --watch
 
 # ============================================================================
 # Initialize contents to clean template
 # ============================================================================
 init:
-	@bash scripts/shell/initialize_contents.sh
+	@$(ENGINE) "$(ENGINE_ROOT)/scripts/shell/initialize_contents.sh"
 
 shared-init:
-	@bash scripts/shell/initialize_contents.sh shared
+	@$(ENGINE) "$(ENGINE_ROOT)/scripts/shell/initialize_contents.sh" shared
 
 manuscript-init:
-	@bash scripts/shell/initialize_contents.sh manuscript
+	@$(ENGINE) "$(ENGINE_ROOT)/scripts/shell/initialize_contents.sh" manuscript
 
 supplementary-init:
-	@bash scripts/shell/initialize_contents.sh supplementary
+	@$(ENGINE) "$(ENGINE_ROOT)/scripts/shell/initialize_contents.sh" supplementary
 
 revision-init:
-	@bash scripts/shell/initialize_contents.sh revision
+	@$(ENGINE) "$(ENGINE_ROOT)/scripts/shell/initialize_contents.sh" revision
 
 # ============================================================================
 # Restore contents from snapshot
 # ============================================================================
 restore:
 ifdef ID
-	@bash scripts/shell/restore_contents.sh "$(ID)"
+	@$(ENGINE) "$(ENGINE_ROOT)/scripts/shell/restore_contents.sh" "$(ID)"
 else
-	@bash scripts/shell/restore_contents.sh
+	@$(ENGINE) "$(ENGINE_ROOT)/scripts/shell/restore_contents.sh"
 endif
 
 # ============================================================================
@@ -219,13 +230,13 @@ clean-all: clean clean-logs clean-archive clean-compiled clean-python
 # ============================================================================
 manuscript-export:
 	@echo "Exporting manuscript for arXiv submission..."
-	@bash scripts/shell/export_arxiv.sh
+	@$(ENGINE) "$(ENGINE_ROOT)/scripts/shell/export_arxiv.sh"
 
 # ============================================================================
 # Validation
 # ============================================================================
 check:
-	@bash scripts/shell/check_project.sh
+	@$(ENGINE) "$(ENGINE_ROOT)/scripts/shell/check_project.sh"
 
 # ============================================================================
 # Status and information
@@ -305,16 +316,16 @@ help:
 
 # Project usage guides
 usage:
-	@./scripts/maintenance/show_usage.sh
+	@$(ENGINE) "$(ENGINE_ROOT)/scripts/maintenance/show_usage.sh"
 
 usage-manuscript:
-	@./scripts/shell/compile_manuscript.sh --help
+	@$(ENGINE) "$(ENGINE_ROOT)/scripts/shell/compile_manuscript.sh" --help
 
 usage-supplementary:
-	@./scripts/shell/compile_supplementary.sh --help
+	@$(ENGINE) "$(ENGINE_ROOT)/scripts/shell/compile_supplementary.sh" --help
 
 usage-revision:
-	@./scripts/shell/compile_revision.sh --help
+	@$(ENGINE) "$(ENGINE_ROOT)/scripts/shell/compile_revision.sh" --help
 
 usage-shared:
 	@echo "━━━ 00_shared/ - Shared Metadata ━━━"

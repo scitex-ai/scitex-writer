@@ -1,13 +1,16 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
-# ROLE: engine-vendored — DO NOT edit here. `scitex-writer update-project`
-# overwrites this file on every re-vendor; fix it upstream in the
-# scitex-writer package instead (local edits are lost, and update-project
-# may set it read-only in the consumer workspace after vendoring).
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
 # File: process_figures_modules/04_compilation.src
 # Figure compilation and final assembly functions
 
 # Compile figure tex files into FINAL.tex
+# Engine files (scripts/, config/load_config.sh) live beside this script, which
+# may be the installed package rather than the project (see workspace_layout).
+: "${SCITEX_WRITER_ENGINE_ROOT:=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)}"
+export SCITEX_WRITER_ENGINE_ROOT
+
 compile_figure_tex_files() {
     # Image paths stay project-relative for every engine: the flattened .tex is
     # tracked, and an absolute path there names the checkout that compiled it.
@@ -224,7 +227,7 @@ create_placeholder_jpg() {
             -pointsize 48 \
             -annotate +0+0 "Missing Figure\n$figure_name" \
             "$output_file"
-    elif ! python3 ./scripts/python/png_to_jpg.py "$output_file" --placeholder "Missing figure: $figure_name"; then
+    elif ! python3 "$SCITEX_WRITER_ENGINE_ROOT"/scripts/python/png_to_jpg.py "$output_file" --placeholder "Missing figure: $figure_name"; then
         echo_error "Cannot create placeholder for missing figure '$figure_name': no ImageMagick (magick/convert) and the Pillow fallback failed. Install ImageMagick or run 'pip install pillow'."
     fi
 }

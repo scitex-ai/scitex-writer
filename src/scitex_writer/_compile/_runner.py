@@ -21,7 +21,8 @@ from .._dataclasses import CompilationResult
 from ..workspace_layout import (
     COMPILE_SCRIPT_RELPATHS,
     WORKSPACE_RELPATH,
-    compile_script_relpath,
+    EngineNotFoundError,
+    engine_env,
 )
 
 # The WHERE questions (script, log, PDF) live in _artifacts; re-exported so
@@ -165,8 +166,23 @@ def run_compile(
             duration=0.0,
         )
 
-    # Get compile script
-    compile_script = _get_compile_script(project_dir, doc_type)
+    # Get compile script (the installed engine's; the workspace holds content)
+    try:
+        compile_script = _get_compile_script(project_dir, doc_type)
+    except EngineNotFoundError as exc:
+        log(f"[ERROR] {exc}")
+        record_event(
+            project_dir,
+            EVENT_REFUSAL,
+            reason="workspace-missing",
+            doc_type=doc_type,
+            entry_point="runner",
+            attempt_id=attempt_id,
+            detail=str(exc),
+        )
+        return CompilationResult(
+            success=False, exit_code=127, stdout="", stderr=str(exc), duration=0.0
+        )
     if not compile_script:
         error_msg = (
             f"[ERROR] Unknown doc_type {doc_type!r}; expected one of "
@@ -189,18 +205,19 @@ def run_compile(
             stderr=error_msg,
             duration=0.0,
         )
-    if not compile_script.exists():
-        # Name the root we resolved AGAINST, not just the path we missed. The
-        # commonest cause is being handed a project root where a workspace was
-        # expected, and the absolute path alone cannot show that -- it looks
-        # like a missing file rather than a wrong base directory.
+    if not compile_script.exists() or not (project_dir / "00_shared").is_dir():
+        # Name the root we resolved AGAINST. The commonest cause is being handed
+        # a project root where a workspace was expected.
         error_msg = (
-            f"[ERROR] Compilation script not found: {compile_script}\n"
-            f"        Resolved as <workspace>/{compile_script_relpath(doc_type)} "
-            f"with <workspace> = {project_dir}\n"
-            f"        If that is a PROJECT root, the workspace is one segment "
-            f"down: {project_dir / WORKSPACE_RELPATH}\n"
-            f"        If the workspace is right but empty, create it with "
+            f"[ERROR] Cannot compile {doc_type}: "
+            + (
+                f"the writer engine has no {compile_script}"
+                if not compile_script.exists()
+                else f"{project_dir} is not a writer workspace (no 00_shared/)"
+            )
+            + f"\n        If {project_dir} is a PROJECT root, the workspace is one "
+            f"segment down: {project_dir / WORKSPACE_RELPATH}\n"
+            f"        If the workspace is missing, create it with "
             f"scitex_writer.ensure_workspace(<project root>)."
         )
         log(error_msg)
@@ -224,7 +241,22 @@ def run_compile(
     # Build command
     progress(10, "Preparing compilation command...")
     script_path = compile_script.absolute()
-    cmd = [str(script_path)]
+    # The engine learns WHICH project to compile from its environment; `env`
+    # carries it through both execution paths below unchanged.
+    engine_vars = engine_env(project_dir)
+    cmd = [
+        "env",
+        *(
+            f"{key}={engine_vars[key]}"
+            for key in (
+                "SCITEX_WRITER_ENGINE_ROOT",
+                "SCITEX_WRITER_PROJECT_ROOT",
+                "PROJECT_ROOT",
+                "SCITEX_WRITER_LOG_DIR",
+            )
+        ),
+        str(script_path),
+    ]
 
     # Add document-specific options
     if doc_type == "revision":

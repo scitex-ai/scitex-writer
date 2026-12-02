@@ -1,13 +1,16 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
-# ROLE: engine-vendored — DO NOT edit here. `scitex-writer update-project`
-# overwrites this file on every re-vendor; fix it upstream in the
-# scitex-writer package instead (local edits are lost, and update-project
-# may set it read-only in the consumer workspace after vendoring).
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
 # File: process_tables_modules/03_csv2tex.src
 # CSV -> LaTeX table generation (csv2tex + fallbacks). Sourced by
 # process_tables.sh. Extracted verbatim (no logic change) to keep the
 # orchestrator under the 512-line limit.
+
+# Engine files (scripts/, config/load_config.sh) live beside this script, which
+# may be the installed package rather than the project (see workspace_layout).
+: "${SCITEX_WRITER_ENGINE_ROOT:=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)}"
+export SCITEX_WRITER_ENGINE_ROOT
 
 function csv2tex() {
     # Determine best method for CSV processing
@@ -95,8 +98,8 @@ function csv2tex() {
                 caption_arg=(--caption-file "$temp_caption_file")
             fi
 
-            if [ -f "./scripts/python/csv_to_latex.py" ]; then
-                if python3 ./scripts/python/csv_to_latex.py "$csv_file" "$compiled_file" "${caption_arg[@]}"; then
+            if [ -f "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/csv_to_latex.py" ]; then
+                if python3 "$SCITEX_WRITER_ENGINE_ROOT"/scripts/python/csv_to_latex.py "$csv_file" "$compiled_file" "${caption_arg[@]}"; then
                     echo_success "    $compiled_file compiled (using Python)"
                 else
                     echo_warning "    Python processing failed, trying fallback"

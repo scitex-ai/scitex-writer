@@ -22,6 +22,7 @@ from scitex_writer._compile._runner import (
     _get_compile_script,
     run_compile,
 )
+from scitex_writer.workspace_layout import engine_root
 
 
 class _RecordingCommandRunner:
@@ -44,7 +45,7 @@ class TestGetCompileScript:
         # Act
         script = _get_compile_script(project_dir, "manuscript")
         # Assert
-        assert script == project_dir / "scripts" / "shell" / "compile_manuscript.sh"
+        assert script == engine_root() / "scripts" / "shell" / "compile_manuscript.sh"
 
     def test_supplementary_script_path(self):
         # Arrange
@@ -52,7 +53,7 @@ class TestGetCompileScript:
         # Act
         script = _get_compile_script(project_dir, "supplementary")
         # Assert
-        assert script == project_dir / "scripts" / "shell" / "compile_supplementary.sh"
+        assert script == engine_root() / "scripts" / "shell" / "compile_supplementary.sh"
 
     def test_revision_script_path(self):
         # Arrange
@@ -60,7 +61,7 @@ class TestGetCompileScript:
         # Act
         script = _get_compile_script(project_dir, "revision")
         # Assert
-        assert script == project_dir / "scripts" / "shell" / "compile_revision.sh"
+        assert script == engine_root() / "scripts" / "shell" / "compile_revision.sh"
 
 
 class TestRunCompileSignature:
@@ -161,7 +162,7 @@ class TestRunCompileCommandBuilding:
         # Act
         run_compile("manuscript", valid_project, command_runner=runner)
         # Assert
-        assert runner.cmd[0].endswith("compile_manuscript.sh")
+        assert any(arg.endswith("compile_manuscript.sh") for arg in runner.cmd)
 
     def test_supplementary_with_figs_adds_figs_flag(self, valid_project):
         # Arrange

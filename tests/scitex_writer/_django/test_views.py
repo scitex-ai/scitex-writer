@@ -26,7 +26,9 @@ No real compilation is triggered; compile handler is inspected via the
 
 from __future__ import annotations
 
+import contextlib
 import json
+import os
 import tempfile
 import time
 from pathlib import Path
@@ -47,7 +49,7 @@ from scitex_writer._compile._event_log import read_events
 from scitex_writer._django import services
 from scitex_writer._django import views
 from scitex_writer._django.services import get_or_create_project
-from scitex_writer.workspace_layout import resolve_workspace
+from scitex_writer.workspace_layout import ENGINE_ROOT_ENV, resolve_workspace
 
 
 @pytest.fixture
@@ -799,6 +801,21 @@ def _stub_compile_sh(workspace: Path) -> None:
     )
 
 
+@contextlib.contextmanager
+def _stub_is_the_engine(workspace: Path):
+    """Run the stub compile.sh as THE engine (2.49: compiles run the installed
+    package's compile.sh, never the workspace's), via SCITEX_WRITER_ENGINE_ROOT."""
+    saved = os.environ.get(ENGINE_ROOT_ENV)
+    os.environ[ENGINE_ROOT_ENV] = str(workspace)
+    try:
+        yield
+    finally:
+        if saved is None:
+            os.environ.pop(ENGINE_ROOT_ENV, None)
+        else:
+            os.environ[ENGINE_ROOT_ENV] = saved
+
+
 @pytest.fixture
 def root_with_workspace(tmp_path):
     """A PROJECT ROOT with its writer WORKSPACE nested at .scitex/writer/.
@@ -813,7 +830,8 @@ def root_with_workspace(tmp_path):
     (workspace / "00_shared").mkdir(parents=True)
     (workspace / "01_manuscript").mkdir(parents=True)
     _stub_compile_sh(workspace)
-    return root
+    with _stub_is_the_engine(workspace):
+        yield root
 
 
 def _compile_at_root(root, rf):
@@ -896,27 +914,28 @@ def test_api_compile_given_flat_workspace_working_dir_still_records_success(tmp_
     (workspace / "01_manuscript").mkdir(parents=True)
     _stub_compile_sh(workspace)
     # Act
-    services._project_cache.clear()
-    try:
-        _call(
-            rf,
-            "POST",
-            "api/compile",
-            str(workspace),
-            body=json.dumps({"doc_type": "manuscript", "draft": True}),
-        )
-        entry = services._project_cache.get(str(workspace))
-        deadline = time.time() + 20
-        while (
-            entry is not None
-            and entry[0]._compiling
-            and time.time() < deadline
-        ):
-            time.sleep(0.05)
-            entry = services._project_cache.get(str(workspace))
-        time.sleep(0.1)
-    finally:
+    with _stub_is_the_engine(workspace):
         services._project_cache.clear()
+        try:
+            _call(
+                rf,
+                "POST",
+                "api/compile",
+                str(workspace),
+                body=json.dumps({"doc_type": "manuscript", "draft": True}),
+            )
+            entry = services._project_cache.get(str(workspace))
+            deadline = time.time() + 20
+            while (
+                entry is not None
+                and entry[0]._compiling
+                and time.time() < deadline
+            ):
+                time.sleep(0.05)
+                entry = services._project_cache.get(str(workspace))
+            time.sleep(0.1)
+        finally:
+            services._project_cache.clear()
     # Assert: the flat workspace still resolves to itself and the engine ran
     kinds = [e["kind"] for e in read_events(workspace)]
     assert "success" in kinds

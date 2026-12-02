@@ -34,7 +34,6 @@ from pathlib import Path
 
 CHANGELOG_PATH = "CHANGELOG.md"
 CHANGELOG_URL = "https://github.com/ywatanabe1989/scitex-writer/blob/main/CHANGELOG.md"
-VENDOR_STAMP_NAME = "00_shared/.scitex-writer-vendored-version"
 
 
 def is_engine_changelog(text: str) -> bool:
@@ -64,14 +63,10 @@ def pointer_text(pkg_version: str) -> str:
         f"\n"
         f"    {CHANGELOG_URL}\n"
         f"\n"
-        f"The version THIS tree was vendored from is recorded in:\n"
-        f"\n"
-        f"    {VENDOR_STAMP_NAME}\n"
-        f"\n"
-        f"which `scitex-writer update-project` rewrites on every vendor, and\n"
-        f"which the compile-time freshness gate reads. That file is the single\n"
-        f'answer to "what engine is this project on?" — at the time of writing,\n'
-        f"{pkg_version}.\n"
+        f"The engine that compiles this project is the INSTALLED scitex-writer\n"
+        f"package (since 2.49 nothing of it is copied here), so its version is\n"
+        f"simply `scitex-writer --version` -- {pkg_version} when this note was\n"
+        f"written -- and every compiled PDF records it in its metadata.\n"
     )
 
 

@@ -8,8 +8,13 @@ and every outcome carries `diagnostics` explaining it."""
 import shutil
 from pathlib import Path
 
+import pytest
+
 from scitex_writer._compile._event_log import EVENT_SUCCESS, read_events
 from scitex_writer._mcp.utils import run_compile_script
+
+#: Every test here scripts compile.sh, the engine entry point (see conftest).
+pytestmark = pytest.mark.usefixtures("scripted_engine")
 
 ONE_PAGE_PDF = b"%PDF-1.4\n1 0 obj << /Type /Page >> endobj\n%%EOF\n"
 LATEX_LOGS = (
