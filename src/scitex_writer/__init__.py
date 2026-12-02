@@ -122,15 +122,19 @@ def ensure_workspace(project_dir, git_strategy="child", **kwargs):
     If the directory does not exist, clones the full scitex-writer template.
 
     If it exists and already holds manuscript content (``00_shared/`` or
-    ``01_manuscript/``) but no engine (no ``scripts/shell/``) — the layout a
-    project template ships when it provides only the text — the engine is
-    installed around that content: every template entry the workspace lacks is
-    added, nothing that exists is replaced, and the template's example figures
-    and tables are left out. Repeat calls are therefore safe on a workspace the
-    author has edited.
+    ``01_manuscript/``) but not the document scaffold (no
+    ``01_manuscript/base.tex``) — the layout a project template ships when it
+    provides only the text — the scaffold is installed around that content:
+    every template entry the workspace lacks is added, nothing that exists is
+    replaced, and the template's example figures and tables are left out.
+    Repeat calls are therefore safe on a workspace the author has edited.
 
-    Any other existing, non-empty directory is returned unchanged (apart from
-    the vendored-script refresh).
+    Any other existing, non-empty directory is returned unchanged.
+
+    The compile ENGINE (``compile.sh``, ``scripts/``) is never put into the
+    workspace: it runs from the installed package
+    (:func:`scitex_writer.workspace_layout.engine_root`), so upgrading Writer is
+    ``pip install -U scitex-writer``.
 
     Parameters
     ----------
@@ -164,37 +168,10 @@ def ensure_workspace(project_dir, git_strategy="child", **kwargs):
                 writer_path, branch=kwargs.get("branch"), tag=kwargs.get("tag")
             )
         _maybe_scaffold_paper_symlink(Path(project_dir))
-        _refresh_workspace_scripts(writer_path)
         return writer_path
     Writer(str(writer_path), git_strategy=git_strategy, **kwargs)
     _maybe_scaffold_paper_symlink(Path(project_dir))
-    _refresh_workspace_scripts(writer_path)
     return writer_path
-
-
-def _refresh_workspace_scripts(writer_path):
-    """Overwrite the workspace's package-owned ``scripts/`` from the installed
-    package where they differ (idempotent).
-
-    A workspace is a template clone and would otherwise keep stale vendored
-    scripts forever; this makes the workspace's ``scripts/`` match the
-    installed ``scitex_writer`` version (see
-    :mod:`scitex_writer.workspace_layout`). Never touches user content
-    (``01_manuscript/``/``00_shared/``). A missing source (stripped install)
-    is a no-op, not an error.
-    """
-    from pathlib import Path
-
-    from scitex_logging import getLogger
-
-    from .workspace_layout import refresh_vendored_scripts
-
-    try:
-        refresh_vendored_scripts(Path(writer_path))
-    except Exception:  # pragma: no cover - defensive: never break a load
-        getLogger(__name__).exception(
-            "Failed to refresh vendored scripts for %s", writer_path
-        )
 
 
 def _resolve_paper_symlink_level(project_dir):

@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Optional
 
 from .._dataclasses.config import DOC_TYPE_DIRS
-from ..workspace_layout import compile_script_relpath
+from ..workspace_layout import compile_script_relpath, engine_script
 
 EXIT_PROMOTED_WITH_WARNINGS = 3
 """The compile scripts' exit code for "a valid PDF was produced and promoted,
@@ -51,35 +51,23 @@ def _doc_latex_log(project_dir: Path, doc_type: str) -> Path:
 
 
 def _get_compile_script(project_dir: Path, doc_type: str) -> Optional[Path]:
-    """
-    Get compile script path for document type.
+    """The installed engine's compile script for ``doc_type``.
 
-    Delegates to :mod:`scitex_writer.workspace_layout`, which is the published
-    single source of truth for where writer keeps things. It used to spell the
-    ``scripts/shell/compile_<doc_type>.sh`` tail out here, three times; that
-    private copy is what a downstream caller had to guess at, and guessing it
-    wrong is what made full compilation fail with a bare rc=127.
+    The engine ships in the package (:func:`scitex_writer.workspace_layout.
+    engine_script`); ``project_dir`` -- the writer WORKSPACE -- is handed to it
+    through :func:`scitex_writer.workspace_layout.engine_env`, never by where
+    the script sits. A project's own vendored copy (pre-2.49) is ignored.
 
-    Parameters
-    ----------
-    project_dir : Path
-        Path to the writer WORKSPACE -- the directory holding ``scripts/``,
-        ``config/`` and ``01_manuscript/``. For a project root that is
-        ``scitex_writer.workspace_layout.workspace_dir(project_root)``, not the
-        root itself.
-    doc_type : str
-        Document type ('manuscript', 'supplementary', 'revision')
-
-    Returns
-    -------
-    Optional[Path]
-        Path to the compilation script, or ``None`` for an unknown
-        ``doc_type`` -- the shape ``run_compile`` already handles.
+    Returns ``None`` for an unknown ``doc_type`` (the shape ``run_compile``
+    already handles); raises
+    :class:`scitex_writer.workspace_layout.EngineNotFoundError` when the
+    installed package carries no engine.
     """
     try:
-        return project_dir / compile_script_relpath(doc_type)
+        compile_script_relpath(doc_type)
     except ValueError:
         return None
+    return engine_script(doc_type)
 
 
 def _find_output_files(

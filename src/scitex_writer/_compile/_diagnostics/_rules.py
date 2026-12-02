@@ -154,8 +154,9 @@ TIMEOUT_HINT = (
 )
 
 MISSING_COMPILE_SCRIPT_HINT = (
-    "The project workspace has no compile.sh: re-create the workspace or run "
-    "`scitex-writer update-project` on it"
+    "The compile engine ships in the scitex-writer package, not the project: "
+    "reinstall it (`pip install -U scitex-writer`), and pass the writer "
+    "workspace (<project>/.scitex/writer, created by ensure_workspace)"
 )
 
 

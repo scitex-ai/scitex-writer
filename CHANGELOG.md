@@ -7,6 +7,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.49.0] - 2026-12-03
+
+### Changed
+
+- **The compile engine is the installed package; projects carry no scripts.**
+  Upgrading Writer is now `pip install -U scitex-writer` and nothing else.
+  `compile.sh`, `scripts/` and `config/load_config.sh` ship in the wheel, and
+  every compile (CLI, Python API, MCP, Django editor, Makefile) runs them
+  against the workspace. The workspace keeps only what the author owns: text,
+  styles, media and `config/*.yaml`. The engine writes its step logs to
+  `<workspace>/logs`.
+  - New workspaces are created without `compile.sh` and `scripts/`.
+  - Existing projects keep compiling: their old copies are ignored. To remove
+    them, run `scitex-writer update-project --yes` (preview without `--yes`).
+    Removing them is optional.
+  - Run the engine's `compile.sh` directly with `SCITEX_WRITER_PROJECT_ROOT`,
+    or name an unreleased engine with `SCITEX_WRITER_ENGINE_ROOT`.
+  - Removed: the vendored-script refresh (`refresh_vendored_scripts`), the
+    re-vendor in `update-project`, the vendor stamp
+    `00_shared/.scitex-writer-vendored-version`, the version-freshness gate
+    (`SCITEX_WRITER_VERSION_FRESHNESS`) and
+    `workspace_layout.compile_script()`. Use `engine_script()` and
+    `engine_env()` instead.
+
+### Added
+
+- The compiled PDF now records the versions that built it. `/Creator` is
+  `SciTeX Writer vX.Y.Z (scitex vA.B.C)` and `/Producer` is
+  `SciTeX Writer vX.Y.Z`. These are written on every compile.
+- A small grey footer line on the last page only: `Compiled with SciTeX Writer
+  vX.Y.Z · scitex vA.B.C`. It is a zero-size overlay, so the page count and
+  layout do not change. It is on by default. Turn it off with
+  `signature_footer: false` (project or user `config.yaml`) or
+  `SCITEX_WRITER_SIGNATURE_FOOTER=0`. When this footer is drawn, the older
+  opt-in per-page footer is not added.
+
+### Fixed
+
+- The diff PDF now compiles where the main document does. It used to require
+  `latexmk` on the host and failed with "latexmk not found" on hosts where the
+  manuscript compiled in the pinned TeX Live container. The diff compile now
+  uses the main compile's backend order: native `latexmk` first, then
+  `apptainer`/`singularity` with `texlive.sif`
+  (`SCITEX_WRITER_TEXLIVE_APPTAINER_SIF`, else
+  `~/.scitex/writer/containers/texlive.sif`), with the enclosing git work tree
+  bound.
+- Diff pipeline: a failed or impossible diff compile no longer deletes a
+  git-tracked diff PDF. `latexmk` availability is checked before the diff
+  `.tex` is written, so a host without latexmk leaves every existing output
+  untouched. After a real compile failure, an untracked stale diff PDF is
+  still removed, but a tracked one is kept and the error names it as STALE.
+  The shell `process_diff.sh` applies the same rule.
+- The media-provenance check no longer counts the compile's own JPEG
+  derivatives (`caption_and_media/jpg_for_compilation/`). At
+  `level=error` they failed the second compile of every project.
+
 ## [2.48.0] - 2026-11-29
 
 ### Added

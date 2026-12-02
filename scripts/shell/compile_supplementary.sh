@@ -1,13 +1,16 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
-# ROLE: engine-vendored — DO NOT edit here. `scitex-writer update-project`
-# overwrites this file on every re-vendor; fix it upstream in the
-# scitex-writer package instead (local edits are lost, and update-project
-# may set it read-only in the consumer workspace after vendoring).
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
 # Timestamp: "2025-09-27 15:20:00 (ywatanabe)"
 # File: ./paper/scripts/shell/compile_supplementary.sh
 
 # shellcheck disable=SC1091  # Don't follow sourced files
+
+# Engine files (scripts/, config/load_config.sh) live beside this script, which
+# may be the installed package rather than the project (see workspace_layout).
+: "${SCITEX_WRITER_ENGINE_ROOT:=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+export SCITEX_WRITER_ENGINE_ROOT
 
 export ORIG_DIR
 ORIG_DIR="$(pwd)"
@@ -24,7 +27,7 @@ for help_arg in "$@"; do
     esac
 done
 
-LOG_PATH="$THIS_DIR/.$(basename "$0").log"
+LOG_PATH="${SCITEX_WRITER_LOG_DIR:-$THIS_DIR}/.$(basename "$0").log"
 
 # Resolve project root from script location (safe for nested repos)
 # Allow override via SCITEX_WRITER_PROJECT_ROOT (the retired unprefixed name is
@@ -77,7 +80,7 @@ log_stage_end() {
 
 # Configurations
 export SCITEX_WRITER_DOC_TYPE="supplementary"
-source ./config/load_config.sh "$SCITEX_WRITER_DOC_TYPE"
+source "$SCITEX_WRITER_ENGINE_ROOT/config/load_config.sh" "$SCITEX_WRITER_DOC_TYPE"
 echo
 
 # Log
@@ -102,7 +105,7 @@ clew_overlay=false
 # Set when the PDF stage promoted a real PDF despite a non-zero engine exit.
 compile_warned=false
 
-source "$PROJECT_ROOT/scripts/shell/modules/usage_supplementary.sh"
+source "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/usage_supplementary.sh"
 
 parse_arguments() {
     while [[ "$#" -gt 0 ]]; do
@@ -167,16 +170,16 @@ main() {
 
     # Refuse to compile on a Spartan login node (prohibited heavy compute) —
     # fail loud with the srun hint before the toolchain probe.
-    ./scripts/shell/modules/check_spartan_login.sh || exit 1
+    "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/check_spartan_login.sh || exit 1
 
     # Check dependencies
     log_stage_start "Dependency Check"
-    ./scripts/shell/modules/check_dependancy_commands.sh
+    "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/check_dependancy_commands.sh
     log_stage_end "Dependency Check"
 
     # Provenance / symlink checks at their configured severity (error blocks).
     log_stage_start "Provenance Checks"
-    if ! ./scripts/shell/modules/run_provenance_checks.sh; then
+    if ! "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_provenance_checks.sh; then
         echo_error "Provenance check failed (a check is set to error and found a violation)"
         exit 1
     fi
@@ -185,7 +188,7 @@ main() {
     # Regenerate claims_rendered.tex from claims.json (\vclaim SSoT) so a stale
     # file can never ship outdated values; fails loud if rendering errors.
     log_stage_start "Claims Render"
-    if ! ./scripts/shell/modules/render_claims.sh; then
+    if ! "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/render_claims.sh; then
         echo_error "Claims render failed (claims.json present but rendering errored) -- fix claims.json; compiling would ship a stale claims_rendered.tex"
         exit 1
     fi
@@ -193,12 +196,12 @@ main() {
 
     # Merge bibliography files if multiple exist
     log_stage_start "Bibliography Merge"
-    ./scripts/shell/modules/merge_bibliographies.sh
+    "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/merge_bibliographies.sh
     log_stage_end "Bibliography Merge"
 
     # Apply citation style from config
     log_stage_start "Citation Style"
-    ./scripts/shell/modules/apply_citation_style.sh
+    "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/apply_citation_style.sh
     log_stage_end "Citation Style"
 
     # Run independent processing in parallel for speed
@@ -217,13 +220,13 @@ main() {
 
     # Figures/tables delegate to the INSTALLED scitex-writer Python engine.
     (
-        ./scripts/shell/modules/run_python_pipeline.sh figures "$no_figs" "$do_p2t" "$do_verbose" "$do_crop_tif" >"$fig_log" 2>&1
+        "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_python_pipeline.sh figures "$no_figs" "$do_p2t" "$do_verbose" "$do_crop_tif" >"$fig_log" 2>&1
         echo $? >"$temp_dir/fig_exit"
     ) &
     local fig_pid=$!
 
     (
-        ./scripts/shell/modules/run_python_pipeline.sh tables "$no_tables" >"$tbl_log" 2>&1
+        "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_python_pipeline.sh tables "$no_tables" >"$tbl_log" 2>&1
         echo $? >"$temp_dir/tbl_exit"
     ) &
     local tbl_pid=$!
@@ -232,7 +235,7 @@ main() {
     wait $fig_pid $tbl_pid
 
     # Run word count after figures/tables are ready (needs compiled files)
-    ./scripts/shell/modules/count_words.sh >"$wrd_log" 2>&1
+    "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/count_words.sh >"$wrd_log" 2>&1
     echo $? >"$temp_dir/wrd_exit"
 
     # Display outputs in order
@@ -268,7 +271,7 @@ main() {
 
     # Compile documents
     log_stage_start "TeX Compilation (Structure)"
-    ./scripts/shell/modules/compilation_structure_tex_to_compiled_tex.sh
+    "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/compilation_structure_tex_to_compiled_tex.sh
     log_stage_end "TeX Compilation (Structure)"
 
     # TeX to PDF. Exit 3 = a VALID PDF was produced and promoted but the engine
@@ -277,7 +280,7 @@ main() {
     # no PDF was (re)created -> FAIL LOUD.
     log_stage_start "PDF Generation"
     pdf_status=0
-    ./scripts/shell/modules/compilation_compiled_tex_to_compiled_pdf.sh || pdf_status=$?
+    "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/compilation_compiled_tex_to_compiled_pdf.sh || pdf_status=$?
     if [ "$pdf_status" -eq 3 ]; then
         compile_warned=true
         echo_warning "PDF was produced and promoted, but the engine exited non-zero (above)."
@@ -289,7 +292,7 @@ main() {
 
     # Post-compile verification: FAIL LOUD on a deficient PDF (off/warn never block).
     log_stage_start "Compile Verification"
-    if ! ./scripts/shell/modules/run_compile_verification.sh; then
+    if ! "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_compile_verification.sh; then
         echo_error "Compile verification failed — the PDF is deficient (see above). Aborting."
         exit 1
     fi
@@ -299,7 +302,7 @@ main() {
     # the LaTeX .log (warn reports+continues, error blocks, off is a loud no-op;
     # a missing .log is reported, not fatal).
     log_stage_start "Overflow Check"
-    if ! ./scripts/shell/modules/run_overflow_check.sh; then
+    if ! "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_overflow_check.sh; then
         echo_error "Overflow check failed — content overflows the page (overflow.level=error). Aborting."
         exit 1
     fi
@@ -309,7 +312,7 @@ main() {
     # against itself; a failing diff is loud but never aborts the compile.
     if [ "$no_diff" = false ]; then
         log_stage_start "Diff Generation"
-        if ! ./scripts/shell/modules/run_python_pipeline.sh diff; then
+        if ! "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_python_pipeline.sh diff; then
             echo_warning "Diff generation failed (above); PDF unaffected. Use --no_diff to skip."
         fi
         log_stage_end "Diff Generation"
@@ -319,12 +322,12 @@ main() {
 
     # Versioning (Python archive engine; a dirty tree is skipped, not archived)
     log_stage_start "Archive/Versioning"
-    ./scripts/shell/modules/run_python_pipeline.sh archive
+    "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_python_pipeline.sh archive
     log_stage_end "Archive/Versioning"
 
     # Cleanup
     log_stage_start "Cleanup"
-    ./scripts/shell/modules/cleanup.sh
+    "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/cleanup.sh
     log_stage_end "Cleanup"
 
     # Expose the supplement .aux at doc-root for the main compile's
@@ -341,7 +344,7 @@ main() {
 
     # Final steps
     log_stage_start "Directory Tree"
-    ./scripts/shell/modules/custom_tree.sh
+    "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/custom_tree.sh
     log_stage_end "Directory Tree"
 
     # Logging

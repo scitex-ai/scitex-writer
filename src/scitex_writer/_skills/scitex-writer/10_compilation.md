@@ -10,15 +10,28 @@ tags: [scitex-writer-compilation]
 ## CLI
 
 ```bash
-./compile.sh manuscript --quiet    # Main manuscript
-./compile.sh supplementary --quiet # Supplementary materials
-./compile.sh revision --quiet      # Revision with tracked changes
-./compile.sh manuscript -dm        # Dark mode (-dm / --dark-mode): dark page, light text
+scitex-writer compile manuscript     # Main manuscript
+scitex-writer compile supplementary  # Supplementary materials
+scitex-writer compile revision       # Revision with tracked changes
+SCITEX_WRITER_DARK_MODE=true scitex-writer compile manuscript  # Dark page, light text
+make manuscript                      # Same, via the project Makefile (also -watch, -draft)
+```
+
+The compile engine (`compile.sh`, `scripts/`) is part of the installed
+package, not the project: `pip install -U scitex-writer` upgrades it, and a
+project created before 2.49 can drop its old copies with
+`scitex-writer update-project --yes` (compiles ignore them either way). To call
+the engine's `compile.sh` directly (for `builds`, `show` or `--watch`), point
+it at the project:
+
+```bash
+ENGINE=$(python -c "from scitex_writer.workspace_layout import engine_root; print(engine_root())")
+SCITEX_WRITER_PROJECT_ROOT=$PWD bash "$ENGINE/compile.sh" manuscript --watch
 ```
 
 ## Dark mode
 
-Three ways, highest precedence first: the `-dm` / `--dark-mode` compile flag
+Three ways, highest precedence first: the engine's `-dm` / `--dark-mode` flag
 > the `SCITEX_WRITER_DARK_MODE=true` env var > `theme: dark` in
 `config/config_<doctype>.yaml` (else light). It recolors the **page and text**
 of the PDF (style: `00_shared/latex_styles/dark_mode.tex`).
@@ -55,13 +68,13 @@ After adding/removing BibTeX entries, a clean compile is required:
 
 ```bash
 # 1. Merge bibliography sources
-python3 scripts/python/merge_bibliographies.py 00_shared/bib_files -o bibliography.bib --force
+python3 "$ENGINE/scripts/python/merge_bibliographies.py" 00_shared/bib_files -o bibliography.bib --force
 
 # 2. Clean auxiliary files (required for BibTeX to re-resolve)
 rm -f 01_manuscript/logs/manuscript.{aux,bbl,blg}
 
 # 3. Compile
-./compile.sh manuscript --quiet
+scitex-writer compile manuscript
 
 # 4. Verify
 grep "Citation.*undefined" 01_manuscript/logs/manuscript.log | wc -l  # should be 0
@@ -92,6 +105,22 @@ scitex-writer update --tag v2.8.0       # update to specific version
 ## SyncTeX Support
 
 Compilation uses `-synctex=1` to generate `.synctex.gz` files alongside the PDF, enabling editor-PDF synchronization (forward lookup from `.tex` line to PDF position).
+
+## Version stamp (which version made this PDF?)
+
+Every compile rewrites `00_shared/scitex_writer_version.tex` from the
+installed package, so the PDF records what built it:
+
+- PDF `/Creator` = `SciTeX Writer vX.Y.Z (scitex vA.B.C)`, `/Producer` =
+  `SciTeX Writer vX.Y.Z`. Always written. The scitex part is left out when the
+  `scitex` umbrella package is not installed. Read it with `pdfinfo`.
+- A small grey line on the **last page only**: `Compiled with SciTeX Writer
+  vX.Y.Z · scitex vA.B.C`. It is a zero-size overlay, so it never changes the
+  page count or the layout. It is drawn from the second pass on, because the
+  last page is read from the `.aux`. It is **on by default**. To turn it off,
+  set `signature_footer: false` in the project `config.yaml` (next to
+  `00_shared/`) or in `~/.scitex/writer/config.yaml`, or export
+  `SCITEX_WRITER_SIGNATURE_FOOTER=0`.
 
 ## Word Count
 

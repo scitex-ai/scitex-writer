@@ -20,10 +20,9 @@ path that does not exist — which is exactly how full compilation shipped dead
 
 from __future__ import annotations
 
-import hashlib
+import os
 import re
 import shutil
-import threading
 from pathlib import Path
 
 import pytest
@@ -33,18 +32,24 @@ from scitex_writer import ensure_workspace
 from scitex_writer.workspace_layout import (
     _SCRIPTS_SENTINEL,
     COMPILE_SCRIPT_RELPATHS,
+    ENGINE_RELPATHS,
+    ENGINE_ROOT_ENV,
+    LOG_RELPATH,
     SHELL_SCRIPTS_RELPATH,
     WORKSPACE_RELPATH,
+    EngineNotFoundError,
     NotAWriterWorkspaceError,
     _write_under,
-    compile_script,
     compile_script_relpath,
+    engine_env,
+    engine_root,
+    engine_script,
     is_inside,
     is_workspace,
     package_scripts_dir,
-    refresh_vendored_scripts,
+    prune_vendored_engine,
     resolve_workspace,
-    vendored_script_sha256,
+    vendored_engine_paths,
     workspace_dir,
 )
 
@@ -216,58 +221,6 @@ def test_compile_script_relpath_error_names_the_offending_value():
 
 
 # ---------------------------------------------------------------------------
-# compile_script — the one call a caller outside this package should need
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("doc_type", DOC_TYPES)
-def test_compile_script_composes_the_two_published_halves(
-    tmp_path: Path, doc_type: str
-):
-    """It must compose, not re-derive — otherwise it is a third statement."""
-    # Arrange
-    expected = workspace_dir(tmp_path) / compile_script_relpath(doc_type)
-    # Act
-    resolved = compile_script(tmp_path, doc_type)
-    # Assert
-    assert resolved == expected
-
-
-def test_compile_script_takes_a_project_root_not_a_workspace(tmp_path: Path):
-    """The whole point: a caller hands over the directory the user named.
-
-    scitex-hub's compile view holds a project root. If it had to know that a
-    workspace segment exists in order to call this, the segment would still be
-    duplicated in hub — which is the defect, not the fix.
-    """
-    # Arrange
-    project_root = tmp_path
-    # Act
-    resolved = compile_script(project_root, "manuscript")
-    # Assert
-    assert resolved == (
-        project_root
-        / ".scitex"
-        / "writer"
-        / "scripts"
-        / "shell"
-        / "compile_manuscript.sh"
-    )
-
-
-def test_compile_script_rejects_an_unknown_doc_type():
-    # Arrange
-    def _call():
-        return compile_script("/tmp/paper", "bogus")
-
-    # Act
-    raised = pytest.raises(ValueError)
-    # Assert
-    with raised:
-        _call()
-
-
-# ---------------------------------------------------------------------------
 # DRIFT GUARD — the tail agrees with the scripts that actually exist
 # ---------------------------------------------------------------------------
 
@@ -313,7 +266,7 @@ def test_runner_resolves_scripts_through_the_published_relpath(
     # Act
     resolved = _get_compile_script(tmp_path, doc_type)
     # Assert
-    assert resolved == tmp_path / compile_script_relpath(doc_type)
+    assert resolved == engine_root() / compile_script_relpath(doc_type)
 
 
 def test_runner_returns_none_for_an_unknown_doc_type(tmp_path: Path):
@@ -424,190 +377,227 @@ def test_is_workspace_distinguishes_workspace_from_root(tmp_path: Path):
 
 
 # ---------------------------------------------------------------------------
-# Vendored-scripts refresh (2.43.x): a workspace's package-owned scripts/ must
-# match the installed package. A workspace is a full template clone and would
-# otherwise keep stale scripts forever (2026-09-14 hub live repro: workspace
-# check_dependancy_commands.sh = old hash while the installed package carried
-# the new conditional check). Deterministic: builds a fixture source scripts/
-# and points refresh_vendored_scripts at it — no live git clone.
+# The engine is the INSTALLED package (2.49): projects carry no scripts.
 # ---------------------------------------------------------------------------
 
-_VS_MARKER = ".scitex_writer_scripts_version"
-_VS_CHECK = "shell/modules/check_dependancy_commands.sh"
 
-
-def _vs_source_sentinel(src: Path) -> str:
-    """The content-hash the source's key file hashes to (what the marker holds).
-
-    Mirrors ``workspace_layout._source_sentinel_hash``: since ``_VS_CHECK`` is
-    the key file, the sentinel is simply its sha256.
-    """
-    return hashlib.sha256((src / _VS_CHECK).read_bytes()).hexdigest()
-
-
-def _vs_make_source(root: Path, check_content: str) -> Path:
-    src = root / "src-scripts"
-    (src / "shell" / "modules").mkdir(parents=True)
-    (src / "shell" / "compile.sh").write_text("#!/bin/bash\nexit 0\n")
-    (src / _VS_CHECK).write_text(check_content)
-    return src
-
-
-def _vs_make_workspace(root: Path, check_content: str, marker: str | None) -> Path:
-    ws = root / "workspace"
-    (ws / "scripts" / "shell" / "modules").mkdir(parents=True)
-    (ws / "scripts" / "shell" / "compile.sh").write_text("#!/bin/bash\nexit 0\n")
-    (ws / "scripts" / _VS_CHECK).write_text(check_content)
-    for script in (ws / "scripts").rglob("*.sh"):
-        script.chmod(0o755)
-    (ws / "01_manuscript").mkdir()  # user content — must never be touched
-    (ws / "01_manuscript" / "paper.tex").write_text("\\documentclass{article}\n")
-    if marker is not None:
-        (ws / "scripts" / _VS_MARKER).write_text(marker + "\n")
+def _project_with_vendored_engine(root: Path) -> Path:
+    """A workspace as a pre-2.49 release left it: content plus engine copies."""
+    ws = root / "ws"
+    (ws / "00_shared").mkdir(parents=True)
+    (ws / "00_shared" / "title.tex").write_text("\\title{Mine}\n", encoding="utf-8")
+    (ws / "01_manuscript" / "contents").mkdir(parents=True)
+    (ws / "config").mkdir()
+    (ws / "config" / "config_manuscript.yaml").write_text("x: 1\n", encoding="utf-8")
+    (ws / "config" / "load_config.sh").write_text("# old\n", encoding="utf-8")
+    (ws / "compile.sh").write_text("#!/bin/bash\n# old\n", encoding="utf-8")
+    old = ws / "scripts" / "shell" / "modules" / "retired_module.sh"
+    old.parent.mkdir(parents=True)
+    old.write_text("# retired\n", encoding="utf-8")
+    (ws / "scripts" / "python").mkdir()
+    (ws / "scripts" / "python" / "merge_bibliographies.py").write_text("#\n")
+    (ws / "scripts" / _SCRIPTS_SENTINEL).write_text("abc\n", encoding="utf-8")
+    (ws / "scripts" / "my_own_helper.R").write_text("# author's\n", encoding="utf-8")
+    (ws / "00_shared" / ".scitex-writer-vendored-version").write_text("2.40.0\n")
     return ws
 
 
-_OLD_CHECK = "OLD TEMPLATE check_dependancy_commands.sh (c78358d5)\n"
-_NEW_CHECK = "NEW PACKAGE check_dependancy_commands.sh (796ca4da)\n"
+def _with_engine_root_env(value: str, action):
+    """Run ``action`` with ENGINE_ROOT_ENV set to ``value``; restore after."""
+    saved = os.environ.get(ENGINE_ROOT_ENV)
+    os.environ[ENGINE_ROOT_ENV] = value
+    try:
+        return action()
+    finally:
+        if saved is None:
+            os.environ.pop(ENGINE_ROOT_ENV)
+        else:
+            os.environ[ENGINE_ROOT_ENV] = saved
 
 
-def test_refresh_vendored_scripts_fresh_workspace_gets_the_package_check_hash(
-    tmp_path: Path,
-):
-    # Arrange: source = the installed package scripts; workspace = a fresh
-    # clone that still carries the OLD check (the hub's probe shape).
-    src = _vs_make_source(tmp_path, _NEW_CHECK)
-    ws = _vs_make_workspace(tmp_path, _OLD_CHECK, marker=None)
-    # Act
-    refresh_vendored_scripts(ws, scripts_dir=src)
-    # Assert: the workspace's check now hashes to the package's check.
-    assert vendored_script_sha256(ws, _VS_CHECK) == hashlib.sha256(
-        (src / _VS_CHECK).read_bytes()
-    ).hexdigest()
-
-
-def test_refresh_vendored_scripts_fresh_workspace_leaves_user_content_untouched(
-    tmp_path: Path,
-):
+def test_engine_root_in_a_source_checkout_is_the_repository():
     # Arrange
-    src = _vs_make_source(tmp_path, _NEW_CHECK)
-    ws = _vs_make_workspace(tmp_path, _OLD_CHECK, marker=None)
-    user_before = (ws / "01_manuscript" / "paper.tex").read_text()
+    expected = REPO_ROOT.resolve()
     # Act
-    refresh_vendored_scripts(ws, scripts_dir=src)
-    # Assert: the user's manuscript content is byte-identical (never touched)
-    assert user_before == (ws / "01_manuscript" / "paper.tex").read_text()
-
-
-def test_refresh_vendored_scripts_fresh_workspace_reports_the_written_file(
-    tmp_path: Path,
-):
-    # Arrange
-    src = _vs_make_source(tmp_path, _NEW_CHECK)
-    ws = _vs_make_workspace(tmp_path, _OLD_CHECK, marker=None)
-    # Act
-    written = refresh_vendored_scripts(ws, scripts_dir=src)
+    root = engine_root()
     # Assert
-    assert any(p.name == "check_dependancy_commands.sh" for p in written)
+    assert root == expected
 
 
-def test_refresh_vendored_scripts_reheals_marker_on_source_change(tmp_path: Path):
-    # Arrange: workspace synced to an OLD source (marker = OLD source hash); the
-    # installed package's source is now different. The hash gate must fire even
-    # though __version__ never changed (the hub's stale-2.43.0 readout).
-    src = _vs_make_source(tmp_path, _NEW_CHECK)
-    old_src = _vs_make_source(tmp_path / "old", _OLD_CHECK)
-    ws = _vs_make_workspace(tmp_path, _OLD_CHECK, marker=_vs_source_sentinel(old_src))
-    # Act
-    refresh_vendored_scripts(ws, scripts_dir=src)
-    # Assert: the marker now records the CURRENT source's content hash
-    assert (ws / "scripts" / _VS_MARKER).read_text().strip() == _vs_source_sentinel(src)
-
-
-def test_refresh_vendored_scripts_reheals_check_hash_on_source_change(
-    tmp_path: Path,
-):
+def test_engine_root_carries_every_engine_path():
     # Arrange
-    src = _vs_make_source(tmp_path, _NEW_CHECK)
-    old_src = _vs_make_source(tmp_path / "old", _OLD_CHECK)
-    ws = _vs_make_workspace(tmp_path, _OLD_CHECK, marker=_vs_source_sentinel(old_src))
+    root = engine_root()
     # Act
-    refresh_vendored_scripts(ws, scripts_dir=src)
-    # Assert: the stale check was overwritten with the package's hash
-    assert vendored_script_sha256(ws, _VS_CHECK) == hashlib.sha256(
-        (src / _VS_CHECK).read_bytes()
-    ).hexdigest()
-
-
-def test_refresh_vendored_scripts_in_sync_workspace_is_a_noop(tmp_path: Path):
-    # Arrange: workspace already matches source AND marker == source sentinel.
-    src = _vs_make_source(tmp_path, _NEW_CHECK)
-    ws = _vs_make_workspace(tmp_path, _NEW_CHECK, marker=_vs_source_sentinel(src))
-    # Act
-    written = refresh_vendored_scripts(ws, scripts_dir=src)
+    missing = [str(rel) for rel in ENGINE_RELPATHS if not (root / rel).exists()]
     # Assert
-    assert written == []
+    assert missing == []
 
 
-def test_refresh_vendored_scripts_existing_old_workspace_with_legacy_marker_self_heals(
-    tmp_path: Path,
-):
-    # Arrange: the hub's exact repro — an EXISTING workspace created before the
-    # fix, carrying the OLD check_dependancy_commands.sh and a legacy VERSION-
-    # STRING marker (e.g. "2.43.0") from the pre-hash gate. The version string
-    # is NOT the current source content hash, so the hash gate must fire and the
-    # stale script must be replaced even though __version__ reads 2.43.0.
-    src = _vs_make_source(tmp_path, _NEW_CHECK)
-    ws = _vs_make_workspace(tmp_path, _OLD_CHECK, marker="2.43.0")
-    # Act
-    refresh_vendored_scripts(ws, scripts_dir=src)
-    # Assert: the workspace now carries the PACKAGE's check hash (self-healed)
-    assert vendored_script_sha256(ws, _VS_CHECK) == hashlib.sha256(
-        (src / _VS_CHECK).read_bytes()
-    ).hexdigest()
-
-
-def test_refresh_vendored_scripts_second_pass_is_a_noop(tmp_path: Path):
+@pytest.mark.parametrize("doc_type", DOC_TYPES)
+def test_engine_script_is_inside_the_engine_not_a_project(doc_type: str):
     # Arrange
-    src = _vs_make_source(tmp_path, _NEW_CHECK)
-    ws = _vs_make_workspace(tmp_path, _OLD_CHECK, marker=None)
-    # Act: refresh twice; the second pass is the assertion target.
-    refresh_vendored_scripts(ws, scripts_dir=src)
-    second = refresh_vendored_scripts(ws, scripts_dir=src)
+    expected = engine_root() / compile_script_relpath(doc_type)
+    # Act
+    script = engine_script(doc_type)
     # Assert
-    assert second == []
+    assert script == expected and script.is_file()
 
 
-def test_refresh_vendored_scripts_first_pass_heals(tmp_path: Path):
+def test_engine_script_rejects_an_unknown_doc_type():
     # Arrange
-    src = _vs_make_source(tmp_path, _NEW_CHECK)
-    ws = _vs_make_workspace(tmp_path, _OLD_CHECK, marker=None)
+    bad = "bogus"
     # Act
-    written = refresh_vendored_scripts(ws, scripts_dir=src)
-    # Assert: the first pass wrote at least one file
-    assert len(written) >= 1
+    raised = pytest.raises(ValueError)
+    # Assert
+    with raised:
+        engine_script(bad)
 
 
-def test_refresh_vendored_scripts_on_workspace_without_scripts_is_noop(
-    tmp_path: Path,
-):
-    # Arrange: a bare dir with no scripts/ subdir yet.
-    ws = tmp_path / "bare"
+def test_engine_env_points_the_engine_at_the_workspace(tmp_path: Path):
+    # Arrange
+    ws = tmp_path / "ws"
     ws.mkdir()
-    src = _vs_make_source(tmp_path, _NEW_CHECK)
     # Act
-    written = refresh_vendored_scripts(ws, scripts_dir=src)
+    env = engine_env(ws, base={})
     # Assert
-    assert written == []
+    assert (
+        env["SCITEX_WRITER_PROJECT_ROOT"],
+        env["PROJECT_ROOT"],
+        env[ENGINE_ROOT_ENV],
+    ) == (str(ws.resolve()), str(ws.resolve()), str(engine_root()))
+
+
+def test_engine_env_sends_logs_to_the_workspace_never_the_package(tmp_path: Path):
+    # Arrange
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    # Act
+    env = engine_env(ws, base={})
+    # Assert
+    assert (
+        Path(env["SCITEX_WRITER_LOG_DIR"]) == ws.resolve() / LOG_RELPATH
+        and (ws / LOG_RELPATH).is_dir()
+    )
+
+
+def test_engine_root_env_override_names_another_engine(tmp_path: Path):
+    # Arrange
+    other = tmp_path / "engine"
+    other.mkdir()
+    # Act
+    root = _with_engine_root_env(str(other), engine_root)
+    # Assert
+    assert root == other.resolve()
+
+
+def test_engine_root_env_override_to_a_missing_dir_fails_loud(tmp_path: Path):
+    # Arrange
+    absent = str(tmp_path / "absent")
+
+    def _resolve():
+        try:
+            engine_root()
+        except EngineNotFoundError as exc:
+            return str(exc)
+        return None
+
+    # Act
+    message = _with_engine_root_env(absent, _resolve)
+    # Assert
+    assert message is not None and "not a directory" in message
+
+
+def test_vendored_engine_paths_lists_the_copies(tmp_path: Path):
+    # Arrange
+    ws = _project_with_vendored_engine(tmp_path)
+    # Act
+    found = {p.relative_to(ws).as_posix() for p in vendored_engine_paths(ws)}
+    # Assert
+    assert found == {
+        "compile.sh",
+        "config/load_config.sh",
+        "00_shared/.scitex-writer-vendored-version",
+        "scripts/shell/modules/retired_module.sh",
+        "scripts/python/merge_bibliographies.py",
+        f"scripts/{_SCRIPTS_SENTINEL}",
+    }
+
+
+def test_prune_removes_the_engine_copies(tmp_path: Path):
+    # Arrange
+    ws = _project_with_vendored_engine(tmp_path)
+    # Act
+    prune_vendored_engine(ws)
+    # Assert
+    assert vendored_engine_paths(ws) == [] and not (ws / "scripts" / "shell").exists()
+
+
+def test_prune_keeps_the_authors_files(tmp_path: Path):
+    # Arrange
+    ws = _project_with_vendored_engine(tmp_path)
+    # Act
+    prune_vendored_engine(ws)
+    # Assert
+    assert all(
+        (ws / rel).is_file()
+        for rel in (
+            "00_shared/title.tex",
+            "config/config_manuscript.yaml",
+            "scripts/my_own_helper.R",
+        )
+    )
+
+
+def test_prune_dry_run_changes_nothing(tmp_path: Path):
+    # Arrange
+    ws = _project_with_vendored_engine(tmp_path)
+    before = sorted(p.as_posix() for p in ws.rglob("*"))
+    # Act
+    listed = prune_vendored_engine(ws, dry_run=True)
+    # Assert
+    assert listed and sorted(p.as_posix() for p in ws.rglob("*")) == before
+
+
+def test_prune_refuses_the_engine_itself():
+    # Arrange
+    engine = engine_root()
+    # Act
+    raised = pytest.raises(ValueError, match="engine itself")
+    # Assert
+    with raised:
+        prune_vendored_engine(engine, dry_run=True)
+
+
+def test_prune_refuses_a_symlinked_workspace(tmp_path: Path):
+    # Arrange
+    real = _project_with_vendored_engine(tmp_path / "real")
+    link = tmp_path / "link"
+    link.symlink_to(real, target_is_directory=True)
+    # Act
+    raised = pytest.raises(ValueError, match="symlink")
+    # Assert
+    with raised:
+        prune_vendored_engine(link)
+
+
+def test_prune_never_removes_through_a_symlinked_scripts_dir(tmp_path: Path):
+    # Arrange
+    ws = _project_with_vendored_engine(tmp_path / "proj")
+    outside = tmp_path / "outside"
+    (outside / "shell").mkdir(parents=True)
+    victim = outside / "shell" / "precious.sh"
+    victim.write_text("keep\n", encoding="utf-8")
+    shutil.rmtree(ws / "scripts")
+    (ws / "scripts").symlink_to(outside, target_is_directory=True)
+    # Act
+    prune_vendored_engine(ws)
+    # Assert
+    assert victim.is_file()
 
 
 # ---------------------------------------------------------------------------
-# the wheel must carry the vendored scripts, or refresh cannot work at all
+# the wheel must carry the engine: since 2.49 it is the only copy
 # ---------------------------------------------------------------------------
-
-#: The packaged location `package_scripts_dir()` looks for FIRST, and therefore
-#: the destination the wheel force-include has to produce.
-PACKAGED_SCRIPTS_DESTINATION = "scitex_writer/scripts"
 
 
 def test_package_scripts_dir_resolves_in_a_source_checkout():
@@ -623,43 +613,19 @@ def test_package_scripts_dir_resolves_in_a_source_checkout():
     assert marker is not None and marker.is_file()
 
 
-def test_wheel_force_includes_the_vendored_scripts():
+def test_wheel_force_includes_the_engine():
     # Arrange: measured on the published 2.43.2 wheel — 0 files under
-    # scitex_writer/scripts/, so every wheel install silently kept stale
-    # vendored scripts while the editable dev container healed correctly.
+    # scitex_writer/scripts/. Since 2.49 the wheel IS the engine, so it must
+    # carry compile.sh and load_config.sh as well as scripts/.
     pyproject = REPO_ROOT / "pyproject.toml"
     # Act
     with pyproject.open("rb") as handle:
         config = tomllib.load(handle)
     forced = config["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]
     # Assert
-    assert forced == {"scripts": PACKAGED_SCRIPTS_DESTINATION}
-
-
-def test_the_force_include_destination_is_where_resolution_looks():
-    # Arrange: two independent statements of one location — the packaging
-    # config above, and package_scripts_dir()'s OWN candidate list. If either
-    # moves, the wheel ships the scripts somewhere nothing reads.
-    packaged = PACKAGED_SCRIPTS_DESTINATION.split("/", 1)[1]
-    source = (_PACKAGE_DIR / "workspace_layout.py").read_text(encoding="utf-8")
-    # Act
-    candidates = re.search(r"candidates = \[(.*?)\]", source, re.S).group(1)
-    # Assert
-    assert f'pkg / "{packaged}"' in candidates
-
-
-def test_a_source_with_no_scripts_writes_nothing(tmp_path: Path):
-    # Arrange: the pre-fix wheel state, as far as the refresh can see it — a
-    # resolvable source that holds no scripts (a wheel without the force-include
-    # has no source at all, which `refresh_vendored_scripts` answers the same
-    # way: decline, never a partial copy). No mock: an empty real directory.
-    ws = _vs_make_workspace(tmp_path, _OLD_CHECK, marker=None)
-    empty = tmp_path / "empty-scripts"
-    empty.mkdir()
-    # Act
-    written = refresh_vendored_scripts(ws, scripts_dir=empty)
-    # Assert
-    assert written == []
+    assert forced == {
+        rel.as_posix(): f"scitex_writer/{rel.as_posix()}" for rel in ENGINE_RELPATHS
+    }
 
 
 def test_the_sdist_ships_the_vendored_scripts():
@@ -674,7 +640,7 @@ def test_the_sdist_ships_the_vendored_scripts():
         config = tomllib.load(handle)
     included = config["tool"]["hatch"]["build"]["targets"]["sdist"]["include"]
     # Assert
-    assert "/scripts" in included
+    assert {f"/{rel.as_posix()}" for rel in ENGINE_RELPATHS} <= set(included)
 
 
 def test_the_sdist_does_not_ship_the_test_scripts_tree():
@@ -831,40 +797,6 @@ def test_is_inside_resolves_a_link_before_deciding(tmp_path: Path):
 # ---------------------------------------------------------------------------
 
 
-def test_refresh_declines_a_symlinked_workspace(tmp_path: Path):
-    # Arrange: the escape that was measured end to end — the refresh must not
-    # follow a link out of the caller's authority, whichever caller reached it
-    # (create-project AND the compile path both call this).
-    src_scripts = _vs_make_source(tmp_path, _NEW_CHECK)
-    victim = tmp_path / "victim"
-    (victim / "scripts" / "shell" / "modules").mkdir(parents=True)
-    (victim / "scripts" / "README.md").write_text("victim readme\n")
-    before = {p: p.read_bytes() for p in sorted(victim.rglob("*")) if p.is_file()}
-    work = tmp_path / "work"
-    work.mkdir()
-    (work / "linked").symlink_to(victim)
-    # Act
-    written = refresh_vendored_scripts(work / "linked", scripts_dir=src_scripts)
-    after = {p: p.read_bytes() for p in sorted(victim.rglob("*")) if p.is_file()}
-    # Assert
-    assert (written, after) == ([], before)
-
-
-def test_refresh_declines_a_symlinked_scripts_directory(tmp_path: Path):
-    # Arrange: `<ws>/scripts -> victim` — the leaf link, same escape.
-    src_scripts = _vs_make_source(tmp_path, _NEW_CHECK)
-    victim_scripts = tmp_path / "victim-scripts"
-    (victim_scripts / "shell" / "modules").mkdir(parents=True)
-    (victim_scripts / "README.md").write_text("victim readme\n")
-    ws = tmp_path / "ws"
-    ws.mkdir()
-    (ws / "scripts").symlink_to(victim_scripts)
-    # Act
-    written = refresh_vendored_scripts(ws, scripts_dir=src_scripts)
-    # Assert
-    assert written == []
-
-
 def test_write_under_refuses_a_symlinked_component(tmp_path: Path):
     # Arrange: the boundary itself, with no pathname check in front of it — the
     # walk opens each component O_NOFOLLOW|O_DIRECTORY by dir_fd, so a link
@@ -904,194 +836,4 @@ def test_write_under_lands_the_payload(tmp_path: Path):
     assert (landed, (ws / "shell" / "modules" / "x.sh").read_bytes()) == (True, b"payload\n")
 
 
-def test_refresh_does_not_write_the_marker_when_a_destination_is_skipped(tmp_path: Path):
-    # Arrange: an intermediate DIRECTORY replaced by a link makes one destination
-    # impossible to write safely. The marker means "everything is in step", so it
-    # must NOT be written — otherwise the fast path treats a partial tree as
-    # current forever.
-    src_scripts = _vs_make_source(tmp_path, _NEW_CHECK)
-    ws = tmp_path / "ws"
-    (ws / "scripts").mkdir(parents=True)
-    (ws / "scripts" / "shell").symlink_to(tmp_path / "elsewhere")
-    # Act
-    refresh_vendored_scripts(ws, scripts_dir=src_scripts)
-    # Assert
-    assert not (ws / "scripts" / _SCRIPTS_SENTINEL).exists()
-
-
-def test_an_incomplete_refresh_leaves_the_previous_marker_unchanged(tmp_path: Path):
-    # Arrange: the prior marker is the record of what WAS complete; a partial
-    # refresh must not overwrite it with the new sentinel.
-    src_scripts = _vs_make_source(tmp_path, _NEW_CHECK)
-    ws = tmp_path / "ws"
-    (ws / "scripts").mkdir(parents=True)
-    (ws / "scripts" / "shell").symlink_to(tmp_path / "elsewhere")
-    marker = ws / "scripts" / _SCRIPTS_SENTINEL
-    marker.write_text("PREVIOUS SENTINEL\n")
-    # Act
-    refresh_vendored_scripts(ws, scripts_dir=src_scripts)
-    # Assert
-    assert marker.read_text() == "PREVIOUS SENTINEL\n"
-
-
-def test_a_complete_refresh_writes_the_marker(tmp_path: Path):
-    # Arrange: the positive half — the marker must still be written when every
-    # destination completed, or the refresh would re-copy forever.
-    src_scripts = _vs_make_source(tmp_path, _NEW_CHECK)
-    ws = _vs_make_workspace(tmp_path, _OLD_CHECK, marker=None)
-    # Act
-    refresh_vendored_scripts(ws, scripts_dir=src_scripts)
-    # Assert
-    assert (ws / "scripts" / _SCRIPTS_SENTINEL).is_file()
-
-
-def test_refresh_is_race_safe_when_a_checked_parent_becomes_a_link(tmp_path: Path):
-    # Arrange: the reviewer's TOCTOU — the destination parent is swapped between
-    # the check and the write. With descriptor-relative opens an fd pins an
-    # inode, not a name, so NO interleaving can redirect the write; the assertion
-    # therefore holds under every schedule rather than under a lucky one.
-    src_scripts = _vs_make_source(tmp_path, _NEW_CHECK)
-    victim = tmp_path / "victim"
-    victim.mkdir()
-    (victim / "keep.txt").write_bytes(b"victim bytes\n")
-    before = {p: p.read_bytes() for p in sorted(victim.rglob("*")) if p.is_file()}
-    ws = tmp_path / "ws"
-    (ws / "scripts").mkdir(parents=True)
-    parent = ws / "scripts" / "shell"
-    stop = threading.Event()
-
-    def swap() -> None:
-        while not stop.is_set():
-            try:
-                if parent.is_symlink():
-                    parent.unlink()
-                else:
-                    if parent.is_dir():
-                        shutil.rmtree(parent)
-                parent.symlink_to(victim)
-            except OSError:
-                pass
-            try:
-                if parent.is_symlink():
-                    parent.unlink()
-                parent.mkdir(exist_ok=True)
-            except OSError:
-                pass
-
-    swapper = threading.Thread(target=swap, daemon=True)
-    swapper.start()
-    try:
-        # Act: many passes, so the swap lands in the check-to-write window
-        for _ in range(40):
-            refresh_vendored_scripts(ws, scripts_dir=src_scripts)
-    finally:
-        stop.set()
-        swapper.join(timeout=5)
-    after = {p: p.read_bytes() for p in sorted(victim.rglob("*")) if p.is_file()}
-    # Assert
-    assert after == before
-
-
-
-# ---------------------------------------------------------------------------
-# the SOURCE side of the boundary: one read, and the hash describes it
-# ---------------------------------------------------------------------------
-
-
-def test_the_refresh_reads_a_source_entry_once_and_hashes_what_it_read():
-    # Arrange: the second TOCTOU class — the vendored SOURCE entry swapped
-    # between the decision and the copy. It existed because the loop opened the
-    # source TWICE per entry (`_sha256(src_file)` and then `read_bytes()`), so a
-    # swap in between made the bytes written differ from the bytes the decision
-    # was made on. This is a STRUCTURAL guard on purpose: the property "the
-    # written bytes are the hashed bytes" has no external observer in a single
-    # -threaded test, and a racy one would only sometimes catch it. What a test
-    # CAN pin is that the two-open pattern is gone.
-    source = (_PACKAGE_DIR / "workspace_layout.py").read_text(encoding="utf-8")
-    body = source[source.index("def refresh_vendored_scripts") :]
-    # Comment lines are STRIPPED before the search: the comment above the fix
-    # quotes the old pattern to explain it, and a guard that cannot tell code
-    # from prose about code reports a failure it did not find.
-    code = "\n".join(
-        line for line in body.splitlines() if not line.lstrip().startswith("#")
-    )
-    # Act
-    two_open_patterns = [token for token in ("_sha256(src_file)", "read_bytes()") if token in code]
-    # Assert
-    assert two_open_patterns == ["read_bytes()"]
-
-
-def test_the_refresh_hashes_the_payload_variable_before_deciding():
-    # Arrange: the same property from the other side — the hash handed to the
-    # in-sync comparison must be the hash OF the payload, in that order.
-    source = (_PACKAGE_DIR / "workspace_layout.py").read_text(encoding="utf-8")
-    body = source[source.index("def refresh_vendored_scripts") :]
-    # Act
-    read_at = body.index("payload = src_file.read_bytes()")
-    hash_at = body.index("src_hash = hashlib.sha256(payload).hexdigest()")
-    compare_at = body.index("_sha256(dst_file) == src_hash")
-    # Assert
-    assert read_at < hash_at < compare_at
-
-
-def test_a_swapped_source_variant_lands_whole_and_marks_in_sync(tmp_path: Path):
-    # Arrange: the behavioural half — a DIFFERENT variant presented as the source
-    # must arrive byte-whole and leave the workspace marked in sync, so the
-    # marker can never describe a workspace holding something else.
-    src_scripts = _vs_make_source(tmp_path, _NEW_CHECK)
-    ws = _vs_make_workspace(tmp_path, _OLD_CHECK, marker=None)
-    (src_scripts / _VS_CHECK).write_text("REPLACEMENT VARIANT\n", encoding="utf-8")
-    # Act
-    refresh_vendored_scripts(ws, scripts_dir=src_scripts)
-    # Assert
-    assert (ws / "scripts" / _VS_CHECK).read_text() == "REPLACEMENT VARIANT\n"
-
-
 # EOF
-
-
-def test_refresh_repairs_executable_mode_even_with_current_content_marker(tmp_path):
-    # Arrange
-    src = _vs_make_source(tmp_path, _NEW_CHECK)
-    ws = _vs_make_workspace(tmp_path, _NEW_CHECK, marker=_vs_source_sentinel(src))
-    helper = ws / "scripts" / "shell" / "compile.sh"
-    helper.chmod(0o644)
-    # Act
-    refresh_vendored_scripts(ws, scripts_dir=src)
-    # Assert
-    assert helper.stat().st_mode & 0o777 == 0o755
-
-
-def test_real_packaged_compile_help_runs_after_refresh_without_execute_bits(tmp_path):
-    # Arrange: actual package engine, including its real config and dispatcher.
-    import shutil
-    import subprocess
-
-    repo = Path(__file__).resolve().parents[2]
-    ws = tmp_path / "paper"
-    ws.mkdir()
-    shutil.copy2(repo / "compile.sh", ws / "compile.sh")
-    shutil.copytree(repo / "config", ws / "config")
-    shutil.copytree(repo / "scripts", ws / "scripts")
-    for script in (ws / "scripts").rglob("*.sh"):
-        script.chmod(0o644)
-    # Act
-    refresh_vendored_scripts(ws, scripts_dir=repo / "scripts")
-    result = subprocess.run(
-        ["bash", str(ws / "compile.sh"), "manuscript", "--help"],
-        cwd=ws, capture_output=True, text=True, timeout=30,
-    )
-    # Assert
-    assert result.returncode == 0, result.stderr
-
-
-def test_refresh_preserves_readonly_executable_engine_protection(tmp_path):
-    # Arrange
-    src = _vs_make_source(tmp_path, _NEW_CHECK)
-    ws = _vs_make_workspace(tmp_path, _NEW_CHECK, marker=_vs_source_sentinel(src))
-    helper = ws / "scripts" / "shell" / "compile.sh"
-    helper.chmod(0o555)
-    # Act
-    refresh_vendored_scripts(ws, scripts_dir=src)
-    # Assert
-    assert helper.stat().st_mode & 0o777 == 0o555

@@ -25,15 +25,21 @@ scitex-writer skills list                    # List skills
 scitex-writer skills get                     # Get skill content
 ```
 
-## Project-local `./compile.sh` subcommands
+## The engine's `compile.sh` subcommands
+
+The engine ships in the installed package, never in the project. Run it
+against the project in the current directory:
 
 ```bash
-./compile.sh manuscript                      # (also -m) compile manuscript
-./compile.sh supplementary                   # (also -s) compile supplementary
-./compile.sh revision                        # (also -r) compile revision
+ENGINE=$(python -c "from scitex_writer.workspace_layout import engine_root; print(engine_root())")
+run() { SCITEX_WRITER_PROJECT_ROOT=$PWD bash "$ENGINE/compile.sh" "$@"; }
 
-./compile.sh builds [-n N]                   # list recent build IDs (#77)
-./compile.sh show <BUILD_ID>                 # show metadata for one build
+run manuscript                               # (also -m) compile manuscript
+run supplementary                            # (also -s) compile supplementary
+run revision                                 # (also -r) compile revision
+
+run builds [-n N]                            # list recent build IDs (#77)
+run show <BUILD_ID>                          # show metadata for one build
 ```
 
 Each compile stamps a 6-char build ID into the PDF `/Info` dictionary

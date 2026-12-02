@@ -78,7 +78,10 @@ def _extract_summary(stdout: str) -> dict:
 
 
 def _script_path(project_path: Path, name: str) -> Path:
-    return project_path / "scripts" / "python" / name
+    """The installed engine's check script (the project carries no scripts)."""
+    from ...workspace_layout import engine_root
+
+    return engine_root() / "scripts" / "python" / name
 
 
 def check_references(

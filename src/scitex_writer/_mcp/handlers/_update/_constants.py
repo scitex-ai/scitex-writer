@@ -8,19 +8,15 @@ from pathlib import Path
 
 TEMPLATE_REPO_URL = "https://github.com/ywatanabe1989/scitex-writer.git"
 
-# Directories to sync (relative to project root). The scitex-writer Python
-# package is pip-installed, NOT vendored into consumer projects — syncing
-# src/scitex_writer/ here dumped the whole package (2600+ files) into every
-# paper repo, so it is deliberately excluded. Only the engine/template files
-# the manuscript actually compiles against belong in the manifest.
-SYNC_DIRS = [
-    "scripts",
-]
+# Directories to sync (relative to project root). NONE since 2.49: the compile
+# engine (compile.sh, scripts/) runs from the installed package and is never
+# copied into a project -- update-project REMOVES old copies instead (see
+# scitex_writer.workspace_layout.prune_vendored_engine). The Python package was
+# never vendored either (syncing src/ once dumped 2600+ files into a paper repo).
+SYNC_DIRS: list = []
 
-# Individual files to sync (relative to project root)
-SYNC_FILES = [
-    "compile.sh",
-]
+# Individual files to sync (relative to project root). None, for the same reason.
+SYNC_FILES: list = []
 
 # Engine paths synced at their own location (rel path is the same in template
 # and project). latex_styles is handled specially (see ACTIVE_STYLE_DOC_DIRS)

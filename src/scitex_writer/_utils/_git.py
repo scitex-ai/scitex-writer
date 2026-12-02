@@ -75,6 +75,11 @@ def is_clean(repo: Path) -> bool:
     return unstaged and staged
 
 
+def is_tracked(repo: Path, path: Path) -> bool:
+    """True iff ``path`` is tracked by git in ``repo`` (in the index)."""
+    return _run(repo, ["ls-files", "--error-unmatch", "--", str(path)]).returncode == 0
+
+
 def short_hash(repo: Path, commit: str = "HEAD") -> Optional[str]:
     """The 7-char hash of ``commit``, or None when it does not resolve."""
     proc = _run(repo, ["rev-parse", "--short=7", commit])

@@ -1,16 +1,19 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
-# ROLE: engine-vendored — DO NOT edit here. `scitex-writer update-project`
-# overwrites this file on every re-vendor; fix it upstream in the
-# scitex-writer package instead (local edits are lost, and update-project
-# may set it read-only in the consumer workspace after vendoring).
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
 # Timestamp: "2025-09-27 00:15:04 (ywatanabe)"
 # File: ./paper/scripts/shell/modules/pptx2tif_all.sh
 
 # shellcheck disable=SC2034  # ORIG_DIR exported from standard module header
+# Engine files (scripts/, config/load_config.sh) live beside this script, which
+# may be the installed package rather than the project (see workspace_layout).
+: "${SCITEX_WRITER_ENGINE_ROOT:=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
+export SCITEX_WRITER_ENGINE_ROOT
+
 ORIG_DIR="$(pwd)"
 THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LOG_PATH="$THIS_DIR/.$(basename "$0").log"
+LOG_PATH="${SCITEX_WRITER_LOG_DIR:-$THIS_DIR}/.$(basename "$0").log"
 echo >"$LOG_PATH"
 
 # shellcheck disable=SC2034  # GIT_ROOT exported from standard module header
@@ -31,7 +34,7 @@ echo_header() { echo_info "=== $1 ==="; }
 
 # Configurations
 # shellcheck source=/dev/null
-source ./config/load_config.sh "$SCITEX_WRITER_DOC_TYPE"
+source "$SCITEX_WRITER_ENGINE_ROOT/config/load_config.sh" "$SCITEX_WRITER_DOC_TYPE"
 
 # Logging
 touch "$LOG_PATH" >/dev/null 2>&1
@@ -44,7 +47,7 @@ export total
 # shellcheck disable=SC2016  # $total is expanded by GNU parallel's child shell
 find "$SCITEX_WRITER_FIGURE_CAPTION_MEDIA_DIR" -maxdepth 1 -name '.*.pptx' |
     parallel --no-notice --silent \
-        './scripts/shell/modules/pptx2tif_single.sh -i "$(realpath {})" -o "$(realpath {.}.tif)"; \
+        '"$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/pptx2tif_single.sh -i "$(realpath {})" -o "$(realpath {.}.tif)"; \
     echo "Processed: {#}/$total"'
 
 # EOF

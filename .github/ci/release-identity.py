@@ -190,9 +190,19 @@ def wheel_identity(raw, version):
         if (
             key not in names
             or "scitex_writer/_dataclasses/config/__init__.py" not in names
+            or any("scitex_writer/" + name not in names for name in ENGINE_FILES)
         ):
             raise ValueError("wheel lost required public payload")
         return {"members": len(names), "record_members": len(seen)}
+
+
+#: The compile engine ships in the wheel (2.49): projects carry no copy, so a
+#: release missing any of these cannot compile anything.
+ENGINE_FILES = ("compile.sh", "config/load_config.sh")
+ENGINE_FORCE_INCLUDE = {
+    "scripts": "scitex_writer/scripts",
+    **{name: "scitex_writer/" + name for name in ENGINE_FILES},
+}
 
 
 def sdist_identity(raw, version):
@@ -214,6 +224,7 @@ def sdist_identity(raw, version):
         required = {
             root + "/src/scitex_writer/_dataclasses/config/__init__.py",
             root + "/scripts/shell/modules/check_dependancy_commands.sh",
+            *(root + "/" + name for name in ENGINE_FILES),
             root + "/PKG-INFO",
             root + "/pyproject.toml",
         }
@@ -542,6 +553,8 @@ def declared_public_omissions(project):
         != [
             "src/scitex_writer",
             "/scripts",
+            "/compile.sh",
+            "/config/load_config.sh",
             "README.md",
             "CHANGELOG.md",
             "LICENSE",
@@ -555,7 +568,8 @@ def declared_public_omissions(project):
             "/02_supplementary",
             "/03_revision",
             "/.scitex",
-            "/config",
+            "/config/*.yaml",
+            "/config/logging.conf",
             *generated_logs,
         ]
         or build.get("ignore-vcs", False)
@@ -638,7 +652,7 @@ def source_payload_identity(wheel_raw, sdist_raw, commit, source_root=Path("."))
     config = project["tool"]["hatch"]["build"]["targets"]["wheel"]
     if (
         config.get("packages") != ["src/scitex_writer"]
-        or config.get("force-include") != {"scripts": "scitex_writer/scripts"}
+        or config.get("force-include") != ENGINE_FORCE_INCLUDE
         or config.get("exclude") != ["/src/scitex_writer/_django/frontend/node_modules"]
     ):
         raise ValueError("reviewed Writer package mapping changed")
@@ -651,7 +665,7 @@ def source_payload_identity(wheel_raw, sdist_raw, commit, source_root=Path("."))
             continue
         if path.startswith("src/scitex_writer/"):
             destination = path.removeprefix("src/")
-        elif path.startswith("scripts/"):
+        elif path.startswith("scripts/") or path in ENGINE_FILES:
             destination = "scitex_writer/" + path
         else:
             continue

@@ -1,19 +1,24 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
-# ROLE: engine-vendored — DO NOT edit here. `scitex-writer update-project`
-# overwrites this file on every re-vendor; fix it upstream in the
-# scitex-writer package instead (local edits are lost, and update-project
-# may set it read-only in the consumer workspace after vendoring).
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
 # Timestamp: "2026-01-09 (ywatanabe)"
 # File: ./scripts/installation/init_project.sh
 # Description: Initialize project with required preprocessing artifacts
 #              Addresses GitHub Issue #12
 
+# Engine files (scripts/, config/load_config.sh) live beside this script, which
+# may be the installed package rather than the project (see workspace_layout).
+: "${SCITEX_WRITER_ENGINE_ROOT:=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+export SCITEX_WRITER_ENGINE_ROOT
+
 set -e
 
 # Resolve project root from script location (handles any working directory)
 THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "$THIS_DIR/.." && pwd)"
+# The project is named by the caller (the engine may live in the installed
+# package); a vendored tree falls back to two levels up from here.
+PROJECT_ROOT="${SCITEX_WRITER_PROJECT_ROOT:-${PROJECT_ROOT:-$(cd "$THIS_DIR/../.." && pwd)}}"
 
 # Colors
 GREEN='\033[0;32m'
@@ -107,6 +112,9 @@ create_log_dirs() {
 # (operator design 8566 + sac PR #293): ~/.scitex/writer/containers/.
 create_container_dirs() {
     mkdir -p "$HOME/.scitex/writer/containers"
+    # Only a vendored project carries scripts/; a project compiled by the
+    # installed package has no scripts/ to describe.
+    [ -d "$PROJECT_ROOT/scripts" ] || return 0
     mkdir -p "$PROJECT_ROOT/scripts/containers"
 
     # Create README for containers directory

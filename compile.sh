@@ -1,11 +1,14 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
-# ROLE: engine-vendored — DO NOT edit here. `scitex-writer update-project`
-# overwrites this file on every re-vendor; fix it upstream in the
-# scitex-writer package instead (local edits are lost, and update-project
-# may set it read-only in the consumer workspace after vendoring).
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
 # Timestamp: "2025-10-29 12:59:32 (ywatanabe)"
 # File: ./compile.sh
+
+# Engine files (scripts/, config/load_config.sh) live beside this script, which
+# may be the installed package rather than the project (see workspace_layout).
+: "${SCITEX_WRITER_ENGINE_ROOT:=$(cd "$(dirname "${BASH_SOURCE[0]}")/." && pwd)}"
+export SCITEX_WRITER_ENGINE_ROOT
 
 ORIG_DIR="$(pwd)"
 export ORIG_DIR
@@ -20,10 +23,25 @@ for arg in "$@"; do
     esac
 done
 
-# Resolve project root from script location (safe for nested repos)
-# Priority: 1. -p/--project-root arg, 2. env var, 3. auto-detect from script location
-PROJECT_ROOT="${PROJECT_ROOT:-$(cd "$THIS_DIR" && pwd)}"
+# Resolve the project root.
+# Priority: 1. -p/--project-root arg, 2. env var, 3. this script's directory when
+# it is itself a project (a repo checkout), 4. the current directory -- this
+# script normally lives in the INSTALLED package, which is never the project.
+if [ -z "${PROJECT_ROOT:-}" ] && [ -z "${SCITEX_WRITER_PROJECT_ROOT:-}" ]; then
+    if [ -d "$THIS_DIR/00_shared" ]; then
+        PROJECT_ROOT="$THIS_DIR"
+    else
+        # Physical cwd: an inherited PWD can name a different directory.
+        PROJECT_ROOT="$(pwd -P)"
+    fi
+fi
+PROJECT_ROOT="$(cd "${PROJECT_ROOT:-$SCITEX_WRITER_PROJECT_ROOT}" && pwd)"
 export PROJECT_ROOT
+export SCITEX_WRITER_PROJECT_ROOT="$PROJECT_ROOT"
+
+# Step logs go to the project, never into the (possibly read-only) package.
+: "${SCITEX_WRITER_LOG_DIR:=$PROJECT_ROOT/logs}"
+export SCITEX_WRITER_LOG_DIR
 
 
 GRAY='\033[0;90m'
@@ -190,13 +208,13 @@ while [ $# -gt 0 ]; do
     builds)
         # Inspect the build registry (#77). Delegates to manage_builds.py.
         shift
-        exec python3 "$PROJECT_ROOT/scripts/python/manage_builds.py" \
+        exec python3 "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/manage_builds.py" \
             --project-root "$PROJECT_ROOT" list "$@"
         ;;
     show)
         # Show one build by ID or prefix (#77).
         shift
-        exec python3 "$PROJECT_ROOT/scripts/python/manage_builds.py" \
+        exec python3 "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/manage_builds.py" \
             --project-root "$PROJECT_ROOT" show "$@"
         ;;
     -w | --watch)
@@ -241,7 +259,8 @@ while [ $# -gt 0 ]; do
 done
 
 # Help is handled before project writes, initialization or dependency checks.
-LOG_PATH="$THIS_DIR/.$(basename "$0").log"
+mkdir -p "$SCITEX_WRITER_LOG_DIR"
+LOG_PATH="$SCITEX_WRITER_LOG_DIR/.$(basename "$0").log"
 echo >"$LOG_PATH"
 
 # Change to project root to ensure all relative paths work (Issue #13)
@@ -249,9 +268,9 @@ cd "$PROJECT_ROOT" || exit 1
 
 # Auto-initialize project if preprocessing artifacts are missing (Issue #12)
 if [ ! -f "01_manuscript/contents/wordcounts/figure_count.txt" ]; then
-    if [ -x "$PROJECT_ROOT/scripts/installation/init_project.sh" ]; then
+    if [ -x "$SCITEX_WRITER_ENGINE_ROOT/scripts/installation/init_project.sh" ]; then
         echo "Initializing project (missing preprocessing artifacts)..."
-        "$PROJECT_ROOT/scripts/installation/init_project.sh" >/dev/null 2>&1 || true
+        "$SCITEX_WRITER_ENGINE_ROOT/scripts/installation/init_project.sh" >/dev/null 2>&1 || true
     fi
 fi
 
@@ -285,7 +304,7 @@ echo ""
 # Handle watch mode
 if [ "$WATCH_MODE" = true ]; then
     # Run watch script for manuscript
-    "$PROJECT_ROOT/scripts/shell/watch_compile.sh" "$REMAINING_ARGS"
+    "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/watch_compile.sh" "$REMAINING_ARGS"
     exit $?
 fi
 
@@ -293,13 +312,13 @@ fi
 # Note: Use ${VAR:+$VAR} to only pass args when non-empty (avoid passing "" as an argument)
 case $DOC_TYPE in
 manuscript)
-    "$PROJECT_ROOT/scripts/shell/compile_manuscript.sh" ${REMAINING_ARGS:+$REMAINING_ARGS}
+    "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/compile_manuscript.sh" ${REMAINING_ARGS:+$REMAINING_ARGS}
     ;;
 supplementary)
-    "$PROJECT_ROOT/scripts/shell/compile_supplementary.sh" ${REMAINING_ARGS:+$REMAINING_ARGS}
+    "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/compile_supplementary.sh" ${REMAINING_ARGS:+$REMAINING_ARGS}
     ;;
 revision)
-    "$PROJECT_ROOT/scripts/shell/compile_revision.sh" ${REMAINING_ARGS:+$REMAINING_ARGS}
+    "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/compile_revision.sh" ${REMAINING_ARGS:+$REMAINING_ARGS}
     ;;
 all)
     # Dependency-ordered combined build for cross-references.
@@ -315,9 +334,9 @@ all)
     # own .aux at doc-root; that is a separate follow-up (pairs with
     # writer-supp-aux-docroot) and would add a third supplement pass here.
     echo -e "${CYAN}[all] Step 1/2: supplement (produces supplementary.aux)${NC}"
-    "$PROJECT_ROOT/scripts/shell/compile_supplementary.sh" ${REMAINING_ARGS:+$REMAINING_ARGS} || exit $?
+    "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/compile_supplementary.sh" ${REMAINING_ARGS:+$REMAINING_ARGS} || exit $?
     echo -e "${CYAN}[all] Step 2/2: manuscript (resolves cross-refs into supplement)${NC}"
-    "$PROJECT_ROOT/scripts/shell/compile_manuscript.sh" ${REMAINING_ARGS:+$REMAINING_ARGS}
+    "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/compile_manuscript.sh" ${REMAINING_ARGS:+$REMAINING_ARGS}
     ;;
 *)
     echo "Error: Unknown document type: $DOC_TYPE"

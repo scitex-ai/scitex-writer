@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# ROLE: engine-vendored — DO NOT edit here. `scitex-writer update-project`
-# overwrites this file on every re-vendor; fix it upstream in the
-# scitex-writer package instead (local edits are lost, and update-project
-# may set it read-only in the consumer workspace after vendoring).
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
 # File: scripts/python/_signature_footer.py
 # Purpose: Resolve + render the OPT-IN, DEFAULT-OFF, VISIBLE on-page footer
 #          "Compiled by scitex-writer v<version>". This is DISTINCT from the
@@ -49,6 +47,19 @@ SIGNATURE_FOOTER_CONFIG_KEY = "signature_footer"
 # sentinel so a repeated flatten does not stack a second copy (mirrors
 # DARK_MODE_SENTINEL in compile_tex_structure.py).
 SIGNATURE_FOOTER_SENTINEL = "% SciTeX signature footer (inlined at compile time)"
+
+# The package's compile stamp (00_shared/scitex_writer_version.tex, rewritten
+# on every compile by scitex_writer._mcp.handlers._version_truth) draws the
+# "Compiled with SciTeX Writer" line on the LAST page by default and marks it
+# with this comment. Same literal as there: these scripts run without importing
+# the package. When it is present the per-page footer here is not added.
+STAMP_FOOTER_SENTINEL = "%% SciTeX compile stamp: last-page footer"
+
+
+def footer_already_present(content):
+    """True when ``content`` already carries a footer (this one or the stamp's)."""
+    return SIGNATURE_FOOTER_SENTINEL in content or STAMP_FOOTER_SENTINEL in content
+
 
 # Token in 00_shared/latex_styles/signature_footer.tex replaced with the
 # resolved writer version just before injection.
@@ -166,6 +177,8 @@ __all__ = [
     "SIGNATURE_FOOTER_ENV",
     "SIGNATURE_FOOTER_CONFIG_KEY",
     "SIGNATURE_FOOTER_SENTINEL",
+    "STAMP_FOOTER_SENTINEL",
+    "footer_already_present",
     "VERSION_PLACEHOLDER",
     "resolve_signature_footer_enabled",
     "resolve_writer_version",

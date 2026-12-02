@@ -44,11 +44,13 @@ from .._helpers import _emit_json
 )
 @click.option("--json", "as_json", is_flag=True, default=False, help="Emit JSON.")
 def update_project(project, branch, tag, dry_run, force, yes, allow_outdated, as_json):
-    """Update engine files in a scitex-writer project, preserving user content.
+    """Update template files in a scitex-writer project, preserving user content.
 
-    The engine is vendored from the INSTALLED scitex-writer. If that package is
-    behind the latest release, this refuses rather than silently copying a stale
-    engine and reporting success.
+    The compile engine runs from the INSTALLED scitex-writer, so upgrading it is
+    `pip install -U scitex-writer`. This command syncs the template files (styles,
+    base.tex) and removes the engine copies (compile.sh, scripts/) that projects
+    created before 2.49 carry. If the installed package is behind the latest
+    release, this refuses rather than syncing stale templates.
 
     \b
     Example:
@@ -97,9 +99,16 @@ def update_project(project, branch, tag, dry_run, force, yes, allow_outdated, as
     click.echo(
         f"  {len(modified)} drifted, {len(added)} missing, {len(unchanged)} in sync"
     )
+    engine_removed = result.get("engine_removed", [])
+    if engine_removed:
+        verb = "Would remove" if preview else "Removed"
+        click.echo(
+            f"\n  {verb} {len(engine_removed)} vendored engine file(s) "
+            "(compile.sh, scripts/ ...); compiles run the installed package."
+        )
     if result.get("backup_dir"):
         click.echo(f"\n  Backup: {result['backup_dir']}")
-    if preview and (modified or added):
+    if preview and (modified or added or engine_removed):
         click.echo(
             "\nPreview only — nothing changed. To apply (a timestamped backup is "
             f"made first):\n  scitex-writer update-project {project} --yes"
@@ -130,7 +139,7 @@ def refuse_reason(project_path: Path, *, yes: bool) -> str | None:
     * ``project_path`` is a FILE — there is nowhere to put a workspace.
     * ``.scitex`` or ``.scitex/writer`` is a SYMLINK. This one is a security
       boundary, not tidiness: ``ensure_workspace`` follows the link, and the
-      vendored-script refresh then writes THROUGH it. Measured before this guard
+      (since retired) vendored-script refresh wrote THROUGH it. Measured before this guard
       existed: a project with ``.scitex/writer -> /tmp/victim2`` and no ``--yes``
       reported "already present, nothing to do" while overwriting
       ``victim2/scripts/README.md`` and
@@ -154,7 +163,7 @@ def refuse_reason(project_path: Path, *, yes: bool) -> str | None:
             return (
                 f"Error: {linked} is a symlink to {os.readlink(linked)}.\n"
                 "Nothing was created: a workspace reached through a link would let "
-                "the vendored-script refresh write outside this project.\n"
+                "writer write outside this project.\n"
                 f"Replace it with a real directory and retry: rm {linked}"
             )
 
