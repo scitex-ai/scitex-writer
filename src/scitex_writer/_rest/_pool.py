@@ -483,7 +483,8 @@ def run_worker(spool, pool: str, *, once: bool = False, poll: float = 1.0) -> in
     return done
 
 
-def main(argv=None) -> int:
+def build_parser() -> argparse.ArgumentParser:
+    """The worker's command line (hosts check their container args against it)."""
     parser = argparse.ArgumentParser(
         prog="serve-compiles", description=__doc__.split("\n")[0]
     )
@@ -491,7 +492,11 @@ def main(argv=None) -> int:
     parser.add_argument("--pool", choices=POOLS, default="public")
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--poll-interval", type=float, default=1.0)
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
     run_worker(args.spool, args.pool, once=args.once, poll=args.poll_interval)
     return 0
 
