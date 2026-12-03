@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A moved checkout's claims follow the move, status kept.** Claims
+  recorded in a checkout that no longer exists are relocated to this one
+  with `clew.relocate_claims`, which rewrites `file_path` and `source_file`
+  and keeps each claim's verification status. Rows of another live checkout
+  (the main tree, seen from a linked worktree) are left alone. Idempotent;
+  reported as `RELOCATED`. Requires scitex-clew >= 0.41.0 (floor raised).
+
 - **A compile from another checkout no longer downgrades verified claims.**
   Claims were looked up by absolute path prefix, so a checkout at another
   path (a linked `git worktree`, a moved directory) saw none of them,
