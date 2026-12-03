@@ -156,24 +156,10 @@ def owned_rows(rows: Iterable[Any], scope_root: Path, rel: str) -> List[ScopedRo
     return owned
 
 
-def moved_checkouts(owned: Iterable[ScopedRow], scope_root: Path) -> List[Path]:
-    """Checkout roots this manuscript's rows point at that NO LONGER EXIST.
-
-    Such a checkout was moved (or deleted): its rows are this checkout's to
-    adopt. A root that still exists is another live checkout (the main tree
-    while building in a linked worktree) and is left alone.
-    """
-    roots = {
-        s.row_root for s in owned if s.row_root is not None and s.row_root != scope_root
-    }
-    return sorted(r for r in roots if not r.exists())
-
-
 __all__ = [
     "MANUSCRIPT_KEY",
     "ScopedRow",
     "manuscript_rel",
-    "moved_checkouts",
     "owned_rows",
 ]
 

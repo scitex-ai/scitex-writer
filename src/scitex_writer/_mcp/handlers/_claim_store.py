@@ -66,7 +66,6 @@ from ._claim_scope import (
     MANUSCRIPT_KEY,
     ScopedRow,
     manuscript_rel,
-    moved_checkouts,
     owned_rows,
 )
 from ._claim_source import (
@@ -275,26 +274,6 @@ def _manuscript_rows(project_path: Path) -> Tuple[Path, List[ScopedRow]]:
     return root, owned_rows(writer_rows, root, manuscript_rel(project_path, root))
 
 
-def adopt_moved_checkouts(project_path: Path) -> List[str]:
-    """Point claims recorded in a checkout that no longer exists at this one.
-
-    The idempotent migration for rows stored with absolute paths: a moved
-    checkout's rows are relocated by ``clew.relocate_claims``, which rewrites
-    the paths and KEEPS the status. Rows of another live checkout (the main
-    tree, seen from a linked worktree) are left alone. Returns notices.
-    """
-    root, owned = _manuscript_rows(project_path.resolve())
-    notices: List[str] = []
-    for old in moved_checkouts(owned, root):
-        with _clew_store() as clew:
-            changed = clew.relocate_claims(old, root, project_root=str(root))
-        notices.append(
-            f"RELOCATED {len(changed)} claim(s) recorded under {old}, which no "
-            f"longer exists, to {root}. Verification status is kept."
-        )
-    return notices
-
-
 def load_store_claims(project_path: Path) -> Dict[str, Dict[str, Any]]:
     """Every active writer claim of this manuscript, straight from the clew store.
 
@@ -408,7 +387,7 @@ def sync(
     a migration that only shows up in a return value nobody prints is silent.
     """
     project_path = project_path.resolve()
-    notices: List[str] = adopt_moved_checkouts(project_path)
+    notices: List[str] = []
     store = load_store_claims(project_path)
     path = project_path / CLAIMS_FILE
     target = claims_store_description()
