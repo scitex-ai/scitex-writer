@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.49.5] - 2026-12-03
+
+### Fixed
+
+- **Compile jobs reach the sandboxed workers when the web process runs as
+  another uid** (#571). The workers run as uid 1000 and claim a job by
+  renaming it out of `queued/`. A web process of another uid (root in a dev
+  container without a `USER`) staged jobs they could neither claim nor write:
+  every job waited until it expired, with no error. Set
+  `SCITEX_WRITER_COMPILE_SPOOL_OWNER=uid:gid` and a root web process chowns
+  the pool directories and each staged job to that owner before enqueue.
+- **A job no worker could claim is refused loudly instead of queued.** Before
+  staging, the submitter compares the live workers' uids (owners of their
+  heartbeat files) with the uid the job would have. A mismatch is a 503
+  `writer.compile_misconfigured` (not retryable, logged) and nothing is queued.
+
+### Added
+
+- `scitex_writer._rest._pool.build_parser()`: the compile worker's command
+  line, so a host can check its container arguments against it.
+- The compile-worker image creates `/spool` owned by `1000:1000`.
+
 ## [2.49.4] - 2026-12-03
 
 ### Fixed
