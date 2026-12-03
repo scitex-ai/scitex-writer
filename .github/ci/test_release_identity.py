@@ -31,6 +31,13 @@ import tomllib
 if not __debug__:
     raise RuntimeError("Release identity controls require assertions enabled")
 
+#: Setup bound: how long a fixture driver may take to REACH the stage a test
+#: then signals. This is not the property under test (the cancellation fences
+#: measured from the signal are), and the wait ends as soon as the marker
+#: appears or the child exits. A 3 s ceiling failed the 2.49.4 release run on
+#: a loaded runner (three matrix jobs on one host) before any signal was sent.
+READINESS_BOUND_S = 60
+
 HERE = Path(__file__).parent
 REPOSITORY = HERE.parent.parent
 HELPER = HERE / "release-identity.py"
@@ -2147,7 +2154,7 @@ class DriverCleanup(unittest.TestCase):
                     "term-first-proof-shell",
                     "int-first-proof-shell",
                 ):
-                    deadline = time.monotonic() + 3
+                    deadline = time.monotonic() + READINESS_BOUND_S
                     while (
                         not ready.exists()
                         and child.poll() is None
@@ -2875,7 +2882,7 @@ class ShellCancellation(unittest.TestCase):
             reaper = None
             started = time.monotonic()
             try:
-                deadline = time.monotonic() + 3
+                deadline = time.monotonic() + READINESS_BOUND_S
                 while (
                     not (fixture / "ready").exists()
                     and owner.poll() is None
@@ -2941,7 +2948,7 @@ class ShellCancellation(unittest.TestCase):
                     (fixture / "release-normal").write_text("release")
                 else:
                     if admission_phase is not None:
-                        deadline = time.monotonic() + 3
+                        deadline = time.monotonic() + READINESS_BOUND_S
                         while (
                             not (fixture / "owner-admission-open").exists()
                             and owner.poll() is None

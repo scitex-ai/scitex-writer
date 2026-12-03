@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 from pathlib import Path
 
 import click
@@ -170,8 +171,7 @@ def refuse_reason(project_path: Path, *, yes: bool) -> str | None:
     workspace = project_path / ".scitex" / "writer"
     if workspace.exists() and not workspace.is_dir():
         return (
-            f"Error: {workspace} exists and is not a directory.\n"
-            "Nothing was created."
+            f"Error: {workspace} exists and is not a directory.\nNothing was created."
         )
 
     if workspace.is_dir():
@@ -201,7 +201,9 @@ def refuse_reason(project_path: Path, *, yes: bool) -> str | None:
 )
 @click.option("--branch", default=None, help="Template branch to clone.")
 @click.option("--tag", default=None, help="Template tag/version to clone.")
-@click.option("--dry-run", is_flag=True, default=False, help="Preview only; nothing is created.")
+@click.option(
+    "--dry-run", is_flag=True, default=False, help="Preview only; nothing is created."
+)
 @click.option(
     "--yes",
     "-y",
@@ -313,9 +315,23 @@ def create_project(project, git_strategy, branch, tag, dry_run, yes, as_json):
         click.echo("  Nothing to do — the workspace already exists.")
     else:
         click.echo("  Created. Next:")
-        click.echo(f"    scitex-writer compile-manuscript {project_path}")
-        click.echo(f"    scitex-writer gui serve {project_path}")
+        for step in next_steps(project_path):
+            click.echo(f"    {step}")
     return 0
+
+
+def next_steps(project_path: Path) -> list:
+    """The commands printed after a fresh create-project, each runnable as shown.
+
+    compile-manuscript takes the project only through ``-p``; a bare
+    positional path is rejected by click ("Got unexpected extra argument"),
+    so a hint without the flag sent new users straight into an error.
+    """
+    quoted = shlex.quote(str(project_path))
+    return [
+        f"scitex-writer compile-manuscript -p {quoted}",
+        f"scitex-writer gui serve {quoted}",
+    ]
 
 
 # EOF

@@ -13,8 +13,9 @@ silently, in the main checkout's scope too. These tests pin:
 * main checkout + linked worktree: one scope; a compile (``sync``) from the
   worktree keeps every claim verified and leaves the main rows' paths alone;
 * a separate clone: its own scope; importing there leaves the original alone;
-* a moved checkout: status is kept, nothing is imported, and the export is
-  unchanged (rewriting the stored paths follows with clew.relocate_claims);
+* a moved checkout: the stored paths follow the move (clew.relocate_claims),
+  status is kept, nothing is imported, the export is unchanged, the move is
+  reported, and the migration is idempotent;
 * a retired claim still listed in an old ``claims.json`` is not revived.
 
 Real repositories (``git init`` / ``worktree add`` / ``clone`` / ``mv``) in a
@@ -33,26 +34,6 @@ from scitex_writer._mcp.handlers._claim import add_claim, list_claims, remove_cl
 from scitex_writer._mcp.handlers._claim_store import CLAIMS_FILE
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
-
-
-def _clew_shares_worktree_scope() -> bool:
-    """Does the installed clew resolve a linked worktree to its main checkout?
-
-    Detected by the capability (clew's worktree resolver, scitex-clew 0.41),
-    not by the version string, which a development checkout does not bump.
-    """
-    from importlib.util import find_spec
-
-    return find_spec("scitex_clew._db._worktree") is not None
-
-
-#: Assertions that hold only once clew SHARES the scope across a worktree.
-#: Writer's own guarantee (the main checkout's claims stay verified and in
-#: place, whatever scope the worktree resolves to) is asserted unconditionally.
-needs_shared_scope = pytest.mark.skipif(
-    not _clew_shares_worktree_scope(),
-    reason="linked-worktree scope sharing ships in scitex-clew 0.41.0",
-)
 
 _GIT_ID = (
     "-c",
@@ -167,7 +148,6 @@ class TestLinkedWorktree:
         _git(repo, "worktree", "add", "-q", "-b", "wt", str(path))
         return path / "paper"
 
-    @needs_shared_scope
     def test_main_and_worktree_share_one_scope(self, study, worktree):
         # Arrange
         main_scope = _scope(study)
@@ -183,7 +163,6 @@ class TestLinkedWorktree:
         # Assert
         assert _clew_row(study, "acc").status == "verified"
 
-    @needs_shared_scope
     def test_compile_from_worktree_reports_it_verified(self, study, worktree):
         # Arrange
         # Act
@@ -201,7 +180,6 @@ class TestLinkedWorktree:
         # Assert
         assert _clew_row(study, "acc").file_path == before
 
-    @needs_shared_scope
     def test_compile_from_worktree_imports_nothing(self, study, worktree):
         # Arrange
         # Act
@@ -256,6 +234,37 @@ class TestMovedCheckout:
         target = repo.parent / "study-moved"
         shutil.move(str(repo), str(target))
         return target / "paper"
+
+    def test_paths_follow_the_move(self, moved):
+        # Arrange
+        # Act
+        _compile_from(moved)
+        # Assert
+        assert Path(_clew_row(moved, "acc").file_path).is_relative_to(moved.resolve())
+
+    def test_the_source_path_follows_the_move(self, moved):
+        # Arrange
+        # Act
+        _compile_from(moved)
+        # Assert
+        assert _clew_row(moved, "acc").source_file == str(
+            moved.parent.resolve() / "data" / "metrics.json"
+        )
+
+    def test_the_move_is_reported(self, moved):
+        # Arrange
+        # Act
+        listed = _compile_from(moved)
+        # Assert
+        assert [n for n in listed["notices"] if n.startswith("RELOCATED 1 claim")]
+
+    def test_the_migration_is_idempotent(self, moved):
+        # Arrange
+        _compile_from(moved)
+        # Act
+        again = _compile_from(moved)
+        # Assert
+        assert not [n for n in again["notices"] if "RELOCATED" in n]
 
     def test_status_is_kept_across_the_move(self, moved):
         # Arrange
