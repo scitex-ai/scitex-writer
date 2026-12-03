@@ -216,10 +216,10 @@ scitex-writer = "scitex_writer"
 scitex-writer = "scitex_writer._core._system_deps:provide"
 
 [project.urls]
-Homepage = "https://github.com/ywatanabe1989/scitex-writer"
+Homepage = "https://github.com/scitex-ai/scitex-writer"
 Documentation = "https://scitex-writer.readthedocs.io"
-Repository = "https://github.com/ywatanabe1989/scitex-writer.git"
-Issues = "https://github.com/ywatanabe1989/scitex-writer/issues"
+Repository = "https://github.com/scitex-ai/scitex-writer.git"
+Issues = "https://github.com/scitex-ai/scitex-writer/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/scitex_writer"]
