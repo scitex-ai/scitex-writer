@@ -168,3 +168,21 @@ def test_too_many_pages_fail_with_limits_exceeded(tmp_path):
         "writer.limits_exceeded",
         "max_pages",
     )
+
+
+def test_the_worker_parser_accepts_a_container_command():
+    # Arrange
+    command = ["--spool", "/spool", "--pool", "member"]
+    # Act
+    args = _pool.build_parser().parse_args(command)
+    # Assert
+    assert (args.spool, args.pool) == ("/spool", "member")
+
+
+def test_the_worker_parser_rejects_a_repeated_interpreter_and_file():
+    # Arrange
+    command = ["python3", "/scitex-writer/_pool.py", "--spool", "/spool"]
+    # Act
+    # Assert
+    with pytest.raises(SystemExit):
+        _pool.build_parser().parse_args(command)

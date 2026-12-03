@@ -19,10 +19,13 @@ import os
 import secrets
 from pathlib import Path
 
+from scitex_logging import getLogger
 from scitex_sdk.app.api_exec import ApiJob, ApiProblem
 
-from . import _pool
+from . import _pool, _spool_owner
 from ._bundle import validate_bundle
+
+logger = getLogger(__name__)
 
 SPOOL_SETTING = "SCITEX_WRITER_COMPILE_SPOOL"
 MAX_QUEUED = 20
@@ -131,6 +134,18 @@ def create_compile(call):
             retryable=True,
             headers={"Retry-After": RETRY_QUEUE_FULL},
         )
+    try:
+        owner = _spool_owner.handover_owner(spool_dir, pool)
+    except _spool_owner.SpoolOwnershipError as exc:
+        # A deployment fault, not the caller's: say so loudly, never queue a
+        # job no worker can claim.
+        logger.error("writer compile spool misconfigured: %s", exc)
+        raise ApiProblem(
+            503,
+            "writer.compile_misconfigured",
+            "the compile service is misconfigured; the operator has been told",
+            retryable=False,
+        ) from exc
     now = _pool.iso(_pool.utcnow())
     record = {
         "id": secrets.token_urlsafe(24),
@@ -147,7 +162,7 @@ def create_compile(call):
         "error": None,
         **_job_caps(call, pool),
     }
-    _pool.submit(spool_dir, pool, record, files)
+    _pool.submit(spool_dir, pool, record, files, owner)
     return ApiJob(job_view(record, spool_dir))
 
 
