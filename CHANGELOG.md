@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A compile from another checkout no longer downgrades verified claims.**
+  Claims were looked up by absolute path prefix, so a checkout at another
+  path (a linked `git worktree`, a moved directory) saw none of them,
+  re-imported every one from `00_shared/claims.json`, and the
+  re-registration reset each from `verified` to `registered` (shown as
+  suspect), in the shared scope too. Claims are now looked up by clew
+  project scope plus the repo-relative manuscript directory, recorded in
+  the claim's writer metadata as `manuscript` (older rows are matched by
+  writer's layout). Paths recorded in another checkout are rebased for
+  display and for the export, so `claims.json` is the same in every
+  checkout.
+- An import registers only ids the clew scope has never seen. A retired
+  claim still listed in an old `claims.json` is not revived, and a claim
+  the scope holds for another location is not overwritten; both are
+  reported.
+- A moved checkout keeps its claims and their status: they are found by
+  scope, and their recorded paths are rebased onto the new location for
+  display and the export. Rewriting the stored paths themselves follows
+  with scitex-clew 0.41 (`clew.relocate_claims`).
+
 ### Deprecated
 
 - `workspace_layout.compile_script()` is back as a deprecated alias (it was
