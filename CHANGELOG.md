@@ -24,9 +24,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   claim still listed in an old `claims.json` is not revived, and a claim
   the scope holds for another location is not overwritten; both are
   reported.
-- Claims recorded in a checkout that no longer exists (a moved directory)
-  are relocated to this one with `clew.relocate_claims`, which keeps their
-  status. Idempotent; reported as `RELOCATED`. Requires scitex-clew >= 0.41.0.
+- A moved checkout keeps its claims and their status: they are found by
+  scope, and their recorded paths are rebased onto the new location for
+  display and the export. Rewriting the stored paths themselves follows
+  with scitex-clew 0.41 (`clew.relocate_claims`).
+
+### Deprecated
+
+- `workspace_layout.compile_script()` is back as a deprecated alias (it was
+  removed in 2.49, which broke importers such as the hub). It returns the
+  pre-2.49 vendored script path as before and raises `DeprecationWarning`.
+  It will be removed in 2.51. Use `engine_script()` with `engine_env()`,
+  or `scitex_writer.compile.<doc_type>()`.
 
 ### Changed
 
