@@ -41,15 +41,19 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 import warnings
-from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from scitex_logging import getLogger
 
+from ._claim_clew import (  # noqa: F401  (ClewUnavailableError re-exported)
+    ClewUnavailableError,
+    _clew_root,
+    _clew_store,
+    claims_store_description,
+)
 from ._claim_fields import (
     ENVELOPE_SCHEMA,
     METADATA_SCHEMA,
@@ -58,6 +62,12 @@ from ._claim_fields import (
     writer_payload,
 )
 from ._claim_paths import portable_output_file, resolve_output_file
+from ._claim_scope import (
+    MANUSCRIPT_KEY,
+    ScopedRow,
+    manuscript_rel,
+    owned_rows,
+)
 from ._claim_source import (
     check_claim_against_source,
     normalize_source_keys,
@@ -95,93 +105,7 @@ _COMPARED = (
     "tolerance",
 )
 _NO_LIMIT = 10**9
-#: ``ensure_workspace`` / ``create-project`` layout: <project>/.scitex/writer
-_WORKSPACE_PARTS = (".scitex", "writer")
 _TEX_COMMENT = re.compile(r"(?<!\\)%.*")
-
-
-class ClewUnavailableError(RuntimeError):
-    """scitex-clew cannot be imported or its store cannot be reached."""
-
-
-# ---------------------------------------------------------------------------
-# clew access — loud, never optional
-# ---------------------------------------------------------------------------
-
-
-def _clew():
-    try:
-        import scitex_clew
-    except ImportError as exc:
-        raise ClewUnavailableError(
-            "scitex-writer claims are stored in scitex-clew, which is not "
-            f"importable ({exc}). Install it (`pip install scitex-clew`, or "
-            "`pip install scitex-writer[all]`). There is no local-JSON fallback: "
-            "a claim not in the clew store cannot be traced to its source."
-        ) from exc
-    return scitex_clew
-
-
-def _store_failure(exc: Exception) -> ClewUnavailableError:
-    dsn_state = (
-        "set"
-        if os.environ.get("SCITEX_STORE_DSN")
-        else "unset, so the per-user local store (~/.scitex/store/local) was used"
-    )
-    return ClewUnavailableError(
-        f"scitex-clew claim store is unreachable ({type(exc).__name__}: {exc}). "
-        f"SCITEX_STORE_DSN is {dsn_state}. Claims were NOT read or written; "
-        "there is no local-JSON fallback."
-    )
-
-
-def claims_store_description() -> str:
-    """Which store claims are written to, credential-free, for log lines.
-
-    Resolved by ``scitex_dev.store.host_store`` exactly as clew resolves its
-    claims store: ``SCITEX_STORE_DSN`` when set, otherwise the per-user local
-    store — never a deployment's host (scitex-writer#516). Named in every
-    write notice so a compile never writes to a store it did not name.
-    """
-    from scitex_dev.store import host_store
-
-    return host_store(pkg="scitex_clew", name="claims").describe()
-
-
-@contextmanager
-def _clew_store() -> Iterator[Any]:
-    """clew, with backend failures reported as :class:`ClewUnavailableError`.
-
-    Every call made inside passes ``project_root=`` (see :func:`_clew_root`):
-    clew scopes the claims, and its runtime export, to that project without a
-    ``chdir``, so one process can serve many projects at once.
-    """
-    clew = _clew()
-    try:
-        yield clew
-    except ClewUnavailableError:
-        raise
-    except (ValueError, TypeError):
-        raise
-    except Exception as exc:  # connection / store errors from the backend
-        raise _store_failure(exc) from exc
-
-
-def _clew_root(clew: Any, project_path: Path) -> str:
-    """The clew project that owns this manuscript.
-
-    Resolved by clew's own rule (active session, ``$SCITEX_SESSION_PROJECT_ROOT``,
-    git, project markers). For a workspace in the ``create-project`` layout,
-    ``<project>/.scitex/writer``, the rule starts at ``<project>``: the
-    workspace is a template clone with its own ``.git`` and ``pyproject.toml``,
-    so starting inside it would scope the claims to the template instead of
-    to the study whose runs produced their sources. A standalone writer
-    project starts at itself. Either way the working directory is untouched.
-    """
-    start = project_path
-    if project_path.parts[-2:] == _WORKSPACE_PARTS:
-        start = project_path.parent.parent
-    return clew.project_root_info(start=start)["project_root"]
 
 
 # ---------------------------------------------------------------------------
@@ -292,6 +216,11 @@ def register(
 
     with _clew_store() as clew, warnings.catch_warnings(record=True) as w:
         warnings.simplefilter("always")
+        root = Path(_clew_root(clew, project_path))
+        fields = clew_fields(entry, display)
+        # The lookup key that survives a move or another checkout: the
+        # manuscript directory relative to the clew project (see _claim_scope).
+        fields["metadata"][MANUSCRIPT_KEY] = manuscript_rel(project_path, root)
         clew.add_claim(
             file_path=str(tex_path),
             claim_type=_CLEW_TYPE.get(entry["type"], entry["type"]),
@@ -299,8 +228,8 @@ def register(
             source_file=str(source_abs) if source_abs else None,
             source_session=entry.get("session_id"),
             claim_id=claim_id,
-            project_root=_clew_root(clew, project_path),
-            **clew_fields(entry, display),
+            project_root=str(root),
+            **fields,
         )
     notices.extend(f"{claim_id}: {warning.message}" for warning in w)
     return notices
@@ -324,27 +253,55 @@ def retire(project_path: Path, claim_id: str) -> bool:
 # ---------------------------------------------------------------------------
 
 
-def load_store_claims(project_path: Path) -> Dict[str, Dict[str, Any]]:
-    """Every active writer claim of this project, straight from the clew store."""
+def _scope_rows(project_path: Path) -> Tuple[Path, List[Any]]:
+    """Every claim row of this project's clew SCOPE, retired ones included.
+
+    Not filtered by path: a checkout at another path (a linked worktree, a
+    moved directory) shares the scope but not the absolute prefix.
+    """
     with _clew_store() as clew:
+        root = Path(_clew_root(clew, project_path)).resolve()
         rows = clew.list_claims(
-            file_path_prefix=str(project_path),
-            limit=_NO_LIMIT,
-            project_root=_clew_root(clew, project_path),
+            limit=_NO_LIMIT, include_superseded=True, project_root=str(root)
         )
+    return root, rows
+
+
+def _manuscript_rows(project_path: Path) -> Tuple[Path, List[ScopedRow]]:
+    """This manuscript's writer claim rows (active and retired), with roots."""
+    root, rows = _scope_rows(project_path)
+    writer_rows = [r for r in rows if writer_payload(r) is not None]
+    return root, owned_rows(writer_rows, root, manuscript_rel(project_path, root))
+
+
+def load_store_claims(project_path: Path) -> Dict[str, Dict[str, Any]]:
+    """Every active writer claim of this manuscript, straight from the clew store.
+
+    Looked up by clew project scope + repo-relative manuscript directory (see
+    :mod:`._claim_scope`), never by absolute path. Paths recorded in another
+    checkout of the same repository are rebased onto this one, so an entry
+    (and the derived export) is the same whichever checkout reads it.
+    """
+    project_path = project_path.resolve()
+    root, owned = _manuscript_rows(project_path)
     claims: Dict[str, Dict[str, Any]] = {}
-    for row in rows:
+    for scoped in owned:
+        row = scoped.row
+        if row.status == "superseded":
+            continue
         payload = writer_payload(row)
-        if payload is None:
-            continue  # a clew-native claim, not one of writer's \vclaim values
         entry: Dict[str, Any] = {
             "type": payload.get("type"),
             "value": payload.get("value"),
             "context": payload.get("context"),
             "session_id": row.source_session,
-            "output_file": portable_output_file(project_path, row.source_file),
+            "output_file": portable_output_file(
+                project_path, scoped.rebased(row.source_file, root)
+            ),
             "output_hash": row.source_hash,
-            "file_path": portable_output_file(project_path, row.file_path),
+            "file_path": portable_output_file(
+                project_path, scoped.rebased(row.file_path, root)
+            ),
             "line_number": row.line_number,
             "status": row.status,
         }
@@ -353,6 +310,44 @@ def load_store_claims(project_path: Path) -> Dict[str, Dict[str, Any]]:
                 entry[key] = payload[key]
         claims[row.claim_id] = entry
     return dict(sorted(claims.items()))
+
+
+def _importable(
+    project_path: Path,
+    file_claims: Dict[str, Any],
+    store: Dict[str, Dict[str, Any]],
+) -> Tuple[List[str], List[str]]:
+    """Ids in ``claims.json`` safe to (re-)register, and notices for the rest.
+
+    An import REGISTERS, and registering resets a claim to ``registered``. So
+    only an id the clew SCOPE has never seen is imported. An id the scope
+    holds but this manuscript does not list as active is HELD, never
+    overwritten: it is retired (re-importing would revive it) or it belongs
+    to another manuscript of the project (overwriting would steal it).
+    """
+    _, rows = _scope_rows(project_path)
+    in_scope = {row.claim_id: row for row in rows}
+    missing: List[str] = []
+    held: List[str] = []
+    for cid in file_claims:
+        if cid in store:
+            continue
+        row = in_scope.get(cid)
+        if row is None:
+            missing.append(cid)
+        elif row.status == "superseded":
+            held.append(
+                f"claim {cid!r} is in {CLAIMS_FILE} but RETIRED in the clew "
+                "store; not re-imported. Re-add it with writer_claim_add to "
+                "revive it."
+            )
+        else:
+            held.append(
+                f"claim {cid!r} is in {CLAIMS_FILE} but the clew store holds it "
+                f"for another location ({row.file_path}, status {row.status}); "
+                "not imported, so that row keeps its status and path."
+            )
+    return missing, held
 
 
 def _comparable(entry: Dict[str, Any]) -> Dict[str, Any]:
@@ -392,8 +387,8 @@ def sync(
     a migration that only shows up in a return value nobody prints is silent.
     """
     project_path = project_path.resolve()
-    store = load_store_claims(project_path)
     notices: List[str] = []
+    store = load_store_claims(project_path)
     path = project_path / CLAIMS_FILE
     target = claims_store_description()
 
@@ -404,7 +399,8 @@ def sync(
             raise ValueError(f"{path} is not valid JSON: {exc}") from exc
         derived = data.get("_derived_from") == DERIVED_MARKER
         file_claims = data.get("claims", {}) or {}
-        missing = [cid for cid in file_claims if cid not in store]
+        missing, held = _importable(project_path, file_claims, store)
+        notices.extend(held)
 
         # A legacy file with no claims (the project template ships one) has
         # nothing to migrate: it just becomes the derived export, silently.
