@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.49.6] - 2026-12-03
+
+### Fixed
+
+- **A moved checkout's claims follow the move, status kept** (#576).
+  Claims recorded in a checkout that no longer exists are relocated to this
+  one with `clew.relocate_claims`, which rewrites `file_path` and
+  `source_file` and keeps each claim's verification status. Rows of another
+  live checkout (the main tree, seen from a linked worktree) are left
+  alone. Idempotent; reported as `RELOCATED`. Requires scitex-clew >= 0.41.0
+  (floor raised), which also makes a linked `git worktree` share its main
+  checkout's claim scope.
+- `create-project` prints a runnable compile hint:
+  `scitex-writer compile-manuscript -p <path>`, path quoted (#575). The
+  printed `compile-manuscript <path>` failed with "Got unexpected extra
+  argument". Project URLs now point at `scitex-ai/scitex-writer`.
+- Release only: the release-identity tests wait for a fixture driver to
+  become ready with a 60 s ceiling instead of a 3 s wall clock, so a loaded
+  runner no longer fails the release before any signal is sent (#572).
+
 ## [2.49.5] - 2026-12-03
 
 ### Fixed

@@ -13,6 +13,7 @@ the case that must not re-clone.
 
 import importlib
 import json
+import shlex
 from pathlib import Path
 
 from scitex_writer._cli import main
@@ -47,9 +48,9 @@ def _workspace_fixture(root: Path) -> Path:
     (workspace / "00_shared").mkdir(parents=True)
     (workspace / "01_manuscript" / "contents").mkdir(parents=True)
     (workspace / "scripts" / "shell" / "modules").mkdir(parents=True)
-    (workspace / "scripts" / "shell" / "modules" / "check_dependancy_commands.sh").write_text(
-        "#!/bin/bash\n"
-    )
+    (
+        workspace / "scripts" / "shell" / "modules" / "check_dependancy_commands.sh"
+    ).write_text("#!/bin/bash\n")
     (workspace / "compile.sh").write_text("#!/bin/bash\nexit 0\n")
     return workspace
 
@@ -268,6 +269,49 @@ def test_dry_run_reports_whether_it_would_create(tmp_path, capsys):
 
 
 # ---------------------------------------------------------------------------
+# the printed next steps are commands that actually run
+# ---------------------------------------------------------------------------
+
+
+def _run_hint(hint: str) -> int:
+    """Run one printed hint through the real CLI entry point as a --dry-run."""
+    argv = shlex.split(hint)
+    if argv[0] != "scitex-writer":
+        return -1
+    return main(argv[1:] + ["--dry-run"])
+
+
+def test_the_compile_hint_passes_the_project_with_p(tmp_path):
+    # Arrange: compile-manuscript takes the project only via -p; the hint used
+    # to print `compile-manuscript <path>`, which click rejects.
+    # Act
+    hint = project_module.next_steps(tmp_path)[0]
+    # Assert
+    assert shlex.split(hint)[1:4] == ["compile-manuscript", "-p", str(tmp_path)]
+
+
+def test_every_next_step_is_a_valid_invocation(tmp_path, capsys):
+    # Arrange: a real project directory; a hint the CLI rejects exits non-zero.
+    _workspace_fixture(tmp_path)
+    # Act
+    codes = [_run_hint(h) for h in project_module.next_steps(tmp_path)]
+    capsys.readouterr()
+    # Assert
+    assert codes == [0, 0]
+
+
+def test_the_next_steps_survive_a_path_with_spaces(tmp_path, capsys):
+    # Arrange: the hint is meant to be pasted into a shell.
+    project = tmp_path / "my paper"
+    _workspace_fixture(project)
+    # Act
+    codes = [_run_hint(h) for h in project_module.next_steps(project)]
+    capsys.readouterr()
+    # Assert
+    assert codes == [0, 0]
+
+
+# ---------------------------------------------------------------------------
 # one creation path, not two
 # ---------------------------------------------------------------------------
 
@@ -292,7 +336,6 @@ def test_the_verb_does_not_shell_out_to_git():
     assert "subprocess" not in body and "git clone" not in body
 
 
-
 # ---------------------------------------------------------------------------
 # adversarial: what a hostile or malformed target must NOT be able to do
 # ---------------------------------------------------------------------------
@@ -308,9 +351,9 @@ def _victim_with_scripts(root: Path) -> Path:
     victim = root / "victim"
     (victim / "scripts" / "shell" / "modules").mkdir(parents=True)
     (victim / "scripts" / "README.md").write_text("victim readme\n")
-    (victim / "scripts" / "shell" / "modules" / "check_dependancy_commands.sh").write_text(
-        "VICTIM OWN CONTENT\n"
-    )
+    (
+        victim / "scripts" / "shell" / "modules" / "check_dependancy_commands.sh"
+    ).write_text("VICTIM OWN CONTENT\n")
     return victim
 
 
@@ -334,7 +377,9 @@ def test_a_symlinked_workspace_is_refused(tmp_path):
     # the vendored-script refresh wrote THROUGH the link — the victim's
     # check_dependancy_commands.sh hash went 5ed0d8a9… -> 796ca4da… and 158
     # files landed outside the project, with no --yes.
-    project = _project_with_symlinked_workspace(tmp_path, _victim_with_scripts(tmp_path))
+    project = _project_with_symlinked_workspace(
+        tmp_path, _victim_with_scripts(tmp_path)
+    )
     # Act
     code = main(["create-project", str(project)])
     # Assert
@@ -355,7 +400,9 @@ def test_a_symlinked_workspace_leaves_the_victim_byte_identical(tmp_path, capsys
 
 def test_a_symlinked_workspace_refusal_names_the_link(tmp_path, capsys):
     # Arrange: the message must say what to remove, or the operator is stuck.
-    project = _project_with_symlinked_workspace(tmp_path, _victim_with_scripts(tmp_path))
+    project = _project_with_symlinked_workspace(
+        tmp_path, _victim_with_scripts(tmp_path)
+    )
     # Act
     main(["create-project", str(project)])
     # Assert
