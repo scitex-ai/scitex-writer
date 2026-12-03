@@ -83,12 +83,22 @@ def parse_iso(text: str) -> datetime:
 # --------------------------------------------------------------------- spool
 
 
-def pool_dir(spool: Path, pool: str) -> Path:
+def _chown_tree(top: Path, owner) -> None:
+    """Give ``top`` and everything under it to ``owner`` (uid, gid)."""
+    for path in (top, *top.rglob("*")):
+        os.lchown(path, *owner)
+
+
+def pool_dir(spool: Path, pool: str, owner=None) -> Path:
+    """The pool's directory tree; with ``owner`` (uid, gid), handed to it."""
     if pool not in POOLS:
         raise ValueError(f"unknown pool {pool!r}")
     root = Path(spool) / pool
     for sub in ("tmp", "queued", "running", "done"):
         (root / sub).mkdir(parents=True, exist_ok=True)
+    if owner is not None:
+        for path in (root, *(root / s for s in ("tmp", "queued", "running", "done"))):
+            os.lchown(path, *owner)
     return root
 
 
@@ -150,9 +160,13 @@ def fresh_worker(spool: Path, pool: str, now: float | None = None) -> bool:
     return False
 
 
-def submit(spool: Path, pool: str, record: dict, files: list) -> Path:
-    """Stage ``files`` (validated ``(path, bytes)``) and enqueue atomically."""
-    root = pool_dir(spool, pool)
+def submit(spool: Path, pool: str, record: dict, files: list, owner=None) -> Path:
+    """Stage ``files`` (validated ``(path, bytes)``) and enqueue atomically.
+
+    With ``owner`` (uid, gid) the staged job is handed to it BEFORE the rename,
+    so a worker of that uid finds every queued job already its own.
+    """
+    root = pool_dir(spool, pool, owner)
     staging = root / "tmp" / record["id"]
     src = staging / "src"
     src.mkdir(parents=True)
@@ -164,6 +178,8 @@ def submit(spool: Path, pool: str, record: dict, files: list) -> Path:
         with os.fdopen(fd, "wb") as handle:
             handle.write(data)
     write_json(staging / "job.json", record)
+    if owner is not None:
+        _chown_tree(staging, owner)
     queued = root / "queued" / record["id"]
     os.rename(staging, queued)
     return queued

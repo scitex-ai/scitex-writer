@@ -41,6 +41,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # bind-mount a checkout at /scitex-writer and run that file directly.
 COPY src/scitex_writer/_rest/_pool.py /opt/scitex-writer/_pool.py
 
+# The spool mount point, owned by the worker uid: a fresh named volume mounted
+# here copies this ownership, so the worker can create its pool tree. The web
+# process must hand jobs to this uid too (SCITEX_WRITER_COMPILE_SPOOL_OWNER).
+RUN mkdir -p /spool && chown 1000:1000 /spool
+
 USER 1000:1000
 WORKDIR /tmp
 ENTRYPOINT ["python3", "/opt/scitex-writer/_pool.py"]

@@ -117,6 +117,33 @@ compiled a hello-world bundle, and `\immediate\write18` was logged as
 not suitable: it copies a `requirements/python.txt` that the repository
 does not contain, and `latexmk` is not in its package list.
 
+**Who owns the spool.** The worker runs as uid 1000 and claims a job by
+renaming `queued/<id>` into `running/`, then writes its result there. It can
+only do so with jobs it owns. Line the submitter up with the workers in one of
+two ways:
+
+- run the web process as uid 1000 (nothing to configure), or
+- run it as root and set `SCITEX_WRITER_COMPILE_SPOOL_OWNER=1000:1000`: every
+  staged job (and the pool directories) is chowned to that owner before the
+  atomic rename into `queued/`.
+
+Before staging, the submitter reads the uid of the live workers (owners of
+their fresh heartbeat files). If a job would belong to another uid it refuses
+with a 503 `writer.compile_misconfigured` (not retryable, logged as an error)
+and queues nothing, instead of leaving a job no worker can claim.
+
+The spool root itself must be writable by uid 1000 before a worker starts, or
+the worker cannot create its pool tree. The image creates `/spool` owned by
+1000:1000, so a fresh named volume mounted there FIRST by a worker inherits
+it; a host should not rely on mount order and should chown the volume once
+(a one-shot init container running as root) before starting the workers.
+
+Verified with two real uids: a root submitter and a uid-1000 worker container
+started as above, on a spool directory chowned to 1000. With the owner unset
+the job was refused (`the public compile workers run as uid 1000 but jobs would
+be owned by uid 0`) and nothing was queued; with `1000:1000` the job was handed
+over, claimed and compiled (`done/<id>/output.pdf`, state `succeeded`).
+
 The Apptainer recipe `_cli/container_recipes/texlive.def`
 (`scitex-writer containers install texlive`) is the same toolchain as a SIF.
 The writer test suite runs the worker inside that SIF when the host has no
