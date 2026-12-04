@@ -1,0 +1,415 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>scitex_writer._mcp.handlers._claim_clew &mdash; SciTeX Writer v2.45.3</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/copybutton.css?v=76b2166b" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=64452952"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../../../../_static/copybutton.js?v=f281be69"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            SciTeX Writer
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../installation.html">Installation</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../../installation.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../installation.html#install-from-pypi">Install from PyPI</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../installation.html#install-from-source">Install from Source</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../installation.html#docker-setup">Docker Setup</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../installation.html#verification">Verification</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../quickstart.html">Quick Start</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../../quickstart.html#clone-a-template-project">Clone a Template Project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../quickstart.html#project-structure">Project Structure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../quickstart.html#compile-documents">Compile Documents</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../quickstart.html#manage-bibliography">Manage Bibliography</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../quickstart.html#mcp-server-for-ai-agents">MCP Server for AI Agents</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api/scitex_writer.html">scitex_writer</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.usage"><code class="docutils literal notranslate"><span class="pre">usage()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.Writer"><code class="docutils literal notranslate"><span class="pre">Writer</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.Writer.__init__"><code class="docutils literal notranslate"><span class="pre">Writer.__init__()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.Writer._attach_or_create_project"><code class="docutils literal notranslate"><span class="pre">Writer._attach_or_create_project()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.Writer._verify_project_structure"><code class="docutils literal notranslate"><span class="pre">Writer._verify_project_structure()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.Writer.compile_manuscript"><code class="docutils literal notranslate"><span class="pre">Writer.compile_manuscript()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.Writer.compile_supplementary"><code class="docutils literal notranslate"><span class="pre">Writer.compile_supplementary()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.Writer.compile_revision"><code class="docutils literal notranslate"><span class="pre">Writer.compile_revision()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.Writer.get_section"><code class="docutils literal notranslate"><span class="pre">Writer.get_section()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.Writer.read_section"><code class="docutils literal notranslate"><span class="pre">Writer.read_section()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.Writer.write_section"><code class="docutils literal notranslate"><span class="pre">Writer.write_section()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.Writer._list_sections"><code class="docutils literal notranslate"><span class="pre">Writer._list_sections()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.Writer.watch"><code class="docutils literal notranslate"><span class="pre">Writer.watch()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.Writer.get_pdf"><code class="docutils literal notranslate"><span class="pre">Writer.get_pdf()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.Writer.delete"><code class="docutils literal notranslate"><span class="pre">Writer.delete()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.ensure_workspace"><code class="docutils literal notranslate"><span class="pre">ensure_workspace()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.gui"><code class="docutils literal notranslate"><span class="pre">gui()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../../api/scitex_writer.html#submodules">Submodules</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#module-scitex_writer.compile">scitex_writer.compile</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.compile.ClaimsStore"><code class="docutils literal notranslate"><span class="pre">ClaimsStore</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.compile.manuscript"><code class="docutils literal notranslate"><span class="pre">manuscript()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.compile.supplementary"><code class="docutils literal notranslate"><span class="pre">supplementary()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.compile.revision"><code class="docutils literal notranslate"><span class="pre">revision()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.compile.content"><code class="docutils literal notranslate"><span class="pre">content()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.compile.diff"><code class="docutils literal notranslate"><span class="pre">diff()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.compile.archive"><code class="docutils literal notranslate"><span class="pre">archive()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#module-scitex_writer.project">scitex_writer.project</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.project.clone"><code class="docutils literal notranslate"><span class="pre">clone()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.project.info"><code class="docutils literal notranslate"><span class="pre">info()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.project.get_pdf"><code class="docutils literal notranslate"><span class="pre">get_pdf()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.project.list_document_types"><code class="docutils literal notranslate"><span class="pre">list_document_types()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#module-scitex_writer.bib">scitex_writer.bib</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.bib.list_files"><code class="docutils literal notranslate"><span class="pre">list_files()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.bib.list_entries"><code class="docutils literal notranslate"><span class="pre">list_entries()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.bib.get"><code class="docutils literal notranslate"><span class="pre">get()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.bib.add"><code class="docutils literal notranslate"><span class="pre">add()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.bib.remove"><code class="docutils literal notranslate"><span class="pre">remove()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.bib.merge"><code class="docutils literal notranslate"><span class="pre">merge()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#module-scitex_writer.tables">scitex_writer.tables</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.tables.list"><code class="docutils literal notranslate"><span class="pre">list()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.tables.add"><code class="docutils literal notranslate"><span class="pre">add()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.tables.remove"><code class="docutils literal notranslate"><span class="pre">remove()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.tables.archive"><code class="docutils literal notranslate"><span class="pre">archive()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.tables.csv_to_latex"><code class="docutils literal notranslate"><span class="pre">csv_to_latex()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.tables.latex_to_csv"><code class="docutils literal notranslate"><span class="pre">latex_to_csv()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.tables.render"><code class="docutils literal notranslate"><span class="pre">render()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#module-scitex_writer.figures">scitex_writer.figures</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.figures.list"><code class="docutils literal notranslate"><span class="pre">list()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.figures.add"><code class="docutils literal notranslate"><span class="pre">add()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.figures.remove"><code class="docutils literal notranslate"><span class="pre">remove()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.figures.archive"><code class="docutils literal notranslate"><span class="pre">archive()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.figures.convert"><code class="docutils literal notranslate"><span class="pre">convert()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.figures.pdf_to_images"><code class="docutils literal notranslate"><span class="pre">pdf_to_images()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.figures.render"><code class="docutils literal notranslate"><span class="pre">render()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#module-scitex_writer.export">scitex_writer.export</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.export.manuscript"><code class="docutils literal notranslate"><span class="pre">manuscript()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.export.clean_latex"><code class="docutils literal notranslate"><span class="pre">clean_latex()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.export.suggest_categories"><code class="docutils literal notranslate"><span class="pre">suggest_categories()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#module-scitex_writer.guidelines">scitex_writer.guidelines</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.guidelines.get"><code class="docutils literal notranslate"><span class="pre">get()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.guidelines.build"><code class="docutils literal notranslate"><span class="pre">build()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.guidelines.list_sections"><code class="docutils literal notranslate"><span class="pre">list_sections()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#module-scitex_writer.prompts">scitex_writer.prompts</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.prompts.generate_asta"><code class="docutils literal notranslate"><span class="pre">generate_asta()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#module-scitex_writer.writer">scitex_writer.writer</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.writer.Writer"><code class="docutils literal notranslate"><span class="pre">Writer</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">SciTeX Writer</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../index.html">Module code</a></li>
+          <li class="breadcrumb-item"><a href="../../../scitex_writer.html">scitex_writer</a></li>
+      <li class="breadcrumb-item active">scitex_writer._mcp.handlers._claim_clew</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for scitex_writer._mcp.handlers._claim_clew</h1><div class="highlight"><pre>
+<span></span><span class="ch">#!/usr/bin/env python3</span>
+<span class="c1"># -*- coding: utf-8 -*-</span>
+<span class="c1"># File: src/scitex_writer/_mcp/handlers/_claim_clew.py</span>
+
+<span class="sd">"""clew access for writer's claims — loud, never optional.</span>
+
+<span class="sd">Split out of ``_claim_store.py``: how writer reaches scitex-clew (import,</span>
+<span class="sd">store errors, which store, which project root) is one responsibility; what</span>
+<span class="sd">it stores there is another. ``_claim_store`` re-exports the public names.</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">contextmanager</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">contextvars</span><span class="w"> </span><span class="kn">import</span> <span class="n">ContextVar</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Optional</span>
+
+<span class="c1">#: ``ensure_workspace`` / ``create-project`` layout: &lt;project&gt;/.scitex/writer</span>
+<span class="n">_WORKSPACE_PARTS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">".scitex"</span><span class="p">,</span> <span class="s2">"writer"</span><span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ClewUnavailableError</span><span class="p">(</span><span class="ne">RuntimeError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""scitex-clew cannot be imported or its store cannot be reached."""</span>
+
+
+<div class="viewcode-block" id="ClaimsStore">
+<a class="viewcode-back" href="../../../../api/scitex_writer.html#scitex_writer.compile.ClaimsStore">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ClaimsStore</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The claim store a HOST hands to a compile (public, versioned contract).</span>
+
+<span class="sd">    A server that compiles many users' manuscripts in one process (the SciTeX</span>
+<span class="sd">    Hub editor) owns one private store per project. It passes that store here</span>
+<span class="sd">    instead of through the process environment, so concurrent compiles never</span>
+<span class="sd">    share one: ``scitex_writer.compile.manuscript(..., claims_store=...)``.</span>
+
+<span class="sd">    ``dsn`` and ``project_scope`` are the host's store for this project (for</span>
+<span class="sd">    the Hub: ``scitex_sdk.host.store_access(request, project_id)``). An EMPTY</span>
+<span class="sd">    instance, :meth:`none`, says "this host has no claim store for this</span>
+<span class="sd">    project": a manuscript with registered claims is then refused with a</span>
+<span class="sd">    message saying so, instead of falling back to the environment.</span>
+
+<span class="sd">    Not passing ``claims_store`` at all (the CLI, MCP and scripts) keeps the</span>
+<span class="sd">    environment-resolved store, unchanged.</span>
+<span class="sd">    """</span>
+
+    <span class="n">dsn</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span> <span class="nb">repr</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">project_scope</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+
+<div class="viewcode-block" id="ClaimsStore.none">
+<a class="viewcode-back" href="../../../../api/scitex_writer.html#scitex_writer.compile.ClaimsStore.none">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">none</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"ClaimsStore"</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The host has no claim store for this project."""</span>
+        <span class="k">return</span> <span class="bp">cls</span><span class="p">()</span></div>
+
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">available</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dsn</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">project_scope</span><span class="p">)</span></div>
+
+
+
+<span class="c1">#: User-facing refusal when the host has no claim store for the project.</span>
+<span class="n">NO_CLAIMS_STORE_MESSAGE</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"This manuscript has registered claims (00_shared/claims.json), but no "</span>
+    <span class="s2">"claim store is configured for this project on this server, so its claims "</span>
+    <span class="s2">"cannot be rendered. The PDF was not built, so no outdated claim values "</span>
+    <span class="s2">"were shipped. Please ask the server administrator to enable the claim "</span>
+    <span class="s2">"store for this project."</span>
+<span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">ClaimsStoreUnavailableError</span><span class="p">(</span><span class="ne">RuntimeError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The host passed :meth:`ClaimsStore.none` for a manuscript with claims."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">NO_CLAIMS_STORE_MESSAGE</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
+
+
+<span class="c1">#: True inside :func:`claims_store_scope` with a host store (for messages).</span>
+<span class="n">_HOST_STORE</span><span class="p">:</span> <span class="n">ContextVar</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="n">ContextVar</span><span class="p">(</span><span class="s2">"writer_host_claims_store"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+
+<span class="nd">@contextmanager</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">claims_store_scope</span><span class="p">(</span><span class="n">claims_store</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ClaimsStore</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Run writer's clew calls against the host's store, if one was given.</span>
+
+<span class="sd">    ``None`` or an unavailable store: a no-op (the caller decides what an</span>
+<span class="sd">    unavailable store means). Otherwise every clew call in the block uses</span>
+<span class="sd">    ``scitex_clew.project_store`` -- context-local, so it must be entered in</span>
+<span class="sd">    the thread that does the work; the process environment is never touched.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">claims_store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">claims_store</span><span class="o">.</span><span class="n">available</span><span class="p">:</span>
+        <span class="k">yield</span>
+        <span class="k">return</span>
+    <span class="n">clew</span> <span class="o">=</span> <span class="n">_clew</span><span class="p">()</span>
+    <span class="n">token</span> <span class="o">=</span> <span class="n">_HOST_STORE</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">with</span> <span class="n">clew</span><span class="o">.</span><span class="n">project_store</span><span class="p">(</span>
+            <span class="n">claims_store</span><span class="o">.</span><span class="n">dsn</span><span class="p">,</span> <span class="n">project_scope</span><span class="o">=</span><span class="n">claims_store</span><span class="o">.</span><span class="n">project_scope</span>
+        <span class="p">):</span>
+            <span class="k">yield</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">_HOST_STORE</span><span class="o">.</span><span class="n">reset</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_clew</span><span class="p">():</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="kn">import</span><span class="w"> </span><span class="nn">scitex_clew</span>
+    <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ClewUnavailableError</span><span class="p">(</span>
+            <span class="s2">"scitex-writer claims are stored in scitex-clew, which is not "</span>
+            <span class="sa">f</span><span class="s2">"importable (</span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">). Install it (`pip install scitex-clew`, or "</span>
+            <span class="s2">"`pip install scitex-writer[all]`). There is no local-JSON fallback: "</span>
+            <span class="s2">"a claim not in the clew store cannot be traced to its source."</span>
+        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+    <span class="k">return</span> <span class="n">scitex_clew</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_store_failure</span><span class="p">(</span><span class="n">exc</span><span class="p">:</span> <span class="ne">Exception</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ClewUnavailableError</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">_HOST_STORE</span><span class="o">.</span><span class="n">get</span><span class="p">():</span>
+        <span class="k">return</span> <span class="n">ClewUnavailableError</span><span class="p">(</span>
+            <span class="s2">"The claim store this server provides for the project is "</span>
+            <span class="sa">f</span><span class="s2">"unreachable (</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">). Claims were NOT read or "</span>
+            <span class="s2">"written and the PDF was not built; please ask the server "</span>
+            <span class="s2">"administrator to check the project's claim store."</span>
+        <span class="p">)</span>
+    <span class="n">dsn_state</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">"set"</span>
+        <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"SCITEX_STORE_DSN"</span><span class="p">)</span>
+        <span class="k">else</span> <span class="s2">"unset, so the per-user local store (~/.scitex/store/local) was used"</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">ClewUnavailableError</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"scitex-clew claim store is unreachable (</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">). "</span>
+        <span class="sa">f</span><span class="s2">"SCITEX_STORE_DSN is </span><span class="si">{</span><span class="n">dsn_state</span><span class="si">}</span><span class="s2">. Claims were NOT read or written; "</span>
+        <span class="s2">"there is no local-JSON fallback."</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">claims_store_description</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Which store claims are written to, credential-free, for log lines.</span>
+
+<span class="sd">    Asked of clew itself (``scitex_clew.store_target``), so it names exactly</span>
+<span class="sd">    the store clew writes to: a host's store inside :func:`claims_store_scope`,</span>
+<span class="sd">    otherwise ``SCITEX_STORE_DSN`` when set, else the per-user local store --</span>
+<span class="sd">    never a deployment's host (scitex-writer#516). Named in every write</span>
+<span class="sd">    notice so a compile never writes to a store it did not name.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">_clew</span><span class="p">()</span><span class="o">.</span><span class="n">store_target</span><span class="p">(</span><span class="s2">"claims"</span><span class="p">)</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span>
+
+
+<span class="nd">@contextmanager</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_clew_store</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""clew, with backend failures reported as :class:`ClewUnavailableError`.</span>
+
+<span class="sd">    Every call made inside passes ``project_root=`` (see :func:`_clew_root`):</span>
+<span class="sd">    clew scopes the claims, and its runtime export, to that project without a</span>
+<span class="sd">    ``chdir``, so one process can serve many projects at once.</span>
+<span class="sd">    """</span>
+    <span class="n">clew</span> <span class="o">=</span> <span class="n">_clew</span><span class="p">()</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">yield</span> <span class="n">clew</span>
+    <span class="k">except</span> <span class="n">ClewUnavailableError</span><span class="p">:</span>
+        <span class="k">raise</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>
+        <span class="k">raise</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># connection / store errors from the backend</span>
+        <span class="k">raise</span> <span class="n">_store_failure</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_clew_root</span><span class="p">(</span><span class="n">clew</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">project_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The clew project that owns this manuscript.</span>
+
+<span class="sd">    Resolved by clew's own rule (active session, ``$SCITEX_SESSION_PROJECT_ROOT``,</span>
+<span class="sd">    git, project markers). For a workspace in the ``create-project`` layout,</span>
+<span class="sd">    ``&lt;project&gt;/.scitex/writer``, the rule starts at ``&lt;project&gt;``: the</span>
+<span class="sd">    workspace is a template clone with its own ``.git`` and ``pyproject.toml``,</span>
+<span class="sd">    so starting inside it would scope the claims to the template instead of</span>
+<span class="sd">    to the study whose runs produced their sources. A standalone writer</span>
+<span class="sd">    project starts at itself. Either way the working directory is untouched.</span>
+<span class="sd">    """</span>
+    <span class="n">start</span> <span class="o">=</span> <span class="n">project_path</span>
+    <span class="k">if</span> <span class="n">project_path</span><span class="o">.</span><span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">:]</span> <span class="o">==</span> <span class="n">_WORKSPACE_PARTS</span><span class="p">:</span>
+        <span class="n">start</span> <span class="o">=</span> <span class="n">project_path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">parent</span>
+    <span class="k">return</span> <span class="n">clew</span><span class="o">.</span><span class="n">project_root_info</span><span class="p">(</span><span class="n">start</span><span class="o">=</span><span class="n">start</span><span class="p">)[</span><span class="s2">"project_root"</span><span class="p">]</span>
+
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"ClaimsStore"</span><span class="p">,</span>
+    <span class="s2">"ClaimsStoreUnavailableError"</span><span class="p">,</span>
+    <span class="s2">"ClewUnavailableError"</span><span class="p">,</span>
+    <span class="s2">"NO_CLAIMS_STORE_MESSAGE"</span><span class="p">,</span>
+    <span class="s2">"claims_store_description"</span><span class="p">,</span>
+    <span class="s2">"claims_store_scope"</span><span class="p">,</span>
+<span class="p">]</span>
+
+<span class="c1"># EOF</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2025, Yusuke Watanabe.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
