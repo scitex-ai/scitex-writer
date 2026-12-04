@@ -150,3 +150,72 @@ def test_post_comment_lands_on_the_card(seeded_card: str, project_dir):
     texts = " ".join(c.get("text", "") for c in card.get("comments", []))
     # Assert
     assert "expand the discussion" in texts
+
+
+# --- An unavailable store never fails the editor's page load (M4) ------------
+# Without ``pg_schema`` the autouse conftest fixture points the store at a DSN
+# that refuses connections: the real "store unreachable" condition.
+
+
+def _get(project: str):
+    request = RequestFactory().get(
+        f"/api/annotations?working_dir={project}&doc_type=manuscript"
+    )
+    return views.api_dispatch(request, "api/annotations")
+
+
+def test_get_without_a_store_returns_200(project_dir):
+    # Arrange
+    project = project_dir
+    # Act
+    resp = _get(project)
+    # Assert
+    assert resp.status_code == 200
+
+
+def test_get_without_a_store_lists_nothing(project_dir):
+    # Arrange
+    project = project_dir
+    # Act
+    data = json.loads(_get(project).content)
+    # Assert
+    assert (data["annotations"], data["count"]) == ([], 0)
+
+
+def test_get_without_a_store_says_it_is_unavailable(project_dir):
+    # Arrange
+    project = project_dir
+    # Act
+    data = json.loads(_get(project).content)
+    # Assert
+    assert (data["available"], data["reason"]) == (
+        False,
+        "annotation-store-unavailable",
+    )
+
+
+def test_get_with_a_store_says_it_is_available(pg_schema: str, project_dir):
+    # Arrange
+    project = project_dir
+    # Act
+    data = json.loads(_get(project).content)
+    # Assert
+    assert data["available"] is True
+
+
+def test_post_without_a_store_returns_503(project_dir):
+    # Arrange
+    body = _text_body()
+    # Act
+    resp = _post(project_dir, body)
+    # Assert
+    assert resp.status_code == 503
+
+
+def test_post_without_a_store_names_the_reason(project_dir):
+    # Arrange
+    body = _text_body()
+    # Act
+    data = json.loads(_post(project_dir, body).content)
+    # Assert
+    assert (data["ok"], data["reason"]) == (False, "annotation-store-unavailable")

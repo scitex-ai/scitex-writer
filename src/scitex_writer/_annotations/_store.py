@@ -74,8 +74,21 @@ RECORD_FIELDS = (
     "status",
 )
 
+
+class AnnotationStoreUnavailable(RuntimeError):
+    """The annotations store could not be opened or read.
+
+    Wraps the ``scitex_dev.store`` error (unreachable PostgreSQL, a database
+    whose tables are not provisioned for this role, an open timeout) so a
+    request handler can answer "annotations are unavailable right now" with a
+    well-formed response instead of an unhandled 500. The original error is
+    the ``__cause__``.
+    """
+
+
 __all__ = [
     "ACTOR",
+    "AnnotationStoreUnavailable",
     "IDENTITY_FIELDS",
     "RECORD_FIELDS",
     "STORE_NAME",
@@ -166,7 +179,7 @@ def annotation_store_target() -> "StoreTarget":
 
 
 def open_annotation_store() -> "Store":
-    """Open the annotations store. RAISES if PostgreSQL is unreachable.
+    """Open the annotations store. RAISES ``AnnotationStoreUnavailable`` if it cannot.
 
     The caller owns closing it; every verb below opens and closes one per
     call, which mirrors the request-scoped lifetime the Django handler wants.
@@ -175,15 +188,20 @@ def open_annotation_store() -> "Store":
     a writer server, so the single-owner check would refuse legitimate writes
     from the second host onward.
     """
-    from scitex_dev.store import Store, WriterPolicy
+    from scitex_dev.store import Store, StoreError, WriterPolicy
 
-    return Store(
-        annotation_store_target(),
-        annotation_schema(),
-        node=socket.gethostname(),
-        writer_policy=WriterPolicy.MULTI_WRITER,
-        actor=ACTOR,
-    )
+    try:
+        return Store(
+            annotation_store_target(),
+            annotation_schema(),
+            node=socket.gethostname(),
+            writer_policy=WriterPolicy.MULTI_WRITER,
+            actor=ACTOR,
+        )
+    except StoreError as exc:
+        raise AnnotationStoreUnavailable(
+            f"annotations store unavailable ({type(exc).__name__}: {exc})"
+        ) from exc
 
 
 def _to_record(row: "Row") -> Dict[str, Any]:
@@ -240,9 +258,15 @@ def list_annotations(
     not lie about what the table holds — but no request path uses it: the
     Django handler always names the manuscript it is serving.
     """
+    from scitex_dev.store import StoreError
+
     store = open_annotation_store()
     try:
         rows = store.rows()
+    except StoreError as exc:
+        raise AnnotationStoreUnavailable(
+            f"annotations store unreadable ({type(exc).__name__}: {exc})"
+        ) from exc
     finally:
         store.close()
 

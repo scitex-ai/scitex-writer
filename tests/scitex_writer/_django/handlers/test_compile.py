@@ -160,4 +160,99 @@ def test_editor_document_compile_keeps_engine_quiet(
     assert calls[0]["quiet"] is True
 
 
+# --- A refusal raised before the engine explains itself (M4) -----------------
+
+@pytest.fixture
+def refused_project(project):
+    """A workspace whose claims render raises before the engine starts.
+
+    The REAL pre-engine step runs and fails on real input: a claims.json the
+    renderer cannot parse. Nothing is mocked; the engine is never reached.
+    """
+    shared = project.project_dir / "00_shared"
+    shared.mkdir()
+    (shared / "claims.json").write_text("{ this is not json")
+    for name in ("01_manuscript", "02_supplementary", "03_revision"):
+        (project.project_dir / name).mkdir()
+    project._compiling = True
+    _do_compile(project, "manuscript", draft=False, dark_mode=False)
+    return project
+
+
+def test_claims_refusal_status_names_the_reason(refused_project):
+    # Arrange
+    project = refused_project
+    # Act
+    payload = _status_payload(project)
+    # Assert
+    assert payload["failure"]["reason"] == "claims-render-failed"
+
+
+def test_claims_refusal_status_words_the_reason(refused_project):
+    # Arrange
+    project = refused_project
+    # Act
+    payload = _status_payload(project)
+    # Assert
+    assert payload["failure"]["title"] == "Claims could not be rendered"
+
+
+def test_claims_refusal_status_gives_a_next_step(refused_project):
+    # Arrange
+    project = refused_project
+    # Act
+    payload = _status_payload(project)
+    # Assert
+    assert "claims.json" in payload["failure"]["next_step"]
+
+
+def test_claims_refusal_log_carries_the_detail(refused_project):
+    # Arrange
+    project = refused_project
+    # Act
+    payload = _status_payload(project)
+    # Assert
+    assert "claims" in payload["log"].lower()
+
+
+def test_claims_refusal_diagnostic_names_its_cause(refused_project):
+    # Arrange
+    project = refused_project
+    # Act
+    payload = _status_payload(project)
+    # Assert
+    assert payload["result"]["diagnostics"]["items"][0]["cause"] == (
+        "claims-render-failed"
+    )
+
+
+def test_claims_refusal_is_not_recorded_again_as_a_failure(refused_project):
+    """The lower layer recorded the refusal; the HTTP layer must not add a failure."""
+    # Arrange
+    from scitex_writer._compile._event_log import read_events
+
+    # Act
+    kinds = [event["kind"] for event in read_events(refused_project.project_dir)]
+    # Assert
+    assert "failure" not in kinds
+
+
+def test_status_has_no_failure_while_compiling(project):
+    # Arrange
+    project._compiling = True
+    # Act
+    payload = _status_payload(project)
+    # Assert
+    assert payload["failure"] is None
+
+
+def test_unknown_doc_type_status_words_the_reason(project):
+    # Arrange
+    _do_compile(project, "not-a-doc-type", draft=False, dark_mode=False)
+    # Act
+    payload = _status_payload(project)
+    # Assert
+    assert payload["failure"]["title"] == "Unknown document type"
+
+
 # EOF

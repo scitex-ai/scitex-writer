@@ -23,6 +23,8 @@ EMERGENCY_STOP = "emergency-stop"
 OVERFULL_ONLY_WARNING = "overfull-only-warning"
 TIMEOUT = "timeout"
 ENGINE_NOT_FOUND = "engine-not-found"
+CLAIMS_RENDER_FAILED = "claims-render-failed"
+VERSION_STAMP_FAILED = "version-stamp-failed"
 UNKNOWN = "unknown"
 
 CAUSE_CLASSES = (
@@ -39,6 +41,8 @@ CAUSE_CLASSES = (
     OVERFULL_ONLY_WARNING,
     TIMEOUT,
     ENGINE_NOT_FOUND,
+    CLAIMS_RENDER_FAILED,
+    VERSION_STAMP_FAILED,
     UNKNOWN,
 )
 
