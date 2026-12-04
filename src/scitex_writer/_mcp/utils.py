@@ -31,8 +31,13 @@ def run_compile_script(
     verbose: bool = False,
     track_changes: bool = False,
     engine: str | None = None,
+    extra_env: dict | None = None,
 ) -> dict:
     """Run compile.sh script with specified options.
+
+    ``extra_env`` is added to the ENGINE SUBPROCESS's environment only (this
+    process's environment is never modified, so concurrent compiles in one
+    server process do not see each other's values).
 
     Every call leaves records in the workspace event log
     (:mod:`scitex_writer._compile._event_log`): an ``attempt`` first, then
@@ -125,6 +130,8 @@ def run_compile_script(
     env = engine_env(project_dir)
     if engine:
         env["SCITEX_WRITER_ENGINE"] = engine
+    if extra_env:
+        env.update(extra_env)
 
     # One second of slack: some filesystems store mtimes at 1 s resolution.
     started_at = time.time() - 1.0
