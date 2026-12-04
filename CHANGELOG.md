@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.49.7] - 2026-12-04
+
+### Fixed
+
+- **The hub editor's compile renders claims from the project's own claim
+  store** (#578). On SciTeX Cloud the editor's full compile failed for every
+  manuscript with registered claims: claims were read from the store the
+  server process's environment names, and the hub has none. The compile now
+  takes the store from the host through writer's public interface:
+  `scitex_writer.compile.manuscript/supplementary/revision(...,
+  claims_store=ClaimsStore(dsn=..., project_scope=...))`. The editor handler
+  resolves `scitex_sdk.host.store_access(request, project_id)` while the
+  request is in hand and passes the plain values into the compile thread,
+  which enters `scitex_clew.project_store` there. The process environment is
+  never modified, so concurrent compiles of different projects each read only
+  their own store. The shell pipeline's own claims step does not re-render a
+  file the compile just rendered from that store (matched by sha256).
+- **No claim store on the host: a clear refusal.** With `ClaimsStore.none()`
+  and registered claims the compile returns `success: false` saying no claim
+  store is configured for this project on this server (ask the
+  administrator). Nothing is rendered, so no stale `claims_rendered.tex`
+  ships. A `claims.json` listing no claims (the project template) still
+  compiles.
+- Without `claims_store=` (CLI, MCP, scripts) the environment-resolved store
+  is used exactly as before. Requires scitex-clew >= 0.42.2 (floor raised).
+
 ## [2.49.6] - 2026-12-03
 
 ### Fixed

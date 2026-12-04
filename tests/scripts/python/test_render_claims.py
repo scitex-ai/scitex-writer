@@ -147,3 +147,43 @@ def test_vclaim_resolves_the_typed_id_through_an_alias(tmp_path):
         True,
         True,
     )
+
+
+def _run_with_env(project_dir, extra):
+    import os
+
+    env = {**os.environ, **extra}
+    # A store this subprocess cannot reach: a pre-rendered file must not need it.
+    env["SCITEX_STORE_DSN"] = "postgresql://writer_tests@127.0.0.1:1/unreachable"
+    return subprocess.run(
+        [sys.executable, str(_SCRIPT), str(project_dir)],
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+
+
+def test_skips_a_file_the_caller_prerendered_with_matching_hash(tmp_path):
+    # Arrange: the compile rendered it from the host's store (unreachable here).
+    import hashlib
+
+    project = _make_project(tmp_path, claims={"x": {"type": "value", "value": 1}})
+    rendered = project / "00_shared/claims_rendered.tex"
+    rendered.write_text("% rendered by the caller\n", encoding="utf-8")
+    digest = hashlib.sha256(rendered.read_bytes()).hexdigest()
+    # Act
+    result = _run_with_env(project, {"SCITEX_WRITER_CLAIMS_PRERENDERED_SHA256": digest})
+    # Assert
+    assert result.returncode == 0
+
+
+def test_rerenders_when_the_prerendered_hash_does_not_match(tmp_path):
+    # Arrange: a changed file is not the one the caller rendered -> fail closed.
+    project = _make_project(tmp_path, claims={"x": {"type": "value", "value": 1}})
+    (project / "00_shared/claims_rendered.tex").write_text("% edited\n")
+    # Act
+    result = _run_with_env(
+        project, {"SCITEX_WRITER_CLAIMS_PRERENDERED_SHA256": "0" * 64}
+    )
+    # Assert
+    assert result.returncode != 0

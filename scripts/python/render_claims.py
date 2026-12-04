@@ -20,8 +20,24 @@
 #
 #          No-op (exit 0) when claims.json is absent: claims are optional.
 
+import hashlib
+import os
 import sys
 from pathlib import Path
+
+#: Set by scitex_writer's compile (``_mcp/handlers/_compile.py``) in THIS
+#: subprocess's environment when it has just rendered claims_rendered.tex from
+#: a host-provided claim store, which this process cannot reach.
+PRERENDERED_ENV = "SCITEX_WRITER_CLAIMS_PRERENDERED_SHA256"
+
+
+def _prerendered_by_caller(project_path: Path) -> bool:
+    """True only while the file still has exactly the hash the caller rendered."""
+    expected = os.environ.get(PRERENDERED_ENV, "").strip()
+    rendered = project_path / "00_shared" / "claims_rendered.tex"
+    if not expected or not rendered.is_file():
+        return False
+    return hashlib.sha256(rendered.read_bytes()).hexdigest() == expected
 
 
 def main(argv) -> int:
@@ -30,6 +46,13 @@ def main(argv) -> int:
     claims_json = project_path / "00_shared" / "claims.json"
 
     if not claims_json.exists():
+        return 0
+
+    if _prerendered_by_caller(project_path):
+        print(
+            "INFO:     claims_rendered.tex was rendered by the caller from the "
+            "project's claim store (hash unchanged); not re-rendering"
+        )
         return 0
 
     try:

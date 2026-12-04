@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer.compile &mdash; SciTeX Writer v2.49.6</title>
+  <title>scitex_writer.compile &mdash; SciTeX Writer v2.49.7</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -13,7 +13,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=1820c683"></script>
+      <script src="../../_static/documentation_options.js?v=bc58429a"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -85,6 +85,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.gui"><code class="docutils literal notranslate"><span class="pre">gui()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../api/scitex_writer.html#submodules">Submodules</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../api/scitex_writer.html#module-scitex_writer.compile">scitex_writer.compile</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.ClaimsStore"><code class="docutils literal notranslate"><span class="pre">ClaimsStore</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.manuscript"><code class="docutils literal notranslate"><span class="pre">manuscript()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.supplementary"><code class="docutils literal notranslate"><span class="pre">supplementary()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.revision"><code class="docutils literal notranslate"><span class="pre">revision()</span></code></a></li>
@@ -214,6 +215,11 @@
 
 <span class="sd">    # Snapshot the compiled outputs into the versions directory</span>
 <span class="sd">    result = sw.compile.archive("./my-paper")</span>
+
+<span class="sd">    # A host serving many projects (the SciTeX Hub editor) passes the</span>
+<span class="sd">    # project's own claim store; without it the environment's store is used.</span>
+<span class="sd">    store = sw.compile.ClaimsStore(dsn=access.dsn, project_scope=access.project_scope)</span>
+<span class="sd">    result = sw.compile.manuscript("./my-paper", claims_store=store)</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Literal</span> <span class="k">as</span> <span class="n">_Literal</span>
@@ -225,6 +231,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">._mcp.handlers</span><span class="w"> </span><span class="kn">import</span> <span class="n">compile_supplementary</span> <span class="k">as</span> <span class="n">_compile_supplementary</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._mcp.handlers</span><span class="w"> </span><span class="kn">import</span> <span class="n">process_archive</span> <span class="k">as</span> <span class="n">_process_archive</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._mcp.handlers</span><span class="w"> </span><span class="kn">import</span> <span class="n">process_diff</span> <span class="k">as</span> <span class="n">_process_diff</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._mcp.handlers._claim_clew</span><span class="w"> </span><span class="kn">import</span> <span class="n">ClaimsStore</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._utils._latexmk</span><span class="w"> </span><span class="kn">import</span> <span class="n">DEFAULT_TIMEOUT_SEC</span> <span class="k">as</span> <span class="n">_DIFF_TIMEOUT_SEC</span>
 
 <span class="k">try</span><span class="p">:</span>
@@ -249,6 +256,7 @@
     <span class="n">quiet</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">verbose</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">engine</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">claims_store</span><span class="p">:</span> <span class="n">_Optional</span><span class="p">[</span><span class="n">ClaimsStore</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Compile manuscript to PDF.</span>
 
@@ -263,6 +271,12 @@
 <span class="sd">        quiet: Suppress output.</span>
 <span class="sd">        verbose: Verbose output.</span>
 <span class="sd">        engine: LaTeX engine override ('tectonic', 'latexmk', '3pass').</span>
+<span class="sd">        claims_store: The project's claim store, from a host that owns one</span>
+<span class="sd">            store per project (:class:`ClaimsStore`). Claims render from it,</span>
+<span class="sd">            in this thread only. ``ClaimsStore.none()``: the host has none, so</span>
+<span class="sd">            a manuscript with registered claims returns ``success: False``</span>
+<span class="sd">            with a message saying so. ``None`` (default): the environment's</span>
+<span class="sd">            store (``SCITEX_STORE_DSN`` / per-user local), as before.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        Dict with success status, pdf_path, and any errors.</span>
@@ -278,6 +292,7 @@
         <span class="n">quiet</span><span class="o">=</span><span class="n">quiet</span><span class="p">,</span>
         <span class="n">verbose</span><span class="o">=</span><span class="n">verbose</span><span class="p">,</span>
         <span class="n">engine</span><span class="o">=</span><span class="n">engine</span><span class="p">,</span>
+        <span class="n">claims_store</span><span class="o">=</span><span class="n">claims_store</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 
@@ -295,6 +310,7 @@
     <span class="n">quiet</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">engine</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">dark_mode</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">claims_store</span><span class="p">:</span> <span class="n">_Optional</span><span class="p">[</span><span class="n">ClaimsStore</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Compile supplementary materials to PDF.</span>
 
@@ -308,6 +324,7 @@
 <span class="sd">        quiet: Suppress output.</span>
 <span class="sd">        engine: LaTeX engine override ('tectonic', 'latexmk', '3pass').</span>
 <span class="sd">        dark_mode: Enable dark mode output.</span>
+<span class="sd">        claims_store: See :func:`manuscript`.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        Dict with success status, pdf_path, and any errors.</span>
@@ -322,6 +339,7 @@
         <span class="n">quiet</span><span class="o">=</span><span class="n">quiet</span><span class="p">,</span>
         <span class="n">engine</span><span class="o">=</span><span class="n">engine</span><span class="p">,</span>
         <span class="n">dark_mode</span><span class="o">=</span><span class="n">dark_mode</span><span class="p">,</span>
+        <span class="n">claims_store</span><span class="o">=</span><span class="n">claims_store</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 
@@ -338,6 +356,7 @@
     <span class="n">quiet</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">engine</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">dark_mode</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">claims_store</span><span class="p">:</span> <span class="n">_Optional</span><span class="p">[</span><span class="n">ClaimsStore</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Compile revision document to PDF.</span>
 
@@ -350,6 +369,7 @@
 <span class="sd">        quiet: Suppress output.</span>
 <span class="sd">        engine: LaTeX engine override ('tectonic', 'latexmk', '3pass').</span>
 <span class="sd">        dark_mode: Enable dark mode output.</span>
+<span class="sd">        claims_store: See :func:`manuscript`.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        Dict with success status, pdf_path, and any errors.</span>
@@ -363,6 +383,7 @@
         <span class="n">quiet</span><span class="o">=</span><span class="n">quiet</span><span class="p">,</span>
         <span class="n">engine</span><span class="o">=</span><span class="n">engine</span><span class="p">,</span>
         <span class="n">dark_mode</span><span class="o">=</span><span class="n">dark_mode</span><span class="p">,</span>
+        <span class="n">claims_store</span><span class="o">=</span><span class="n">claims_store</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 
@@ -483,7 +504,15 @@
 
 
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"manuscript"</span><span class="p">,</span> <span class="s2">"supplementary"</span><span class="p">,</span> <span class="s2">"revision"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">,</span> <span class="s2">"diff"</span><span class="p">,</span> <span class="s2">"archive"</span><span class="p">]</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"ClaimsStore"</span><span class="p">,</span>
+    <span class="s2">"manuscript"</span><span class="p">,</span>
+    <span class="s2">"supplementary"</span><span class="p">,</span>
+    <span class="s2">"revision"</span><span class="p">,</span>
+    <span class="s2">"content"</span><span class="p">,</span>
+    <span class="s2">"diff"</span><span class="p">,</span>
+    <span class="s2">"archive"</span><span class="p">,</span>
+<span class="p">]</span>
 
 <span class="c1"># EOF</span>
 </pre></div>
