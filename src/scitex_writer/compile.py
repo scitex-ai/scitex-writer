@@ -47,7 +47,7 @@ from ._mcp.handlers import compile_revision as _compile_revision
 from ._mcp.handlers import compile_supplementary as _compile_supplementary
 from ._mcp.handlers import process_archive as _process_archive
 from ._mcp.handlers import process_diff as _process_diff
-from ._mcp.handlers._claim_clew import ClaimsStore
+from ._mcp.handlers._claim_clew import ClaimsStore, claims_store_scope
 from ._utils._latexmk import DEFAULT_TIMEOUT_SEC as _DIFF_TIMEOUT_SEC
 
 try:
@@ -304,6 +304,7 @@ def archive(
 
 __all__ = [
     "ClaimsStore",
+    "claims_store_scope",
     "manuscript",
     "supplementary",
     "revision",

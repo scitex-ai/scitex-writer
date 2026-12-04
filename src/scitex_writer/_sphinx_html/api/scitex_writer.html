@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer &mdash; SciTeX Writer v2.49.8</title>
+  <title>scitex_writer &mdash; SciTeX Writer v2.49.9</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=5442e158"></script>
+      <script src="../_static/documentation_options.js?v=f03a6541"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -88,6 +88,7 @@
 <li class="toctree-l2"><a class="reference internal" href="#submodules">Submodules</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#module-scitex_writer.compile">scitex_writer.compile</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.ClaimsStore"><code class="docutils literal notranslate"><span class="pre">ClaimsStore</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.claims_store_scope"><code class="docutils literal notranslate"><span class="pre">claims_store_scope()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.manuscript"><code class="docutils literal notranslate"><span class="pre">manuscript()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.supplementary"><code class="docutils literal notranslate"><span class="pre">supplementary()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.revision"><code class="docutils literal notranslate"><span class="pre">revision()</span></code></a></li>
@@ -660,6 +661,30 @@ environment-resolved store, unchanged.</p>
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dsn</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project_scope</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#scitex_writer.compile.ClaimsStore.__init__" title="Link to this definition"></a></dt>
 <dd></dd></dl>
 
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="scitex_writer.compile.claims_store_scope">
+<span class="sig-prename descclassname"><span class="pre">scitex_writer.compile.</span></span><span class="sig-name descname"><span class="pre">claims_store_scope</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">claims_store</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/_mcp/handlers/_claim_clew.html#claims_store_scope"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.compile.claims_store_scope" title="Link to this definition"></a></dt>
+<dd><p>Run every writer claim operation in the block against a host’s store.</p>
+<p>For a host that calls writer WITHOUT a <code class="docutils literal notranslate"><span class="pre">claims_store=</span></code> parameter, such as
+an MCP tool or any API that takes only <code class="docutils literal notranslate"><span class="pre">project_dir</span></code>. Inside the block:</p>
+<ul class="simple">
+<li><p>a store with <code class="docutils literal notranslate"><span class="pre">dsn</span></code> + <code class="docutils literal notranslate"><span class="pre">project_scope</span></code>: every clew call uses it
+(<code class="docutils literal notranslate"><span class="pre">scitex_clew.project_store</span></code>), and so do the compiles and their engine
+subprocesses (<code class="docutils literal notranslate"><span class="pre">scitex_writer.compile.*</span></code> use this store when they are
+not given one);</p></li>
+<li><p><a class="reference internal" href="#scitex_writer.compile.ClaimsStore.none" title="scitex_writer.compile.ClaimsStore.none"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ClaimsStore.none()</span></code></a>: claim operations and compiles of manuscripts
+with registered claims REFUSE with the no-store message; nothing falls
+back to the process environment’s store.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">None</span></code> is a no-op. Context-local: enter it in the thread (or task) that
+does the work; the process environment is never touched.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></a>]</span></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
