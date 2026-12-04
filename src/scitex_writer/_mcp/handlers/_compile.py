@@ -4,21 +4,35 @@
 
 """Compilation handlers: manuscript, supplementary, revision."""
 
+import hashlib
+import json
+
 from ...workspace_layout import resolve_workspace
 from ..utils import resolve_project_path, run_compile_script
 
+#: Set in the ENGINE SUBPROCESS's environment (never this process's) to the
+#: sha256 of the claims_rendered.tex this process just rendered from the host's
+#: claim store. The shell pipeline's own render step (render_claims.py) skips
+#: re-rendering only while the file still has exactly that hash: it could not
+#: reach the host's store, and the file it would skip is provably fresh.
+CLAIMS_PRERENDERED_ENV = "SCITEX_WRITER_CLAIMS_PRERENDERED_SHA256"
 
-def _prepare(project_path, doc_type: str) -> None:
+
+def _prepare(project_path, doc_type: str, claims_store=None) -> dict:
     """Run the two fail-loud pre-compile steps, recording a REFUSAL if one raises.
 
     Both steps raise before the engine starts, so a raise here is a refusal
     (the manuscript was never judged), not a compile failure. The exception
     is re-raised unchanged -- the record is added, the behaviour is not.
+
+    Returns the extra environment for the engine subprocess (see
+    :data:`CLAIMS_PRERENDERED_ENV`); empty unless a host ``claims_store`` was
+    given.
     """
     from ..._compile._event_log import EVENT_REFUSAL, record_event
 
     try:
-        _auto_render_claims(project_path)
+        engine_env = _auto_render_claims(project_path, claims_store)
     except Exception as exc:
         record_event(
             project_path,
@@ -41,9 +55,19 @@ def _prepare(project_path, doc_type: str) -> None:
             detail=f"{type(exc).__name__}: {exc}",
         )
         raise
+    return engine_env
 
 
-def _auto_render_claims(project_path) -> None:
+def _no_claims_store(exc) -> dict:
+    """The compile result when the host has no claim store (nothing was built)."""
+    return {
+        "success": False,
+        "error": str(exc),
+        "error_kind": "claims_store_unavailable",
+    }
+
+
+def _auto_render_claims(project_path, claims_store=None) -> dict:
     """Regenerate claims_rendered.tex from claims.json (\\vclaim SSoT), fail loud.
 
     claims.json is the source of truth for \\vclaim values; a stale
@@ -51,13 +75,30 @@ def _auto_render_claims(project_path) -> None:
     is absent there is nothing to render. If rendering fails, raise rather than
     compile with a stale file — a render failure when claims.json is present is
     always a defect (malformed JSON / broken claim definition).
+
+    ``claims_store`` (a :class:`~._claim_clew.ClaimsStore` from a host) renders
+    from that store instead of the environment's, inside this thread's context.
+    :meth:`ClaimsStore.none` with registered claims raises
+    :class:`~._claim_clew.ClaimsStoreUnavailableError` before anything is
+    written; with none registered, an empty claim set is rendered.
+
+    Returns the extra engine-subprocess environment (empty without a host
+    store): the hash of the file just rendered, under
+    :data:`CLAIMS_PRERENDERED_ENV`.
     """
     claims_json = project_path / "00_shared" / "claims.json"
     if not claims_json.exists():
-        return
-    from ._claim import render_claims
+        return {}
+    from ._claim import CLAIMS_RENDERED, render_claims
+    from ._claim_clew import ClaimsStoreUnavailableError, claims_store_scope
 
-    result = render_claims(str(project_path))
+    if claims_store is not None and not claims_store.available:
+        if _registered_claim_count(claims_json):
+            raise ClaimsStoreUnavailableError()
+        result = _render_empty_claims(project_path, CLAIMS_RENDERED)
+    else:
+        with claims_store_scope(claims_store):
+            result = render_claims(str(project_path))
     if not result.get("success"):
         raise RuntimeError(
             f"Failed to render claims_rendered.tex from {claims_json}: "
@@ -65,6 +106,37 @@ def _auto_render_claims(project_path) -> None:
             f"claim definitions; compiling now would ship a stale "
             f"claims_rendered.tex."
         )
+    if claims_store is None:
+        return {}
+    rendered = project_path / CLAIMS_RENDERED
+    return {CLAIMS_PRERENDERED_ENV: hashlib.sha256(rendered.read_bytes()).hexdigest()}
+
+
+def _registered_claim_count(claims_json) -> int:
+    """How many claims claims.json lists; unreadable counts as registered.
+
+    The project template ships a claims.json with no claims, which must not
+    block a compile on a host without a claim store. A file that cannot be
+    parsed may hold claims, so it fails closed.
+    """
+    try:
+        data = json.loads(claims_json.read_text(encoding="utf-8"))
+        return len(data.get("claims") or {})
+    except (OSError, ValueError, AttributeError):
+        return 1
+
+
+def _render_empty_claims(project_path, relative: str) -> dict:
+    """claims_rendered.tex for a project with no registered claims (no store)."""
+    from ._claim_render import claims_rendered_tex
+
+    output = project_path / relative
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(
+        claims_rendered_tex({}, "no claims registered (no claim store on this host)"),
+        encoding="utf-8",
+    )
+    return {"success": True, "rendered_path": str(output), "claims_count": 0}
 
 
 def _inject_version_stamp(project_path) -> None:
@@ -94,6 +166,7 @@ def compile_manuscript(
     quiet: bool = False,
     verbose: bool = False,
     engine: str | None = None,
+    claims_store=None,
 ) -> dict:
     """Compile manuscript to PDF.
 
@@ -102,9 +175,17 @@ def compile_manuscript(
     workspace-relative path (00_shared/, compile.sh, logs/) through
     :func:`resolve_workspace` so a ROOT passed by the hub no longer fails with
     a bare FileNotFoundError on ``root/00_shared/...``.
+
+    ``claims_store`` (:class:`~._claim_clew.ClaimsStore`) is a host's claim
+    store for this project; ``None`` keeps the environment-resolved store.
     """
+    from ._claim_clew import ClaimsStoreUnavailableError
+
     project_path = resolve_workspace(resolve_project_path(project_dir))
-    _prepare(project_path, "manuscript")
+    try:
+        extra_env = _prepare(project_path, "manuscript", claims_store)
+    except ClaimsStoreUnavailableError as exc:
+        return _no_claims_store(exc)
     return run_compile_script(
         project_path,
         "manuscript",
@@ -117,6 +198,7 @@ def compile_manuscript(
         quiet=quiet,
         verbose=verbose,
         engine=engine,
+        extra_env=extra_env,
     )
 
 
@@ -130,10 +212,16 @@ def compile_supplementary(
     dark_mode: bool = False,
     quiet: bool = False,
     engine: str | None = None,
+    claims_store=None,
 ) -> dict:
-    """Compile supplementary materials to PDF."""
+    """Compile supplementary materials to PDF (``claims_store``: see manuscript)."""
+    from ._claim_clew import ClaimsStoreUnavailableError
+
     project_path = resolve_workspace(resolve_project_path(project_dir))
-    _prepare(project_path, "supplementary")
+    try:
+        extra_env = _prepare(project_path, "supplementary", claims_store)
+    except ClaimsStoreUnavailableError as exc:
+        return _no_claims_store(exc)
     return run_compile_script(
         project_path,
         "supplementary",
@@ -145,6 +233,7 @@ def compile_supplementary(
         dark_mode=dark_mode,
         quiet=quiet,
         engine=engine,
+        extra_env=extra_env,
     )
 
 
@@ -157,10 +246,16 @@ def compile_revision(
     dark_mode: bool = False,
     quiet: bool = False,
     engine: str | None = None,
+    claims_store=None,
 ) -> dict:
-    """Compile revision document to PDF."""
+    """Compile revision document to PDF (``claims_store``: see manuscript)."""
+    from ._claim_clew import ClaimsStoreUnavailableError
+
     project_path = resolve_workspace(resolve_project_path(project_dir))
-    _prepare(project_path, "revision")
+    try:
+        extra_env = _prepare(project_path, "revision", claims_store)
+    except ClaimsStoreUnavailableError as exc:
+        return _no_claims_store(exc)
     return run_compile_script(
         project_path,
         "revision",
@@ -171,6 +266,7 @@ def compile_revision(
         quiet=quiet,
         track_changes=track_changes,
         engine=engine,
+        extra_env=extra_env,
     )
 
 

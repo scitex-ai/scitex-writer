@@ -48,13 +48,48 @@ def _full_log_text(project, result: dict) -> str:
     return text[-MAX_FULL_LOG_CHARS:]
 
 
-def _do_compile(project, doc_type: str, draft: bool, dark_mode: bool) -> None:
+def _claims_store(request):
+    """The host's claim store for this request's project, or None.
+
+    Resolved HERE, while the request is in hand; the compile thread gets only
+    the plain values. ``None`` means "no host" (standalone mode, or a host that
+    authorized no project): the environment-resolved store, unchanged.
+    ``ClaimsStore.none()`` means the host has no store for this project, and
+    the compile refuses a manuscript with claims instead of guessing one.
+    """
+    access = getattr(request, "writer_project_access", None)
+    if access is None:
+        return None
+    from scitex_writer.compile import ClaimsStore
+
+    try:
+        from scitex_sdk import host
+    except ImportError:
+        return ClaimsStore.none()
+    try:
+        store = host.store_access(request, str(access.id))
+    except host.CapabilityUnavailable:
+        return ClaimsStore.none()
+    return ClaimsStore(dsn=store.dsn, project_scope=store.project_scope)
+
+
+def _do_compile(
+    project, doc_type: str, draft: bool, dark_mode: bool, claims_store=None
+) -> None:
     from scitex_writer import compile as sw_compile
     from scitex_writer._compile._diagnostics import diagnose_exception
     from scitex_writer._compile._event_log import EVENT_FAILURE, record_event
 
     project_str = str(project.project_dir)
-    kwargs = {"draft": draft, "dark_mode": dark_mode, "quiet": True}
+    # ``claims_store`` arrives as an argument: a thread starts with an EMPTY
+    # context, so the compile functions enter the store's context in THIS
+    # thread. The process environment is never touched.
+    kwargs = {
+        "draft": draft,
+        "dark_mode": dark_mode,
+        "quiet": True,
+        "claims_store": claims_store,
+    }
     try:
         if doc_type == "manuscript":
             result = sw_compile.manuscript(project_str, **kwargs)
@@ -121,13 +156,15 @@ def handle_compile(request, project):
     dark_mode = bool(data.get("dark_mode", project.dark_mode))
     project.dark_mode = dark_mode
 
+    claims_store = _claims_store(request)
+
     project._compiling = True
     project._compile_log = ""
     project._compile_result = None
 
     thread = threading.Thread(
         target=_do_compile,
-        args=(project, doc_type, draft, dark_mode),
+        args=(project, doc_type, draft, dark_mode, claims_store),
         daemon=True,
     )
     thread.start()

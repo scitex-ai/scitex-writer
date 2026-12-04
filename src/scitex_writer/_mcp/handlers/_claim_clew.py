@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import os
 from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Iterator, Optional
 
 #: ``ensure_workspace`` / ``create-project`` layout: <project>/.scitex/writer
 _WORKSPACE_PARTS = (".scitex", "writer")
@@ -22,6 +24,82 @@ _WORKSPACE_PARTS = (".scitex", "writer")
 
 class ClewUnavailableError(RuntimeError):
     """scitex-clew cannot be imported or its store cannot be reached."""
+
+
+@dataclass(frozen=True)
+class ClaimsStore:
+    """The claim store a HOST hands to a compile (public, versioned contract).
+
+    A server that compiles many users' manuscripts in one process (the SciTeX
+    Hub editor) owns one private store per project. It passes that store here
+    instead of through the process environment, so concurrent compiles never
+    share one: ``scitex_writer.compile.manuscript(..., claims_store=...)``.
+
+    ``dsn`` and ``project_scope`` are the host's store for this project (for
+    the Hub: ``scitex_sdk.host.store_access(request, project_id)``). An EMPTY
+    instance, :meth:`none`, says "this host has no claim store for this
+    project": a manuscript with registered claims is then refused with a
+    message saying so, instead of falling back to the environment.
+
+    Not passing ``claims_store`` at all (the CLI, MCP and scripts) keeps the
+    environment-resolved store, unchanged.
+    """
+
+    dsn: str = field(default="", repr=False)
+    project_scope: str = ""
+
+    @classmethod
+    def none(cls) -> "ClaimsStore":
+        """The host has no claim store for this project."""
+        return cls()
+
+    @property
+    def available(self) -> bool:
+        return bool(self.dsn and self.project_scope)
+
+
+#: User-facing refusal when the host has no claim store for the project.
+NO_CLAIMS_STORE_MESSAGE = (
+    "This manuscript has registered claims (00_shared/claims.json), but no "
+    "claim store is configured for this project on this server, so its claims "
+    "cannot be rendered. The PDF was not built, so no outdated claim values "
+    "were shipped. Please ask the server administrator to enable the claim "
+    "store for this project."
+)
+
+
+class ClaimsStoreUnavailableError(RuntimeError):
+    """The host passed :meth:`ClaimsStore.none` for a manuscript with claims."""
+
+    def __init__(self, message: str = NO_CLAIMS_STORE_MESSAGE) -> None:
+        super().__init__(message)
+
+
+#: True inside :func:`claims_store_scope` with a host store (for messages).
+_HOST_STORE: ContextVar[bool] = ContextVar("writer_host_claims_store", default=False)
+
+
+@contextmanager
+def claims_store_scope(claims_store: Optional[ClaimsStore]) -> Iterator[None]:
+    """Run writer's clew calls against the host's store, if one was given.
+
+    ``None`` or an unavailable store: a no-op (the caller decides what an
+    unavailable store means). Otherwise every clew call in the block uses
+    ``scitex_clew.project_store`` -- context-local, so it must be entered in
+    the thread that does the work; the process environment is never touched.
+    """
+    if claims_store is None or not claims_store.available:
+        yield
+        return
+    clew = _clew()
+    token = _HOST_STORE.set(True)
+    try:
+        with clew.project_store(
+            claims_store.dsn, project_scope=claims_store.project_scope
+        ):
+            yield
+    finally:
+        _HOST_STORE.reset(token)
 
 
 def _clew():
@@ -38,6 +116,13 @@ def _clew():
 
 
 def _store_failure(exc: Exception) -> ClewUnavailableError:
+    if _HOST_STORE.get():
+        return ClewUnavailableError(
+            "The claim store this server provides for the project is "
+            f"unreachable ({type(exc).__name__}). Claims were NOT read or "
+            "written and the PDF was not built; please ask the server "
+            "administrator to check the project's claim store."
+        )
     dsn_state = (
         "set"
         if os.environ.get("SCITEX_STORE_DSN")
@@ -53,14 +138,13 @@ def _store_failure(exc: Exception) -> ClewUnavailableError:
 def claims_store_description() -> str:
     """Which store claims are written to, credential-free, for log lines.
 
-    Resolved by ``scitex_dev.store.host_store`` exactly as clew resolves its
-    claims store: ``SCITEX_STORE_DSN`` when set, otherwise the per-user local
-    store — never a deployment's host (scitex-writer#516). Named in every
-    write notice so a compile never writes to a store it did not name.
+    Asked of clew itself (``scitex_clew.store_target``), so it names exactly
+    the store clew writes to: a host's store inside :func:`claims_store_scope`,
+    otherwise ``SCITEX_STORE_DSN`` when set, else the per-user local store --
+    never a deployment's host (scitex-writer#516). Named in every write
+    notice so a compile never writes to a store it did not name.
     """
-    from scitex_dev.store import host_store
-
-    return host_store(pkg="scitex_clew", name="claims").describe()
+    return _clew().store_target("claims").describe()
 
 
 @contextmanager
@@ -100,8 +184,12 @@ def _clew_root(clew: Any, project_path: Path) -> str:
 
 
 __all__ = [
+    "ClaimsStore",
+    "ClaimsStoreUnavailableError",
     "ClewUnavailableError",
+    "NO_CLAIMS_STORE_MESSAGE",
     "claims_store_description",
+    "claims_store_scope",
 ]
 
 # EOF

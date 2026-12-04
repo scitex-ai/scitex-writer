@@ -31,6 +31,11 @@ Usage::
 
     # Snapshot the compiled outputs into the versions directory
     result = sw.compile.archive("./my-paper")
+
+    # A host serving many projects (the SciTeX Hub editor) passes the
+    # project's own claim store; without it the environment's store is used.
+    store = sw.compile.ClaimsStore(dsn=access.dsn, project_scope=access.project_scope)
+    result = sw.compile.manuscript("./my-paper", claims_store=store)
 """
 
 from typing import Literal as _Literal
@@ -42,6 +47,7 @@ from ._mcp.handlers import compile_revision as _compile_revision
 from ._mcp.handlers import compile_supplementary as _compile_supplementary
 from ._mcp.handlers import process_archive as _process_archive
 from ._mcp.handlers import process_diff as _process_diff
+from ._mcp.handlers._claim_clew import ClaimsStore
 from ._utils._latexmk import DEFAULT_TIMEOUT_SEC as _DIFF_TIMEOUT_SEC
 
 try:
@@ -64,6 +70,7 @@ def manuscript(
     quiet: bool = False,
     verbose: bool = False,
     engine: str | None = None,
+    claims_store: _Optional[ClaimsStore] = None,
 ) -> dict:
     """Compile manuscript to PDF.
 
@@ -78,6 +85,12 @@ def manuscript(
         quiet: Suppress output.
         verbose: Verbose output.
         engine: LaTeX engine override ('tectonic', 'latexmk', '3pass').
+        claims_store: The project's claim store, from a host that owns one
+            store per project (:class:`ClaimsStore`). Claims render from it,
+            in this thread only. ``ClaimsStore.none()``: the host has none, so
+            a manuscript with registered claims returns ``success: False``
+            with a message saying so. ``None`` (default): the environment's
+            store (``SCITEX_STORE_DSN`` / per-user local), as before.
 
     Returns:
         Dict with success status, pdf_path, and any errors.
@@ -93,6 +106,7 @@ def manuscript(
         quiet=quiet,
         verbose=verbose,
         engine=engine,
+        claims_store=claims_store,
     )
 
 
@@ -107,6 +121,7 @@ def supplementary(
     quiet: bool = False,
     engine: str | None = None,
     dark_mode: bool = False,
+    claims_store: _Optional[ClaimsStore] = None,
 ) -> dict:
     """Compile supplementary materials to PDF.
 
@@ -120,6 +135,7 @@ def supplementary(
         quiet: Suppress output.
         engine: LaTeX engine override ('tectonic', 'latexmk', '3pass').
         dark_mode: Enable dark mode output.
+        claims_store: See :func:`manuscript`.
 
     Returns:
         Dict with success status, pdf_path, and any errors.
@@ -134,6 +150,7 @@ def supplementary(
         quiet=quiet,
         engine=engine,
         dark_mode=dark_mode,
+        claims_store=claims_store,
     )
 
 
@@ -147,6 +164,7 @@ def revision(
     quiet: bool = False,
     engine: str | None = None,
     dark_mode: bool = False,
+    claims_store: _Optional[ClaimsStore] = None,
 ) -> dict:
     """Compile revision document to PDF.
 
@@ -159,6 +177,7 @@ def revision(
         quiet: Suppress output.
         engine: LaTeX engine override ('tectonic', 'latexmk', '3pass').
         dark_mode: Enable dark mode output.
+        claims_store: See :func:`manuscript`.
 
     Returns:
         Dict with success status, pdf_path, and any errors.
@@ -172,6 +191,7 @@ def revision(
         quiet=quiet,
         engine=engine,
         dark_mode=dark_mode,
+        claims_store=claims_store,
     )
 
 
@@ -282,6 +302,14 @@ def archive(
     return _process_archive(project_dir, doc_type, no_archive)
 
 
-__all__ = ["manuscript", "supplementary", "revision", "content", "diff", "archive"]
+__all__ = [
+    "ClaimsStore",
+    "manuscript",
+    "supplementary",
+    "revision",
+    "content",
+    "diff",
+    "archive",
+]
 
 # EOF
