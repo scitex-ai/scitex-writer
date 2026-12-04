@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The compile's subprocesses use the compile's claim store too.** 2.49.7
+  rendered claims from the host's project store in-process. The engine
+  (compile.sh) and its python steps, among them the provenance checks, the claims
+  render step and the `clew` CLI, are subprocesses, and context variables do not
+  cross a process boundary. They opened the server's OWN store: on the dev hub
+  that is the shared cards store, so the provenance gate aborted the compile
+  with "claim store is unreachable". The compile now hands its engine
+  subprocess the same store through the subprocess's own environment, a
+  per-call dict; the server's environment is never modified:
+  - a host store goes in as clew's selectors (`SCITEX_STORE_DSN`,
+    `SCITEX_CLEW_PROJECT`);
+  - a host without a store has both REMOVED, plus
+    `SCITEX_WRITER_CLAIMS_STORE=unavailable`. Writer's checks then report "no
+    claim store is configured for this project on this server" instead of
+    opening any store.
+
+  Without `claims_store=` nothing changes.
+
 - **The hub editor's compile renders claims from the project's own claim
   store.** On SciTeX Cloud the editor's full compile failed for every
   manuscript with registered claims: claims were read from the store the

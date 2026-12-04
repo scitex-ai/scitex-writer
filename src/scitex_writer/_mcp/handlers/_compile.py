@@ -82,13 +82,20 @@ def _auto_render_claims(project_path, claims_store=None) -> dict:
     :class:`~._claim_clew.ClaimsStoreUnavailableError` before anything is
     written; with none registered, an empty claim set is rendered.
 
-    Returns the extra engine-subprocess environment (empty without a host
-    store): the hash of the file just rendered, under
-    :data:`CLAIMS_PRERENDERED_ENV`.
+    Returns the extra engine-subprocess environment (empty without
+    ``claims_store``): the store selectors of
+    :func:`~._claim_clew.claims_store_engine_env` and the hash of the file
+    just rendered, under :data:`CLAIMS_PRERENDERED_ENV`.
     """
+    from ._claim_clew import claims_store_engine_env
+
+    # The engine subprocess (compile.sh and its python steps, the clew CLI)
+    # gets the SAME store through its own environment, even when there is
+    # nothing to render here: the provenance checks still open clew.
+    engine_env = claims_store_engine_env(claims_store)
     claims_json = project_path / "00_shared" / "claims.json"
     if not claims_json.exists():
-        return {}
+        return engine_env
     from ._claim import CLAIMS_RENDERED, render_claims
     from ._claim_clew import ClaimsStoreUnavailableError, claims_store_scope
 
@@ -107,9 +114,10 @@ def _auto_render_claims(project_path, claims_store=None) -> dict:
             f"claims_rendered.tex."
         )
     if claims_store is None:
-        return {}
+        return engine_env
     rendered = project_path / CLAIMS_RENDERED
-    return {CLAIMS_PRERENDERED_ENV: hashlib.sha256(rendered.read_bytes()).hexdigest()}
+    digest = hashlib.sha256(rendered.read_bytes()).hexdigest()
+    return {**engine_env, CLAIMS_PRERENDERED_ENV: digest}
 
 
 def _registered_claim_count(claims_json) -> int:

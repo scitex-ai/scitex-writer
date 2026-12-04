@@ -38,6 +38,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _claims_store import NO_STORE_LINE, claims_store_unavailable  # noqa: E402
 from _severity import resolve_level  # noqa: E402
 
 GREEN = "\033[0;32m"
@@ -73,6 +74,11 @@ def main(argv=None) -> int:
         print(
             f"  {GREEN}[PASS]{NC} no claims registered (00_shared/claims.json absent)"
         )
+        return 0
+
+    if claims_store_unavailable():
+        # Registered claims were refused before the engine ran.
+        print(f"  {GREEN}[PASS]{NC} {NO_STORE_LINE}")
         return 0
 
     blocking = 1 if level == "error" else 0
