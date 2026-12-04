@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer._mcp.handlers._claim_clew &mdash; SciTeX Writer v2.49.7</title>
+  <title>scitex_writer._mcp.handlers._claim_clew &mdash; SciTeX Writer v2.49.8</title>
       <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../../_static/copybutton.css?v=76b2166b" />
@@ -13,7 +13,7 @@
   
       <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../../_static/documentation_options.js?v=bc58429a"></script>
+      <script src="../../../../_static/documentation_options.js?v=5442e158"></script>
       <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -265,6 +265,41 @@
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
 
 
+<span class="c1">#: Child-process contract (engine subprocesses: compile.sh and every python</span>
+<span class="c1">#: step it runs, including the ``clew`` CLI). Context variables do not cross a</span>
+<span class="c1">#: process boundary, so the compile hands the SAME store to its subprocesses</span>
+<span class="c1">#: through THEIR OWN environment (a per-call dict, never this process's</span>
+<span class="c1">#: ``os.environ``), using clew's documented selectors:</span>
+<span class="c1">#:</span>
+<span class="c1">#: * host store  -&gt; ``SCITEX_STORE_DSN`` = the project's DSN and</span>
+<span class="c1">#:   ``SCITEX_CLEW_PROJECT`` = its scope;</span>
+<span class="c1">#: * no store    -&gt; both REMOVED, so nothing falls back to the server's own</span>
+<span class="c1">#:   store, and ``SCITEX_WRITER_CLAIMS_STORE=unavailable`` tells writer's</span>
+<span class="c1">#:   checks to report the no-store state instead of contacting any store.</span>
+<span class="n">CLAIMS_STORE_STATE_ENV</span> <span class="o">=</span> <span class="s2">"SCITEX_WRITER_CLAIMS_STORE"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">claims_store_engine_env</span><span class="p">(</span><span class="n">claims_store</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ClaimsStore</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Environment overrides for the engine subprocess of one compile.</span>
+
+<span class="sd">    Values of ``None`` mean "remove from the child's environment". Empty for</span>
+<span class="sd">    ``claims_store=None`` (CLI, MCP, scripts): the child inherits as before.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">claims_store</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="n">claims_store</span><span class="o">.</span><span class="n">available</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"SCITEX_STORE_DSN"</span><span class="p">:</span> <span class="n">claims_store</span><span class="o">.</span><span class="n">dsn</span><span class="p">,</span>
+            <span class="s2">"SCITEX_CLEW_PROJECT"</span><span class="p">:</span> <span class="n">claims_store</span><span class="o">.</span><span class="n">project_scope</span><span class="p">,</span>
+            <span class="n">CLAIMS_STORE_STATE_ENV</span><span class="p">:</span> <span class="s2">"host"</span><span class="p">,</span>
+        <span class="p">}</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"SCITEX_STORE_DSN"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"SCITEX_CLEW_PROJECT"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">CLAIMS_STORE_STATE_ENV</span><span class="p">:</span> <span class="s2">"unavailable"</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
 <span class="c1">#: True inside :func:`claims_store_scope` with a host store (for messages).</span>
 <span class="n">_HOST_STORE</span><span class="p">:</span> <span class="n">ContextVar</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="n">ContextVar</span><span class="p">(</span><span class="s2">"writer_host_claims_store"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 
@@ -375,10 +410,12 @@
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"ClaimsStore"</span><span class="p">,</span>
+    <span class="s2">"CLAIMS_STORE_STATE_ENV"</span><span class="p">,</span>
     <span class="s2">"ClaimsStoreUnavailableError"</span><span class="p">,</span>
     <span class="s2">"ClewUnavailableError"</span><span class="p">,</span>
     <span class="s2">"NO_CLAIMS_STORE_MESSAGE"</span><span class="p">,</span>
     <span class="s2">"claims_store_description"</span><span class="p">,</span>
+    <span class="s2">"claims_store_engine_env"</span><span class="p">,</span>
     <span class="s2">"claims_store_scope"</span><span class="p">,</span>
 <span class="p">]</span>
 
