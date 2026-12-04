@@ -139,3 +139,24 @@ a.compile-diag-jump {
   font-weight: 600;
   color: var(--text-secondary);
 }
+
+/* A refused or failed compile, worded by the server (reason -> title). */
+.compile-diag-failure-title {
+  font-weight: 600;
+}
+
+/* The failed compile's title, kept beside the lamp after the log closes. */
+.compile-status-text {
+  max-width: 22rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--danger);
+  font: inherit;
+  font-size: 0.85em;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}

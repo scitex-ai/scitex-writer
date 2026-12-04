@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A refused or failed compile says why in the editor.** The compile status
+  (`GET api/compile/status`) now carries `failure: {reason, title, next_step,
+  detail}` worded from the event-log reason (claims render, LaTeX errors,
+  timeout, missing workspace, ...; one map in
+  `_compile/_diagnostics/_outcome.py`). The editor keeps that title visible
+  beside the status lamp after the log panel is closed (click it to reopen the
+  log) and heads the log panel with the reason and its next step. A claims
+  render refusal is no longer recorded a second time as an `exception`
+  failure, and its diagnostic names its cause instead of `unknown`. Compile
+  results from `run_compile_script` carry `reason` too.
+- **`GET api/annotations` no longer answers 500 when the annotations store is
+  unavailable** (unreachable, or tables not provisioned for the app role). It
+  returns 200 with an empty list and `available: false`; `POST` returns a
+  well-formed 503 (`reason: annotation-store-unavailable`).
 - **The compile's subprocesses use the compile's claim store too.** 2.49.7
   rendered claims from the host's project store in-process. The engine
   (compile.sh) and its python steps, among them the provenance checks, the claims

@@ -23,12 +23,15 @@ def _prepare(project_path, doc_type: str, claims_store=None) -> dict:
 
     Both steps raise before the engine starts, so a raise here is a refusal
     (the manuscript was never judged), not a compile failure. The exception
-    is re-raised unchanged -- the record is added, the behaviour is not.
+    is re-raised unchanged -- the record is added, the behaviour is not --
+    tagged with the recorded reason (``REFUSAL_REASON_ATTR``) so a caller can
+    tell the user WHY without parsing the message or recording it twice.
 
     Returns the extra environment for the engine subprocess (see
     :data:`CLAIMS_PRERENDERED_ENV`); empty unless a host ``claims_store`` was
     given.
     """
+    from ..._compile._diagnostics import REFUSAL_REASON_ATTR
     from ..._compile._event_log import EVENT_REFUSAL, record_event
 
     try:
@@ -42,6 +45,7 @@ def _prepare(project_path, doc_type: str, claims_store=None) -> dict:
             entry_point="mcp",
             detail=f"{type(exc).__name__}: {exc}",
         )
+        setattr(exc, REFUSAL_REASON_ATTR, "claims-render-failed")
         raise
     try:
         _inject_version_stamp(project_path)
@@ -54,6 +58,7 @@ def _prepare(project_path, doc_type: str, claims_store=None) -> dict:
             entry_point="mcp",
             detail=f"{type(exc).__name__}: {exc}",
         )
+        setattr(exc, REFUSAL_REASON_ATTR, "version-stamp-failed")
         raise
     return engine_env
 
@@ -62,6 +67,7 @@ def _no_claims_store(exc) -> dict:
     """The compile result when the host has no claim store (nothing was built)."""
     return {
         "success": False,
+        "reason": "claims-render-failed",
         "error": str(exc),
         "error_kind": "claims_store_unavailable",
     }

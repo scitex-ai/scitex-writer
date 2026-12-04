@@ -15,8 +15,18 @@ from __future__ import annotations
 import json
 
 from django.http import JsonResponse
+from scitex_logging import getLogger
 
-from ..._annotations import add_annotation, list_annotations
+from ..._annotations import (
+    AnnotationStoreUnavailable,
+    add_annotation,
+    list_annotations,
+)
+
+logger = getLogger(__name__)
+
+#: Machine reason in every "store unavailable" answer, for clients to branch on.
+STORE_UNAVAILABLE = "annotation-store-unavailable"
 
 
 def _scope_for(project) -> str:
@@ -42,16 +52,46 @@ def handle_add_annotation(request, project):
         result = add_annotation(body, project=_scope_for(project))
     except ValueError as exc:
         return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+    except AnnotationStoreUnavailable as exc:
+        # A write must not pretend to succeed: a well-formed 503 the editor
+        # can show ("comments are unavailable, try again"), never a bare 500.
+        logger.warning("[Writer] annotation not saved: %s", exc)
+        return JsonResponse(
+            {
+                "ok": False,
+                "reason": STORE_UNAVAILABLE,
+                "error": "Review comments are unavailable right now; try again later.",
+            },
+            status=503,
+        )
 
     return JsonResponse(result)
 
 
 def handle_list_annotations(request, project):
-    """GET /api/annotations — list annotations (filter by doc_type/status/build_id)."""
-    annotations = list_annotations(
-        project=_scope_for(project),
-        doc_type=request.GET.get("doc_type") or None,
-        status=request.GET.get("status") or None,
-        build_id=request.GET.get("build_id") or None,
+    """GET /api/annotations — list annotations (filter by doc_type/status/build_id).
+
+    Every editor load asks for the current PDF's annotations, including before
+    any PDF or annotation exists, so an unavailable store answers 200 with an
+    empty list and ``available: false`` rather than failing the page load.
+    """
+    try:
+        annotations = list_annotations(
+            project=_scope_for(project),
+            doc_type=request.GET.get("doc_type") or None,
+            status=request.GET.get("status") or None,
+            build_id=request.GET.get("build_id") or None,
+        )
+    except AnnotationStoreUnavailable as exc:
+        logger.warning("[Writer] annotations unavailable: %s", exc)
+        return JsonResponse(
+            {
+                "annotations": [],
+                "count": 0,
+                "available": False,
+                "reason": STORE_UNAVAILABLE,
+            }
+        )
+    return JsonResponse(
+        {"annotations": annotations, "count": len(annotations), "available": True}
     )
-    return JsonResponse({"annotations": annotations, "count": len(annotations)})
