@@ -139,6 +139,11 @@ BIBLIOGRAPHY_RULES: tuple[Rule, ...] = (
     ),
 )
 
+#: One line per failing provenance rule, printed by run_provenance_checks.sh.
+PROVENANCE_FAIL_PATTERN = re.compile(
+    r"PROVENANCE-FAIL rule=(?P<rule>\S+) \| item=(?P<item>.*?) \| fix=(?P<fix>.*)$"
+)
+
 ENGINE_NOT_FOUND_PATTERN = re.compile(
     r"\b(?P<engine>pdflatex|xelatex|lualatex|latexmk|tectonic|bibtex|biber)"
     r":?(?: command)? not (?:found|available)"
@@ -173,6 +178,7 @@ __all__ = [
     "BIBLIOGRAPHY_RULES",
     "ENGINE_NOT_FOUND_HINT",
     "ENGINE_NOT_FOUND_PATTERN",
+    "PROVENANCE_FAIL_PATTERN",
     "ERROR_RULES",
     "FULL_LOG_HINT",
     "MISSING_COMPILE_SCRIPT_HINT",

@@ -14,6 +14,7 @@ from ._model import (
     CITATION_UNDEFINED,
     ENGINE_NOT_FOUND,
     OVERFULL_ONLY_WARNING,
+    PROVENANCE_CHECK_FAILED,
     SEVERITY_ERROR,
     SEVERITY_WARNING,
     TIMEOUT,
@@ -26,6 +27,7 @@ from ._rules import (
     ENGINE_NOT_FOUND_HINT,
     ENGINE_NOT_FOUND_PATTERN,
     FULL_LOG_HINT,
+    PROVENANCE_FAIL_PATTERN,
     TIMEOUT_HINT,
     classify,
 )
@@ -90,6 +92,26 @@ def parse_engine_not_found(console_text: str) -> list[LatexDiagnostic]:
                 )
             ]
     return []
+
+
+def parse_provenance_failures(console_text: str) -> list[LatexDiagnostic]:
+    """One error per ``PROVENANCE-FAIL`` line: rule, offending item, fix."""
+    diagnostics = []
+    for line in console_text.splitlines():
+        match = PROVENANCE_FAIL_PATTERN.search(line)
+        if not match:
+            continue
+        rule, item, fix = (match.group(k).strip() for k in ("rule", "item", "fix"))
+        diagnostics.append(
+            LatexDiagnostic(
+                cause=PROVENANCE_CHECK_FAILED,
+                severity=SEVERITY_ERROR,
+                message=f"Provenance rule {rule}: {item}",
+                hint=fix,
+                context=line.strip(),
+            )
+        )
+    return diagnostics
 
 
 def map_flattened_location(
@@ -188,6 +210,13 @@ def analyse_latex_output(
             )
         )
     diagnostics += parse_engine_not_found(console_text)
+    provenance = parse_provenance_failures(console_text)
+    diagnostics += provenance
+    if provenance and not log_text:
+        # A provenance rule stopped the compile before LaTeX ran: the console
+        # is the checks' output, not a TeX log, so parsing it as one only adds
+        # noise ("unknown" errors) next to the named rule.
+        tex_lines = []
     diagnostics += parse_tex_errors(tex_lines)
     diagnostics += parse_bibliography_log(bibliography_log_text)
 
@@ -213,6 +242,7 @@ def analyse_latex_output(
 
 
 __all__ = [
+    "parse_provenance_failures",
     "analyse_latex_output",
     "map_flattened_location",
     "parse_bibliography_log",

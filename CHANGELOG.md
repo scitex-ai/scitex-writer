@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.49.11] - 2026-12-04
+
+### Fixed
+
+- **A failing provenance rule now names itself, the offending item and the
+  fix.** Before, a compile stopped with only "Provenance check failed (a check
+  is set to error and found a violation)". `run_provenance_checks.sh` now
+  prints one line per failing rule:
+  `PROVENANCE-FAIL rule=<rule> | item=<item> | fix=<fix>`, where `<rule>` is
+  the config key that sets the check's level. The compile diagnostics turn each
+  of these lines into an error with `cause: provenance-check-failed`, the rule
+  and item as the message and the fix as the hint, so the editor shows it.
+  When a rule stopped the compile before LaTeX ran, the console is no longer
+  parsed as a TeX log, so no "unknown" error appears next to it.
+
 ## [2.49.10] - 2026-12-04
 
 ### Fixed
