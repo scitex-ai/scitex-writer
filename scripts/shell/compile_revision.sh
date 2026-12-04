@@ -177,7 +177,7 @@ parse_arguments() {
     # Provenance / symlink checks at their configured severity (error blocks).
     log_stage_start "Provenance Checks"
     if ! "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_provenance_checks.sh; then
-        echo -e "${RED}ERRO: Provenance check failed (a check is set to error and found a violation)${NC}"
+        echo -e "${RED}ERRO: Provenance check failed: see the PROVENANCE-FAIL line(s) above (rule, item, fix)${NC}"
         exit 1
     fi
     log_stage_end "Provenance Checks"

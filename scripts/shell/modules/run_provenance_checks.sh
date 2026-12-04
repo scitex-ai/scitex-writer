@@ -72,11 +72,38 @@ THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="${PROJECT_ROOT:-$(cd "$THIS_DIR/../../.." && pwd)}"
 PY="${SCITEX_WRITER_PYTHON:-python3}"
 
+# A failing check is summarised in ONE machine-readable line per rule, so the
+# log and the compile result (scitex_writer._compile._diagnostics parses it into
+# diagnostics errors[]) both NAME the rule, the offending item and the fix:
+#
+#   PROVENANCE-FAIL rule=<rule> | item=<first [FAIL] line> | fix=<first fix: line>
+#
+# <rule> is the config key that sets the check's level (check_clew_verify ->
+# clew_verify), which is also how the author turns it down.
+_strip_ansi() { sed -e 's/\x1b\[[0-9;]*m//g'; }
+
+_summarise_failure() {
+    local rule="$1" output="$2" item fix
+    item="$(printf '%s\n' "$output" | _strip_ansi | grep -m1 -E '\[FAIL\]|ERRO' |
+        sed -E 's/^[[:space:]]*(\[FAIL\]|ERRO:?)[[:space:]]*//')"
+    fix="$(printf '%s\n' "$output" | _strip_ansi | grep -m1 -iE '^[[:space:]]*fix:' |
+        sed -E 's/^[[:space:]]*[Ff]ix:[[:space:]]*//')"
+    [ -n "$item" ] || item="the check reported a violation (see its output above)"
+    [ -n "$fix" ] || fix="resolve the item above, or set ${rule}.level in the project config"
+    printf 'PROVENANCE-FAIL rule=%s | item=%s | fix=%s\n' "$rule" "$item" "$fix"
+}
+
 rc=0
 for chk in check_paper_symlink check_media_provenance check_figure_media check_ref_integrity check_caption_footnote check_table_decimals check_clew_verify check_clew_completeness check_claim_values check_citations check_citation_trust; do
     script="$THIS_DIR/../../python/${chk}.py"
     [ -f "$script" ] || continue
-    "$PY" "$script" "$PROJECT_ROOT" || rc=$?
+    output="$("$PY" "$script" "$PROJECT_ROOT" 2>&1)"
+    status=$?
+    printf '%s\n' "$output"
+    if [ "$status" -ne 0 ]; then
+        rc=$status
+        _summarise_failure "${chk#check_}" "$output"
+    fi
 done
 
 exit "$rc"
