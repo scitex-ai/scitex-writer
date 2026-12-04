@@ -43,6 +43,11 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _claims_store import (  # noqa: E402
+    NO_STORE_FIX,
+    NO_STORE_LINE,
+    claims_store_unavailable,
+)
 from _severity import resolve_level  # noqa: E402
 
 # Reuse the sibling gate's helpers so research-default, clew discovery, and the
@@ -251,6 +256,14 @@ def main():
         log_pass("no manuscript claims to reconcile (\\vclaim / claims.json empty)")
         _summary()
         return 0
+
+    if claims_store_unavailable():
+        # Registered claims were refused before the engine ran; never open a
+        # store here (the only one left is the server's own).
+        soft_report(NO_STORE_LINE)
+        log_detail(NO_STORE_FIX)
+        _summary()
+        return 1 if FAIL_COUNT > 0 else 0
 
     clew_bin = _find_clew()
     if clew_bin is None:

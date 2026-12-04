@@ -18,6 +18,27 @@ def resolve_project_path(project_dir: str) -> Path:
     return project_path.resolve()
 
 
+def engine_subprocess_env(project_dir, engine=None, extra_env=None) -> dict:
+    """The environment of ONE compile's engine subprocess.
+
+    A fresh dict: this process's ``os.environ`` is never modified. ``engine``
+    selects the LaTeX engine; ``extra_env`` overrides keys, and a ``None``
+    value REMOVES the key (a hub without a project store must not hand the
+    engine its own ``SCITEX_STORE_DSN``).
+    """
+    from ..workspace_layout import engine_env
+
+    env = engine_env(project_dir)
+    if engine:
+        env["SCITEX_WRITER_ENGINE"] = engine
+    for key, value in (extra_env or {}).items():
+        if value is None:
+            env.pop(key, None)
+        else:
+            env[key] = value
+    return env
+
+
 def run_compile_script(
     project_dir: Path,
     doc_type: str,
@@ -35,9 +56,10 @@ def run_compile_script(
 ) -> dict:
     """Run compile.sh script with specified options.
 
-    ``extra_env`` is added to the ENGINE SUBPROCESS's environment only (this
+    ``extra_env`` is applied to the ENGINE SUBPROCESS's environment only (this
     process's environment is never modified, so concurrent compiles in one
-    server process do not see each other's values).
+    server process do not see each other's values); a ``None`` value removes
+    that key from the child.
 
     Every call leaves records in the workspace event log
     (:mod:`scitex_writer._compile._event_log`): an ``attempt`` first, then
@@ -57,7 +79,7 @@ def run_compile_script(
         new_attempt_id,
         record_event,
     )
-    from ..workspace_layout import EngineNotFoundError, engine_env, engine_root
+    from ..workspace_layout import EngineNotFoundError, engine_root
 
     attempt_id = new_attempt_id()
     record_event(
@@ -127,11 +149,7 @@ def run_compile_script(
 
     # Point the installed engine at this project; SCITEX_WRITER_ENGINE picks
     # the LaTeX engine (compile.sh reads it).
-    env = engine_env(project_dir)
-    if engine:
-        env["SCITEX_WRITER_ENGINE"] = engine
-    if extra_env:
-        env.update(extra_env)
+    env = engine_subprocess_env(project_dir, engine=engine, extra_env=extra_env)
 
     # One second of slack: some filesystems store mtimes at 1 s resolution.
     started_at = time.time() - 1.0

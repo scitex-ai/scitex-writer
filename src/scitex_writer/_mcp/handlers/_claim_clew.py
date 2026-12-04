@@ -75,6 +75,41 @@ class ClaimsStoreUnavailableError(RuntimeError):
         super().__init__(message)
 
 
+#: Child-process contract (engine subprocesses: compile.sh and every python
+#: step it runs, including the ``clew`` CLI). Context variables do not cross a
+#: process boundary, so the compile hands the SAME store to its subprocesses
+#: through THEIR OWN environment (a per-call dict, never this process's
+#: ``os.environ``), using clew's documented selectors:
+#:
+#: * host store  -> ``SCITEX_STORE_DSN`` = the project's DSN and
+#:   ``SCITEX_CLEW_PROJECT`` = its scope;
+#: * no store    -> both REMOVED, so nothing falls back to the server's own
+#:   store, and ``SCITEX_WRITER_CLAIMS_STORE=unavailable`` tells writer's
+#:   checks to report the no-store state instead of contacting any store.
+CLAIMS_STORE_STATE_ENV = "SCITEX_WRITER_CLAIMS_STORE"
+
+
+def claims_store_engine_env(claims_store: Optional[ClaimsStore]) -> dict:
+    """Environment overrides for the engine subprocess of one compile.
+
+    Values of ``None`` mean "remove from the child's environment". Empty for
+    ``claims_store=None`` (CLI, MCP, scripts): the child inherits as before.
+    """
+    if claims_store is None:
+        return {}
+    if claims_store.available:
+        return {
+            "SCITEX_STORE_DSN": claims_store.dsn,
+            "SCITEX_CLEW_PROJECT": claims_store.project_scope,
+            CLAIMS_STORE_STATE_ENV: "host",
+        }
+    return {
+        "SCITEX_STORE_DSN": None,
+        "SCITEX_CLEW_PROJECT": None,
+        CLAIMS_STORE_STATE_ENV: "unavailable",
+    }
+
+
 #: True inside :func:`claims_store_scope` with a host store (for messages).
 _HOST_STORE: ContextVar[bool] = ContextVar("writer_host_claims_store", default=False)
 
@@ -185,10 +220,12 @@ def _clew_root(clew: Any, project_path: Path) -> str:
 
 __all__ = [
     "ClaimsStore",
+    "CLAIMS_STORE_STATE_ENV",
     "ClaimsStoreUnavailableError",
     "ClewUnavailableError",
     "NO_CLAIMS_STORE_MESSAGE",
     "claims_store_description",
+    "claims_store_engine_env",
     "claims_store_scope",
 ]
 

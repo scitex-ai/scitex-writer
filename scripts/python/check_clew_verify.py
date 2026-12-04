@@ -76,6 +76,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _claims_store import (  # noqa: E402
+    NO_STORE_FIX,
+    NO_STORE_LINE,
+    claims_store_unavailable,
+)
 from _severity import resolve_level  # noqa: E402
 
 # ANSI colors (match check_media_provenance.py / check_paper_symlink.py)
@@ -311,6 +316,19 @@ def main():
             f"{YELLOW}0 warnings{NC}, {RED}0 errors{NC}"
         )
         return 0
+
+    if claims_store_unavailable():
+        # The compile already refused any manuscript WITH registered claims on
+        # a host without a store, so reaching here means there are none. Say
+        # so, and never open a store: the only one left is the server's own.
+        soft_report(NO_STORE_LINE)
+        log_detail(NO_STORE_FIX)
+        print()
+        print(
+            f"{BOLD}Summary:{NC} {GREEN}{PASS_COUNT} passed{NC}, "
+            f"{YELLOW}{WARN_COUNT} warnings{NC}, {RED}{FAIL_COUNT} errors{NC}"
+        )
+        return 1 if FAIL_COUNT > 0 else 0
 
     clew_bin = _find_clew()
     if clew_bin is None:

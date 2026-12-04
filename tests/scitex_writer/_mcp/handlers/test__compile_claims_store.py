@@ -109,11 +109,10 @@ class TestExplicitStore:
         # Act
         env = _auto_render_claims(project, host_stores[0])
         # Assert
-        assert env == {
-            CLAIMS_PRERENDERED_ENV: hashlib.sha256(
-                (project / RENDERED).read_bytes()
-            ).hexdigest()
-        }
+        assert (
+            env[CLAIMS_PRERENDERED_ENV]
+            == hashlib.sha256((project / RENDERED).read_bytes()).hexdigest()
+        )
 
     def test_env_store_is_not_written(self, tmp_path, host_stores):
         # Arrange

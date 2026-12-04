@@ -55,6 +55,17 @@ def main(argv) -> int:
         )
         return 0
 
+    if os.environ.get("SCITEX_WRITER_CLAIMS_STORE", "").strip() == "unavailable":
+        # No store on this host and the caller's render is not (or no longer)
+        # in place: refuse rather than open the server's own store.
+        print(
+            "ERRO:     claims_rendered.tex cannot be rendered: no claim store is "
+            "configured for this project on this server. Ask the server "
+            "administrator to enable the claim store for this project.",
+            file=sys.stderr,
+        )
+        return 1
+
     try:
         from scitex_writer._mcp.handlers._claim import render_claims
     except Exception as exc:  # ImportError or a broken install -- surface it
