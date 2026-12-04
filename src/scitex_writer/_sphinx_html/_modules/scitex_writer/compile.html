@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer.compile &mdash; SciTeX Writer v2.45.3</title>
+  <title>scitex_writer.compile &mdash; SciTeX Writer v2.49.9</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -13,7 +13,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=64452952"></script>
+      <script src="../../_static/documentation_options.js?v=f03a6541"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -86,6 +86,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../../api/scitex_writer.html#submodules">Submodules</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../api/scitex_writer.html#module-scitex_writer.compile">scitex_writer.compile</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.ClaimsStore"><code class="docutils literal notranslate"><span class="pre">ClaimsStore</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.claims_store_scope"><code class="docutils literal notranslate"><span class="pre">claims_store_scope()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.manuscript"><code class="docutils literal notranslate"><span class="pre">manuscript()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.supplementary"><code class="docutils literal notranslate"><span class="pre">supplementary()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.revision"><code class="docutils literal notranslate"><span class="pre">revision()</span></code></a></li>
@@ -231,7 +232,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">._mcp.handlers</span><span class="w"> </span><span class="kn">import</span> <span class="n">compile_supplementary</span> <span class="k">as</span> <span class="n">_compile_supplementary</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._mcp.handlers</span><span class="w"> </span><span class="kn">import</span> <span class="n">process_archive</span> <span class="k">as</span> <span class="n">_process_archive</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._mcp.handlers</span><span class="w"> </span><span class="kn">import</span> <span class="n">process_diff</span> <span class="k">as</span> <span class="n">_process_diff</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">._mcp.handlers._claim_clew</span><span class="w"> </span><span class="kn">import</span> <span class="n">ClaimsStore</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._mcp.handlers._claim_clew</span><span class="w"> </span><span class="kn">import</span> <span class="n">ClaimsStore</span><span class="p">,</span> <span class="n">claims_store_scope</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._utils._latexmk</span><span class="w"> </span><span class="kn">import</span> <span class="n">DEFAULT_TIMEOUT_SEC</span> <span class="k">as</span> <span class="n">_DIFF_TIMEOUT_SEC</span>
 
 <span class="k">try</span><span class="p">:</span>
@@ -506,6 +507,7 @@
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"ClaimsStore"</span><span class="p">,</span>
+    <span class="s2">"claims_store_scope"</span><span class="p">,</span>
     <span class="s2">"manuscript"</span><span class="p">,</span>
     <span class="s2">"supplementary"</span><span class="p">,</span>
     <span class="s2">"revision"</span><span class="p">,</span>
