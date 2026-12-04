@@ -7,19 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- **`scitex_writer.compile.claims_store_scope(store)`: a host's claim store
-  for a block, for callers that cannot pass `claims_store=`** (MCP tools,
-  `project_dir`-only APIs). Inside the block:
-  - with a store, every claim operation, compile and engine subprocess uses
-    that store when it is not given one;
-  - with `ClaimsStore.none()`, claim operations and compiles of manuscripts
-    with registered claims refuse with the no-store message, and nothing falls
-    back to the process environment's store.
-
-  The block is context-local: enter it in the thread or task that does the
-  work.
+## [2.49.11] - 2026-12-04
 
 ### Fixed
 
@@ -33,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and item as the message and the fix as the hint, so the editor shows it.
   When a rule stopped the compile before LaTeX ran, the console is no longer
   parsed as a TeX log, so no "unknown" error appears next to it.
+
+## [2.49.10] - 2026-12-04
+
+### Fixed
 
 - **A refused or failed compile says why in the editor.** The compile status
   (`GET api/compile/status`) now carries `failure: {reason, title, next_step,
@@ -48,6 +40,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unavailable** (unreachable, or tables not provisioned for the app role). It
   returns 200 with an empty list and `available: false`; `POST` returns a
   well-formed 503 (`reason: annotation-store-unavailable`).
+
+## [2.49.9] - 2026-12-04
+
+### Added
+
+- **`scitex_writer.compile.claims_store_scope(store)`: a host's claim store
+  for a block, for callers that cannot pass `claims_store=`** (MCP tools,
+  `project_dir`-only APIs). Inside the block:
+  - with a store, every claim operation, compile and engine subprocess uses
+    that store when it is not given one;
+  - with `ClaimsStore.none()`, claim operations and compiles of manuscripts
+    with registered claims refuse with the no-store message, and nothing falls
+    back to the process environment's store.
+
+  The block is context-local: enter it in the thread or task that does the
+  work.
+
+## [2.49.8] - 2026-12-04
+
+### Fixed
+
 - **The compile's subprocesses use the compile's claim store too.** 2.49.7
   rendered claims from the host's project store in-process. The engine
   (compile.sh) and its python steps, among them the provenance checks, the claims
@@ -66,8 +79,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   Without `claims_store=` nothing changes.
 
+## [2.49.7] - 2026-12-04
+
+### Fixed
+
 - **The hub editor's compile renders claims from the project's own claim
-  store.** On SciTeX Cloud the editor's full compile failed for every
+  store** (#578). On SciTeX Cloud the editor's full compile failed for every
   manuscript with registered claims: claims were read from the store the
   server process's environment names, and the hub has none. The compile now
   takes the store from the host through writer's public interface:
@@ -79,27 +96,65 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   never modified, so concurrent compiles of different projects each read only
   their own store. The shell pipeline's own claims step does not re-render a
   file the compile just rendered from that store (matched by sha256).
-- **No claim store on the host: a clear refusal.** When the host has no store
-  for the project (`ClaimsStore.none()`) and the manuscript has registered
-  claims, the compile returns `success: false` with the message "This
-  manuscript has registered claims ... but no claim store is configured for
-  this project on this server ... ask the server administrator". Nothing is
-  rendered, so no stale `claims_rendered.tex` ships. A manuscript whose
-  `claims.json` lists no claims (the project template) still compiles.
+- **No claim store on the host: a clear refusal.** With `ClaimsStore.none()`
+  and registered claims the compile returns `success: false` saying no claim
+  store is configured for this project on this server (ask the
+  administrator). Nothing is rendered, so no stale `claims_rendered.tex`
+  ships. A `claims.json` listing no claims (the project template) still
+  compiles.
 - Without `claims_store=` (CLI, MCP, scripts) the environment-resolved store
   is used exactly as before. Requires scitex-clew >= 0.42.2 (floor raised).
 
-- **A moved checkout's claims follow the move, status kept.** Claims
-  recorded in a checkout that no longer exists are relocated to this one
-  with `clew.relocate_claims`, which rewrites `file_path` and `source_file`
-  and keeps each claim's verification status. Rows of another live checkout
-  (the main tree, seen from a linked worktree) are left alone. Idempotent;
-  reported as `RELOCATED`. Requires scitex-clew >= 0.41.0 (floor raised).
+## [2.49.6] - 2026-12-03
 
-- **A compile from another checkout no longer downgrades verified claims.**
-  Claims were looked up by absolute path prefix, so a checkout at another
-  path (a linked `git worktree`, a moved directory) saw none of them,
-  re-imported every one from `00_shared/claims.json`, and the
+### Fixed
+
+- **A moved checkout's claims follow the move, status kept** (#576).
+  Claims recorded in a checkout that no longer exists are relocated to this
+  one with `clew.relocate_claims`, which rewrites `file_path` and
+  `source_file` and keeps each claim's verification status. Rows of another
+  live checkout (the main tree, seen from a linked worktree) are left
+  alone. Idempotent; reported as `RELOCATED`. Requires scitex-clew >= 0.41.0
+  (floor raised), which also makes a linked `git worktree` share its main
+  checkout's claim scope.
+- `create-project` prints a runnable compile hint:
+  `scitex-writer compile-manuscript -p <path>`, path quoted (#575). The
+  printed `compile-manuscript <path>` failed with "Got unexpected extra
+  argument". Project URLs now point at `scitex-ai/scitex-writer`.
+- Release only: the release-identity tests wait for a fixture driver to
+  become ready with a 60 s ceiling instead of a 3 s wall clock, so a loaded
+  runner no longer fails the release before any signal is sent (#572).
+
+## [2.49.5] - 2026-12-03
+
+### Fixed
+
+- **Compile jobs reach the sandboxed workers when the web process runs as
+  another uid** (#571). The workers run as uid 1000 and claim a job by
+  renaming it out of `queued/`. A web process of another uid (root in a dev
+  container without a `USER`) staged jobs they could neither claim nor write:
+  every job waited until it expired, with no error. Set
+  `SCITEX_WRITER_COMPILE_SPOOL_OWNER=uid:gid` and a root web process chowns
+  the pool directories and each staged job to that owner before enqueue.
+- **A job no worker could claim is refused loudly instead of queued.** Before
+  staging, the submitter compares the live workers' uids (owners of their
+  heartbeat files) with the uid the job would have. A mismatch is a 503
+  `writer.compile_misconfigured` (not retryable, logged) and nothing is queued.
+
+### Added
+
+- `scitex_writer._rest._pool.build_parser()`: the compile worker's command
+  line, so a host can check its container arguments against it.
+- The compile-worker image creates `/spool` owned by `1000:1000`.
+
+## [2.49.4] - 2026-12-03
+
+### Fixed
+
+- **A compile from another checkout no longer downgrades verified claims**
+  (#563). Claims were looked up by absolute path prefix, so a checkout at
+  another path (a linked `git worktree`, a moved directory) saw none of
+  them, re-imported every one from `00_shared/claims.json`, and the
   re-registration reset each from `verified` to `registered` (shown as
   suspect), in the shared scope too. Claims are now looked up by clew
   project scope plus the repo-relative manuscript directory, recorded in
@@ -116,6 +171,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   display and the export. Rewriting the stored paths themselves follows
   with scitex-clew 0.41 (`clew.relocate_claims`).
 
+## [2.49.3] - 2026-12-03
+
+### Fixed
+
+- Release only: the release workflow runs its test and build jobs on the
+  qualified compute-01 runners (#565). This is the first published 2.49
+  release. 2.49.0, 2.49.1 and 2.49.2 were tagged but never reached PyPI.
+  2.49.0 stopped at the org driver's byte pin of the updated
+  release-identity helper. 2.49.1 and 2.49.2 waited in the queue for the
+  saturated compute-02 runner label until they were cancelled. 2.49.3
+  contains everything listed under 2.49.0 to 2.49.2.
+
+## [2.49.2] - 2026-12-03 (tagged, not published)
+
 ### Deprecated
 
 - `workspace_layout.compile_script()` is back as a deprecated alias (it was
@@ -123,6 +192,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pre-2.49 vendored script path as before and raises `DeprecationWarning`.
   It will be removed in 2.51. Use `engine_script()` with `engine_env()`,
   or `scitex_writer.compile.<doc_type>()`.
+
+## [2.49.1] - 2026-12-03 (tagged, not published)
+
+### Fixed
+
+- Release only: the release workflow uses the organisation release driver
+  that registers 2.49's updated release-identity helper. 2.49.0 was tagged
+  but never published: its release run stopped at the driver's byte pin of
+  that helper. 2.49.1 has the same package contents as the 2.49.0 notes below.
+
+## [2.49.0] - 2026-12-03 (tagged, not published)
 
 ### Changed
 
@@ -148,22 +228,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `/api/v1/writer` REST API (`scitex.apis` entry point `writer`, scitex-sdk
-  operation contract), with three operations:
-  - `writer.compiles.create`: a 202 Job that compiles an uploaded source
-    bundle;
-  - `writer.jobs.get`;
-  - `writer.compiles.get`: the PDF and the log tail, kept for 24 h.
-
-  All three are `public_eligible`. The compile runs out of process, in a
-  sandboxed worker pool fed through a spool directory
-  (`SCITEX_WRITER_COMPILE_SPOOL`). The worker is the new
-  `scitex-writer api serve-compiles` command. Shell escape is off, file
-  access is paranoid, and rlimits plus a wall timeout apply. Bundles are
-  validated before spooling: safe relative paths, a closed extension list,
-  size and count caps, and refusal of `\write18`/Lua/pipe primitives. See
-  `docs/05_DESIGN_PUBLIC_COMPILE_POOL.md`.
-- Requires `scitex-sdk>=0.5.0`.
 - The compiled PDF now records the versions that built it. `/Creator` is
   `SciTeX Writer vX.Y.Z (scitex vA.B.C)` and `/Producer` is
   `SciTeX Writer vX.Y.Z`. These are written on every compile.
@@ -184,20 +248,84 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`SCITEX_WRITER_TEXLIVE_APPTAINER_SIF`, else
   `~/.scitex/writer/containers/texlive.sif`), with the enclosing git work tree
   bound.
-
 - Diff pipeline: a failed or impossible diff compile no longer deletes a
   git-tracked diff PDF. `latexmk` availability is checked before the diff
   `.tex` is written, so a host without latexmk leaves every existing output
   untouched. After a real compile failure, an untracked stale diff PDF is
   still removed, but a tracked one is kept and the error names it as STALE.
   The shell `process_diff.sh` applies the same rule.
+- The media-provenance check no longer counts the compile's own JPEG
+  derivatives (`caption_and_media/jpg_for_compilation/`). At
+  `level=error` they failed the second compile of every project.
 
+## [2.48.0] - 2026-11-29
+
+### Added
+
+- `/api/v1/writer` REST API (`scitex.apis` entry point `writer`, scitex-sdk
+  operation contract), with three operations:
+  - `writer.compiles.create`: a 202 Job that compiles an uploaded source
+    bundle;
+  - `writer.jobs.get`;
+  - `writer.compiles.get`: the PDF and the log tail, kept for 24 h.
+
+  All three are `public_eligible`. The compile runs out of process, in a
+  sandboxed worker pool fed through a spool directory
+  (`SCITEX_WRITER_COMPILE_SPOOL`). The worker is the new
+  `scitex-writer api serve-compiles` command. Shell escape is off, file
+  access is paranoid, and rlimits plus a wall timeout apply. Bundles are
+  validated before spooling: safe relative paths, a closed extension list,
+  size and count caps, and refusal of `\write18`/Lua/pipe primitives. See
+  `docs/05_DESIGN_PUBLIC_COMPILE_POOL.md`.
+- Requires `scitex-sdk>=0.5.0`.
+- `scripts/containers/Dockerfile.compile-worker`: the sandbox image for the
+  compile worker (TeX Live, latexmk, biber, a bare python3).
+
+## [2.47.1] - 2026-11-29
+
+### Fixed
+
+- The version diff (`compile diff`, run by every compile) works in a writer
+  project nested in a larger repository (`<repo>/.scitex/writer`) (#551). It
+  failed with "`02_supplementary/supplementary.tex` does not exist at commit
+  X" because the old version was looked up from the repository top level, so
+  such projects never regenerated their `*_diff.tex`. Its latexdiff header
+  names both sides by `<commit>:<project path>` instead of the temp file that
+  held the old version (`%DIF DEL /tmp/tmpXXXX.tex ...`), which named the
+  build host and changed on every run.
+
+## [2.47.0] - 2026-11-28
+
+### Added
+
+- The template a new project is cloned from is configurable (#550): `Writer(...,
+  template_url=...)`, `clone_writer_project(..., template_url=...)`, or the
+  `SCITEX_WRITER_TEMPLATE_URL` environment variable (any URL or path `git
+  clone` accepts: a mirror, a self-hosted copy, a local bare repository). The
+  public GitHub template stays the default. Offline hosts and tests no longer
+  need the network to create a project.
+
+### Fixed
+
+- The generated `.tex` files most projects commit (the flattened
+  `manuscript.tex` / `supplementary.tex`, `00_shared/clew_rendered.tex`, the
+  `*_diff.tex`) no longer name the absolute path of the checkout that compiled
+  them (#547). `\clew@link` is made project-relative at render time (a file
+  outside the project is shown as `external: <file name>`); figure
+  `\includegraphics` and table `\input` paths are `./`-relative to the project
+  root; flatten comments and the latexdiff header name files by project path
+  (and commit, for the diff). Tectonic gets the project root on its search path
+  (`-Z search-path`) instead of absolute paths in the file. Previously every
+  rebuild in another checkout rewrote these tracked files and they leaked the
+  authors' home, scratch and worktree paths.
 - `git_strategy="parent"` now removes the template clone's `.git`, as its
-  documentation says ("use parent git repository"). The clone kept its own
-  repository, so the enclosing project committed `.scitex/writer` as a gitlink
-  with no `.gitmodules`: the project's repository held a dangling pointer
-  instead of the manuscript, and the workspace's origin was the template
-  repository. Only `"origin"` keeps the template history now.
+  documentation says ("use parent git repository") (#549). The clone kept its
+  own repository, so the enclosing project committed `.scitex/writer` as a
+  gitlink with no `.gitmodules`: the project's repository held a dangling
+  pointer instead of the manuscript, and the workspace's origin was the
+  template repository. Only `"origin"` keeps the template history now.
+
+## [2.46.0] - 2026-11-28
 
 ### Added
 
@@ -208,12 +336,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   template's example figures and tables are left out, and template links that
   would leave the workspace are skipped. Repeat calls keep the author's edits.
   Previously such a workspace was returned unchanged and could not compile.
-- The template a new project is cloned from is configurable: `Writer(...,
-  template_url=...)`, `clone_writer_project(..., template_url=...)`, or the
-  `SCITEX_WRITER_TEMPLATE_URL` environment variable (any URL or path `git
-  clone` accepts: a mirror, a self-hosted copy, a local bare repository). The
-  public GitHub template stays the default. Offline hosts and tests no longer
-  need the network to create a project.
 
 ## [2.45.3] - 2026-11-28
 

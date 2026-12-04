@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer._mcp.handlers._claim_clew &mdash; SciTeX Writer v2.45.3</title>
+  <title>scitex_writer._mcp.handlers._claim_clew &mdash; SciTeX Writer v2.49.10</title>
       <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../../_static/copybutton.css?v=76b2166b" />
@@ -13,7 +13,7 @@
   
       <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../../_static/documentation_options.js?v=64452952"></script>
+      <script src="../../../../_static/documentation_options.js?v=ea898d9c"></script>
       <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -86,6 +86,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../../../../api/scitex_writer.html#submodules">Submodules</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../../../api/scitex_writer.html#module-scitex_writer.compile">scitex_writer.compile</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.compile.ClaimsStore"><code class="docutils literal notranslate"><span class="pre">ClaimsStore</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.compile.claims_store_scope"><code class="docutils literal notranslate"><span class="pre">claims_store_scope()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.compile.manuscript"><code class="docutils literal notranslate"><span class="pre">manuscript()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.compile.supplementary"><code class="docutils literal notranslate"><span class="pre">supplementary()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../../../api/scitex_writer.html#scitex_writer.compile.revision"><code class="docutils literal notranslate"><span class="pre">revision()</span></code></a></li>
@@ -265,31 +266,95 @@
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
 
 
+<span class="c1">#: Child-process contract (engine subprocesses: compile.sh and every python</span>
+<span class="c1">#: step it runs, including the ``clew`` CLI). Context variables do not cross a</span>
+<span class="c1">#: process boundary, so the compile hands the SAME store to its subprocesses</span>
+<span class="c1">#: through THEIR OWN environment (a per-call dict, never this process's</span>
+<span class="c1">#: ``os.environ``), using clew's documented selectors:</span>
+<span class="c1">#:</span>
+<span class="c1">#: * host store  -&gt; ``SCITEX_STORE_DSN`` = the project's DSN and</span>
+<span class="c1">#:   ``SCITEX_CLEW_PROJECT`` = its scope;</span>
+<span class="c1">#: * no store    -&gt; both REMOVED, so nothing falls back to the server's own</span>
+<span class="c1">#:   store, and ``SCITEX_WRITER_CLAIMS_STORE=unavailable`` tells writer's</span>
+<span class="c1">#:   checks to report the no-store state instead of contacting any store.</span>
+<span class="n">CLAIMS_STORE_STATE_ENV</span> <span class="o">=</span> <span class="s2">"SCITEX_WRITER_CLAIMS_STORE"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">claims_store_engine_env</span><span class="p">(</span><span class="n">claims_store</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ClaimsStore</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Environment overrides for the engine subprocess of one compile.</span>
+
+<span class="sd">    Values of ``None`` mean "remove from the child's environment". Empty for</span>
+<span class="sd">    ``claims_store=None`` (CLI, MCP, scripts): the child inherits as before.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">claims_store</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="n">claims_store</span><span class="o">.</span><span class="n">available</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"SCITEX_STORE_DSN"</span><span class="p">:</span> <span class="n">claims_store</span><span class="o">.</span><span class="n">dsn</span><span class="p">,</span>
+            <span class="s2">"SCITEX_CLEW_PROJECT"</span><span class="p">:</span> <span class="n">claims_store</span><span class="o">.</span><span class="n">project_scope</span><span class="p">,</span>
+            <span class="n">CLAIMS_STORE_STATE_ENV</span><span class="p">:</span> <span class="s2">"host"</span><span class="p">,</span>
+        <span class="p">}</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"SCITEX_STORE_DSN"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"SCITEX_CLEW_PROJECT"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">CLAIMS_STORE_STATE_ENV</span><span class="p">:</span> <span class="s2">"unavailable"</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
 <span class="c1">#: True inside :func:`claims_store_scope` with a host store (for messages).</span>
 <span class="n">_HOST_STORE</span><span class="p">:</span> <span class="n">ContextVar</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="n">ContextVar</span><span class="p">(</span><span class="s2">"writer_host_claims_store"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 
+<span class="c1">#: The host's store for the block (:func:`claims_store_scope`), or None.</span>
+<span class="n">_ACTIVE</span><span class="p">:</span> <span class="n">ContextVar</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="n">ClaimsStore</span><span class="p">]]</span> <span class="o">=</span> <span class="n">ContextVar</span><span class="p">(</span>
+    <span class="s2">"writer_active_claims_store"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span>
+<span class="p">)</span>
 
+
+<span class="k">def</span><span class="w"> </span><span class="nf">active_claims_store</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ClaimsStore</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The store an enclosing :func:`claims_store_scope` set, or None."""</span>
+    <span class="k">return</span> <span class="n">_ACTIVE</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
+
+
+<div class="viewcode-block" id="claims_store_scope">
+<a class="viewcode-back" href="../../../../api/scitex_writer.html#scitex_writer.compile.claims_store_scope">[docs]</a>
 <span class="nd">@contextmanager</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">claims_store_scope</span><span class="p">(</span><span class="n">claims_store</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ClaimsStore</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="kc">None</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Run writer's clew calls against the host's store, if one was given.</span>
+<span class="w">    </span><span class="sd">"""Run every writer claim operation in the block against a host's store.</span>
 
-<span class="sd">    ``None`` or an unavailable store: a no-op (the caller decides what an</span>
-<span class="sd">    unavailable store means). Otherwise every clew call in the block uses</span>
-<span class="sd">    ``scitex_clew.project_store`` -- context-local, so it must be entered in</span>
-<span class="sd">    the thread that does the work; the process environment is never touched.</span>
+<span class="sd">    For a host that calls writer WITHOUT a ``claims_store=`` parameter, such as</span>
+<span class="sd">    an MCP tool or any API that takes only ``project_dir``. Inside the block:</span>
+
+<span class="sd">    * a store with ``dsn`` + ``project_scope``: every clew call uses it</span>
+<span class="sd">      (``scitex_clew.project_store``), and so do the compiles and their engine</span>
+<span class="sd">      subprocesses (``scitex_writer.compile.*`` use this store when they are</span>
+<span class="sd">      not given one);</span>
+<span class="sd">    * :meth:`ClaimsStore.none`: claim operations and compiles of manuscripts</span>
+<span class="sd">      with registered claims REFUSE with the no-store message; nothing falls</span>
+<span class="sd">      back to the process environment's store.</span>
+
+<span class="sd">    ``None`` is a no-op. Context-local: enter it in the thread (or task) that</span>
+<span class="sd">    does the work; the process environment is never touched.</span>
 <span class="sd">    """</span>
-    <span class="k">if</span> <span class="n">claims_store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">claims_store</span><span class="o">.</span><span class="n">available</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">claims_store</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">yield</span>
         <span class="k">return</span>
-    <span class="n">clew</span> <span class="o">=</span> <span class="n">_clew</span><span class="p">()</span>
-    <span class="n">token</span> <span class="o">=</span> <span class="n">_HOST_STORE</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">active</span> <span class="o">=</span> <span class="n">_ACTIVE</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">claims_store</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="k">with</span> <span class="n">clew</span><span class="o">.</span><span class="n">project_store</span><span class="p">(</span>
-            <span class="n">claims_store</span><span class="o">.</span><span class="n">dsn</span><span class="p">,</span> <span class="n">project_scope</span><span class="o">=</span><span class="n">claims_store</span><span class="o">.</span><span class="n">project_scope</span>
-        <span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">claims_store</span><span class="o">.</span><span class="n">available</span><span class="p">:</span>
             <span class="k">yield</span>
+            <span class="k">return</span>
+        <span class="n">clew</span> <span class="o">=</span> <span class="n">_clew</span><span class="p">()</span>
+        <span class="n">token</span> <span class="o">=</span> <span class="n">_HOST_STORE</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">with</span> <span class="n">clew</span><span class="o">.</span><span class="n">project_store</span><span class="p">(</span>
+                <span class="n">claims_store</span><span class="o">.</span><span class="n">dsn</span><span class="p">,</span> <span class="n">project_scope</span><span class="o">=</span><span class="n">claims_store</span><span class="o">.</span><span class="n">project_scope</span>
+            <span class="p">):</span>
+                <span class="k">yield</span>
+        <span class="k">finally</span><span class="p">:</span>
+            <span class="n">_HOST_STORE</span><span class="o">.</span><span class="n">reset</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
     <span class="k">finally</span><span class="p">:</span>
-        <span class="n">_HOST_STORE</span><span class="o">.</span><span class="n">reset</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
+        <span class="n">_ACTIVE</span><span class="o">.</span><span class="n">reset</span><span class="p">(</span><span class="n">active</span><span class="p">)</span></div>
+
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_clew</span><span class="p">():</span>
@@ -345,6 +410,14 @@
 <span class="sd">    clew scopes the claims, and its runtime export, to that project without a</span>
 <span class="sd">    ``chdir``, so one process can serve many projects at once.</span>
 <span class="sd">    """</span>
+    <span class="n">active</span> <span class="o">=</span> <span class="n">_ACTIVE</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">active</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">active</span><span class="o">.</span><span class="n">available</span><span class="p">:</span>
+        <span class="c1"># A host said there is no store for this project: never open one.</span>
+        <span class="k">raise</span> <span class="n">ClaimsStoreUnavailableError</span><span class="p">(</span>
+            <span class="s2">"No claim store is configured for this project on this server, so "</span>
+            <span class="s2">"claims cannot be read or written. Please ask the server "</span>
+            <span class="s2">"administrator to enable the claim store for this project."</span>
+        <span class="p">)</span>
     <span class="n">clew</span> <span class="o">=</span> <span class="n">_clew</span><span class="p">()</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="k">yield</span> <span class="n">clew</span>
@@ -375,10 +448,13 @@
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"ClaimsStore"</span><span class="p">,</span>
+    <span class="s2">"CLAIMS_STORE_STATE_ENV"</span><span class="p">,</span>
     <span class="s2">"ClaimsStoreUnavailableError"</span><span class="p">,</span>
     <span class="s2">"ClewUnavailableError"</span><span class="p">,</span>
     <span class="s2">"NO_CLAIMS_STORE_MESSAGE"</span><span class="p">,</span>
     <span class="s2">"claims_store_description"</span><span class="p">,</span>
+    <span class="s2">"active_claims_store"</span><span class="p">,</span>
+    <span class="s2">"claims_store_engine_env"</span><span class="p">,</span>
     <span class="s2">"claims_store_scope"</span><span class="p">,</span>
 <span class="p">]</span>
 
