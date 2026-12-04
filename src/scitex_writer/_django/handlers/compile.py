@@ -77,7 +77,11 @@ def _do_compile(
     project, doc_type: str, draft: bool, dark_mode: bool, claims_store=None
 ) -> None:
     from scitex_writer import compile as sw_compile
-    from scitex_writer._compile._diagnostics import diagnose_exception
+    from scitex_writer._compile._diagnostics import (
+        REFUSAL_REASON_ATTR,
+        diagnose_exception,
+        explain_reason,
+    )
     from scitex_writer._compile._event_log import EVENT_FAILURE, record_event
 
     project_str = str(project.project_dir)
@@ -102,9 +106,10 @@ def _do_compile(
             _refuse(project, "bad-request", doc_type, error)
             result = {
                 "success": False,
+                "reason": "bad-request",
                 "error": error,
                 "diagnostics": diagnose_exception(
-                    error, hint="Choose manuscript, supplementary or revision"
+                    error, hint=explain_reason("bad-request")[1]
                 ),
             }
 
@@ -115,23 +120,31 @@ def _do_compile(
             project._compile_log = str(result)
     except Exception as exc:
         # The compile layer records its own outcomes; this catches what
-        # escaped it (claims render / version stamp raise BEFORE the engine,
-        # and record their own refusal), so anything landing here is a
-        # failure the lower layers did not already write down.
-        record_event(
-            project.project_dir,
-            EVENT_FAILURE,
-            reason="exception",
-            doc_type=doc_type,
-            entry_point="django",
-            detail=f"{type(exc).__name__}: {exc}",
-        )
+        # escaped it. Claims render / version stamp raise BEFORE the engine,
+        # record their own refusal and tag the exception with its reason: that
+        # is a refusal already written down, so it is NOT recorded again as a
+        # failure. Anything else landing here is a failure no lower layer saw.
+        reason = getattr(exc, REFUSAL_REASON_ATTR, None)
+        if reason is None:
+            reason = "exception"
+            record_event(
+                project.project_dir,
+                EVENT_FAILURE,
+                reason=reason,
+                doc_type=doc_type,
+                entry_point="django",
+                detail=f"{type(exc).__name__}: {exc}",
+            )
+        cause = reason if reason != "exception" else "unknown"
         project._compile_result = {
             "success": False,
+            "reason": reason,
             "error": str(exc),
-            "diagnostics": diagnose_exception(exc),
+            "diagnostics": diagnose_exception(
+                exc, cause=cause, hint=explain_reason(reason)[1]
+            ),
         }
-        project._compile_log = str(exc)
+        project._compile_log = f"{type(exc).__name__}: {exc}"
     finally:
         project._compiling = False
 
@@ -175,10 +188,21 @@ def handle_compile(request, project):
 
 
 def handle_compile_status(request, project):
+    """Compile progress and outcome.
+
+    ``failure`` is ``None`` while compiling or after a success; after a refusal
+    or failure it says why in words (``reason``, ``title``, ``next_step``,
+    ``detail``) so the editor can show more than a red lamp.
+    """
+    from scitex_writer._compile._diagnostics import explain_failure
+
+    result = project._compile_result
+    failure = None if project._compiling or result is None else explain_failure(result)
     return JsonResponse(
         {
             "compiling": project._compiling,
-            "result": project._compile_result,
+            "result": result,
+            "failure": failure,
             "log": project._compile_log,
         }
     )

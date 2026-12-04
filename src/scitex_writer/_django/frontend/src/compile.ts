@@ -16,14 +16,24 @@ import { controlsTranslate } from "./controls-i18n";
 export type CompileMode = "preview" | "full";
 export type LampStatus = "idle" | "compiling" | "ok" | "error";
 
+/** Why a compile produced no PDF, as the server words it (null on success). */
+export interface CompileFailure {
+  reason: string;
+  title: string;
+  next_step: string;
+  detail: string;
+}
+
 interface CompileStatusResponse {
   compiling: boolean;
   result: {
     success?: boolean;
     error?: string;
+    reason?: string;
     log?: string;
     diagnostics?: CompileDiagnostics;
   } | null;
+  failure?: CompileFailure | null;
   log: string;
 }
 
@@ -32,6 +42,8 @@ interface CompileOptions {
   logContent: HTMLElement | null;
   logPanel: HTMLElement | null;
   logTitle?: HTMLElement | null;
+  /** Persistent one-line outcome next to the lamp; clicking it opens the log. */
+  statusText?: HTMLElement | null;
   diagnosticsContent?: HTMLElement | null;
   fullLogToggleBtn?: HTMLElement | null;
   /** Reveal a diagnostic's file:line in the editor. */
@@ -51,6 +63,30 @@ interface CompileOptions {
   onStatusChange?: (mode: CompileMode, status: LampStatus) => void;
 }
 
+/** The outcome line lives beside the lamp it explains; any host with a lamp gets one. */
+function createStatusText(lamp: HTMLElement | null): HTMLElement | null {
+  if (!lamp) return null;
+  const el = document.createElement("button");
+  el.type = "button";
+  el.id = "compile-status-text";
+  el.className = "compile-status-text u-hidden";
+  el.setAttribute("role", "status");
+  el.setAttribute("aria-live", "polite");
+  lamp.insertAdjacentElement("afterend", el);
+  return el;
+}
+
+/** A failure the server did not word (an older server): still say something. */
+function genericFailure(status: CompileStatusResponse): CompileFailure {
+  const detail = status.result?.error || status.log || "";
+  return {
+    reason: status.result?.reason || "unknown",
+    title: t("compileFailed"),
+    next_step: t("noDetails"),
+    detail,
+  };
+}
+
 export class CompileController {
   private opts: CompileOptions;
   private mode: CompileMode = "preview";
@@ -65,7 +101,7 @@ export class CompileController {
   }
 
   constructor(opts: CompileOptions) {
-    this.opts = opts;
+    this.opts = { ...opts, statusText: opts.statusText ?? createStatusText(opts.lamp) };
     this.wireEvents();
     this.updateLamp("idle");
     this.updateModeButton();
@@ -96,6 +132,7 @@ export class CompileController {
         this.opts.modeButtons?.find((choice) => choice.dataset.compileMode === mode)?.focus();
       });
     }
+    this.opts.statusText?.addEventListener("click", () => this.setLogOpen(true));
     this.opts.fullLogToggleBtn?.addEventListener("click", () =>
       this.setFullLogVisible(this.fullLogHidden()),
     );
@@ -183,6 +220,12 @@ export class CompileController {
     const message = String(err);
     this.setLog(message);
     this.updateLamp("error");
+    this.showFailure({
+      reason: "request-failed",
+      title: t("requestFailed", { error: message }),
+      next_step: t("requestFailedHint"),
+      detail: message,
+    });
     this.showDiagnostics(
       {
         status: { kind: "scitex", code: "request-failed", message },
@@ -218,11 +261,13 @@ export class CompileController {
         }
         const success = status.result?.success ?? false;
         this.updateLamp(success ? "ok" : "error");
-        if (!status.log && status.result?.error) {
-          this.setLog(status.result.error);
+        if (!status.log) {
+          this.setLog(status.failure?.detail || status.result?.error || "");
         }
+        const failure = success ? null : status.failure ?? genericFailure(status);
+        this.showFailure(failure);
         const diagnostics = status.result?.diagnostics;
-        this.showDiagnostics(diagnostics, success);
+        this.showDiagnostics(diagnostics, success, failure);
         const hasErrors = (diagnostics?.items ?? []).some(
           (item) => item.severity === "error",
         );
@@ -245,6 +290,7 @@ export class CompileController {
   private updateLamp(status: LampStatus): void {
     this.status = status;
     this.updateModeButton();
+    if (status !== "error") this.showFailure(null);
     const lamp = this.opts.lamp;
     if (lamp) {
       lamp.className = `writer-lamp lamp-${status}`;
@@ -261,16 +307,41 @@ export class CompileController {
     this.opts.onStatusChange?.(this.mode, status);
   }
 
+  /**
+   * Show (or clear) the persistent outcome line beside the lamp: the failure
+   * title stays visible after the log panel is closed, so a red lamp is never
+   * the only sign that a compile was refused or failed.
+   */
+  private showFailure(failure: CompileFailure | null): void {
+    const el = this.opts.statusText;
+    if (failure) {
+      if (this.opts.lamp) this.opts.lamp.title = `${t("compileFailed")}: ${failure.title}`;
+      if (!el) return;
+      el.textContent = failure.title;
+      el.title = `${failure.title}\n${t("hint")}: ${failure.next_step}`;
+      el.dataset.reason = failure.reason;
+      el.classList.remove("u-hidden");
+      return;
+    }
+    if (!el) return;
+    el.textContent = "";
+    el.removeAttribute("title");
+    delete el.dataset.reason;
+    el.classList.add("u-hidden");
+  }
+
   /** Render the diagnostics list; the raw log stays behind "Show full log". */
   private showDiagnostics(
     diagnostics: CompileDiagnostics | null | undefined,
     success: boolean,
+    failure: CompileFailure | null = null,
   ): void {
     const container = this.opts.diagnosticsContent;
     if (!container) return;
     const shown = renderCompileDiagnostics(container, diagnostics, {
       success,
       onJump: this.opts.onJumpToLocation,
+      failure,
     });
     container.classList.toggle("u-hidden", shown === 0);
     this.setFullLogVisible(shown === 0);

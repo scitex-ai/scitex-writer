@@ -113,28 +113,54 @@ def claims_store_engine_env(claims_store: Optional[ClaimsStore]) -> dict:
 #: True inside :func:`claims_store_scope` with a host store (for messages).
 _HOST_STORE: ContextVar[bool] = ContextVar("writer_host_claims_store", default=False)
 
+#: The host's store for the block (:func:`claims_store_scope`), or None.
+_ACTIVE: ContextVar[Optional[ClaimsStore]] = ContextVar(
+    "writer_active_claims_store", default=None
+)
+
+
+def active_claims_store() -> Optional[ClaimsStore]:
+    """The store an enclosing :func:`claims_store_scope` set, or None."""
+    return _ACTIVE.get()
+
 
 @contextmanager
 def claims_store_scope(claims_store: Optional[ClaimsStore]) -> Iterator[None]:
-    """Run writer's clew calls against the host's store, if one was given.
+    """Run every writer claim operation in the block against a host's store.
 
-    ``None`` or an unavailable store: a no-op (the caller decides what an
-    unavailable store means). Otherwise every clew call in the block uses
-    ``scitex_clew.project_store`` -- context-local, so it must be entered in
-    the thread that does the work; the process environment is never touched.
+    For a host that calls writer WITHOUT a ``claims_store=`` parameter, such as
+    an MCP tool or any API that takes only ``project_dir``. Inside the block:
+
+    * a store with ``dsn`` + ``project_scope``: every clew call uses it
+      (``scitex_clew.project_store``), and so do the compiles and their engine
+      subprocesses (``scitex_writer.compile.*`` use this store when they are
+      not given one);
+    * :meth:`ClaimsStore.none`: claim operations and compiles of manuscripts
+      with registered claims REFUSE with the no-store message; nothing falls
+      back to the process environment's store.
+
+    ``None`` is a no-op. Context-local: enter it in the thread (or task) that
+    does the work; the process environment is never touched.
     """
-    if claims_store is None or not claims_store.available:
+    if claims_store is None:
         yield
         return
-    clew = _clew()
-    token = _HOST_STORE.set(True)
+    active = _ACTIVE.set(claims_store)
     try:
-        with clew.project_store(
-            claims_store.dsn, project_scope=claims_store.project_scope
-        ):
+        if not claims_store.available:
             yield
+            return
+        clew = _clew()
+        token = _HOST_STORE.set(True)
+        try:
+            with clew.project_store(
+                claims_store.dsn, project_scope=claims_store.project_scope
+            ):
+                yield
+        finally:
+            _HOST_STORE.reset(token)
     finally:
-        _HOST_STORE.reset(token)
+        _ACTIVE.reset(active)
 
 
 def _clew():
@@ -190,6 +216,14 @@ def _clew_store() -> Iterator[Any]:
     clew scopes the claims, and its runtime export, to that project without a
     ``chdir``, so one process can serve many projects at once.
     """
+    active = _ACTIVE.get()
+    if active is not None and not active.available:
+        # A host said there is no store for this project: never open one.
+        raise ClaimsStoreUnavailableError(
+            "No claim store is configured for this project on this server, so "
+            "claims cannot be read or written. Please ask the server "
+            "administrator to enable the claim store for this project."
+        )
     clew = _clew()
     try:
         yield clew
@@ -225,6 +259,7 @@ __all__ = [
     "ClewUnavailableError",
     "NO_CLAIMS_STORE_MESSAGE",
     "claims_store_description",
+    "active_claims_store",
     "claims_store_engine_env",
     "claims_store_scope",
 ]

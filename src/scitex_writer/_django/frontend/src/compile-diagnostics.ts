@@ -36,6 +36,24 @@ export interface CompileDiagnostics {
 
 export type JumpToLocation = (file: string, line: number) => void;
 
+/** The server's worded reason for a failed compile (see CompileFailure). */
+export interface FailureSummary {
+  reason: string;
+  title: string;
+  next_step: string;
+}
+
+function renderFailureSummary(failure: FailureSummary): HTMLElement {
+  const box = element("div", "compile-diag-summary compile-diag-error compile-diag-failure");
+  box.dataset.reason = failure.reason;
+  box.appendChild(element("div", "compile-diag-failure-title", `${t("compileFailed")}: ${failure.title}`));
+  const next = element("div", "compile-diag-hint");
+  next.appendChild(element("span", "compile-diag-hint-label", `${t("hint")}: `));
+  next.appendChild(document.createTextNode(failure.next_step));
+  box.appendChild(next);
+  return box;
+}
+
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className: string,
@@ -108,11 +126,14 @@ function renderItem(
 export function renderCompileDiagnostics(
   container: HTMLElement,
   diagnostics: CompileDiagnostics | null | undefined,
-  options: { success: boolean; onJump?: JumpToLocation },
+  options: { success: boolean; onJump?: JumpToLocation; failure?: FailureSummary | null },
 ): number {
   container.replaceChildren();
   const items = diagnostics?.items ?? [];
+  const failure = options.success ? null : options.failure ?? null;
+  if (failure) container.appendChild(renderFailureSummary(failure));
   if (items.length === 0) {
+    if (failure) return 1;
     if (!options.success) {
       container.appendChild(
         element("div", "compile-diag-summary compile-diag-error", t("noDetails")),
@@ -134,13 +155,15 @@ export function renderCompileDiagnostics(
       ? t("compiledWithErrors")
       : t("compiledWithWarnings");
   const tone = !options.success || errors ? "error" : "warning";
-  container.appendChild(
-    element(
-      "div",
-      `compile-diag-summary compile-diag-${tone}`,
-      `${title} — ${counts.join(", ")}`,
-    ),
-  );
+  if (!failure) {
+    container.appendChild(
+      element(
+        "div",
+        `compile-diag-summary compile-diag-${tone}`,
+        `${title} — ${counts.join(", ")}`,
+      ),
+    );
+  }
 
   const list = element("ul", "compile-diag-list");
   for (const item of items) list.appendChild(renderItem(item, options.onJump));

@@ -121,6 +121,7 @@ def run_compile_script(
         )
         return {
             "success": False,
+            "reason": "workspace-missing",
             "error": refusal,
             "diagnostics": diagnose_exception(
                 refusal, cause="missing-file", hint=MISSING_COMPILE_SCRIPT_HINT
@@ -241,6 +242,7 @@ def run_compile_script(
         )
         return {
             "success": False,
+            "reason": verdict.detail,
             "exit_code": result.returncode,
             "stdout": stdout_tail,
             "stderr": stderr_tail,
@@ -262,6 +264,7 @@ def run_compile_script(
         )
         return {
             "success": False,
+            "reason": "timeout",
             "error": error,
             "diagnostics": diagnose_compile(
                 project_dir,
@@ -286,6 +289,7 @@ def run_compile_script(
         )
         return {
             "success": False,
+            "reason": "exception",
             "error": str(e),
             "diagnostics": diagnose_exception(e),
         }

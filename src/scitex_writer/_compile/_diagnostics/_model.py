@@ -26,6 +26,8 @@ ENGINE_NOT_FOUND = "engine-not-found"
 #: A pre-compile provenance rule (run_provenance_checks.sh) at error level
 #: found a violation; the compile never reached LaTeX.
 PROVENANCE_CHECK_FAILED = "provenance-check-failed"
+CLAIMS_RENDER_FAILED = "claims-render-failed"
+VERSION_STAMP_FAILED = "version-stamp-failed"
 UNKNOWN = "unknown"
 
 CAUSE_CLASSES = (
@@ -43,6 +45,8 @@ CAUSE_CLASSES = (
     TIMEOUT,
     ENGINE_NOT_FOUND,
     PROVENANCE_CHECK_FAILED,
+    CLAIMS_RENDER_FAILED,
+    VERSION_STAMP_FAILED,
     UNKNOWN,
 )
 

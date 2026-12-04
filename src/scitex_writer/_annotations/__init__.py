@@ -18,6 +18,7 @@ from ._emit import default_card_id, emit, render_summary
 from ._record import Annotation
 from ._service import add_annotation, resolve_source_ref
 from ._store import (
+    AnnotationStoreUnavailable,
     annotation_store_target,
     list_annotations,
     open_annotation_store,
@@ -26,6 +27,7 @@ from ._store import (
 
 __all__ = [
     "Annotation",
+    "AnnotationStoreUnavailable",
     "add_annotation",
     "annotation_store_target",
     "default_card_id",
