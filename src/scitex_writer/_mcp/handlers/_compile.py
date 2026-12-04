@@ -87,8 +87,12 @@ def _auto_render_claims(project_path, claims_store=None) -> dict:
     :func:`~._claim_clew.claims_store_engine_env` and the hash of the file
     just rendered, under :data:`CLAIMS_PRERENDERED_ENV`.
     """
-    from ._claim_clew import claims_store_engine_env
+    from ._claim_clew import active_claims_store, claims_store_engine_env
 
+    if claims_store is None:
+        # A host that cannot pass the parameter (an MCP tool, a project_dir-
+        # only API) sets it for the block: claims_store_scope().
+        claims_store = active_claims_store()
     # The engine subprocess (compile.sh and its python steps, the clew CLI)
     # gets the SAME store through its own environment, even when there is
     # nothing to render here: the provenance checks still open clew.

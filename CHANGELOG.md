@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`scitex_writer.compile.claims_store_scope(store)`: a host's claim store
+  for a block, for callers that cannot pass `claims_store=`** (MCP tools,
+  `project_dir`-only APIs). Inside the block:
+  - with a store, every claim operation, compile and engine subprocess uses
+    that store when it is not given one;
+  - with `ClaimsStore.none()`, claim operations and compiles of manuscripts
+    with registered claims refuse with the no-store message, and nothing falls
+    back to the process environment's store.
+
+  The block is context-local: enter it in the thread or task that does the
+  work.
+
 ### Fixed
 
 - **The compile's subprocesses use the compile's claim store too.** 2.49.7
