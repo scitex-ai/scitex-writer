@@ -23,6 +23,9 @@ EMERGENCY_STOP = "emergency-stop"
 OVERFULL_ONLY_WARNING = "overfull-only-warning"
 TIMEOUT = "timeout"
 ENGINE_NOT_FOUND = "engine-not-found"
+#: A pre-compile provenance rule (run_provenance_checks.sh) at error level
+#: found a violation; the compile never reached LaTeX.
+PROVENANCE_CHECK_FAILED = "provenance-check-failed"
 UNKNOWN = "unknown"
 
 CAUSE_CLASSES = (
@@ -39,6 +42,7 @@ CAUSE_CLASSES = (
     OVERFULL_ONLY_WARNING,
     TIMEOUT,
     ENGINE_NOT_FOUND,
+    PROVENANCE_CHECK_FAILED,
     UNKNOWN,
 )
 

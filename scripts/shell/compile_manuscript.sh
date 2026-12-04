@@ -207,7 +207,7 @@ main() {
     # (off/warn never block).
     log_stage_start "Provenance Checks"
     if ! "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/run_provenance_checks.sh"; then
-        log_error "Provenance check failed (a check is set to error and found a violation)"
+        log_error "Provenance check failed: see the PROVENANCE-FAIL line(s) above (rule, item, fix)"
         exit 1
     fi
     log_stage_end "Provenance Checks"

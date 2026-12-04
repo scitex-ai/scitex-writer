@@ -292,3 +292,56 @@ def test_flattened_manuscript_line_maps_back_to_its_source_file(tmp_path):
 
 
 # EOF
+
+
+# --- Provenance rules (run_provenance_checks.sh PROVENANCE-FAIL lines) -------
+#
+# The console fixture is the REAL output of scripts/shell/modules/
+# run_provenance_checks.sh on a project with \footnote inside \caption.
+
+PROVENANCE = Path(__file__).parent / "fixtures" / "provenance"
+
+
+def _provenance_errors():
+    console = (PROVENANCE / "caption_footnote_console.txt").read_text()
+    diagnostics = analyse_latex_output(compile_failed=True, console_text=console)
+    return [d for d in diagnostics if d.cause == "provenance-check-failed"]
+
+
+def test_provenance_failure_becomes_an_error_diagnostic():
+    # Arrange
+    errors = _provenance_errors()
+    # Act
+    severities = {d.severity for d in errors}
+    # Assert
+    assert severities == {"error"}
+
+
+def test_provenance_error_names_the_rule_and_the_item():
+    # Arrange
+    errors = _provenance_errors()
+    # Act
+    message = errors[0].message
+    # Assert
+    assert message == (
+        "Provenance rule caption_footnote: "
+        "01_manuscript/contents/results.tex:1: \\footnote inside a \\caption{}"
+    )
+
+
+def test_provenance_error_hint_is_the_fix():
+    # Arrange
+    errors = _provenance_errors()
+    # Act
+    hint = errors[0].hint
+    # Assert
+    assert hint.startswith("move the note out of the caption.")
+
+
+def test_provenance_failure_is_not_reported_as_unknown():
+    # Arrange
+    console = (PROVENANCE / "caption_footnote_console.txt").read_text()
+    # Act
+    diagnostics = analyse_latex_output(compile_failed=True, console_text=console)
+    # Assert
+    assert "unknown" not in {d.cause for d in diagnostics}
