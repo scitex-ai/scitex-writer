@@ -140,7 +140,7 @@ which the dispatcher resolves by method in `views.api_dispatch`). Parameterized
 | Method | Endpoint | Handler | Body / query | Response |
 |---|---|---|---|---|
 | POST | `/api/annotations` | `handle_add_annotation` | annotation JSON minus server fields (§2.1); `source_ref` may be omitted → server resolves | `{ok, annotation_id, source_ref, notified: bool}` |
-| GET | `/api/annotations` | `handle_list_annotations` | `?doc_type=&status=&build_id=` | `{annotations: [...], count}` |
+| GET | `/api/annotations` | `handle_list_annotations` | `?doc_type=&status=&build_id=` | `{annotations: [...], count, available}`; an unavailable store answers 200 with `[]`, `available: false` |
 | GET | `/api/annotations/<id>` | `handle_get_annotation` | — | the record |
 | PATCH | `/api/annotations/<id>` | `handle_update_annotation` | `{status: "resolved"}` | updated record |
 | DELETE | `/api/annotations/<id>` | `handle_remove_annotation` | — | `{ok}` |

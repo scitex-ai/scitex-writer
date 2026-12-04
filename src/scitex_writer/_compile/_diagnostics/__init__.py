@@ -11,17 +11,27 @@ shape (:mod:`._report`).
 
 from ._analyse import analyse_latex_output
 from ._model import CAUSE_CLASSES, SEVERITY_ERROR, SEVERITY_WARNING, LatexDiagnostic
+from ._outcome import (
+    REFUSAL_REASON_ATTR,
+    explain_failure,
+    explain_reason,
+    failure_reason,
+)
 from ._report import diagnose_compile, diagnose_exception, diagnostics_report
 
 __all__ = [
     "CAUSE_CLASSES",
     "LatexDiagnostic",
+    "REFUSAL_REASON_ATTR",
     "SEVERITY_ERROR",
     "SEVERITY_WARNING",
     "analyse_latex_output",
     "diagnose_compile",
     "diagnose_exception",
     "diagnostics_report",
+    "explain_failure",
+    "explain_reason",
+    "failure_reason",
 ]
 
 # EOF
