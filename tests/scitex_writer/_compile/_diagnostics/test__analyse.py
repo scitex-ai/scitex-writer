@@ -303,7 +303,7 @@ PROVENANCE = Path(__file__).parent / "fixtures" / "provenance"
 
 
 def _provenance_errors():
-    console = (PROVENANCE / "caption_footnote_console.txt").read_text()
+    console = (PROVENANCE / "caption_footnote_console.log").read_text()
     diagnostics = analyse_latex_output(compile_failed=True, console_text=console)
     return [d for d in diagnostics if d.cause == "provenance-check-failed"]
 
@@ -340,7 +340,7 @@ def test_provenance_error_hint_is_the_fix():
 
 def test_provenance_failure_is_not_reported_as_unknown():
     # Arrange
-    console = (PROVENANCE / "caption_footnote_console.txt").read_text()
+    console = (PROVENANCE / "caption_footnote_console.log").read_text()
     # Act
     diagnostics = analyse_latex_output(compile_failed=True, console_text=console)
     # Assert

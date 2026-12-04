@@ -1,0 +1,68 @@
+
+[1m=== Paper Symlink Check (level=error) ===[0m
+
+  [0;32m[PASS][0m no `paper` symlink present; nothing to enforce
+
+[1mSummary:[0m [0;32m1 passed[0m, [1;33m0 warnings[0m, [0;31m0 errors[0m
+
+[1m=== Media Provenance Check (level=error, strict) ===[0m
+
+  [0;32m[PASS][0m no media files found under contents/*/caption_and_media/
+
+[1mSummary:[0m [0;32m1 passed[0m, [1;33m0 warnings[0m, [0;31m0 errors[0m
+
+[1m=== Figure Media Gate (level=warn, non-research) ===[0m
+
+  [0;32m[PASS][0m no figure caption_and_media directories found to check
+
+[1mSummary:[0m [0;32m1 passed[0m, [1;33m0 warnings[0m, [0;31m0 errors[0m
+
+[1m=== Reference Integrity Gate (level=warn, non-research) ===[0m
+
+  [0;32m[PASS][0m all references, citations, and supple- xrefs resolve
+
+[1mSummary:[0m [0;32m1 passed[0m, [1;33m0 warnings[0m, [0;31m0 errors[0m
+
+[1m=== Caption Footnote Check (level=error) ===[0m
+
+  [0;31m[FAIL][0m 01_manuscript/contents/results.tex:1: \footnote inside a \caption{}
+    [0;90mfix: move the note out of the caption. Use \caption[short]{long\protect\footnotemark} and place \footnotetext{...} AFTER the float (\footnotemark in a caption is allowed); or inline the disclosure into the caption text.[0m
+
+[1mSummary:[0m [0;32m0 passed[0m, [1;33m0 warnings[0m, [0;31m1 errors[0m
+PROVENANCE-FAIL rule=caption_footnote | item=01_manuscript/contents/results.tex:1: \footnote inside a \caption{} | fix=move the note out of the caption. Use \caption[short]{long\protect\footnotemark} and place \footnotetext{...} AFTER the float (\footnotemark in a caption is allowed); or inline the disclosure into the caption text.
+
+[1m=== Table Decimal-Consistency Lint (level=warn) ===[0m
+
+  [0;32m[PASS][0m no compiled table .tex found to check
+
+[1mSummary:[0m [0;32m1 passed[0m, [1;33m0 warnings[0m, [0;31m0 errors[0m
+
+[1m=== Clew Provenance Gate (level=off, basic, non-research) ===[0m
+
+  [0;90m[INFO][0m clew provenance gate is disabled (level=off). Set clew_verify.level or --level to enable.
+
+[1mSummary:[0m [0;32m0 passed[0m, [1;33m0 warnings[0m, [0;31m0 errors[0m
+
+[1m=== Clew Coverage Gate (level=off, non-research) ===[0m
+
+  [0;90m[INFO][0m clew coverage gate is disabled (level=off). Set clew_completeness.level or --level to enable.
+
+[1mSummary:[0m [0;32m0 passed[0m, [1;33m0 warnings[0m, [0;31m0 errors[0m
+
+[1m=== Claim Value-vs-Source Check (level=error) ===[0m
+
+  [0;32m[PASS][0m no claims registered (00_shared/claims.json absent)
+
+[1m=== Citation Gate (level=warn, non-research) ===[0m
+
+  [1;33m[WARN][0m no \cite keys found in the scanned tex -- nothing to check.
+    [0;90mscanned: 1 tex file(s)[0m
+
+[1mSummary:[0m [0;32m0 passed[0m, [1;33m1 warnings[0m, [0;31m0 errors[0m
+
+[1m=== Citation Trustworthiness (level=warn, online) ===[0m
+
+  [1;33m[WARN][0m no \cite keys found in the scanned tex -- nothing to verify.
+    [0;90mscanned: 1 tex file(s)[0m
+
+[1mSummary:[0m [0;32m0 passed[0m, [1;33m1 warnings[0m, [0;31m0 errors[0m
