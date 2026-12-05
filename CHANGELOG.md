@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Citing via Scholar works end to end in the editor's Cite panel.** Papers
+  saved in Scholar with the project selected (the collection
+  `<user library>/<slug>/`) are listed under "Saved in Scholar"; clicking one
+  appends its entry to `00_shared/bib_files/bibliography.bib` (key
+  `<FamilyName><Year>`, reused when the DOI is already present) and inserts
+  `\cite{key}` at the cursor, so compile resolves it. On the hub the library
+  is resolved through the host's `SCITEX_USER_HOME_PROVIDER` and the project
+  slug, not a symlink in the service account's home.
+- Clicking any reference card inserts `\cite{key}` at the cursor (it only
+  selected the card before); Ctrl/Cmd-click still multi-selects.
+- Enrich calls `scitex-scholar bibtex enrich` (metadata only, no browser) with
+  a workspace-relative path and the right collection name, instead of the
+  retired `bibtex <path>` form that failed with a CLI usage error. Its log is
+  scrubbed of server paths.
+- No Cite-panel message tells a hub user to run a shell command, and
+  `api/scholar/status` no longer returns the library's filesystem path.
+  `paper_id` values are checked to be one path component.
+
 ### Changed
 
 - **Every compile entry point runs TeX through one confined runner**

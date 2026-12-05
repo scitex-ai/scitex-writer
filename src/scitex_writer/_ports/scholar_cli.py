@@ -53,11 +53,22 @@ def enrich_bib(
     project_name: str,
     timeout_s: int = 600,
     cli_available: Optional[Callable[[], bool]] = None,
+    *,
+    cwd: Optional[Path] = None,
+    scitex_dir: Optional[Path] = None,
+    hosted: bool = False,
 ) -> tuple[bool, str]:
-    """Run ``scitex-scholar bibtex <bib> --project <name>``.
+    """Run ``scitex-scholar bibtex enrich --bibtex <bib> --project <name>``.
 
-    Returns ``(ok, combined_stdout_stderr)``. Caller streams the string
-    to a log drawer.
+    Metadata-only enrichment: the bib's papers are resolved and saved into the
+    scholar library under ``<name>``; the bib file itself is not rewritten, so
+    the manuscript's cite keys stay valid.
+
+    Returns ``(ok, combined_stdout_stderr)``. Pass ``bib_path`` RELATIVE to
+    ``cwd`` so the output never names a server path. ``scitex_dir`` points
+    scholar at a user's ``.scitex`` (hosted: the host user home, never the
+    service account's). ``hosted`` selects user-facing wording without
+    shell instructions.
 
     ``cli_available`` defaults to :func:`scholar_cli_on_path`; exposed so
     tests can exercise the not-installed branch without uninstalling the
@@ -65,19 +76,43 @@ def enrich_bib(
     """
     cli_available = cli_available or scholar_cli_on_path
     if not cli_available():
+        if hosted:
+            return False, "Enrichment is not available on this server."
         return (
             False,
             "scitex-scholar is not installed. Run `pip install scitex-scholar` "
             "(or `uv pip install 'scitex-writer[all]'`) then click again.",
         )
-    cmd = _command_prefix() + ["bibtex", str(bib_path), "--project", project_name]
+    cmd = _command_prefix() + [
+        "bibtex",
+        "enrich",
+        "--bibtex",
+        str(bib_path),
+        "--project",
+        project_name,
+    ]
+    env = None
+    if scitex_dir is not None:
+        import os
+
+        env = {**os.environ, "SCITEX_DIR": str(scitex_dir)}
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s)
-        return r.returncode == 0, (r.stdout or "") + (r.stderr or "")
+        r = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=timeout_s,
+            cwd=str(cwd) if cwd is not None else None,
+            env=env,
+        )
     except subprocess.TimeoutExpired:
-        return False, f"scitex-scholar timed out after {timeout_s}s"
-    except OSError as exc:
-        return False, f"Could not run scitex-scholar: {exc}"
+        return False, f"Enrichment timed out after {timeout_s}s"
+    except OSError:
+        return False, "Could not start scitex-scholar on this server."
+    out = (r.stdout or "") + (r.stderr or "")
+    if r.returncode != 0 and "No such command" in out:
+        return False, "Enrichment needs a newer scitex-scholar on this server."
+    return r.returncode == 0, out
 
 
 def link_project_tree(project_dir: Path, timeout_s: int = 30) -> tuple[bool, str]:
