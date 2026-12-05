@@ -5,6 +5,9 @@
 
 ORIG_DIR="$(pwd)"
 THIS_DIR="$(cd $(dirname ${BASH_SOURCE[0]}) && pwd)"
+
+# TeX file access and shell escape for every process this engine starts.
+source "$THIS_DIR/../scripts/shell/modules/confine.src"
 LOG_PATH="${SCITEX_WRITER_LOG_DIR:-$THIS_DIR}/.$(basename $0).log"
 echo >"$LOG_PATH"
 

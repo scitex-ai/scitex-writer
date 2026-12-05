@@ -46,19 +46,34 @@ that resets or skips table numbers.
 
 The Fig and Table panes list `.tex` caption files in the selected document's
 `contents/figures/caption_and_media/` and `contents/tables/caption_and_media/`
-folders. An image elsewhere in the project does not automatically appear in
-the Fig pane. Discovery matches a caption to a supported image, vector or data
+folders. Discovery matches a caption to a supported image, vector or data
 file with the same filename stem in that folder or its subdirectories.
+
+Below them, the Fig pane lists **Project figures**: PNG/JPG/TIF images anywhere
+in the project root outside hidden directories (`.scitex/`, `.git/`) and the
+writer workspace, newest first. This is where FigRecipe output (`<name>.png` +
+`<name>.yaml` recipe, saved in the directory FigRecipe works in), session
+outputs (`scripts/*_out/`) and template `figures/` appear. **Insert** links the
+image into `caption_and_media/` as the next `NN_<name>` (a relative symlink,
+the media-provenance convention; the link stays inside the project root a
+compile may read), writes a caption stub
+whose `%% scitex-writer source: <path>` line records the origin (and recipe),
+and puts `Figure~\ref{fig:NN_<name>}` at the cursor. Inserting the same source
+again ("Insert reference") re-links it, drops stale derived JPGs and
+keeps the label. Python API: `sw.figures.list_project(project_dir)` and
+`sw.figures.add_from_project(project_dir, "new_figure_001.png")`; HTTP:
+`GET api/project-figures`, `POST api/project-figures/add {path, doc_type}`.
 
 A caption can be listed even when no matching media file is found. Its reference
 remains available, but it has no thumbnail. A listed image can also fail to
 produce a preview; an unavailable preview does not establish that the source
 file is absent. Empty lists and missing/unavailable figure previews display
-separate guidance. Listing does not create captions or copy project images.
-Compilation is a separate operation.
+separate guidance. Listing never creates captions or copies images; only an
+explicit Insert does. Compilation is a separate operation.
 
 The owning sources are `_django/handlers/media.py::_list_media`,
-`_ports/thumbnails.py::find_media_for_stem`, and
+`_ports/thumbnails.py::find_media_for_stem`,
+`_ports/project_figures.py` (project figures), and
 `_django/frontend/src/insert-panel.ts`. Behavioral controls are
 `tests/scitex_writer/_django/handlers/test_media.py` (empty lists, orphan images,
 caption-only entries and real PNG thumbnails) and frontend `tests/api.test.cjs`

@@ -31,6 +31,8 @@ from ._mcp.handlers import list_figures as _list_figures
 from ._mcp.handlers import pdf_to_images as _pdf_to_images
 from ._mcp.handlers._figures_pipeline import process as _process
 from ._mcp.utils import resolve_project_path as _resolve_project_path
+from ._ports import project_figures as _project_figures
+from .workspace_layout import resolve_workspace as _resolve_workspace
 
 try:
     from scitex_dev.decorators import supports_return_as as _supports_return_as
@@ -326,9 +328,69 @@ def render(
     return _process(project_dir, doc_type, no_figs, pptx, crop)
 
 
+@_supports_return_as
+def list_project(
+    project_dir: str,
+    doc_type: _Literal["manuscript", "supplementary", "revision"] = "manuscript",
+) -> dict:
+    """List figures made elsewhere in the project (e.g. by FigRecipe).
+
+    Searches the project root (outside hidden directories and the writer
+    workspace) for compilable images, newest first, and marks the ones
+    already added to ``doc_type``.
+
+    Args:
+        project_dir: The project root or its writer workspace.
+        doc_type: Document to compare against.
+
+    Returns:
+        Dict with ``figures`` (path, name, ext, recipe, mtime, label, figure)
+        and ``count``.
+    """
+    try:
+        workspace = _resolve_workspace(_resolve_project_path(project_dir))
+        rows = _project_figures.list_project_figures(workspace, doc_type=doc_type)
+        return {"success": True, "figures": rows, "count": len(rows)}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
+@_supports_return_as
+def add_from_project(
+    project_dir: str,
+    source: str,
+    doc_type: _Literal["manuscript", "supplementary", "revision"] = "manuscript",
+) -> dict:
+    """Add a project image to a document (relative symlink + caption stub).
+
+    The image is linked into ``caption_and_media`` as ``NN_<name>`` with a
+    caption recording its project-relative source. Adding the same source
+    again re-links it and keeps its label.
+
+    Args:
+        project_dir: The project root or its writer workspace.
+        source: Project-relative image path (from :func:`list_project`).
+        doc_type: Target document.
+
+    Returns:
+        Dict with name, label, insert (``Figure~\\ref{...}``), caption_path,
+        image_path, source, recipe, refreshed.
+    """
+    try:
+        workspace = _resolve_workspace(_resolve_project_path(project_dir))
+        result = _project_figures.add_project_figure(
+            workspace, source, doc_type=doc_type
+        )
+        return {"success": True, **result}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
 __all__ = [
     "list",
     "add",
+    "list_project",
+    "add_from_project",
     "remove",
     "archive",
     "convert",

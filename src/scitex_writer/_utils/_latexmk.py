@@ -41,6 +41,12 @@ import subprocess
 from pathlib import Path
 from typing import Mapping, Optional
 
+from .._compile._confine import (
+    LATEXMK_CONFINED_FLAGS,
+    NO_SHELL_ESCAPE_FLAG,
+    engine_base_env,
+)
+
 DEFAULT_TIMEOUT_SEC = 120
 """The shell's ``SCITEX_WRITER_DIFF_TIMEOUT`` default: latexdiff output can send
 latexmk into an endless rerun loop, so the diff compile is always bounded."""
@@ -164,6 +170,20 @@ def require_latexmk(work_dir: Optional[Path] = None) -> list:
     return resolve_latexmk_command(Path(work_dir) if work_dir else Path.cwd())
 
 
+def _main_argument(tex_file: Path, work_dir: Path) -> str:
+    """How the main file is named to TeX: relative to the working directory.
+
+    File access is confined to the working directory (see _compile/_confine),
+    so a source inside it is named by its relative path; an absolute name would
+    be refused. A source outside it keeps its absolute path and is refused.
+    """
+    resolved = tex_file.resolve()
+    try:
+        return str(resolved.relative_to(Path(work_dir).resolve()))
+    except ValueError:
+        return str(resolved)
+
+
 def compile_tex(
     tex_file: Path,
     output_dir: Path,
@@ -185,21 +205,22 @@ def compile_tex(
         work_dir, extra_binds=(Path(tex_file).parent, output_dir)
     )
 
-    env = dict(os.environ)
+    env = engine_base_env()
     if project_root is not None:
         env["BIBINPUTS"] = f"{Path(project_root).resolve()}:"
 
     command = [
         *prefix,
+        *LATEXMK_CONFINED_FLAGS,
         "-pdf",
         "-bibtex",
         "-synctex=1",
         "-interaction=nonstopmode",
         "-file-line-error",
         f"-output-directory={output_dir.resolve()}",
-        "-pdflatex=pdflatex -shell-escape %O %S",
+        f"-pdflatex=pdflatex {NO_SHELL_ESCAPE_FLAG} %O %S",
         "-gg",
-        str(Path(tex_file).resolve()),
+        _main_argument(Path(tex_file), work_dir),
     ]
     try:
         proc = subprocess.run(

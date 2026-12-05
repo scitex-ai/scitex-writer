@@ -1,0 +1,41 @@
+#!/bin/bash
+# -*- coding: utf-8 -*-
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
+# File: ./scripts/shell/modules/confine.src
+#
+# How every TeX process of the engine runs. The values are the ones
+# scitex_writer._compile._confine defines (TEX_CONFINEMENT); that module is the
+# single statement of the rule and tests/scitex_writer/_compile/test__confine.py
+# keeps this file equal to it.
+#
+#   openin_any=p / openout_any=p  read and write below the working directory
+#                                 and the output directory only
+#   shell_escape=f                no external program from TeX
+#
+# Exported, so latexmk, pdflatex, bibtex and every helper started by any
+# module inherit them without each call site repeating them.
+
+export openin_any=p
+export openout_any=p
+export shell_escape=f
+
+# Flags for the engines' command lines (the environment already says the same;
+# the flags make it visible in the logged command).
+STXW_NO_SHELL_ESCAPE="-no-shell-escape"
+STXW_LATEXMK_CONFINED="-norc -no-shell-escape"
+export STXW_NO_SHELL_ESCAPE STXW_LATEXMK_CONFINED
+
+# Refuse a project whose sources name, or link to, a path outside it.
+# Prints the reason and returns 77 when refused. The rule is run from its file
+# beside the engine (scripts/python/_confine_rule.py), so it does not depend on
+# which python3 the caller's PATH holds.
+STXW_CONFINE_RULE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../python" && pwd)/_confine_rule.py"
+export STXW_CONFINE_RULE
+stxw_confine_preflight() {
+    local workspace="$1"
+    "${SCITEX_WRITER_PYTHON:-python3}" "$STXW_CONFINE_RULE" "$workspace"
+}
+export -f stxw_confine_preflight
+
+# EOF
