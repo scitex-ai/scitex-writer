@@ -123,10 +123,13 @@ export class InsertPanel {
     );
     if (!mount) return;
     if (!this.citationsPanel) {
-      this.citationsPanel = new CitationsPanel({ container: mount });
+      this.citationsPanel = new CitationsPanel({
+        container: mount,
+        insertAtCursor: (snippet) => this.opts.insertAtCursor(snippet),
+      });
     } else {
       // Re-attach to a fresh container (panel was rebuilt).
-      (this.citationsPanel as unknown as { el: HTMLElement }).el = mount;
+      this.citationsPanel.attach(mount);
     }
     await this.citationsPanel.render();
   }

@@ -2,16 +2,23 @@
  * Citations panel — rich scholar-aware cite browser.
  *
  * Two sub-tabs:
- *   • **In this manuscript** — entries from 00_shared/bib_files/*.bib
+ *   • **In this manuscript** — entries from 00_shared/bib_files/*.bib,
+ *     followed by papers saved to this project in Scholar that are not
+ *     in the bibliography yet.
  *   • **Library** — all papers in the user's scholar library
  *
  * Interactions:
- *   • Ctrl/Cmd-click toggles card selection (multi-select).
+ *   • Click a card to insert `\cite{key}` at the editor cursor. A Scholar
+ *     paper not yet in the bibliography is added to bibliography.bib first,
+ *     so compile resolves the key.
+ *   • Ctrl/Cmd-click toggles card selection (multi-select); clicking a
+ *     selected card cites the whole selection.
  *   • Drag a card into Monaco to insert `\cite{key}` (joins selected
  *     keys with commas if the dragged card is part of the selection).
- *   • Click **Enrich bibliography** to shell out to scitex-scholar.
- *   • In the Library tab, click **+** on a card to append a derived
- *     BibTeX entry to bibliography.bib.
+ *   • Click **Enrich** to resolve the bibliography's papers into the
+ *     user's Scholar library (abstracts, DOIs, impact factors).
+ *   • In the Library tab, **+** adds a paper to bibliography.bib without
+ *     citing it.
  *
  * Port of scitex-cloud's `_citations-panel/` modules, condensed into
  * one file because this panel is the only consumer and splitting adds
@@ -27,6 +34,11 @@ import {
   scholarStatus,
   type ScholarStatus,
 } from "./api";
+import {
+  escapeHtml,
+  libraryCardHtml,
+  manuscriptCardHtml,
+} from "./citation-cards";
 import { invalidateCitationCache } from "./cite-completion";
 
 type CiteTab = "manuscript" | "library";
@@ -34,21 +46,31 @@ type CiteTab = "manuscript" | "library";
 interface PanelOptions {
   container: HTMLElement;
   onSelectionChange?: (keys: string[]) => void;
+  /** Insert text at the editor cursor (the host owns the editor). */
+  insertAtCursor?: (snippet: string) => void;
 }
 
 export class CitationsPanel {
   private el: HTMLElement;
   private activeTab: CiteTab = "manuscript";
   private manuscriptEntries: BibEntry[] | null = null;
+  private projectScholarEntries: ScholarLibraryEntry[] = [];
   private libraryEntries: ScholarLibraryEntry[] | null = null;
   private scholarState: ScholarStatus | null = null;
   private selected: Set<string> = new Set();
   private onSelectionChange: ((keys: string[]) => void) | undefined;
+  private insertAtCursor: ((snippet: string) => void) | undefined;
   private searchTerm = "";
 
   constructor(opts: PanelOptions) {
     this.el = opts.container;
     this.onSelectionChange = opts.onSelectionChange;
+    this.insertAtCursor = opts.insertAtCursor;
+  }
+
+  /** Re-attach to a freshly rendered container (the host rebuilt it). */
+  attach(container: HTMLElement): void {
+    this.el = container;
   }
 
   async render(): Promise<void> {
@@ -93,6 +115,7 @@ export class CitationsPanel {
           </button>
         </div>
         <div class="citations-enrich-hint u-hidden"></div>
+        <p class="citations-usage-hint" style="margin:0 10px;font-size:11px;opacity:.75">Click a reference to cite it at the cursor.</p>
         <div class="citations-list"><p class="insert-panel-empty">Loading…</p></div>
       </div>
     `;
@@ -127,14 +150,19 @@ export class CitationsPanel {
     btn.addEventListener("click", async () => {
       if (!this.scholarState?.scholar_cli_on_path) {
         this.showEnrichHint(
-          "scitex-scholar is not installed. Run <code>pip install scitex-scholar</code> (or <code>uv pip install 'scitex-writer[all]'</code>), then click again.",
+          this.scholarState?.hosted
+            ? "Enrichment is not available on this server."
+            : "scitex-scholar is not installed. Run <code>pip install scitex-scholar</code> (or <code>uv pip install 'scitex-writer[all]'</code>), then click again.",
         );
         return;
       }
       btn.disabled = true;
       btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Enriching…`;
       try {
-        const res = await scholarEnrich();
+        const res = await scholarEnrich().catch(() => ({
+          ok: false,
+          log: "The server could not run enrichment. Try again later.",
+        }));
         if (res.ok) {
           // Invalidate caches; re-fetch.
           this.manuscriptEntries = null;
@@ -157,7 +185,7 @@ export class CitationsPanel {
 
   private updateEnrichHint(): void {
     if (!this.scholarState) return;
-    if (!this.scholarState.scholar_cli_on_path) {
+    if (!this.scholarState.scholar_cli_on_path && !this.scholarState.hosted) {
       this.showEnrichHint(
         "Optional: install <code>scitex-scholar</code> to enrich citations with abstracts, DOIs, impact factors, and OA links.",
         "info",
@@ -179,7 +207,9 @@ export class CitationsPanel {
     if (this.activeTab === "manuscript") {
       if (!this.manuscriptEntries) {
         try {
-          this.manuscriptEntries = (await bibEntries()).entries;
+          const res = await bibEntries();
+          this.manuscriptEntries = res.entries;
+          this.projectScholarEntries = res.scholar_entries ?? [];
         } catch (err) {
           this.setListError(String(err));
           return;
@@ -205,19 +235,40 @@ export class CitationsPanel {
   private redrawList(): void {
     const list = this.el.querySelector<HTMLElement>(".citations-list");
     if (!list) return;
-    const entries =
-      this.activeTab === "manuscript"
-        ? this.filteredManuscript()
-        : this.filteredLibrary();
-    if (entries.length === 0) {
-      list.innerHTML = `<p class="insert-panel-empty">${
-        this.activeTab === "library" && !this.scholarState?.library_root
-          ? "No scholar library linked. Run the Enrich button or <code>scitex scholar link-project-tree &lt;project&gt;</code>."
-          : "(no matches)"
-      }</p>`;
-      return;
+    if (this.activeTab === "manuscript") {
+      const entries = this.filteredManuscript();
+      const saved = this.filterScholar(this.projectScholarEntries);
+      if (entries.length === 0 && saved.length === 0) {
+        list.innerHTML = `<p class="insert-panel-empty">${
+          this.searchTerm
+            ? "(no matches)"
+            : "No references yet. Save papers in Scholar with this project selected, and they appear here."
+        }</p>`;
+        return;
+      }
+      const savedHtml = saved.length
+        ? `<div class="citations-group-title" style="margin-top:6px;font-size:11px;font-weight:600;opacity:.75">Saved in Scholar · click to cite</div>` +
+          saved.map((e) => libraryCardHtml(e, "scholar")).join("")
+        : "";
+      list.innerHTML =
+        entries
+          .map((e) => manuscriptCardHtml(e, this.selected.has(e.citation_key))).join("") + savedHtml;
+    } else {
+      const entries = this.filteredLibrary();
+      if (entries.length === 0) {
+        list.innerHTML = `<p class="insert-panel-empty">${
+          this.searchTerm
+            ? "(no matches)"
+            : this.scholarState?.library_available
+              ? "Your Scholar library is empty. Search in Scholar and press Save to add papers."
+              : "No Scholar library yet. Search in Scholar and press Save to start one."
+        }</p>`;
+        return;
+      }
+      list.innerHTML = entries
+        .map((e) => libraryCardHtml(e, "library"))
+        .join("");
     }
-    list.innerHTML = entries.map((e) => this.cardHtml(e)).join("");
     this.wireCardEvents(list);
   }
 
@@ -235,7 +286,10 @@ export class CitationsPanel {
   }
 
   private filteredLibrary(): ScholarLibraryEntry[] {
-    const all = this.libraryEntries ?? [];
+    return this.filterScholar(this.libraryEntries ?? []);
+  }
+
+  private filterScholar(all: ScholarLibraryEntry[]): ScholarLibraryEntry[] {
     if (!this.searchTerm) return all;
     const q = this.searchTerm;
     return all.filter(
@@ -246,69 +300,9 @@ export class CitationsPanel {
     );
   }
 
-  private cardHtml(entry: BibEntry | ScholarLibraryEntry): string {
-    if ("citation_key" in entry) return this.manuscriptCardHtml(entry);
-    return this.libraryCardHtml(entry);
-  }
-
-  private manuscriptCardHtml(e: BibEntry): string {
-    const s = e.scholar;
-    const title = s?.title || e.title || e.citation_key;
-    const authors = s?.authors?.slice(0, 3).join(", ") || "";
-    const year = s?.year ?? "";
-    const venue = s?.short_journal || s?.journal || "";
-    const oa = s?.is_open_access
-      ? `<span class="badge badge-oa" title="Open access">OA</span>`
-      : "";
-    const ifBadge =
-      s?.impact_factor != null
-        ? `<span class="badge badge-if" title="Impact factor">IF ${Number(s.impact_factor).toFixed(1)}</span>`
-        : "";
-    const citesBadge =
-      s?.citation_count != null
-        ? `<span class="badge badge-cites" title="Times cited">${s.citation_count}×</span>`
-        : "";
-    const isSelected = this.selected.has(e.citation_key);
-    return `
-      <div class="citation-card ${isSelected ? "selected" : ""}"
-           draggable="true"
-           data-kind="manuscript"
-           data-citation-key="${escapeAttr(e.citation_key)}">
-        <div class="citation-card-head">
-          <div class="citation-key"><code>${escapeHtml(e.citation_key)}</code></div>
-          <div class="citation-badges">${oa}${ifBadge}${citesBadge}</div>
-        </div>
-        <div class="citation-title">${escapeHtml(title)}</div>
-        <div class="citation-sub">
-          ${escapeHtml(authors)}${authors && (year || venue) ? " · " : ""}${escapeHtml(String(year))}${year && venue ? " · " : ""}${escapeHtml(venue)}
-        </div>
-        ${s?.abstract ? `<div class="citation-abstract">${escapeHtml(s.abstract)}</div>` : ""}
-      </div>
-    `;
-  }
-
-  private libraryCardHtml(e: ScholarLibraryEntry): string {
-    return `
-      <div class="citation-card citation-card--library"
-           data-kind="library"
-           data-paper-id="${escapeAttr(e.paper_id)}"
-           ${e.doi ? `data-doi="${escapeAttr(e.doi)}"` : ""}>
-        <div class="citation-card-head">
-          <div class="citation-title">${escapeHtml(e.title || "(untitled)")}</div>
-          <button class="btn btn-icon btn-sm citation-add-btn" title="Add to manuscript">
-            <i class="fas fa-plus"></i>
-          </button>
-        </div>
-        <div class="citation-sub">
-          ${escapeHtml(String(e.year ?? ""))}${e.year && e.venue ? " · " : ""}${escapeHtml(e.venue || "")}${e.doi ? ` · <code>${escapeHtml(e.doi)}</code>` : ""}
-        </div>
-      </div>
-    `;
-  }
-
   private wireCardEvents(list: HTMLElement): void {
     list.querySelectorAll<HTMLElement>(".citation-card").forEach((card) => {
-      const kind = card.dataset.kind as "manuscript" | "library";
+      const kind = card.dataset.kind as "manuscript" | "library" | "scholar";
       if (kind === "manuscript") {
         card.addEventListener("click", (e) =>
           this.handleManuscriptClick(card, e as MouseEvent),
@@ -320,6 +314,7 @@ export class CitationsPanel {
           card.classList.remove("dragging"),
         );
       } else {
+        card.addEventListener("click", () => void this.handleScholarCite(card));
         const btn = card.querySelector<HTMLButtonElement>(".citation-add-btn");
         btn?.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -342,14 +337,54 @@ export class CitationsPanel {
       }
       this.notifySelectionChange();
     } else {
-      // Plain click without modifier = single select (replace set).
-      this.el
-        .querySelectorAll(".citation-card.selected")
-        .forEach((c) => c.classList.remove("selected"));
-      this.selected.clear();
-      this.selected.add(key);
-      card.classList.add("selected");
-      this.notifySelectionChange();
+      // Plain click cites: the whole selection when this card is part of a
+      // multi-selection, otherwise just this card.
+      const keys =
+        this.selected.has(key) && this.selected.size > 1
+          ? Array.from(this.selected)
+          : [key];
+      this.cite(keys);
+    }
+  }
+
+  /** Insert `\cite{keys}` at the editor cursor and confirm in the panel. */
+  private cite(keys: string[]): void {
+    const snippet = `\\cite{${keys.join(",")}}`;
+    if (!this.insertAtCursor) {
+      this.showEnrichHint("Drag the reference into the editor to cite it.");
+      return;
+    }
+    this.insertAtCursor(snippet);
+    this.clearSelection();
+    this.showEnrichHint(
+      `Inserted <code>${escapeHtml(snippet)}</code> at the cursor.`,
+      "success",
+    );
+  }
+
+  /** Cite a Scholar paper: add its entry to bibliography.bib, then insert. */
+  private async handleScholarCite(card: HTMLElement): Promise<void> {
+    const paperId = card.dataset.paperId;
+    if (!paperId || card.dataset.busy) return;
+    card.dataset.busy = "1";
+    card.style.opacity = "0.6";
+    try {
+      const res = await scholarAddToManuscript(paperId).catch(() => null);
+      if (!res?.ok || !res.citation_key) {
+        this.showEnrichHint(
+          "Could not add this paper to the bibliography. Try again.",
+          "error",
+        );
+        return;
+      }
+      this.cite([res.citation_key]);
+      // The paper now lives in the bibliography: refresh the list.
+      this.manuscriptEntries = null;
+      invalidateCitationCache();
+      if (this.activeTab === "manuscript") await this.renderActiveTab();
+    } finally {
+      delete card.dataset.busy;
+      card.style.opacity = "";
     }
   }
 
@@ -378,14 +413,17 @@ export class CitationsPanel {
     btn.disabled = true;
     btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i>`;
     try {
-      const res = await scholarAddToManuscript(paperId);
-      if (res.ok) {
+      const res = await scholarAddToManuscript(paperId).catch(() => null);
+      if (res?.ok) {
         btn.innerHTML = `<i class="fas fa-check"></i>`;
         this.manuscriptEntries = null;
         invalidateCitationCache();
       } else {
         btn.innerHTML = `<i class="fas fa-exclamation-triangle"></i>`;
-        console.error("add-to-manuscript failed:", res.error);
+        this.showEnrichHint(
+          "Could not add this paper to the bibliography. Try again.",
+          "error",
+        );
       }
     } finally {
       setTimeout(() => {
@@ -404,16 +442,4 @@ export class CitationsPanel {
   private notifySelectionChange(): void {
     this.onSelectionChange?.(Array.from(this.selected));
   }
-}
-
-function escapeHtml(text: string): string {
-  return String(text)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function escapeAttr(text: string): string {
-  return escapeHtml(text).replace(/'/g, "&#39;");
 }
