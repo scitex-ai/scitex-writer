@@ -22,7 +22,7 @@ def handle_bib_files(request, project):
         files.append(
             {
                 "name": bib_file.name,
-                "path": str(bib_file.relative_to(project.project_dir)),
+                "path": bib_file.relative_to(project.project_dir).as_posix(),
                 "entry_count": content.count("@"),
                 "is_merged": bib_file.name == "bibliography.bib",
             }
@@ -36,14 +36,21 @@ _TITLE_FIELD_RE = re.compile(r"title\s*=\s*[{\"]([^}\"]+)", re.IGNORECASE)
 
 
 def handle_bib_entries(request, project):
-    bib_dir = project.project_dir / "00_shared" / "bib_files"
-    if not bib_dir.exists():
-        return JsonResponse({"entries": [], "count": 0})
+    """Bibliography entries plus the project's not-yet-cited Scholar papers.
 
-    library_root = _scholar.scholar_library_root(project.project_dir)
+    ``entries``: every entry in ``00_shared/bib_files/*.bib`` (what compile
+    resolves). ``scholar_entries``: papers saved to this project's Scholar
+    collection that no bib entry covers yet (matched by DOI, else title);
+    citing one writes its entry first (``api/scholar/add-to-manuscript``).
+    """
+    from ..scholar_scope import resolve_scholar_scope
+
+    bib_dir = project.project_dir / "00_shared" / "bib_files"
+    scope = resolve_scholar_scope(request, project)
+    library_root = scope.library_root
 
     entries = []
-    for bib_file in sorted(bib_dir.glob("*.bib")):
+    for bib_file in sorted(bib_dir.glob("*.bib")) if bib_dir.is_dir() else []:
         content = bib_file.read_text(encoding="utf-8")
         for block in _iter_bib_blocks(content):
             head = _ENTRY_HEAD_RE.search(block)
@@ -64,7 +71,37 @@ def handle_bib_entries(request, project):
                 if md is not None:
                     entry["scholar"] = _compact_scholar(md)
             entries.append(entry)
-    return JsonResponse({"entries": entries, "count": len(entries)})
+
+    scholar_entries = _uncited_collection_papers(scope, entries)
+    return JsonResponse(
+        {
+            "entries": entries,
+            "count": len(entries),
+            "scholar_entries": scholar_entries,
+        }
+    )
+
+
+def _uncited_collection_papers(scope, entries: list[dict]) -> list[dict]:
+    if scope.library_root is None:
+        return []
+    have_dois = {(e.get("doi") or "").strip().lower() for e in entries} - {""}
+    have_titles = {_norm_title(e.get("title")) for e in entries} - {""}
+    out = []
+    for paper_id in scope.project_paper_ids():
+        md = _scholar.metadata_for_paper_id(scope.library_root, paper_id)
+        if md is None:
+            continue
+        card = _scholar.library_card(md)
+        doi = (card.get("doi") or "").strip().lower()
+        if (doi and doi in have_dois) or _norm_title(card.get("title")) in have_titles:
+            continue
+        out.append(card)
+    return out
+
+
+def _norm_title(title) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(title or "").lower())
 
 
 def _iter_bib_blocks(content: str):
