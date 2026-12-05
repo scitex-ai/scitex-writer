@@ -28,6 +28,11 @@ from ._claim_format import (
     describe_sanitize_collisions,
     find_sanitize_collisions,
 )
+from ._claim_no_store import (
+    load_unless_no_store,
+    no_store_check_result,
+    render_without_store,
+)
 from ._claim_paths import (  # noqa: F401  (re-exported; tests + callers use them)
     _claim_path_roots,
     _dangling_output_error,
@@ -399,7 +404,10 @@ def check_claim_values(project_dir: str) -> Dict:
     """
     try:
         project_path = resolve_project_path(project_dir).resolve()
-        claims = _load_claims(project_path)["claims"]
+        data = load_unless_no_store(project_path, _load_claims)
+        if data is None:
+            return no_store_check_result(project_path)
+        claims = data["claims"]
         checked, mismatches, unlocated = [], [], []
         for claim_id, claim in claims.items():
             keys = claim.get("source_keys") or {}
@@ -446,7 +454,9 @@ def render_claims(project_dir: str) -> Dict:
     """
     try:
         project_path = resolve_project_path(project_dir)
-        data = _load_claims(project_path)
+        data = load_unless_no_store(project_path, _load_claims)
+        if data is None:
+            return render_without_store(project_path, CLAIMS_RENDERED)
         claims = data.get("claims", {})
 
         # Two claim IDs differing only in punctuation sanitise to the SAME macro

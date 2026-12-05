@@ -12,10 +12,10 @@ claims_store_engine_env``):
   and ``SCITEX_CLEW_PROJECT``), so every clew call here, including the
   ``clew`` CLI, opens it with no extra code;
 * a host WITHOUT a store for the project removes those selectors and sets
-  ``SCITEX_WRITER_CLAIMS_STORE=unavailable``. The compile has already refused
-  any manuscript with registered claims, so a check that sees this state reports
-  it instead of opening a store, which would mean the server's own store or
-  nothing at all.
+  ``SCITEX_WRITER_CLAIMS_STORE=unavailable``. The compile rendered no claim
+  values (each ``\vclaim`` prints ``[claim:<id>]``) and still builds the PDF,
+  so a check that sees this state reports it instead of opening a store, which
+  would mean the server's own store or nothing at all.
 """
 
 from __future__ import annotations
@@ -26,8 +26,8 @@ STATE_ENV = "SCITEX_WRITER_CLAIMS_STORE"
 
 #: The no-store fact, for a check's report line.
 NO_STORE_LINE = (
-    "no claim store is configured for this project on this server; the "
-    "manuscript registers no claims, so there is nothing to verify"
+    "no claim store is configured for this project on this host: claim values are not "
+    "shown (each \\vclaim prints [claim:<id>]) and there is nothing to verify"
 )
 
 #: What fixes it, for a check's detail line.

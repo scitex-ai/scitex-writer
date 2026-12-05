@@ -5,7 +5,6 @@
 """Compilation handlers: manuscript, supplementary, revision."""
 
 import hashlib
-import json
 
 from ...workspace_layout import resolve_workspace
 from ..utils import resolve_project_path, run_compile_script
@@ -63,16 +62,6 @@ def _prepare(project_path, doc_type: str, claims_store=None) -> dict:
     return engine_env
 
 
-def _no_claims_store(exc) -> dict:
-    """The compile result when the host has no claim store (nothing was built)."""
-    return {
-        "success": False,
-        "reason": "claims-render-failed",
-        "error": str(exc),
-        "error_kind": "claims_store_unavailable",
-    }
-
-
 def _auto_render_claims(project_path, claims_store=None) -> dict:
     """Regenerate claims_rendered.tex from claims.json (\\vclaim SSoT), fail loud.
 
@@ -84,9 +73,9 @@ def _auto_render_claims(project_path, claims_store=None) -> dict:
 
     ``claims_store`` (a :class:`~._claim_clew.ClaimsStore` from a host) renders
     from that store instead of the environment's, inside this thread's context.
-    :meth:`ClaimsStore.none` with registered claims raises
-    :class:`~._claim_clew.ClaimsStoreUnavailableError` before anything is
-    written; with none registered, an empty claim set is rendered.
+    :meth:`ClaimsStore.none` (or a host where no store exists at all) renders
+    no claim values -- each ``\\vclaim`` prints ``[claim:<id>]`` -- and the
+    compile goes on; only a store that exists but fails raises.
 
     Returns the extra engine-subprocess environment (empty without
     ``claims_store``): the store selectors of
@@ -106,16 +95,13 @@ def _auto_render_claims(project_path, claims_store=None) -> dict:
     claims_json = project_path / "00_shared" / "claims.json"
     if not claims_json.exists():
         return engine_env
-    from ._claim import CLAIMS_RENDERED, render_claims
-    from ._claim_clew import ClaimsStoreUnavailableError, claims_store_scope
+    from ._claim import render_claims
+    from ._claim_clew import claims_store_scope
 
-    if claims_store is not None and not claims_store.available:
-        if _registered_claim_count(claims_json):
-            raise ClaimsStoreUnavailableError()
-        result = _render_empty_claims(project_path, CLAIMS_RENDERED)
-    else:
-        with claims_store_scope(claims_store):
-            result = render_claims(str(project_path))
+    # A host without a store (ClaimsStore.none) renders no claim values:
+    # render_claims handles it, so the PDF is still built.
+    with claims_store_scope(claims_store):
+        result = render_claims(str(project_path))
     if not result.get("success"):
         raise RuntimeError(
             f"Failed to render claims_rendered.tex from {claims_json}: "
@@ -125,36 +111,11 @@ def _auto_render_claims(project_path, claims_store=None) -> dict:
         )
     if claims_store is None:
         return engine_env
+    from ._claim import CLAIMS_RENDERED
+
     rendered = project_path / CLAIMS_RENDERED
     digest = hashlib.sha256(rendered.read_bytes()).hexdigest()
     return {**engine_env, CLAIMS_PRERENDERED_ENV: digest}
-
-
-def _registered_claim_count(claims_json) -> int:
-    """How many claims claims.json lists; unreadable counts as registered.
-
-    The project template ships a claims.json with no claims, which must not
-    block a compile on a host without a claim store. A file that cannot be
-    parsed may hold claims, so it fails closed.
-    """
-    try:
-        data = json.loads(claims_json.read_text(encoding="utf-8"))
-        return len(data.get("claims") or {})
-    except (OSError, ValueError, AttributeError):
-        return 1
-
-
-def _render_empty_claims(project_path, relative: str) -> dict:
-    """claims_rendered.tex for a project with no registered claims (no store)."""
-    from ._claim_render import claims_rendered_tex
-
-    output = project_path / relative
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(
-        claims_rendered_tex({}, "no claims registered (no claim store on this host)"),
-        encoding="utf-8",
-    )
-    return {"success": True, "rendered_path": str(output), "claims_count": 0}
 
 
 def _inject_version_stamp(project_path) -> None:
@@ -197,13 +158,8 @@ def compile_manuscript(
     ``claims_store`` (:class:`~._claim_clew.ClaimsStore`) is a host's claim
     store for this project; ``None`` keeps the environment-resolved store.
     """
-    from ._claim_clew import ClaimsStoreUnavailableError
-
     project_path = resolve_workspace(resolve_project_path(project_dir))
-    try:
-        extra_env = _prepare(project_path, "manuscript", claims_store)
-    except ClaimsStoreUnavailableError as exc:
-        return _no_claims_store(exc)
+    extra_env = _prepare(project_path, "manuscript", claims_store)
     return run_compile_script(
         project_path,
         "manuscript",
@@ -233,13 +189,8 @@ def compile_supplementary(
     claims_store=None,
 ) -> dict:
     """Compile supplementary materials to PDF (``claims_store``: see manuscript)."""
-    from ._claim_clew import ClaimsStoreUnavailableError
-
     project_path = resolve_workspace(resolve_project_path(project_dir))
-    try:
-        extra_env = _prepare(project_path, "supplementary", claims_store)
-    except ClaimsStoreUnavailableError as exc:
-        return _no_claims_store(exc)
+    extra_env = _prepare(project_path, "supplementary", claims_store)
     return run_compile_script(
         project_path,
         "supplementary",
@@ -267,13 +218,8 @@ def compile_revision(
     claims_store=None,
 ) -> dict:
     """Compile revision document to PDF (``claims_store``: see manuscript)."""
-    from ._claim_clew import ClaimsStoreUnavailableError
-
     project_path = resolve_workspace(resolve_project_path(project_dir))
-    try:
-        extra_env = _prepare(project_path, "revision", claims_store)
-    except ClaimsStoreUnavailableError as exc:
-        return _no_claims_store(exc)
+    extra_env = _prepare(project_path, "revision", claims_store)
     return run_compile_script(
         project_path,
         "revision",
