@@ -4,8 +4,14 @@
  * explicit Insert reference action; clicking its thumbnail never edits text.
  */
 
-import { listFigures, listTables, resourceUrl } from "./api";
-import type { MediaEntry } from "./api";
+import {
+  addProjectFigure,
+  listFigures,
+  listProjectFigures,
+  listTables,
+  resourceUrl,
+} from "./api";
+import type { MediaEntry, ProjectFigure } from "./api";
 import { CitationsPanel } from "./citations-panel";
 import {
   projectRefFromLocation,
@@ -40,6 +46,7 @@ export class InsertPanel {
   private active: InsertPaneId | null = null;
   private citationsPanel: CitationsPanel | null = null;
   private figCache: Record<string, MediaEntry[]> = {};
+  private projectFigCache: Record<string, ProjectFigure[]> = {};
   private tableCache: Record<string, MediaEntry[]> = {};
 
   constructor(opts: PanelOptions) {
@@ -105,6 +112,7 @@ export class InsertPanel {
 
   invalidate(docType: string): void {
     delete this.figCache[docType];
+    delete this.projectFigCache[docType];
     delete this.tableCache[docType];
   }
 
@@ -152,6 +160,88 @@ export class InsertPanel {
             : "",
       })),
     );
+    let projectError = "";
+    if (!this.projectFigCache[docType]) {
+      try {
+        this.projectFigCache[docType] = (await listProjectFigures(docType)).figures;
+      } catch (err) {
+        projectError = `Failed to load project figures: ${err}`;
+      }
+    }
+    // The user switched panes while the project list loaded.
+    if (this.active !== null && this.active !== "fig") return;
+    this.renderProjectFigures(docType, this.projectFigCache[docType] || [], projectError);
+  }
+
+  /** Figures saved elsewhere in the project (FigRecipe, scripts, figures/):
+   * Insert copies one into the document's caption_and_media and puts its
+   * reference at the cursor, so a just-made figure is two clicks away. */
+  private renderProjectFigures(
+    docType: string,
+    figures: ProjectFigure[],
+    error: string,
+  ): void {
+    const section = document.createElement("div");
+    // A scrolling body of its own, first: a figure just made is the one the
+    // author is looking for; the document's captions follow below.
+    section.className = "insert-panel-body insert-panel-project";
+    section.dataset.projectFigures = "";
+    const intro = error
+      ? `<p class="insert-panel-error" role="status">${escapeHtml(error)}</p>`
+      : figures.length === 0
+        ? `<p class="insert-panel-empty">No figures elsewhere in this project yet. Save a figure in FigRecipe and it appears here.</p>`
+        : `<p class="insert-panel-empty">Insert links the image into the manuscript and adds its reference at the cursor.</p>`;
+    const rows = figures
+      .map((figure, index) => {
+        const thumb = figure.thumbnail_url
+          ? `<img class="insert-item-thumb" src="${escapeAttr(resourceUrl(figure.thumbnail_url.replace(/^\//, "")))}" alt="" loading="lazy" />`
+          : `<div class="insert-item-thumb insert-item-thumb--empty">${escapeHtml(figure.ext.toUpperCase().replace(".", ""))}</div>`;
+        const status = figure.label
+          ? `<div class="insert-item-sub">In manuscript as \\ref{${escapeHtml(figure.label)}}</div>`
+          : "";
+        return `
+        <div class="insert-item insert-item--thumb" data-project-index="${index}">
+          ${thumb}
+          <div class="insert-item-meta">
+            <div class="insert-item-label">${escapeHtml(figure.name)}</div>
+            <div class="insert-item-sub" title="${escapeAttr(figure.path)}">${escapeHtml(figure.path)}</div>
+            ${status}
+            <button type="button" class="insert-item-action" data-project-insert>${figure.label ? "Insert reference" : "Insert"}</button>
+          </div>
+        </div>`;
+      })
+      .join("");
+    section.innerHTML = `
+      <div class="insert-panel-header">Project figures</div>
+      ${intro}
+      ${rows ? `<div class="insert-panel-body--grid">${rows}</div>` : ""}
+    `;
+    this.opts.panel.prepend(section);
+    section
+      .querySelectorAll<HTMLElement>("[data-project-index]")
+      .forEach((el) => {
+        const figure = figures[Number(el.dataset.projectIndex)];
+        const action = el.querySelector<HTMLButtonElement>("[data-project-insert]");
+        action?.addEventListener("click", async (event) => {
+          event.stopPropagation();
+          action.disabled = true;
+          action.textContent = "Inserting…";
+          try {
+            const result = await addProjectFigure(figure.path, docType);
+            this.opts.insertAtCursor(result.insert);
+            this.invalidate(docType);
+            if (this.active === "fig" || this.active === null) void this.renderFig();
+          } catch (err) {
+            action.disabled = false;
+            action.textContent = figure.label ? "Insert reference" : "Insert";
+            const notice = document.createElement("div");
+            notice.className = "insert-item-sub insert-item-notice";
+            notice.setAttribute("role", "status");
+            notice.textContent = `Could not insert this figure: ${err}`;
+            (el.querySelector(".insert-item-meta") || el).appendChild(notice);
+          }
+        });
+      });
   }
 
   private async renderTable(): Promise<void> {

@@ -10,11 +10,19 @@ same list to populate the insert-figure / insert-table panels.
 
 from __future__ import annotations
 
+import json
+import os
 from pathlib import Path
 from urllib.parse import urlencode
 
 from django.http import FileResponse, Http404, JsonResponse
 
+from scitex_writer._ports.project_figures import (
+    ProjectFigureError,
+    add_project_figure,
+    list_project_figures,
+    project_root_of,
+)
 from scitex_writer._ports.thumbnails import (
     ensure_thumbnail,
     find_media_for_stem,
@@ -47,7 +55,11 @@ def _list_media(
         thumb_url: str | None = None
         if media is not None:
             try:
-                media_rel = media.resolve().relative_to(project_dir.resolve())
+                # The workspace-relative name, not its link target: media
+                # linked from the project root (project figures) resolve
+                # outside the workspace, and the thumbnail handler checks the
+                # resolved file against the project root itself.
+                media_rel = media.relative_to(project_dir)
                 query = {"kind": kind, "path": str(media_rel), **(selector or {})}
                 thumb_url = thumbnail_base + "?" + urlencode(query)
             except ValueError:
@@ -122,15 +134,75 @@ def handle_tables(request, project):
     )
 
 
+def _project_root(request, project) -> Path:
+    """The project root: the host-authorized root, else the workspace's parent."""
+    access = getattr(request, "writer_project_access", None)
+    if access is not None:
+        return Path(access.root)
+    return project_root_of(project.project_dir)
+
+
+def handle_project_figures(request, project):
+    """List images made elsewhere in the project (FigRecipe, scripts, figures/)."""
+    doc_type = request.GET.get("doc_type", "manuscript")
+    context = _thumbnail_context(request, project)
+    try:
+        rows = list_project_figures(
+            project.project_dir, _project_root(request, project), doc_type
+        )
+    except ProjectFigureError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    for row in rows:
+        query = {"kind": "figures", "scope": "project", "path": row["path"]}
+        row["thumbnail_url"] = (
+            context["thumbnail_base"]
+            + "?"
+            + urlencode({**query, **context["selector"]})
+        )
+    return JsonResponse({"doc_type": doc_type, "figures": rows})
+
+
+def handle_add_project_figure(request, project):
+    """Copy one project image into the document and return its reference."""
+    try:
+        data = json.loads(request.body or b"{}")
+    except ValueError:
+        return JsonResponse({"error": "invalid JSON body"}, status=400)
+    source = data.get("path") if isinstance(data, dict) else None
+    doc_type = (data.get("doc_type") if isinstance(data, dict) else None) or (
+        "manuscript"
+    )
+    if not isinstance(source, str) or not source:
+        return JsonResponse({"error": "path is required"}, status=400)
+    try:
+        result = add_project_figure(
+            project.project_dir, source, _project_root(request, project), doc_type
+        )
+    except ProjectFigureError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    return JsonResponse({"success": True, "doc_type": doc_type, **result})
+
+
 def handle_thumbnail(request, project):
-    """Serve a cached thumbnail PNG for a project-relative media path."""
+    """Serve a cached thumbnail PNG for a project-relative media path.
+
+    ``scope=project`` names ``path`` from the project root (a project figure);
+    otherwise from the writer workspace (caption_and_media). Either way the
+    name must stay below its base, and the file it resolves to (through a
+    media symlink, say) must stay inside the project root.
+    """
     kind = request.GET.get("kind", "figures")
     rel = request.GET.get("path", "")
     if kind not in ("figures", "tables") or not rel:
         raise Http404("bad thumbnail request")
-    source = (project.project_dir / rel).resolve()
+    root = _project_root(request, project)
+    base = root if request.GET.get("scope") == "project" else project.project_dir
+    name = os.path.normpath(rel)
+    if os.path.isabs(name) or name == ".." or name.startswith(".." + os.sep):
+        raise Http404("path escapes project")
+    source = (base / name).resolve()
     try:
-        source.relative_to(project.project_dir.resolve())
+        source.relative_to(root.resolve())
     except ValueError:
         raise Http404("path escapes project")
     if not source.is_file():
