@@ -25,11 +25,14 @@ import time
 from pathlib import Path
 from typing import Callable, Optional
 
+from ._confine import engine_base_env
+
 def _execute_with_callbacks(
     command: list,
     cwd: Path,
     timeout: int,
     log_callback: Optional[Callable[[str], None]] = None,
+    env: Optional[dict] = None,
 ) -> dict:
     """
     Execute command with line-by-line output capture and callbacks.
@@ -50,8 +53,9 @@ def _execute_with_callbacks(
     dict
         Dict with stdout, stderr, exit_code, success
     """
-    # Set environment for unbuffered output
-    env = os.environ.copy()
+    # The engine's environment is an allow-list (see _confine), never the
+    # caller's whole environment.
+    env = dict(env) if env is not None else engine_base_env()
     env["PYTHONUNBUFFERED"] = "1"
 
     process = subprocess.Popen(
@@ -160,6 +164,7 @@ def _run_sh_command(
     verbose: bool = True,
     timeout: int = 300,
     stream_output: bool = True,
+    env: Optional[dict] = None,
 ) -> dict:
     """
     Run shell command and return result dictionary.
@@ -172,6 +177,7 @@ def _run_sh_command(
             capture_output=True,
             text=True,
             timeout=timeout,
+            env=dict(env) if env is not None else engine_base_env(),
         )
         return {
             "stdout": result.stdout,

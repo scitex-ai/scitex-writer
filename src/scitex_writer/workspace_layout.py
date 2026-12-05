@@ -357,8 +357,15 @@ def engine_env(workspace: PathLike, base: Optional[dict] = None) -> dict:
     ``SCITEX_WRITER_PROJECT_ROOT`` and the retired ``PROJECT_ROOT`` (what to
     compile), and ``SCITEX_WRITER_LOG_DIR`` (``<workspace>/logs``, created), so
     nothing is ever written into the package directory.
+
+    The result is built from an allow-list of the caller's variables plus
+    the TeX confinement settings; it is the whole environment of the engine.
     """
-    env = dict(os.environ if base is None else base)
+    # An allow-listed environment with the TeX confinement settings, never
+    # the caller's whole environment (see _compile/_confine.py).
+    from ._compile._confine import engine_base_env
+
+    env = engine_base_env(base)
     ws = Path(workspace).resolve()
     log_dir = ws / LOG_RELPATH
     log_dir.mkdir(parents=True, exist_ok=True)

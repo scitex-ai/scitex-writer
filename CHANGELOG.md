@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Every compile entry point runs TeX through one confined runner**
+  (`scitex_writer._compile._confine`). The section preview
+  (`compile.content`), the script-driven manuscript / supplementary / revision
+  compiles, the compile pool and the Python latexmk helper now share the same
+  settings, which until now only the compile pool applied:
+  - the working directory is the build or project directory, never the
+    caller's (`compile.content` used to inherit it);
+  - `openin_any=p`, `openout_any=p` and `TEXMFOUTPUT`: TeX reads and writes
+    below its working and output directories only;
+  - no shell escape (`shell_escape=f` and `-no-shell-escape`; the latexmk and
+    3-pass engines passed `-shell-escape`) and no `latexmkrc` (`-norc`);
+    tectonic runs with `--untrusted`;
+  - the engine's environment is an allow-list (`PATH`, `HOME`, locale,
+    `SCITEX_WRITER_*`, `SCITEX_CLEW_*`, `SCITEX_STORE_*`, the PostgreSQL
+    client variables, TeX and container-runtime variables). Name further
+    variables in `SCITEX_WRITER_ENGINE_ENV_PASSTHROUGH` (comma-separated).
+- **A source that names a file outside the project is refused before
+  anything is read** (exit code 77, with the file and the name). This covers
+  `\input`, `\include`, `\includegraphics`, `\verbatiminput`,
+  `\lstinputlisting`, `\bibliography`, `\openin` and their relatives, by
+  absolute path or by `../`; the flattener applies the same rule to the files
+  it inlines. The project is the directory holding `.scitex/writer`, or the
+  enclosing repository; set `SCITEX_WRITER_CONFINE_ROOT` to name it.
+- **Links leading outside the project** refuse the compile in a process that
+  serves other people's projects (`DJANGO_SETTINGS_MODULE` set) and are
+  allowed on a personal machine. `SCITEX_WRITER_CONFINE_LINKS=refuse|allow`
+  states it explicitly.
+
+  What changes for an existing project: packages that need shell escape
+  (`minted`, `svg`, `epstopdf` conversion at compile time) no longer run, and
+  an `\input` of an absolute path or of a path above the project is refused.
+  Keep inputs inside the project and name them relative to it.
+
+
 ### Added
 
 - **`scitex_writer.compile.claims_store_scope(store)`: a host's claim store

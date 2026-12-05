@@ -304,14 +304,19 @@ def run_compile(
                     cwd=project_dir,
                     timeout=timeout,
                     log_callback=log_callback,
+                    env=engine_vars,
                 )
             else:
                 # Use simple subprocess execution
+                runner_kwargs = (
+                    {"env": engine_vars} if command_runner is _run_sh_command else {}
+                )
                 result_dict = command_runner(
                     cmd,
                     verbose=True,
                     timeout=timeout,
                     stream_output=True,
+                    **runner_kwargs,
                 )
 
             result = type(
