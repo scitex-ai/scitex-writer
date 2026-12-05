@@ -7,7 +7,8 @@
 An MCP tool or a ``project_dir``-only API calls writer without the parameter.
 ``scitex_writer.compile.claims_store_scope(store)`` makes that store ACTIVE.
 Claim operations, compiles and their engine subprocesses use it. Under
-``ClaimsStore.none()`` they refuse; nothing falls back to the process
+``ClaimsStore.none()`` claim reads/writes refuse and compiles render no
+claim values; nothing falls back to the process
 environment's store. Real PostgreSQL schemas, no mocks.
 """
 
@@ -125,17 +126,20 @@ class TestActiveNoStore:
         # Assert
         assert listed["success"] is False
 
-    def test_compile_without_parameter_refuses_registered_claims(self, tmp_path):
+    def test_compile_without_parameter_renders_no_claim_values(self, tmp_path):
         # Arrange
+        from scitex_writer._mcp.handlers._compile import _auto_render_claims
+
         project = _project(tmp_path)
         (project / "00_shared" / "claims.json").write_text(
             json.dumps({"claims": {"acc": {"type": "value", "value": 1}}})
         )
         # Act
         with sw_compile.claims_store_scope(ClaimsStore.none()):
-            result = sw_compile.manuscript(str(project), quiet=True)
+            _auto_render_claims(project)
         # Assert
-        assert result.get("error_kind") == "claims_store_unavailable"
+        rendered = (project / "00_shared" / "claims_rendered.tex").read_text()
+        assert "v@claim@id@acc" not in rendered
 
 
 # EOF

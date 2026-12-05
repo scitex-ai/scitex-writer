@@ -17,6 +17,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A first compile without a claim store builds the PDF.** A fresh project
+  on a host with no Clew store (a compile sandbox without PostgreSQL, a new
+  laptop, a host passing `ClaimsStore.none()`) was refused with
+  `claims-render-failed`. The claims step now degrades: `claims_rendered.tex`
+  holds no values, each `\vclaim{id}` prints `[claim:id]`, and the compile log
+  says "No claims yet." (or how many claims are waiting for a store). A store
+  that IS configured (`SCITEX_STORE_DSN`, a host store) but fails still stops
+  the compile with its readable reason.
 - In a hub, the editor's claim endpoints (`api/claims*`) now run against the
   project's own claim store, as the compile already did; with no store for
   the project they refuse with a readable message instead of using the server
