@@ -25,10 +25,12 @@ from scitex_writer._compile._confine import (
     LATEXMK_CONFINED_FLAGS,
     TEX_CONFINEMENT,
     InputPathRefused,
+    allowed_roots,
     confinement_root,
     engine_base_env,
     escaping_paths,
     links_refused,
+    outside_target,
     refuse_escaping_paths,
     tex_env,
 )
@@ -600,6 +602,157 @@ class TestFlattenerReadsOnlyTheProject:
         expand(base, errors=errors)
         # Assert
         assert len(errors) == 1 and "outside the project" in errors[0]
+
+
+class TestAllowedRoots:
+    """What a compile may read besides the project: the package and TeX."""
+
+    def test_relative_path_inside_the_project_is_not_outside(self, layout):
+        """The engine names its files relative to its working directory."""
+        # Arrange
+        (layout["workspace"] / "01_manuscript" / "base.tex").write_text("x\n")
+        before = Path.cwd()
+        os.chdir(layout["workspace"])
+        # Act
+        found = outside_target(
+            "01_manuscript/base.tex", layout["project"], follow=False
+        )
+        os.chdir(before)
+        # Assert
+        assert found is None
+
+    def test_dot_relative_path_inside_the_project_is_not_outside(self, layout):
+        # Arrange
+        (layout["workspace"] / "01_manuscript" / "base.tex").write_text("x\n")
+        before = Path.cwd()
+        os.chdir(layout["workspace"])
+        # Act
+        found = outside_target(
+            "./01_manuscript/base.tex", layout["project"], follow=True
+        )
+        os.chdir(before)
+        # Assert
+        assert found is None
+
+    def test_project_reached_through_a_link_is_its_own_root(self, layout, tmp_path):
+        # Arrange
+        alias = tmp_path / "alias"
+        alias.symlink_to(layout["project"])
+        target = alias / ".scitex" / "writer" / "01_manuscript" / "base.tex"
+        target.write_text("x\n")
+        # Act
+        found = outside_target(target, layout["project"], follow=False)
+        # Assert
+        assert found is None
+
+    def test_installed_package_is_readable(self, layout):
+        # Arrange
+        package_file = Path(_confine.__file__)
+        # Act
+        found = outside_target(package_file, layout["project"])
+        # Assert
+        assert found is None
+
+    def test_named_engine_root_is_readable(self, layout):
+        # Arrange
+        engine_file = _REPO_ROOT / "scripts" / "python" / "_expand_inputs.py"
+        env = {"SCITEX_WRITER_ENGINE_ROOT": str(_REPO_ROOT)}
+        # Act
+        roots = allowed_roots(layout["project"], base=env)
+        # Assert
+        assert any(engine_file.is_relative_to(root) for root in roots)
+
+    def test_tex_distribution_tree_is_readable(self, layout):
+        # Arrange
+        tree = "/usr/share/texlive"
+        # Act
+        roots = allowed_roots(layout["project"], base={})
+        # Assert
+        assert Path(tree) in roots
+
+    def test_neighbour_is_still_outside_by_relative_path(self, layout):
+        # Arrange
+        before = Path.cwd()
+        os.chdir(layout["project"])
+        # Act
+        found = outside_target("../outside/secret.tex", layout["project"], follow=False)
+        os.chdir(before)
+        # Assert
+        assert found is not None
+
+    def test_flattener_accepts_a_base_file_named_relatively(self, layout):
+        """A fresh project: the engine passes ``./01_manuscript/base.tex``."""
+        # Arrange
+        import sys
+
+        scripts = str(_REPO_ROOT / "scripts" / "python")
+        sys.path.insert(0, scripts)
+        from _expand_inputs import expand_inputs
+
+        (layout["workspace"] / "01_manuscript" / "base.tex").write_text("BASEOK\n")
+        before = Path.cwd()
+        os.chdir(layout["workspace"])
+        errors = []
+        # Act
+        flat = expand_inputs(Path("./01_manuscript/base.tex"), errors=errors)
+        os.chdir(before)
+        sys.path.remove(scripts)
+        # Assert
+        assert "BASEOK" in flat and errors == []
+
+
+@needs_tex
+class TestFreshTemplateProjectCompiles:
+    """A brand-new project from the template compiles end to end.
+
+    The template's sample claims are removed so the compile needs no claim
+    store; everything else is the project exactly as it is created.
+    """
+
+    @pytest.fixture
+    def compiled(self, tmp_path):
+        # Arrange
+        import scitex_writer
+        from scitex_writer import compile as sw_compile
+
+        project = tmp_path / "fresh-project"
+        project.mkdir()
+        workspace = Path(scitex_writer.ensure_workspace(project))
+        for generated in ("claims.json", "claims_rendered.tex"):
+            (workspace / "00_shared" / generated).unlink(missing_ok=True)
+        before = os.environ.pop("DJANGO_SETTINGS_MODULE", None)
+        # Act
+        result = sw_compile.manuscript(str(workspace), timeout=600)
+        yield workspace, result
+        # Assert
+        if before is not None:
+            os.environ["DJANGO_SETTINGS_MODULE"] = before
+
+    def test_fresh_project_compile_succeeds(self, compiled):
+        # Arrange
+        _, result = compiled
+        # Act
+        ok = result.get("success") if isinstance(result, dict) else result.success
+        # Assert
+        assert ok, result
+
+    def test_fresh_project_produces_a_pdf(self, compiled):
+        # Arrange
+        workspace, _ = compiled
+        # Act
+        pdf = workspace / "01_manuscript" / "manuscript.pdf"
+        # Assert
+        assert pdf.is_file()
+
+    def test_nothing_is_reported_as_outside_the_project(self, compiled):
+        # Arrange
+        workspace, _ = compiled
+        # Act
+        flat = (workspace / "01_manuscript" / "manuscript.tex").read_text(
+            errors="replace"
+        )
+        # Assert
+        assert "outside the project" not in flat
 
 
 class TestPreflightCommand:
