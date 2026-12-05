@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
+# File: scripts/python/_input_sites.py
+# Purpose: Decide where the flattener may inline an \input (helpers for
+#          compile_tex_structure.py, kept apart for its line limit).
+
+r"""Where an ``\input`` may be inlined, and how a legacy guard is undone.
+
+TeX assigns catcodes when it TOKENIZES text. ``\input`` at run time reads a
+file at the moment it executes, so a ``\makeatletter`` on the file's first line
+governs the rest of it. Inlining the same text INSIDE a brace group that is a
+macro argument changes that: the whole argument is tokenized before any of it
+runs, so ``\makeatletter`` acts too late and ``#`` lands in whatever definition
+the macro stores its argument in. A generated file such as
+``00_shared/claims_rendered.tex`` then defines ``\vclaim`` with ``@`` read as
+"other" (every use fails with "Use of \v doesn't match its definition") and
+the log opens with "Illegal parameter number in definition of ...".
+
+Projects created before 2026-08-18 carry exactly that shape in their vendored
+``packages.tex``::
+
+    \IfFileExists{../../00_shared/claims_rendered.tex}{%
+      \input{../../00_shared/claims_rendered.tex}%
+    }{}
+
+Two rules, both general:
+
+1. ``collapse_guarded_inputs``: an ``\IfFileExists{F}{\input{F}}{}`` guard
+   whose only body is the ``\input`` of the same file becomes a plain
+   ``\input{F}``. Existence is already the flattener's job (it inlines the file
+   or emits a "SKIPPED" comment), so the guard adds nothing and the result is
+   what the current template ships. Old projects compile without edits.
+2. ``brace_depth`` lets the flattener see an ``\input`` sitting inside an open
+   group of any other kind. It must not inline there; it keeps the ``\input``
+   (TeX's own semantics) with the path rewritten to resolve from the compile
+   directory, as the flattener resolved it.
+"""
+
+import re
+
+#: ``\IfFileExists{F}{<ws/%>\input{F}<ws/%>}{}`` with the same F twice.
+_GUARDED_INPUT_RE = re.compile(
+    r"\\IfFileExists\{(?P<f>[^{}\n]+)\}\{%?[ \t]*\n?[ \t]*"
+    r"\\input\{(?P=f)\}%?[ \t]*\n?[ \t]*\}\{\}"
+)
+
+#: An unescaped ``%`` (a ``\%`` is a literal percent sign, not a comment).
+_COMMENT_RE = re.compile(r"(?<!\\)%.*")
+#: An unescaped brace.
+_BRACE_RE = re.compile(r"(?<!\\)[{}]")
+
+
+def collapse_guarded_inputs(content: str) -> str:
+    r"""Replace each ``\IfFileExists{F}{\input{F}}{}`` guard by ``\input{F}``."""
+    return _GUARDED_INPUT_RE.sub(lambda m: "\\input{" + m.group("f") + "}", content)
+
+
+def brace_depth(text: str, depth: int = 0) -> int:
+    r"""``depth`` after ``text``: +1 per unescaped ``{``, -1 per ``}``.
+
+    Comments are ignored. Never below zero, so a stray ``}`` cannot make a
+    later top-level ``\input`` look nested.
+    """
+    for brace in _BRACE_RE.findall(_COMMENT_RE.sub("", text)):
+        depth = depth + 1 if brace == "{" else max(depth - 1, 0)
+    return depth
+
+
+__all__ = ["brace_depth", "collapse_guarded_inputs"]
+
+# EOF
