@@ -16,7 +16,6 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Optional, Set
 
 sys.path.insert(0, str(Path(__file__).parent))
 from _build_id import (  # noqa: E402
@@ -24,7 +23,11 @@ from _build_id import (  # noqa: E402
     inject_build_metadata,
     register_build,
 )
-from _shown_path import shown_path as _shown  # noqa: E402
+from _expand_inputs import (  # noqa: E402,F401  (re-exported)
+    _is_style_input,
+    _style_fallback,
+    expand_inputs,
+)
 from _signature_footer import (  # noqa: E402
     build_footer_injection,
     footer_already_present,
@@ -57,153 +60,6 @@ CLEW_INTRO_SENTINEL = "% SciTeX clew intro section (inlined at compile time)"
 # \clewpres<name>true line lands in expanded_content when the toggle is on).
 _CLEW_SIGNATURE_TOGGLE_RE = re.compile(r"(?m)^\s*\\clewpressignaturetrue\b")
 _CLEW_INTRO_TOGGLE_RE = re.compile(r"(?m)^\s*\\clewpresintrotrue\b")
-
-
-def _is_style_input(input_file: str) -> bool:
-    r"""True if an \input target is a preamble style file (latex_styles/)."""
-    return "latex_styles" in Path(input_file).parts
-
-
-def _style_fallback(input_path: Path) -> Optional[Path]:
-    r"""Resolve a latex_styles \input against 00_shared/latex_styles by basename.
-
-    Preamble styles are \input via contents/latex_styles/ -- a dev-only,
-    UNCOMMITTED symlink to 00_shared/latex_styles that a fresh clone/CI/worktree
-    lacks. Resolved from cwd (= project root), like ./-prefixed inputs. Returns
-    None if not a style input or the fallback is absent.
-    """
-    if "latex_styles" in input_path.parts:
-        candidate = Path("00_shared") / "latex_styles" / input_path.name
-        if candidate.exists():
-            return candidate
-    return None
-
-
-def expand_inputs(
-    file_path: Path,
-    processed: Set[Path] = None,
-    depth: int = 0,
-    max_depth: int = 10,
-    errors: Optional[list] = None,
-) -> str:
-    r"""
-    Recursively expand \input{} commands.
-
-    Args:
-        file_path: TeX file to process
-        processed: Set of already processed files (prevents infinite loops)
-        depth: Current recursion depth
-        max_depth: Maximum recursion depth
-        errors: Accumulator for FATAL preamble-style misses (fail-loud). The
-            top-level caller passes a list and aborts the compile if it is
-            non-empty after expansion.
-
-    Returns:
-        Expanded content as string
-    """
-    if processed is None:
-        processed = set()
-    if errors is None:
-        errors = []
-
-    if depth > max_depth:
-        return f"% ERROR: Max recursion depth ({max_depth}) exceeded\n"
-
-    if not file_path.exists():
-        return f"% SKIPPED: \\input{{{_shown(file_path)}}} (file not found)\n"
-
-    # Prevent infinite loops
-    file_path = file_path.resolve()
-    if file_path in processed:
-        return (
-            f"% SKIPPED: \\input{{{_shown(file_path)}}} "
-            "(already processed - circular reference)\n"
-        )
-
-    processed.add(file_path)
-
-    # Read file
-    try:
-        with open(file_path, "r", encoding="utf-8") as f:
-            content = f.read()
-    except Exception as e:
-        return f"% ERROR: Could not read {_shown(file_path)}: {e}\n"
-
-    # Find all \input{} commands (but not commented lines)
-    lines = content.split("\n")
-    result_lines = []
-
-    for line in lines:
-        # Skip commented lines
-        if re.match(r"^\s*%", line):
-            result_lines.append(line)
-            continue
-
-        # Check for \input{} command
-        match = re.search(r"\\input\{([^}]+)\}", line)
-
-        if match:
-            input_file = match.group(1)
-
-            # Add .tex if not present
-            if not input_file.endswith(".tex"):
-                input_file += ".tex"
-
-            input_path = Path(input_file)
-
-            # If relative path starting with ./, resolve from git root (current working directory)
-            # Otherwise resolve relative to current file's directory
-            if not input_path.is_absolute():
-                if input_file.startswith("./"):
-                    # Path like ./03_revision/... should be from git root
-                    input_path = Path(input_file)
-                else:
-                    # Path like contents/... is relative to current file
-                    input_path = file_path.parent / input_path
-
-            # Fresh-checkout robustness: a latex_styles \input missing in
-            # contents/ falls back to 00_shared/latex_styles (uncommitted dev
-            # symlink -- see _style_fallback).
-            if not input_path.exists():
-                fb = _style_fallback(input_path)
-                if fb is not None:
-                    input_path = fb
-
-            # Add header comment
-            result_lines.append("")
-            result_lines.append("% " + "=" * 70)
-            result_lines.append(f"% File: {_shown(input_file)}")
-            result_lines.append("% " + "=" * 70)
-
-            if input_path.exists():
-                expanded = expand_inputs(
-                    input_path,
-                    processed=processed,
-                    depth=depth + 1,
-                    max_depth=max_depth,
-                    errors=errors,
-                )
-                result_lines.append(expanded)
-            elif _is_style_input(input_file):
-                # FAIL LOUD: a missing PREAMBLE STYLE input silently yields a
-                # broken PDF (undefined \linenumbers etc.) on exit 0.
-                msg = (
-                    f"preamble style input not found: \\input{{{input_file}}} "
-                    f"(searched contents/ and 00_shared/latex_styles/)"
-                )
-                errors.append(msg)
-                result_lines.append(f"% FATAL: {msg}")
-            else:
-                result_lines.append(
-                    f"% SKIPPED: \\input{{{input_file}}} (file not found)"
-                )
-            result_lines.append("")
-
-        else:
-            # No \input command, keep line as-is
-            result_lines.append(line)
-
-    return "\n".join(result_lines)
 
 
 def compile_tex_structure(
