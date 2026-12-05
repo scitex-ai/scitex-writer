@@ -205,11 +205,14 @@ def confinement_root(
     """The directory a compile of ``workspace`` may read from.
 
     In order: ``SCITEX_WRITER_CONFINE_ROOT`` when set; the project root when
-    ``workspace`` is ``<project>/.scitex/writer``; the nearest ancestor that
-    holds a ``.git`` DIRECTORY (media are often links into the enclosing
-    repository); else ``workspace`` itself. Repository configuration is never
-    consulted: a ``.git`` file or a ``core.worktree`` setting inside the project
-    cannot widen the root.
+    ``workspace`` is ``<project>/.scitex/writer``, else ``workspace`` itself.
+
+    On a personal machine (:func:`links_refused` is false) the root widens to
+    the nearest ancestor holding a ``.git`` DIRECTORY, because media and shared
+    inputs often live elsewhere in the enclosing repository. A process that
+    serves other people's projects never widens: its own checkout may enclose
+    every project it serves. Repository configuration is never consulted, so a
+    ``.git`` file or a ``core.worktree`` setting cannot widen the root either.
     """
     source = os.environ if base is None else base
     declared = source.get(CONFINE_ROOT_ENV, "").strip()
@@ -219,6 +222,8 @@ def confinement_root(
     root = ws
     if ws.parts[-2:] == (".scitex", "writer"):
         root = ws.parents[1]
+    if links_refused(source):
+        return root
     for candidate in (root, *root.parents):
         if (candidate / ".git").is_dir() and not (candidate / ".git").is_symlink():
             return candidate

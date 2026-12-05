@@ -243,6 +243,18 @@ class TestConfinementRoot:
         # Assert
         assert root == layout["project"].parent.resolve()
 
+    def test_a_serving_process_never_widens_to_an_enclosing_repository(
+        self, layout
+    ):
+        """Its own checkout may enclose every project it serves."""
+        # Arrange
+        (layout["project"].parent / ".git").mkdir()
+        serving = {"DJANGO_SETTINGS_MODULE": "config.settings"}
+        # Act
+        root = confinement_root(layout["workspace"], base=serving)
+        # Assert
+        assert root == layout["project"].resolve()
+
     def test_a_git_file_does_not_widen_the_root(self, layout):
         """Only a real ``.git`` directory counts; a pointer file is content."""
         # Arrange
@@ -404,6 +416,64 @@ class TestLinkPolicy:
         refused = escaping_paths(layout["workspace"], refuse_links=True)
         # Assert
         assert refused == []
+
+
+class TestServingProcessBesideOtherProjects:
+    """A server whose own checkout encloses every project it serves."""
+
+    @pytest.fixture
+    def serving(self, layout):
+        # Arrange: one repository above both the project and its neighbour
+        (layout["project"].parent / ".git").mkdir()
+        before = os.environ.get("DJANGO_SETTINGS_MODULE")
+        os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
+        # Act
+        yield layout
+        # Assert
+        if before is None:
+            os.environ.pop("DJANGO_SETTINGS_MODULE", None)
+        else:
+            os.environ["DJANGO_SETTINGS_MODULE"] = before
+
+    def test_absolute_path_to_a_neighbour_is_refused(self, serving):
+        # Arrange
+        _write(serving["workspace"], r"\input{%s}" % (serving["outside"] / "secret.tex"))
+        # Act
+        refused = escaping_paths(serving["workspace"])
+        # Assert
+        assert len(refused) == 1
+
+    def test_dot_dot_path_to_a_neighbour_is_refused(self, serving):
+        # Arrange
+        _write(serving["workspace"], r"\input{../../../../../outside/secret.tex}")
+        # Act
+        refused = escaping_paths(serving["workspace"])
+        # Assert
+        assert len(refused) == 1
+
+    def test_link_to_a_neighbour_is_refused(self, serving):
+        # Arrange
+        (serving["workspace"] / "linked").symlink_to(serving["outside"])
+        # Act
+        refused = escaping_paths(serving["workspace"])
+        # Assert
+        assert refused == ["linked: link leads outside the project"]
+
+    def test_flattener_does_not_inline_a_neighbours_file(self, serving):
+        # Arrange
+        import sys
+
+        scripts = str(_REPO_ROOT / "scripts" / "python")
+        sys.path.insert(0, scripts)
+        from _expand_inputs import expand_inputs
+
+        base = serving["workspace"] / "01_manuscript" / "base.tex"
+        base.write_text("\\input{%s}\n" % (serving["outside"] / "secret.tex"))
+        # Act
+        flat = expand_inputs(base, errors=[])
+        sys.path.remove(scripts)
+        # Assert
+        assert MARKER not in flat
 
 
 class TestOrdinaryProjectsAreNotRefused:
