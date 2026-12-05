@@ -7,7 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Link a number to its source from the editor.** Select a number, right-click
+  "Link to source", pick the project file it came from (data files at the
+  project root are listed, `GET api/claim-sources`), and press Link: the claim
+  is registered through the existing `POST api/claims` and the number becomes
+  `\vclaim{<name>}`.
+
 ### Fixed
+
+- In a hub, the editor's claim endpoints (`api/claims*`) now run against the
+  project's own claim store, as the compile already did; with no store for
+  the project they refuse with a readable message instead of using the server
+  process's store. A claim source outside the project is refused (400).
 
 - **Citing via Scholar works end to end in the editor's Cite panel.** Papers
   saved in Scholar with the project selected (the collection

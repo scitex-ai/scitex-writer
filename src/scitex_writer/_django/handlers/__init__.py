@@ -12,9 +12,9 @@ from .claim import (
     handle_remove_claim,
     handle_render_claims,
 )
+from .claim_source import handle_claim_sources
 from .compile import handle_compile, handle_compile_status, handle_pdf
 from .core import handle_ping, handle_project_info
-from .preview import handle_section_pdf, handle_section_preview
 from .files import handle_file, handle_list_files, handle_sections
 from .hints import handle_hints
 from .media import (
@@ -24,6 +24,7 @@ from .media import (
     handle_tables,
     handle_thumbnail,
 )
+from .preview import handle_section_pdf, handle_section_preview
 from .scholar import (
     handle_scholar_add_to_manuscript,
     handle_scholar_enrich,
@@ -85,6 +86,7 @@ HANDLERS = {
     # Claims (non-parameterized)
     "api/claims":             (None,                  ("GET", "POST")),  # dispatched by method
     "api/claims/render":      (handle_render_claims,  ("POST",)),
+    "api/claim-sources":      (handle_claim_sources,  ("GET",)),
 }
 # fmt: on
 
