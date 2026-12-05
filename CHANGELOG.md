@@ -45,6 +45,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The Fig pane inserts figures made elsewhere in the project.** A
+  "Project figures" list shows PNG/JPG/TIF images anywhere in the project
+  root outside hidden directories and the writer workspace (FigRecipe output
+  and its recipe, `scripts/*_out/`, `figures/`), newest first, with
+  thumbnails. **Insert** links the image into `caption_and_media/` as the
+  next `NN_<name>` (a relative symlink inside the project root, the
+  media-provenance convention), writes a caption stub recording its source,
+  and puts `Figure~\ref{fig:NN_<name>}` at the cursor. Inserting the same
+  source again keeps its label. Python: `sw.figures.list_project()` and
+  `sw.figures.add_from_project()`; HTTP: `GET api/project-figures`,
+  `POST api/project-figures/add`. Thumbnails of linked media now render
+  (the thumbnail handler checks the resolved file against the project root,
+  and a requested name may not climb out of its base).
+
 - **`scitex_writer.compile.claims_store_scope(store)`: a host's claim store
   for a block, for callers that cannot pass `claims_store=`** (MCP tools,
   `project_dir`-only APIs). Inside the block:

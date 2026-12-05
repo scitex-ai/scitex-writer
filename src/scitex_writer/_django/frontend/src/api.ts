@@ -214,6 +214,44 @@ export function listFigures(docType: string): Promise<FiguresResponse> {
     `api/figures?doc_type=${encodeURIComponent(docType)}`,
   );
 }
+/** An image made elsewhere in the project (FigRecipe, a script, figures/). */
+export interface ProjectFigure {
+  path: string;
+  name: string;
+  ext: string;
+  recipe: string | null;
+  mtime: number;
+  /** The document label when this image was already added, else null. */
+  label: string | null;
+  figure: string | null;
+  thumbnail_url?: string | null;
+}
+export interface ProjectFiguresResponse {
+  doc_type: string;
+  figures: ProjectFigure[];
+}
+export interface AddProjectFigureResponse {
+  success: boolean;
+  name: string;
+  label: string;
+  insert: string;
+  source: string;
+  refreshed: boolean;
+}
+export function listProjectFigures(docType: string): Promise<ProjectFiguresResponse> {
+  return apiGet<ProjectFiguresResponse>(
+    `api/project-figures?doc_type=${encodeURIComponent(docType)}`,
+  );
+}
+export function addProjectFigure(
+  path: string,
+  docType: string,
+): Promise<AddProjectFigureResponse> {
+  return apiPost<AddProjectFigureResponse>("api/project-figures/add", {
+    path,
+    doc_type: docType,
+  });
+}
 export function listTables(docType: string): Promise<TablesResponse> {
   return apiGet<TablesResponse>(
     `api/tables?doc_type=${encodeURIComponent(docType)}`,
