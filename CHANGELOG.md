@@ -23,6 +23,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`\vclaim` works again in projects created before 2026-08-18, with no
+  edits to the project.** Their vendored `packages.tex` still loads the
+  generated includes as
+  `\IfFileExists{../../00_shared/claims_rendered.tex}{% \input{..}% }{}`.
+  The flattener inlined the file inside that brace argument, so TeX tokenized
+  the whole claims block before its own `\makeatletter` ran. The log opened
+  with "Illegal parameter number in definition of ..." and every `\vclaim`
+  then failed ("Use of \v doesn't match its definition", "You can't use
+  `\spacefactor' in math mode"), so no PDF was built. The flattener now:
+  - turns an `\IfFileExists{F}{\input{F}}{}` guard into a plain `\input{F}`
+    (existence is already its job: it inlines F or writes a SKIPPED comment);
+  - never inlines an `\input` that sits inside an open brace group. It keeps
+    the `\input`, with the path made relative to the compile directory, so
+    TeX reads the file at run time with its own catcodes. This also stops
+    `\scitexfig`/`\scitextab` losing their `\input{\scitexfigdir/#1}` body
+    in flattened builds.
+
 - **A failing provenance rule now names itself, the offending item and the
   fix.** Before, a compile stopped with only "Provenance check failed (a check
   is set to error and found a violation)". `run_provenance_checks.sh` now
