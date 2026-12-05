@@ -603,22 +603,26 @@ class TestFlattenerReadsOnlyTheProject:
 
 
 class TestPreflightCommand:
+    """The engine runs the rule from its file, with a bare interpreter."""
+
     def _run(self, workspace):
         return subprocess.run(
             [
                 shutil.which("python3") or "python3",
-                "-m",
-                "scitex_writer._compile._confine",
+                "-I",
+                str(_REPO_ROOT / "scripts" / "python" / "_confine_rule.py"),
                 str(workspace),
             ],
             capture_output=True,
             text=True,
-            env={**os.environ, "PYTHONPATH": str(_REPO_ROOT / "src")},
+            env={"PATH": os.environ["PATH"]},
         )
 
     def test_exits_77_and_names_the_path(self, layout):
         # Arrange
-        _write(layout["workspace"], r"\input{%s}" % (layout["outside"] / "secret.tex"))
+        _write(
+            layout["workspace"], r"\input{%s}" % (layout["outside"] / "secret.tex")
+        )
         # Act
         proc = self._run(layout["workspace"])
         # Assert
@@ -631,6 +635,23 @@ class TestPreflightCommand:
         proc = self._run(layout["workspace"])
         # Assert
         assert proc.returncode == 0
+
+    def test_shell_engine_refuses_through_the_same_rule(self, layout):
+        # Arrange
+        _write(
+            layout["workspace"], r"\input{%s}" % (layout["outside"] / "secret.tex")
+        )
+        script = _REPO_ROOT / "scripts/shell/modules/confine.src"
+        command = f'source "{script}" && stxw_confine_preflight "{layout["workspace"]}"'
+        # Act
+        proc = subprocess.run(
+            ["bash", "-c", command],
+            capture_output=True,
+            text=True,
+            env={"PATH": os.environ["PATH"]},
+        )
+        # Assert
+        assert proc.returncode == 77
 
 
 # ------------------------------------------------------------------ real TeX

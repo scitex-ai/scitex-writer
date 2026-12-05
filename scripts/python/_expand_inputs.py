@@ -16,11 +16,12 @@ from typing import Optional, Set, Tuple
 from _input_sites import brace_depth, collapse_guarded_inputs
 from _shown_path import shown_path as _shown
 
-from scitex_writer._compile._confine import (
-    confinement_root,
-    links_refused,
-    outside_target,
-)
+from _confine_rule import load as _load_confine_rule
+
+_rule = _load_confine_rule()
+confinement_root = _rule.confinement_root
+links_refused = _rule.links_refused
+outside_target = _rule.outside_target
 
 
 def _project_root(top_file: Path) -> Path:
