@@ -16,6 +16,7 @@ from pathlib import Path
 _DJANGO_DIR = Path(__file__).resolve().parents[3] / "src" / "scitex_writer" / "_django"
 _EDITOR_CSS = _DJANGO_DIR / "static" / "writer" / "css" / "editor.css"
 _INDEX_TS = _DJANGO_DIR / "frontend" / "src" / "index.ts"
+_TOOLBAR_TS = _DJANGO_DIR / "frontend" / "src" / "toolbar.ts"
 
 
 def _css() -> str:
@@ -81,10 +82,12 @@ def test_compile_mode_options_follow_the_open_section():
     # "Abstract"), Full names the document (e.g. "Manuscript"). The option
     # text is set at runtime on every section load; pinned here at the wire.
     source = _INDEX_TS.read_text(encoding="utf-8")
+    labels = _TOOLBAR_TS.read_text(encoding="utf-8")
     # Act
+    source += labels
     # Assert
     assert (
-        ("updateCompileModeLabels(section)" in source)
+        ("updateCompileModeLabels(root, section)" in source)
         and ("humanize(section.name)" in source)
         and ('option[value="preview"]' in source)
         and ('option[value="full"]' in source)
