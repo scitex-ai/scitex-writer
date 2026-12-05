@@ -51,7 +51,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `\lstinputlisting`, `\bibliography`, `\openin` and their relatives, by
   absolute path or by `../`; the flattener applies the same rule to the files
   it inlines. The project is the directory holding `.scitex/writer`, or the
-  enclosing repository; set `SCITEX_WRITER_CONFINE_ROOT` to name it.
+  enclosing repository; set `SCITEX_WRITER_CONFINE_ROOT` to name it. The
+  installed package (engine and template) and the TeX distribution trees are
+  always readable; a path is judged from the working directory, so the
+  engine's own `./01_manuscript/base.tex` is inside the project.
 - **Links leading outside the project** refuse the compile in a process that
   serves other people's projects (`DJANGO_SETTINGS_MODULE` set) and are
   allowed on a personal machine. `SCITEX_WRITER_CONFINE_LINKS=refuse|allow`

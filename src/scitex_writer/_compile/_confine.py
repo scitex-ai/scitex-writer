@@ -44,6 +44,7 @@ __all__ = [
     "LATEXMK_CONFINED_FLAGS",
     "NO_SHELL_ESCAPE_FLAG",
     "TEX_CONFINEMENT",
+    "allowed_roots",
     "confinement_root",
     "engine_base_env",
     "escaping_paths",
@@ -271,17 +272,63 @@ def _inside(path: Path, root: Path) -> bool:
         return False
 
 
-def outside_target(path: PathLike, root: PathLike, follow: bool = True) -> Optional[Path]:
-    """The existing object outside ``root`` that opening ``path`` would reach.
+# TeX distribution trees a source may legitimately name by absolute path.
+_TEX_TREES = (
+    "/usr/share/texlive",
+    "/usr/share/texmf",
+    "/usr/share/texmf-dist",
+    "/usr/local/texlive",
+    "/usr/local/share/texmf",
+    "/var/lib/texmf",
+    "/etc/texmf",
+    "/opt/texlive",
+    "/Library/TeX",
+)
 
-    ``None`` when ``path`` stays inside ``root`` or names nothing that exists.
-    ``follow`` resolves symbolic links first (what an ``open`` does); without
-    it only the written path is judged.
+
+def allowed_roots(
+    root: PathLike, base: Optional[Mapping[str, str]] = None
+) -> tuple:
+    """Every directory a compile may read from, ``root`` first.
+
+    Besides the project (``root``): the installed package, which holds the
+    read-only engine and template (and ``SCITEX_WRITER_ENGINE_ROOT`` when it
+    names another engine), and the TeX distribution trees. None of these is
+    writable by the author of a project, so none widens what a project reaches.
     """
-    top = Path(root)
-    written = Path(os.path.normpath(path))
-    target = Path(os.path.realpath(written)) if follow else written
-    if _inside(target, top):
+    source = os.environ if base is None else base
+    roots = [Path(os.path.realpath(root))]
+    package = Path(os.path.realpath(__file__)).parent.parent
+    roots.append(package)
+    engine = source.get("SCITEX_WRITER_ENGINE_ROOT", "").strip()
+    if engine:
+        roots.append(Path(os.path.realpath(engine)))
+    roots.extend(Path(tree) for tree in _TEX_TREES)
+    return tuple(roots)
+
+
+def outside_target(
+    path: PathLike, root: PathLike, follow: bool = True
+) -> Optional[Path]:
+    """The existing object outside the allowed roots that ``path`` would reach.
+
+    ``None`` when ``path`` stays inside ``root`` (or the package and TeX trees,
+    see :func:`allowed_roots`) or names nothing that exists. A relative
+    ``path`` is taken from the working directory, as an ``open`` would.
+    ``follow`` resolves symbolic links in the final path (what an ``open``
+    does); without it only the written path is judged. Either way the parent
+    directories are compared in resolved form, so a project that is itself
+    reached through a link is still its own root.
+    """
+    roots = allowed_roots(root)
+    written = Path(os.path.abspath(path))
+    if follow:
+        target = Path(os.path.realpath(written))
+    else:
+        target = Path(os.path.realpath(written.parent)) / written.name
+    if any(_inside(target, top) for top in roots):
+        return None
+    if not follow and any(_inside(written, top) for top in roots):
         return None
     return target if os.path.lexists(target) else None
 
