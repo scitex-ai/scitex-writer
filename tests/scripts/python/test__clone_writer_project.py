@@ -20,7 +20,11 @@ from pathlib import Path
 
 import pytest
 
-from scitex_writer._project._create import clone_writer_project
+from scitex_writer._project._create import (
+    WORKSPACE_TOP_LEVEL_KEEP,
+    _prune_workspace_to_subset,
+    clone_writer_project,
+)
 
 _SUCCESS_GIT = """#!/usr/bin/env bash
 # Minimal git stand-in. On `clone`, create the destination dir (last arg)
@@ -173,3 +177,91 @@ class TestCloneWriterProjectFailure:
         result = clone_writer_project(str(project_dir))
         # Assert
         assert result is False
+
+
+_RECORDING_GIT = """#!/usr/bin/env bash
+# Record argv to $GIT_ARGV_LOG, then behave like the success shim.
+echo "$@" >> "$GIT_ARGV_LOG"
+if [ "$1" = "clone" ]; then
+    dest="${@: -1}"
+    mkdir -p "$dest/.git"
+fi
+exit 0
+"""
+
+
+@pytest.fixture
+def path_with_recording_git(tmp_path, monkeypatch):
+    """Prepend a tmp bin/ holding an argv-recording git shim onto PATH."""
+    bin_dir = tmp_path / "bin"
+    _install_git_shim(bin_dir, _RECORDING_GIT)
+    log = tmp_path / "git_argv.log"
+    log.write_text("")
+    monkeypatch.setenv("GIT_ARGV_LOG", str(log))
+    saved = os.environ["PATH"]
+    os.environ["PATH"] = f"{bin_dir}{os.pathsep}{saved}"
+    try:
+        yield log
+    finally:
+        os.environ["PATH"] = saved
+
+
+class TestCloneIsShallow:
+    """The clone must stay shallow: workspaces need the tree, not history."""
+
+    def test_clone_passes_depth_one(self, tmp_path, path_with_recording_git):
+        # Arrange
+        project_dir = tmp_path / "new_paper"
+        # Act
+        assert clone_writer_project(str(project_dir)) is True
+        # Assert
+        argv = path_with_recording_git.read_text()
+        assert "clone --depth 1" in argv.replace("\n", " ")
+
+
+class TestPruneWorkspaceToSubset:
+    """Fresh workspaces keep the manuscript subset, never package source."""
+
+    @staticmethod
+    def _make_fake_clone(root: Path) -> None:
+        (root / ".git").mkdir(parents=True)
+        for name in WORKSPACE_TOP_LEVEL_KEEP:
+            p = root / name
+            if name.startswith("."):
+                p.write_text("x")
+            elif "." in name:
+                p.write_text("x")
+            else:
+                (p / "contents").mkdir(parents=True)
+        for junk in ("src", "tests", "docs", "examples", "demo", ".github"):
+            (root / junk / "contents").mkdir(parents=True)
+            (root / junk / "contents" / "junk.txt").write_text("junk")
+
+    def test_removes_package_source_dirs(self, tmp_path):
+        # Arrange
+        root = tmp_path / "ws"
+        self._make_fake_clone(root)
+        # Act
+        _prune_workspace_to_subset(root)
+        # Assert
+        for junk in ("src", "tests", "docs", "examples", "demo", ".github"):
+            assert not (root / junk).exists()
+        assert (root / "01_manuscript").is_dir()
+        assert (root / "00_shared").is_dir()
+
+    def test_removes_absolute_symlinks_keeps_relative(self, tmp_path):
+        # Arrange
+        root = tmp_path / "ws"
+        self._make_fake_clone(root)
+        abs_link = root / "00_shared" / "scholar" / "library"
+        abs_link.parent.mkdir(parents=True, exist_ok=True)
+        abs_link.symlink_to("/home/someone/.scitex/scholar/library")
+        rel_target = root / "00_shared" / "latex_styles"
+        rel_target.mkdir(parents=True, exist_ok=True)
+        rel_link = root / "01_manuscript" / "contents" / "latex_styles"
+        rel_link.symlink_to("../../../00_shared/latex_styles")
+        # Act
+        _prune_workspace_to_subset(root)
+        # Assert
+        assert not abs_link.exists() and not abs_link.is_symlink()
+        assert rel_link.is_symlink()

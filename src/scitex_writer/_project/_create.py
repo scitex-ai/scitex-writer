@@ -10,6 +10,7 @@ Handles creating new writer projects from template.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -33,6 +34,51 @@ TEMPLATE_REPO_URL = "https://github.com/scitex-ai/scitex-writer.git"
 # canonical source branch; releases cut tags from it, so a fresh clone tracks
 # the latest merged fixes (the refresh keeps the workspace in step regardless).
 DEFAULT_TEMPLATE_BRANCH = "develop"
+
+
+# Top-level entries of the template repo that a fresh workspace keeps.
+# Everything else (src/, tests/, docs/, examples/, demo/, .github/, ...) is
+# package source, not manuscript content, and must not ship inside every
+# project workspace. ``scripts/`` is kept but afterwards refreshed from the
+# installed package on load
+# (scitex_writer.workspace_layout.refresh_vendored_scripts), so a stale
+# clone can never pin old compile scripts.
+WORKSPACE_TOP_LEVEL_KEEP = frozenset(
+    {
+        "00_shared",
+        "01_manuscript",
+        "02_supplementary",
+        "03_revision",
+        "config",
+        "compile.sh",
+        "README.md",
+        ".gitignore",
+        "scripts",
+    }
+)
+
+
+def _prune_workspace_to_subset(project_path: Path) -> None:
+    """Remove everything a fresh workspace does not need.
+
+    The clone is the whole template repo (package source included); a
+    workspace is only the manuscript subset plus ``scripts/`` (refreshed
+    from the installed package afterwards) and dotfiles. Absolute symlinks
+    are removed wherever they appear: they point at the author's machine
+    and dangle (or worse, resolve somewhere unexpected) on any other host.
+    Relative in-tree links (shared latex_styles/bibliography) are kept.
+    """
+    for child in sorted(project_path.iterdir()):
+        if child.name == ".git":
+            continue
+        if child.name not in WORKSPACE_TOP_LEVEL_KEEP:
+            if child.is_dir() and not child.is_symlink():
+                shutil.rmtree(child)
+            else:
+                child.unlink()
+    for link in sorted(project_path.rglob("*")):
+        if link.is_symlink() and os.readlink(link).startswith("/"):
+            link.unlink()
 
 
 def clone_writer_project(
@@ -73,8 +119,11 @@ def clone_writer_project(
             logger.error(f"Directory already exists: {project_path}")
             return False
 
-        # Build git clone command
-        cmd = ["git", "clone"]
+        # Shallow, single-branch clone: a workspace needs the file tree, not
+        # the package history (~136 MB pack today). --depth 1 keeps the
+        # ~61 s develop clone near ~2.4 s; --filter=blob:none would defer
+        # blobs but still walks the full tree on first checkout.
+        cmd = ["git", "clone", "--depth", "1"]
 
         if branch:
             cmd.extend(["--branch", branch])
@@ -94,6 +143,11 @@ def clone_writer_project(
         if result.returncode != 0:
             logger.error(f"Git clone failed: {result.stderr}")
             return False
+
+        # A workspace is the manuscript subset, not the whole repo: drop
+        # package source (src/, tests/, docs/, ...) and absolute symlinks
+        # (author-machine paths) before any git strategy commits the tree.
+        _prune_workspace_to_subset(project_path)
 
         # Handle git strategy
         if git_strategy == "none" or git_strategy is None:
@@ -193,6 +247,7 @@ def ensure_project_exists(
 __all__ = [
     "DEFAULT_TEMPLATE_BRANCH",
     "TEMPLATE_REPO_URL",
+    "WORKSPACE_TOP_LEVEL_KEEP",
     "clone_writer_project",
     "ensure_project_exists",
 ]
