@@ -43,6 +43,48 @@ def scholar_library_root(project_dir: Path) -> Optional[Path]:
     return resolved
 
 
+def is_safe_component(name: object) -> bool:
+    """True when ``name`` is one plain path component (no separator/traversal)."""
+    return (
+        isinstance(name, str)
+        and 0 < len(name) <= 255
+        and "/" not in name
+        and "\\" not in name
+        and "\x00" not in name
+        and name not in (".", "..")
+    )
+
+
+def project_paper_ids(root: Path, project: str) -> list[str]:
+    """MASTER ids filed under the scholar project collection ``<root>/<project>/``.
+
+    Scholar files a saved paper as ``<root>/<project>/<link> -> ../MASTER/<id>``
+    (scitex-scholar library layout). Only symlinks that resolve to a real
+    ``MASTER/<id>`` directory of THIS library count; a symlinked or missing
+    project folder files nothing.
+    """
+    if not is_safe_component(project) or project.upper() == "MASTER":
+        return []
+    pdir = Path(root) / project
+    if pdir.is_symlink() or not pdir.is_dir():
+        return []
+    try:
+        master = (Path(root) / "MASTER").resolve(strict=True)
+    except (OSError, RuntimeError):
+        return []
+    ids: list[str] = []
+    for link in sorted(pdir.iterdir()):
+        if not link.is_symlink():
+            continue
+        try:
+            target = link.resolve(strict=True)
+        except (OSError, RuntimeError):
+            continue
+        if target.parent == master and target.is_dir() and target.name not in ids:
+            ids.append(target.name)
+    return ids
+
+
 def metadata_for_doi(root: Path, doi: str) -> Optional[dict]:
     """Look up a paper by DOI via the cached scholar-library metadata scan."""
     doi_lc = doi.lower()
@@ -54,7 +96,27 @@ def metadata_for_doi(root: Path, doi: str) -> Optional[dict]:
 
 
 def metadata_for_paper_id(root: Path, paper_id: str) -> Optional[dict]:
+    if not is_safe_component(paper_id):
+        return None
     return _hydrate_full_metadata(root, paper_id)
+
+
+def library_card(md: dict) -> dict:
+    """Compact browse record for one scholar metadata document."""
+    m = md.get("metadata", {}) or {}
+    id_ = m.get("id", {}) or {}
+    basic = m.get("basic", {}) or {}
+    pub = m.get("publication", {}) or {}
+    return {
+        "paper_id": md.get("_paper_id"),
+        "doi": id_.get("doi"),
+        "arxiv_id": id_.get("arxiv_id"),
+        "pmid": id_.get("pmid"),
+        "title": basic.get("title"),
+        "authors": basic.get("authors") or [],
+        "year": basic.get("year"),
+        "venue": pub.get("short_journal") or pub.get("journal"),
+    }
 
 
 def iter_library_cards(root: Path) -> list[dict]:
@@ -64,23 +126,7 @@ def iter_library_cards(root: Path) -> list[dict]:
     ``year``, ``venue`` at minimum; consumers should ``.get()`` anything
     beyond that.
     """
-    out = []
-    for md in _iter_all_metadata(root):
-        m = md.get("metadata", {}) or {}
-        id_ = m.get("id", {}) or {}
-        basic = m.get("basic", {}) or {}
-        pub = m.get("publication", {}) or {}
-        out.append(
-            {
-                "paper_id": md.get("_paper_id"),
-                "doi": id_.get("doi"),
-                "arxiv_id": id_.get("arxiv_id"),
-                "pmid": id_.get("pmid"),
-                "title": basic.get("title"),
-                "year": basic.get("year"),
-                "venue": pub.get("short_journal") or pub.get("journal"),
-            }
-        )
+    out = [library_card(md) for md in _iter_all_metadata(root)]
     out.sort(key=lambda r: (-(r.get("year") or 0), (r.get("title") or "")))
     return out
 

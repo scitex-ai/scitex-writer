@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.49.13] - 2026-12-05
 
+### Fixed
+
+- **Citing via Scholar works end to end in the editor's Cite panel.** Papers
+  saved in Scholar with the project selected (the collection
+  `<user library>/<slug>/`) are listed under "Saved in Scholar"; clicking one
+  appends its entry to `00_shared/bib_files/bibliography.bib` (key
+  `<FamilyName><Year>`, reused when the DOI is already present) and inserts
+  `\cite{key}` at the cursor, so compile resolves it. On the hub the library
+  is resolved through the host's `SCITEX_USER_HOME_PROVIDER` and the project
+  slug, not a symlink in the service account's home.
+- Clicking any reference card inserts `\cite{key}` at the cursor (it only
+  selected the card before); Ctrl/Cmd-click still multi-selects.
+- Enrich calls `scitex-scholar bibtex enrich` (metadata only, no browser) with
+  a workspace-relative path and the right collection name, instead of the
+  retired `bibtex <path>` form that failed with a CLI usage error. Its log is
+  scrubbed of server paths.
+- No Cite-panel message tells a hub user to run a shell command, and
+  `api/scholar/status` no longer returns the library's filesystem path.
+  `paper_id` values are checked to be one path component.
+
 ### Changed
 
 - **Every compile entry point runs TeX through one confined runner**
@@ -33,7 +53,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `\lstinputlisting`, `\bibliography`, `\openin` and their relatives, by
   absolute path or by `../`; the flattener applies the same rule to the files
   it inlines. The project is the directory holding `.scitex/writer`, or the
-  enclosing repository; set `SCITEX_WRITER_CONFINE_ROOT` to name it.
+  enclosing repository; set `SCITEX_WRITER_CONFINE_ROOT` to name it. The
+  installed package (engine and template) and the TeX distribution trees are
+  always readable; a path is judged from the working directory, so the
+  engine's own `./01_manuscript/base.tex` is inside the project.
 - **Links leading outside the project** refuse the compile in a process that
   serves other people's projects (`DJANGO_SETTINGS_MODULE` set) and are
   allowed on a personal machine. `SCITEX_WRITER_CONFINE_LINKS=refuse|allow`
@@ -43,6 +66,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`minted`, `svg`, `epstopdf` conversion at compile time) no longer run, and
   an `\input` of an absolute path or of a path above the project is refused.
   Keep inputs inside the project and name them relative to it.
+
+
+### Added
+
+- **The Fig pane inserts figures made elsewhere in the project.** A
+  "Project figures" list shows PNG/JPG/TIF images anywhere in the project
+  root outside hidden directories and the writer workspace (FigRecipe output
+  and its recipe, `scripts/*_out/`, `figures/`), newest first, with
+  thumbnails. **Insert** links the image into `caption_and_media/` as the
+  next `NN_<name>` (a relative symlink inside the project root, the
+  media-provenance convention), writes a caption stub recording its source,
+  and puts `Figure~\ref{fig:NN_<name>}` at the cursor. Inserting the same
+  source again keeps its label. Python: `sw.figures.list_project()` and
+  `sw.figures.add_from_project()`; HTTP: `GET api/project-figures`,
+  `POST api/project-figures/add`. Thumbnails of linked media now render
+  (the thumbnail handler checks the resolved file against the project root,
+  and a requested name may not climb out of its base).
+
 
 ## [2.49.12] - 2026-12-05
 

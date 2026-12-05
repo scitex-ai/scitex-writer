@@ -115,11 +115,12 @@ function insertClient(mode, kind, scenario = {}) {
   const apiBase = "/science/custom/writer/v2/";
   const alphaDirectory = "/local/alpha manuscript & inputs";
   const betaDirectory = "/local/beta manuscript";
-  const dom = new JSDOM(`<div class="writer-app"></div><nav><button data-pane="fig"></button><button data-pane="table"></button></nav><section></section>`, { url: "http://testserver/" });
+  const dom = new JSDOM(`<meta name="writer-csrf-token" content="rendered-session-token"><div class="writer-app"></div><nav><button data-pane="fig"></button><button data-pane="table"></button></nav><section></section>`, { url: "http://testserver/" });
   const document = dom.window.document;
   const root = document.querySelector(".writer-app");
   Object.assign(root.dataset, { appMode: mode, apiBase, projectDir: alphaDirectory, projectId: "17" });
   const requests = [];
+  const projectRequests = [];
   const insertions = [];
   const mediaPath = `01_manuscript/contents/${kind}/caption_and_media/01 result & proof.${kind === "figures" ? "png" : "csv"}`;
   const encodedPath = mediaPath.split("/").map(encodeURIComponent).join("/");
@@ -136,8 +137,16 @@ function insertClient(mode, kind, scenario = {}) {
     document, location: dom.window.location, URLSearchParams, URL,
     setTimeout, clearTimeout, setInterval, clearInterval,
     async fetch(url, options) {
-      requests.push({ url, options });
       const parsed = new URL(url, "http://testserver");
+      if (parsed.pathname === `${apiBase}api/project-figures`) {
+        projectRequests.push({ url, options });
+        return { ok: true, async json() { return { doc_type: "manuscript", figures: scenario.projectFigures || [] }; } };
+      }
+      if (parsed.pathname === `${apiBase}api/project-figures/add`) {
+        projectRequests.push({ url, options });
+        return { ok: true, async json() { return scenario.addResult; } };
+      }
+      requests.push({ url, options });
       if (parsed.pathname !== `${apiBase}api/${kind}`) throw new Error(`Unexpected media-list URL: ${parsed.pathname}`);
       return { ok: true, async json() { return { doc_type: "manuscript", [kind]: scenario.empty ? [] : [entry] }; } };
     },
@@ -161,7 +170,7 @@ function insertClient(mode, kind, scenario = {}) {
     bar: document.querySelector("nav"), panel, getDocType: () => "manuscript",
     insertAtCursor(snippet) { insertions.push(snippet); },
   });
-  return { root, requests, insertions, panel, controller, entry, dom,
+  return { root, requests, projectRequests, insertions, panel, controller, entry, dom,
     apiBase, alphaDirectory, betaDirectory, mediaPath, encodedPath };
 }
 
@@ -253,4 +262,48 @@ test("a failed thumbnail explains the unavailable preview without inserting text
   assert.deepEqual(fixture.insertions, []);
   fixture.panel.querySelector(".insert-item-action").click();
   assert.deepEqual(fixture.insertions, [fixture.entry.insert]);
+});
+
+
+const projectFigure = {
+  path: "new_figure_001.png", name: "new_figure_001", ext: ".png",
+  recipe: "new_figure_001.yaml", mtime: 1, label: null, figure: null,
+  thumbnail_url: "/api/thumbnail?kind=figures&scope=project&path=new_figure_001.png",
+};
+
+test("a project figure is inserted with one click: copied server-side, reference at the cursor", async (t) => {
+  const fixture = insertClient("hub", "figures", {
+    projectFigures: [projectFigure],
+    addResult: { success: true, name: "03_new_figure_001", label: "fig:03_new_figure_001",
+      insert: "Figure~\\ref{fig:03_new_figure_001}", source: "new_figure_001.png", refreshed: false },
+  });
+  t.after(() => fixture.dom.window.close());
+  fixture.controller.open("fig");
+  await new Promise(resolve => setTimeout(resolve, 0));
+  const section = fixture.panel.querySelector("[data-project-figures]");
+  if (!section) throw new Error(`No project-figures section: ${fixture.panel.innerHTML}`);
+  section.querySelector("[data-project-insert]").click();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  const add = fixture.projectRequests.find(r => new URL(r.url, "http://testserver").pathname.endsWith("/project-figures/add"));
+  assert.deepEqual({
+    sectionText: /new_figure_001\.png/.test(section.textContent),
+    addMethod: add && add.options.method,
+    addCsrf: add && add.options.headers["X-CSRFToken"],
+    addBody: add && JSON.parse(add.options.body),
+    addProject: add && new URL(add.url, "http://testserver").searchParams.get("project"),
+    insertions: fixture.insertions,
+  }, {
+    sectionText: true, addMethod: "POST", addCsrf: "rendered-session-token",
+    addBody: { path: "new_figure_001.png", doc_type: "manuscript" },
+    addProject: "17", insertions: ["Figure~\\ref{fig:03_new_figure_001}"],
+  });
+});
+
+test("with no project figures the panel says where they come from", async (t) => {
+  const fixture = insertClient("hub", "figures", { projectFigures: [] });
+  t.after(() => fixture.dom.window.close());
+  fixture.controller.open("fig");
+  await new Promise(resolve => setTimeout(resolve, 0));
+  const section = fixture.panel.querySelector("[data-project-figures]");
+  assert.match(section ? section.textContent : "", /Save a figure in FigRecipe/);
 });

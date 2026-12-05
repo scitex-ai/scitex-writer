@@ -17,7 +17,13 @@ from .core import handle_ping, handle_project_info
 from .preview import handle_section_pdf, handle_section_preview
 from .files import handle_file, handle_list_files, handle_sections
 from .hints import handle_hints
-from .media import handle_figures, handle_tables, handle_thumbnail
+from .media import (
+    handle_add_project_figure,
+    handle_figures,
+    handle_project_figures,
+    handle_tables,
+    handle_thumbnail,
+)
 from .scholar import (
     handle_scholar_add_to_manuscript,
     handle_scholar_enrich,
@@ -57,6 +63,8 @@ HANDLERS = {
     "api/figures":            (handle_figures,        ("GET",)),
     "api/tables":             (handle_tables,         ("GET",)),
     "api/thumbnail":          (handle_thumbnail,      ("GET",)),
+    "api/project-figures":    (handle_project_figures, ("GET",)),
+    "api/project-figures/add": (handle_add_project_figure, ("POST",)),
 
     # Viewer (claims overlay + DAG + citation verification)
     "api/claims-metadata":    (handle_claims_metadata, ("GET",)),

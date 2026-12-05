@@ -146,7 +146,12 @@ export interface BibEntry {
 export interface ScholarStatus {
   scholar_importable: boolean;
   scholar_cli_on_path: boolean;
-  library_root: string | null;
+  /** The user's Scholar library is reachable (paths never leave the server). */
+  library_available: boolean;
+  /** The project's Scholar collection holds at least one saved paper. */
+  project_collection: boolean;
+  /** Hosted (hub) mode: user-facing copy must not carry shell commands. */
+  hosted: boolean;
 }
 export interface ScholarLibraryEntry {
   paper_id: string;
@@ -154,6 +159,7 @@ export interface ScholarLibraryEntry {
   arxiv_id: string | null;
   pmid: string | null;
   title: string | null;
+  authors?: string[];
   year: number | null;
   venue: string | null;
   is_oa?: boolean | null;
@@ -181,12 +187,19 @@ export function scholarEnrich(): Promise<{ ok: boolean; log: string }> {
 }
 export function scholarAddToManuscript(
   paperId: string,
-): Promise<{ ok: boolean; citation_key?: string; error?: string }> {
+): Promise<{
+  ok: boolean;
+  citation_key?: string;
+  added?: boolean;
+  error?: string;
+}> {
   return apiPost("api/scholar/add-to-manuscript", { paper_id: paperId });
 }
 export interface BibEntriesResponse {
   entries: BibEntry[];
   count: number;
+  /** Papers saved to this project in Scholar that no bib entry covers yet. */
+  scholar_entries?: ScholarLibraryEntry[];
 }
 export function bibEntries(): Promise<BibEntriesResponse> {
   return apiGet<BibEntriesResponse>("api/bib/entries");
@@ -213,6 +226,44 @@ export function listFigures(docType: string): Promise<FiguresResponse> {
   return apiGet<FiguresResponse>(
     `api/figures?doc_type=${encodeURIComponent(docType)}`,
   );
+}
+/** An image made elsewhere in the project (FigRecipe, a script, figures/). */
+export interface ProjectFigure {
+  path: string;
+  name: string;
+  ext: string;
+  recipe: string | null;
+  mtime: number;
+  /** The document label when this image was already added, else null. */
+  label: string | null;
+  figure: string | null;
+  thumbnail_url?: string | null;
+}
+export interface ProjectFiguresResponse {
+  doc_type: string;
+  figures: ProjectFigure[];
+}
+export interface AddProjectFigureResponse {
+  success: boolean;
+  name: string;
+  label: string;
+  insert: string;
+  source: string;
+  refreshed: boolean;
+}
+export function listProjectFigures(docType: string): Promise<ProjectFiguresResponse> {
+  return apiGet<ProjectFiguresResponse>(
+    `api/project-figures?doc_type=${encodeURIComponent(docType)}`,
+  );
+}
+export function addProjectFigure(
+  path: string,
+  docType: string,
+): Promise<AddProjectFigureResponse> {
+  return apiPost<AddProjectFigureResponse>("api/project-figures/add", {
+    path,
+    doc_type: docType,
+  });
 }
 export function listTables(docType: string): Promise<TablesResponse> {
   return apiGet<TablesResponse>(
