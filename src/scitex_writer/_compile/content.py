@@ -18,6 +18,10 @@ from pathlib import Path
 from typing import Literal, Optional
 
 from .._dataclasses import CompilationResult
+from ._confine import InputPathRefused, refuse_escaping_paths, tex_env
+
+#: Exit code reported when a source names a path outside its directory.
+EXIT_INPUT_REFUSED = 77
 
 
 def _get_scripts_dir(project_dir: Optional[str] = None) -> Path:
@@ -101,6 +105,29 @@ def compile_content(
         # Write body content
         body_file.write_text(latex_content, encoding="utf-8")
 
+        # The preview is self-contained: it runs in its private directory and
+        # may name nothing outside it (see _confine).
+        try:
+            refuse_escaping_paths(
+                temp_dir,
+                root=temp_dir,
+                texts={"content": latex_content},
+                scan_tree=False,
+            )
+        except InputPathRefused as refusal:
+            return CompilationResult(
+                success=False,
+                exit_code=EXIT_INPUT_REFUSED,
+                stdout="",
+                stderr=str(refusal),
+                output_pdf=None,
+                log_file=None,
+                color_mode=color_mode,
+                temp_dir=temp_dir,
+                message=str(refusal),
+            )
+        confined_env = tex_env(temp_dir)
+
         # Step 1: Build complete LaTeX document
         is_complete = "\\documentclass" in latex_content
         build_cmd = [
@@ -121,6 +148,8 @@ def compile_content(
             capture_output=True,
             text=True,
             timeout=30,
+            cwd=str(temp_dir),
+            env=confined_env,
         )
         if build_result.returncode != 0:
             return CompilationResult(
@@ -163,6 +192,8 @@ def compile_content(
             capture_output=True,
             text=True,
             timeout=timeout + 10,
+            cwd=str(temp_dir),
+            env=confined_env,
         )
 
         # Determine final PDF path

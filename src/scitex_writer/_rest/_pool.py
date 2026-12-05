@@ -52,6 +52,30 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+
+def _load_confine():
+    """The package's one statement of how TeX is run (``_compile/_confine``).
+
+    The worker is started as a FILE under ``python -I`` (no package on its
+    path), so the module is loaded from its place beside this one. It imports
+    the standard library only.
+    """
+    if __package__:
+        from .._compile import _confine as module
+
+        return module
+    import importlib.util
+
+    path = Path(__file__).resolve().parent.parent / "_compile" / "_confine.py"
+    spec = importlib.util.spec_from_file_location("_stxw_confine", path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+_confine = _load_confine()
+
 POOLS = ("public", "member")
 #: Worker pick order (API-Q003): paid before member before public, then age.
 PRIORITY_RANK = {"paid": 0, "member": 1, "public": 2}
@@ -206,26 +230,14 @@ def _limits(wall: float):
 
 def tex_env(workdir: Path) -> dict:
     """A minimal environment: no inherited secrets, paranoid TeX file access."""
-    return {
-        "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
-        "HOME": str(workdir),
-        "TEXMFOUTPUT": str(workdir),
-        "TEXMFVAR": str(workdir / ".texmf-var"),
-        "TMPDIR": str(workdir),
-        "LANG": "C.UTF-8",
-        "openin_any": "p",
-        "openout_any": "p",
-        "shell_escape": "f",
-        "max_print_line": "10000",
-    }
+    return _confine.tex_env(workdir)
 
 
 def latexmk_command(main: str) -> list:
     return [
         "latexmk",
-        "-norc",
+        *_confine.LATEXMK_CONFINED_FLAGS,
         "-pdf",
-        "-no-shell-escape",
         "-interaction=nonstopmode",
         "-halt-on-error",
         "-file-line-error",

@@ -16,6 +16,27 @@ from typing import Optional, Set, Tuple
 from _input_sites import brace_depth, collapse_guarded_inputs
 from _shown_path import shown_path as _shown
 
+from _confine_rule import load as _load_confine_rule
+
+_rule = _load_confine_rule()
+confinement_root = _rule.confinement_root
+links_refused = _rule.links_refused
+outside_target = _rule.outside_target
+
+
+def _project_root(top_file: Path) -> Path:
+    """The confinement root of the document ``top_file`` (``<ws>/<doc>/x.tex``)."""
+    return confinement_root(top_file.resolve().parent.parent)
+
+
+def _outside_project(path: Path, root: Path) -> bool:
+    """True when reading ``path`` would read something outside ``root``.
+
+    The flattener opens files itself, so the TeX-level file-access settings do
+    not cover it; it applies the same rule (scitex_writer._compile._confine).
+    """
+    return outside_target(path, root, follow=links_refused()) is not None
+
 
 def _is_style_input(input_file: str) -> bool:
     r"""True if an \input target is a preamble style file (latex_styles/)."""
@@ -56,7 +77,9 @@ def _resolve_input(input_file: str, file_path: Path) -> Tuple[str, Path]:
     return input_file, input_path
 
 
-def _runtime_input(line: str, match: "re.Match", file_path: Path) -> str:
+def _runtime_input(
+    line: str, match: "re.Match", file_path: Path, root: Path
+) -> str:
     r"""``line`` with its ``\input`` kept, its path made compile-dir relative.
 
     Used for an ``\input`` inside an open brace group, which the flattener
@@ -65,7 +88,7 @@ def _runtime_input(line: str, match: "re.Match", file_path: Path) -> str:
     inlined. A file that does not exist is left as written: LaTeX reports it.
     """
     _, input_path = _resolve_input(match.group(1), file_path)
-    if not input_path.exists():
+    if not input_path.exists() or _outside_project(input_path, root):
         return line
     target = Path(os.path.relpath(input_path.absolute(), Path.cwd())).as_posix()
     return line[: match.start(1)] + target + line[match.end(1) :]
@@ -77,6 +100,7 @@ def expand_inputs(
     depth: int = 0,
     max_depth: int = 10,
     errors: Optional[list] = None,
+    root: Optional[Path] = None,
 ) -> str:
     r"""
     Recursively expand \input{} commands.
@@ -89,6 +113,8 @@ def expand_inputs(
         errors: Accumulator for FATAL preamble-style misses (fail-loud). The
             top-level caller passes a list and aborts the compile if it is
             non-empty after expansion.
+        root: Directory nothing outside of which is read (default: the
+            confinement root of the top-level file's workspace).
 
     Returns:
         Expanded content as string
@@ -97,12 +123,19 @@ def expand_inputs(
         processed = set()
     if errors is None:
         errors = []
+    if root is None:
+        root = _project_root(file_path)
 
     if depth > max_depth:
         return f"% ERROR: Max recursion depth ({max_depth}) exceeded\n"
 
     if not file_path.exists():
         return f"% SKIPPED: \\input{{{_shown(file_path)}}} (file not found)\n"
+
+    if _outside_project(file_path, root):
+        msg = f"input is outside the project and was not read: {_shown(file_path)}"
+        errors.append(msg)
+        return f"% FATAL: {msg}\n"
 
     # Prevent infinite loops
     file_path = file_path.resolve()
@@ -144,7 +177,7 @@ def expand_inputs(
         if match and site_depth > 0:
             # Inside an open group (a macro argument): inlining would tokenize
             # the file before its own catcode changes run. Keep the \input.
-            result_lines.append(_runtime_input(line, match, file_path))
+            result_lines.append(_runtime_input(line, match, file_path, root))
             continue
 
         if match:
@@ -163,6 +196,7 @@ def expand_inputs(
                     depth=depth + 1,
                     max_depth=max_depth,
                     errors=errors,
+                    root=root,
                 )
                 result_lines.append(expanded)
             elif _is_style_input(input_file):

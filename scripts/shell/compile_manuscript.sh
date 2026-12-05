@@ -91,6 +91,11 @@ export SCITEX_WRITER_DOC_TYPE="manuscript"
 source "$SCITEX_WRITER_ENGINE_ROOT/config/load_config.sh" "$SCITEX_WRITER_DOC_TYPE"
 echo
 
+# Sources must stay inside the project (see modules/confine.src).
+if ! stxw_confine_preflight "${SCITEX_WRITER_PROJECT_ROOT:-$PROJECT_ROOT}"; then
+    exit 77
+fi
+
 # Log
 touch "$LOG_PATH" >/dev/null 2>&1
 mkdir -p "$LOG_DIR" && touch "$SCITEX_WRITER_GLOBAL_LOG_FILE"

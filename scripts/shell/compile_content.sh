@@ -191,16 +191,30 @@ fi
 
 log_info "Compiling content: $JOB_NAME (color_mode=$COLOR_MODE)"
 
-# Run latexmk (no bibliography processing for content/preview)
-timeout "$TIMEOUT" latexmk \
-    -pdf \
-    -synctex=1 \
-    -interaction=nonstopmode \
-    -halt-on-error \
-    -bibtex- \
-    -jobname="$JOB_NAME" \
-    -output-directory="$OUTPUT_DIR" \
-    "$TEX_FILE"
+# Run latexmk (no bibliography processing for content/preview).
+#
+# Confined (modules/confine.src): the working directory is the directory of
+# the TeX file, never the caller's, so a relative name cannot reach the
+# caller's tree; reads and writes stay below it and the output directory; no
+# shell escape; no latexmkrc.
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/modules/confine.src"
+TEX_DIR="$(cd "$(dirname "$TEX_FILE")" && pwd -P)"
+TEX_NAME="$(basename "$TEX_FILE")"
+OUTPUT_DIR="$(cd "$OUTPUT_DIR" && pwd -P)"
+export TEXMFOUTPUT="$OUTPUT_DIR"
+(
+    cd "$TEX_DIR" &&
+        timeout "$TIMEOUT" latexmk \
+            $STXW_LATEXMK_CONFINED \
+            -pdf \
+            -synctex=1 \
+            -interaction=nonstopmode \
+            -halt-on-error \
+            -bibtex- \
+            -jobname="$JOB_NAME" \
+            -output-directory="$OUTPUT_DIR" \
+            "$TEX_NAME"
+)
 
 COMPILE_EXIT=$?
 

@@ -36,13 +36,14 @@ compile_with_latexmk() {
 
     # Build latexmk options as array for proper quoting
     local -a opts=(
+        -norc
         -pdf
         -bibtex
         -synctex=1
         -interaction=nonstopmode
         -file-line-error
         "-output-directory=$LOG_DIR"
-        "-pdflatex=pdflatex -shell-escape %O %S"
+        "-pdflatex=pdflatex -no-shell-escape %O %S"
     )
 
     # Quiet mode

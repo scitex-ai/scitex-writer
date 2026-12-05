@@ -27,7 +27,8 @@ compile_with_tectonic() {
     # Build tectonic options
     # --keep-intermediates: the .aux carries the \vclaim position records that
     # emit_claim_anchors.py turns into <pdf stem>.pdf-anchors.json.
-    local opts="--keep-logs --keep-intermediates"
+    # --untrusted: no shell escape or other insecure feature (modules/confine.src).
+    local opts="--untrusted --keep-logs --keep-intermediates"
 
     # Output directory (use configured LOG_DIR for clean separation)
     # Tectonic requires absolute paths for --outdir
