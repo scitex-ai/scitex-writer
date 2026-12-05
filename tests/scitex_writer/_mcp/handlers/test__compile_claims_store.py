@@ -8,8 +8,8 @@ A server that compiles many users' manuscripts in one process (the SciTeX Hub
 editor) owns one private claim store per project. It passes that store to
 ``scitex_writer.compile.*(claims_store=...)``; the compile renders claims from
 it inside the compiling thread and never touches ``os.environ``. With no store
-(``ClaimsStore.none()``), a manuscript with registered claims is refused with
-a clear message and no claims_rendered.tex is written.
+(``ClaimsStore.none()``), the compile is NOT refused: claims_rendered.tex holds
+no values (each ``\\vclaim`` prints ``[claim:<id>]``) and the render says so.
 
 Real PostgreSQL schemas (``pg_schema`` plus two host stores the environment
 does not name), real files, no mocks.
@@ -25,10 +25,8 @@ from typing import Iterator
 
 import pytest
 
-from scitex_writer import compile as sw_compile
-from scitex_writer._mcp.handlers._claim import add_claim
+from scitex_writer._mcp.handlers._claim import add_claim, render_claims
 from scitex_writer._mcp.handlers._claim_clew import (
-    NO_CLAIMS_STORE_MESSAGE,
     ClaimsStore,
     claims_store_scope,
 )
@@ -147,44 +145,63 @@ class TestNoStore:
         )
         return project
 
-    def test_compile_refuses_with_the_clear_message(self, tmp_path):
+    def test_registered_claims_do_not_refuse_the_compile(self, tmp_path):
         # Arrange
         project = self._registered(tmp_path)
         # Act
-        result = sw_compile.manuscript(
-            str(project), claims_store=ClaimsStore.none(), quiet=True
-        )
+        env = _auto_render_claims(project, ClaimsStore.none())
         # Assert
-        assert (result["success"], result["error"]) == (False, NO_CLAIMS_STORE_MESSAGE)
+        assert env["SCITEX_WRITER_CLAIMS_STORE"] == "unavailable"
 
-    def test_message_names_no_postgres_install_hint(self, tmp_path):
+    def test_registered_claims_render_without_values(self, tmp_path):
         # Arrange
         project = self._registered(tmp_path)
         # Act
-        result = sw_compile.manuscript(
-            str(project), claims_store=ClaimsStore.none(), quiet=True
-        )
-        # Assert
-        assert "postgres" not in result["error"].lower()
+        _auto_render_claims(project, ClaimsStore.none())
+        # Assert: no alias, so \\vclaim{acc} prints [claim:acc].
+        assert "v@claim@id@acc" not in (project / RENDERED).read_text()
 
-    def test_no_claims_rendered_tex_is_written(self, tmp_path):
-        # Arrange
-        project = self._registered(tmp_path)
-        # Act
-        sw_compile.manuscript(str(project), claims_store=ClaimsStore.none(), quiet=True)
-        # Assert
-        assert not (project / RENDERED).exists()
-
-    def test_a_stale_claims_rendered_tex_is_left_unshipped(self, tmp_path):
+    def test_a_stale_claims_rendered_tex_is_overwritten(self, tmp_path):
         # Arrange
         project = self._registered(tmp_path)
         (project / RENDERED).write_text("% stale 0.11\n", encoding="utf-8")
         # Act
-        result = sw_compile.supplementary(
-            str(project), claims_store=ClaimsStore.none(), quiet=True
-        )
+        _auto_render_claims(project, ClaimsStore.none())
         # Assert
-        assert result.get("error_kind") == "claims_store_unavailable"
+        assert "0.11" not in (project / RENDERED).read_text()
+
+    def test_render_reports_the_no_store_state(self, tmp_path):
+        # Arrange
+        project = self._registered(tmp_path)
+        # Act
+        with claims_store_scope(ClaimsStore.none()):
+            result = render_claims(str(project))
+        # Assert
+        assert (result["success"], result["store_state"]) == (True, "none")
+
+    def test_notice_names_the_placeholder_not_postgres(self, tmp_path):
+        # Arrange
+        project = self._registered(tmp_path)
+        # Act
+        with claims_store_scope(ClaimsStore.none()):
+            notice = render_claims(str(project))["notices"][0]
+        # Assert
+        assert ("[claim:<id>]" in notice, "postgres" in notice.lower()) == (
+            True,
+            False,
+        )
+
+    def test_template_without_claims_says_no_claims_yet(self, tmp_path):
+        # Arrange
+        project = _project(tmp_path, "paper")
+        (project / "00_shared" / "claims.json").write_text(
+            json.dumps({"version": "1.0", "claims": {}}), encoding="utf-8"
+        )
+        # Act
+        with claims_store_scope(ClaimsStore.none()):
+            result = render_claims(str(project))
+        # Assert
+        assert result["notices"] == ["No claims yet."]
 
     def test_template_without_claims_renders_an_empty_set(self, tmp_path):
         # Arrange
@@ -196,6 +213,47 @@ class TestNoStore:
         _auto_render_claims(project, ClaimsStore.none())
         # Assert
         assert (project / RENDERED).is_file()
+
+
+class TestNoStoreNamed:
+    """No store named at all (no host store, no SCITEX_STORE_DSN), none reachable."""
+
+    def test_unreachable_default_store_degrades(self, tmp_path, monkeypatch):
+        # Arrange: a host that manages a deployment node is refused the local
+        # default (scitex_dev.store), so with no DSN no store can be opened.
+        project = _project(tmp_path, "paper")
+        (project / "00_shared" / "claims.json").write_text(
+            json.dumps({"claims": {}}), encoding="utf-8"
+        )
+        monkeypatch.delenv("SCITEX_STORE_DSN", raising=False)
+        monkeypatch.setenv("SCITEX_DIR", str(tmp_path / "no-store-home"))
+        monkeypatch.setenv("PATH", "/nonexistent")
+        from scitex_clew._db import reset_db
+
+        reset_db()
+        # Act
+        result = render_claims(str(project))
+        # Assert
+        assert (result["success"], result.get("store_state")) == (True, "none")
+
+    def test_named_store_that_fails_still_fails(self, tmp_path, monkeypatch):
+        # Arrange: SCITEX_STORE_DSN names a store nobody listens on.
+        project = _project(tmp_path, "paper")
+        (project / "00_shared" / "claims.json").write_text(
+            json.dumps({"claims": {}}), encoding="utf-8"
+        )
+        monkeypatch.setenv(
+            "SCITEX_STORE_DSN",
+            "postgresql://nobody@127.0.0.1:9/scitex?connect_timeout=2",
+        )
+        from scitex_clew._db import reset_db
+
+        reset_db()
+        # Act
+        result = render_claims(str(project))
+        reset_db()
+        # Assert
+        assert result["success"] is False
 
 
 class TestConcurrentCompiles:

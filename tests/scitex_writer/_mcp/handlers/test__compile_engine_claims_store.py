@@ -238,9 +238,7 @@ class TestEngineSubprocessesWithoutAStore:
         # Assert
         assert result.returncode == 0, result.stdout + result.stderr
 
-    def test_render_step_refuses_clearly_when_its_file_is_not_the_callers(
-        self, tmp_path
-    ):
+    def test_render_step_says_no_claims_yet_for_a_template(self, tmp_path):
         # Arrange
         project = _project(tmp_path)
         (project / "00_shared" / "claims.json").write_text('{"claims": {}}')
@@ -248,7 +246,34 @@ class TestEngineSubprocessesWithoutAStore:
         # Act
         result = _run_script("render_claims.py", project, env)
         # Assert
-        assert "no claim store is configured for this project" in result.stderr
+        assert (result.returncode, "No claims yet." in result.stdout) == (0, True)
+
+    def test_render_step_degrades_registered_claims_to_placeholders(self, tmp_path):
+        # Arrange: claims registered, but this host has no store for them.
+        project = _project(tmp_path)
+        (project / "00_shared" / "claims.json").write_text(
+            '{"claims": {"acc": {"type": "value", "value": 0.91}}}'
+        )
+        env = _child_env(project, ClaimsStore.none())
+        # Act
+        result = _run_script("render_claims.py", project, env)
+        # Assert
+        rendered = (project / "00_shared" / "claims_rendered.tex").read_text()
+        assert (result.returncode, "0.91" in rendered) == (0, False)
+
+    def test_claim_values_check_passes_registered_claims_without_a_store(
+        self, tmp_path
+    ):
+        # Arrange
+        project = _project(tmp_path)
+        (project / "00_shared" / "claims.json").write_text(
+            '{"claims": {"acc": {"type": "value", "value": 0.91}}}'
+        )
+        env = _child_env(project, ClaimsStore.none())
+        # Act
+        result = _run_script("check_claim_values.py", project, env, "--level", "error")
+        # Assert
+        assert result.returncode == 0, result.stdout + result.stderr
 
 
 # EOF
