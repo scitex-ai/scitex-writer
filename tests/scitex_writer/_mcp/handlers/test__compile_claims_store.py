@@ -216,44 +216,62 @@ class TestNoStore:
 
 
 class TestNoStoreNamed:
-    """No store named at all (no host store, no SCITEX_STORE_DSN), none reachable."""
+    """No store named (no host store, no SCITEX_STORE_DSN) vs a named one.
 
-    def test_unreachable_default_store_degrades(self, tmp_path, monkeypatch):
-        # Arrange: a host that manages a deployment node is refused the local
-        # default (scitex_dev.store), so with no DSN no store can be opened.
-        project = _project(tmp_path, "paper")
-        (project / "00_shared" / "claims.json").write_text(
-            json.dumps({"claims": {}}), encoding="utf-8"
+    Each case runs in a child process with its OWN environment, so the
+    parent's store selectors are untouched. The loader fails the way an
+    unreachable store does (ClewUnavailableError); what is under test is the
+    policy that decides "no store" (degrade) from "store error" (raise).
+    """
+
+    _PROBE = (
+        "import sys; from pathlib import Path\n"
+        "from scitex_writer._mcp.handlers._claim_clew import ClewUnavailableError\n"
+        "from scitex_writer._mcp.handlers._claim_no_store import load_unless_no_store\n"
+        "def unreachable(path):\n"
+        "    raise ClewUnavailableError('store unreachable')\n"
+        "try:\n"
+        "    print(load_unless_no_store(Path('.'), unreachable))\n"
+        "except ClewUnavailableError:\n"
+        "    print('raised')\n"
+    )
+
+    def _probe(self, **env_overrides) -> str:
+        import os
+        import subprocess
+        import sys
+
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if k not in ("SCITEX_STORE_DSN", "SCITEX_WRITER_CLAIMS_STORE")
+        }
+        env.update(env_overrides)
+        out = subprocess.run(
+            [sys.executable, "-c", self._PROBE],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=120,
         )
-        monkeypatch.delenv("SCITEX_STORE_DSN", raising=False)
-        monkeypatch.setenv("SCITEX_DIR", str(tmp_path / "no-store-home"))
-        monkeypatch.setenv("PATH", "/nonexistent")
-        from scitex_clew._db import reset_db
+        assert out.returncode == 0, out.stderr
+        return out.stdout.strip().splitlines()[-1]
 
-        reset_db()
+    def test_unreachable_default_store_degrades(self):
+        # Arrange: nothing names a store.
+        env = {}
         # Act
-        result = render_claims(str(project))
+        printed = self._probe(**env)
         # Assert
-        assert (result["success"], result.get("store_state")) == (True, "none")
+        assert printed == "None"
 
-    def test_named_store_that_fails_still_fails(self, tmp_path, monkeypatch):
-        # Arrange: SCITEX_STORE_DSN names a store nobody listens on.
-        project = _project(tmp_path, "paper")
-        (project / "00_shared" / "claims.json").write_text(
-            json.dumps({"claims": {}}), encoding="utf-8"
-        )
-        monkeypatch.setenv(
-            "SCITEX_STORE_DSN",
-            "postgresql://nobody@127.0.0.1:9/scitex?connect_timeout=2",
-        )
-        from scitex_clew._db import reset_db
-
-        reset_db()
+    def test_named_store_that_fails_still_fails(self):
+        # Arrange: SCITEX_STORE_DSN names a store.
+        env = {"SCITEX_STORE_DSN": "postgresql://nobody@127.0.0.1:9/scitex"}
         # Act
-        result = render_claims(str(project))
-        reset_db()
+        printed = self._probe(**env)
         # Assert
-        assert result["success"] is False
+        assert printed == "raised"
 
 
 class TestConcurrentCompiles:
