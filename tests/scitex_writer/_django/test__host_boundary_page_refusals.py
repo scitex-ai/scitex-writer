@@ -40,8 +40,8 @@ def client_for(tmp_path):
     services._project_cache.clear()
 
 
-def _get(path):
-    return Client().get(path, HTTP_AUDIT_SESSION="synthetic")
+def _get(path, **headers):
+    return Client().get(path, HTTP_AUDIT_SESSION="synthetic", **headers)
 
 
 @pytest.mark.parametrize("route", ["", "viewer/"])
@@ -79,6 +79,29 @@ def test_api_on_a_project_without_workspace_keeps_its_json_refusal(
         404,
         {"error": "This project has no Writer manuscript yet"},
     )
+
+
+@pytest.mark.parametrize(
+    "accept, expected",
+    [
+        ("application/json", ("application/json", True)),
+        ("text/html,application/xhtml+xml,*/*;q=0.8", ("text/html", False)),
+    ],
+)
+def test_page_route_answers_json_to_a_client_that_asks_only_for_json(
+    tmp_path, client_for, accept, expected
+):
+    # Arrange: a host API client calls the page route with Accept: application/json.
+    root = tmp_path / "owned"
+    root.mkdir()
+    with client_for(root):
+        # Act
+        response = _get("/plugin/writer/?project=owned", HTTP_ACCEPT=accept)
+    # Assert
+    assert (
+        response["Content-Type"].split(";")[0],
+        response.content.startswith(b'{"error"'),
+    ) == expected
 
 
 def test_missing_host_capability_on_a_page_is_an_html_page(tmp_path, client_for):
