@@ -28,7 +28,7 @@ Nothing is shown for a project that has no Clew claims.
 | purple | exception | matches its source, but a hand-declared step is not checked |
 
 The meanings come from Clew (`\clew@meaning@<status>` in `clew_rendered.tex`,
-written by Clew 0.45 and later): the same text the Live Paper Key shows, so
+written by Clew 0.46 and later): the same text the Live Paper Key shows, so
 the PDF and the web reader say the same thing. With an older Clew the box
 lists the four labels without meanings and the compile warns.
 
