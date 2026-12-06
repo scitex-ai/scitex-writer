@@ -284,6 +284,73 @@ class TestComposePanels:
         assert composed == 1 and (cam / "03.jpg").exists()
 
 
+class TestDerivativesStayOutOfCaptionAndMedia:
+    """Dog-food 2026-12-06: the pipeline wrote ``caption_and_media/<name>.jpg``
+    (a loose copy the strict media-provenance gate rejects on the next compile)
+    and linked ``jpg_for_compilation/<name>.jpg`` by ABSOLUTE path, which does
+    not resolve inside the TeX container (zero embedded images)."""
+
+    def test_png_derived_jpg_goes_to_jpg_dir_not_beside_its_source(self, tmp_path):
+        # Arrange
+        _, cam, jpg_dir, _ = _dirs(tmp_path)
+        _png(cam / "01_overview.png")
+        # Act
+        _figures_media.convert_formats(cam, out_dir=jpg_dir)
+        # Assert
+        assert (
+            (cam / "01_overview.jpg").exists(),
+            (jpg_dir / "01_overview.jpg").is_file(),
+        ) == (False, True)
+
+    def test_png_derived_panels_compose_into_jpg_dir(self, tmp_path):
+        # Arrange
+        _, cam, jpg_dir, _ = _dirs(tmp_path)
+        _png(cam / "01a_left.png")
+        _png(cam / "01b_right.png", color=(20, 20, 200))
+        _figures_media.convert_formats(cam, out_dir=jpg_dir)
+        # Act
+        _figures_media.compose_panels(cam, out_dir=jpg_dir)
+        # Assert
+        assert ((cam / "01.jpg").exists(), (jpg_dir / "01.jpg").is_file()) == (
+            False,
+            True,
+        )
+
+    def test_derived_composite_is_not_reported_as_user_placed(self, tmp_path):
+        # Arrange
+        figure_dir, cam, jpg_dir, compiled = _dirs(tmp_path)
+        _png(cam / "01a_left.png")
+        _figures_media.convert_formats(cam, out_dir=jpg_dir)
+        _figures_media.compose_panels(cam, out_dir=jpg_dir)
+        # Act
+        warnings = _figures_media.init_figures(figure_dir, cam, jpg_dir, compiled)
+        # Assert
+        assert warnings == []
+
+    def test_authored_jpg_link_is_relative(self, tmp_path):
+        # Arrange
+        import os
+
+        _, cam, jpg_dir, _ = _dirs(tmp_path)
+        _jpg(cam / "01_overview.jpg")
+        # Act
+        _figures_media.link_compilation_jpgs(cam, jpg_dir)
+        # Assert
+        assert os.readlink(jpg_dir / "01_overview.jpg") == "../01_overview.jpg"
+
+    def test_link_survives_moving_the_workspace(self, tmp_path):
+        # Arrange: an absolute link breaks exactly here (another mount point).
+        _, cam, jpg_dir, _ = _dirs(tmp_path / "a")
+        _jpg(cam / "01_overview.jpg")
+        _figures_media.link_compilation_jpgs(cam, jpg_dir)
+        shutil.move(str(tmp_path / "a"), str(tmp_path / "b"))
+        moved = tmp_path / "b" / jpg_dir.relative_to(tmp_path / "a")
+        # Act
+        resolves = (moved / "01_overview.jpg").is_file()
+        # Assert
+        assert resolves is True
+
+
 class TestLinkAndPlaceholders:
     def test_main_jpg_is_symlinked_into_compilation_dir(self, tmp_path):
         # Arrange

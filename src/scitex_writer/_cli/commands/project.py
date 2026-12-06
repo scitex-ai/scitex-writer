@@ -107,6 +107,15 @@ def update_project(project, branch, tag, dry_run, force, yes, allow_outdated, as
             f"\n  {verb} {len(engine_removed)} vendored engine file(s) "
             "(compile.sh, scripts/ ...); compiles run the installed package."
         )
+    engine_kept = result.get("engine_kept", [])
+    if engine_kept:
+        click.echo(
+            f"\n  Kept {len(engine_kept)} file(s) at old engine paths (not an "
+            "exact engine copy, and git cannot restore them); delete stale ones "
+            "yourself:"
+        )
+        for rel in engine_kept:
+            click.echo(f"    {rel}")
     if result.get("backup_dir"):
         click.echo(f"\n  Backup: {result['backup_dir']}")
     if preview and (modified or added or engine_removed):

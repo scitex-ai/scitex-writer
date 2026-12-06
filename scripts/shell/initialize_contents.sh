@@ -78,24 +78,24 @@ LATEX
 LATEX
 
     cat >"$PROJECT_ROOT/00_shared/bib_files/bibliography.bib" <<'BIBTEX'
-@article{example_reference_2020,
-  author  = {Author, First and Author, Second},
-  title   = {Example Article Title},
-  journal = {Journal Name},
-  year    = {2020},
-  volume  = {1},
-  pages   = {1--10},
-  doi     = {10.1234/example.2020},
+@article{Wilkinson2016FAIR,
+  author  = {Wilkinson, Mark D. and Dumontier, Michel and Aalbersberg, IJsbrand Jan and others},
+  title   = {The {FAIR} Guiding Principles for scientific data management and stewardship},
+  journal = {Scientific Data},
+  year    = {2016},
+  volume  = {3},
+  pages   = {160018},
+  doi     = {10.1038/sdata.2016.18},
 }
 
-@article{example_method_2019,
-  author  = {Method, First and Method, Second},
-  title   = {Example Method Reference},
-  journal = {Methods Journal},
-  year    = {2019},
-  volume  = {5},
-  pages   = {100--115},
-  doi     = {10.1234/method.2019},
+@article{Virtanen2020SciPy,
+  author  = {Virtanen, Pauli and Gommers, Ralf and Oliphant, Travis E. and others},
+  title   = {{SciPy} 1.0: fundamental algorithms for scientific computing in {Python}},
+  journal = {Nature Methods},
+  year    = {2020},
+  volume  = {17},
+  pages   = {261--272},
+  doi     = {10.1038/s41592-019-0686-2},
 }
 BIBTEX
 
@@ -139,7 +139,7 @@ LATEX
 
 \section{Introduction}
 
-Replace this with your introduction. Establish context, review relevant work \cite{example_reference_2020}, identify gaps, and state your objectives.
+Replace this with your introduction. Establish context, review relevant work \cite{Wilkinson2016FAIR}, identify gaps, and state your objectives.
 
 %%%% EOF
 LATEX
@@ -149,7 +149,7 @@ LATEX
 
 \section{Methods}
 
-Replace this with your methods. Describe study design, data collection, and analysis procedures \cite{example_method_2019}. Provide enough detail for reproducibility.
+Replace this with your methods. Describe study design, data collection, and analysis procedures \cite{Virtanen2020SciPy}. Provide enough detail for reproducibility.
 
 %%%% EOF
 LATEX

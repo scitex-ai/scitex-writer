@@ -68,7 +68,6 @@ def run_compile_script(
     the subprocess launches is a failure or a success.
     """
     from .._compile._artifacts import _doc_latex_log
-    from .._compile._verdict import compile_verdict
     from .._compile._diagnostics import diagnose_compile, diagnose_exception
     from .._compile._diagnostics._rules import MISSING_COMPILE_SCRIPT_HINT
     from .._compile._event_log import (
@@ -79,6 +78,7 @@ def run_compile_script(
         new_attempt_id,
         record_event,
     )
+    from .._compile._verdict import compile_verdict
     from ..workspace_layout import EngineNotFoundError, engine_root
 
     attempt_id = new_attempt_id()
@@ -227,6 +227,13 @@ def run_compile_script(
                 "diagnostics": diagnostics,
             }
 
+        # Say WHY: the engine logs to stdout and LaTeX errors live in the doc
+        # log, so a bare exit code reached the caller with errors: null.
+        from .._compile._failure_summary import failure_summary
+
+        errors = failure_summary(result.stdout, result.stderr, diagnostics)
+        log_path = (diagnostics or {}).get("log_path")
+        # ``error`` keeps its documented form; the reasons travel in ``errors``.
         error = f"Compilation failed with exit code {result.returncode}"
         record_event(
             project_dir,
@@ -237,8 +244,9 @@ def run_compile_script(
             attempt_id=attempt_id,
             exit_code=result.returncode,
             output_pdf=output_pdf,
-            stderr=result.stderr,
-            detail=error,
+            errors=errors or None,
+            stderr=result.stderr or stdout_tail,
+            detail=f"{error}: {errors[0]}" if errors else error,
         )
         return {
             "success": False,
@@ -247,6 +255,8 @@ def run_compile_script(
             "stdout": stdout_tail,
             "stderr": stderr_tail,
             "error": error,
+            "errors": errors,
+            "log_path": log_path,
             "diagnostics": diagnostics,
         }
 
