@@ -9,10 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **scitex-clew floor raised to 0.46.0** (`[all]` and `[dev]`), the first Clew
+  that writes the status wording the "Provenance marks" box prints.
 - **The "Provenance marks" box takes each status's meaning from Clew.** The
   four lines (verified / suspect / failed / exception) were Writer's own text
   and disagreed with the Live Paper Key; they now print Clew's wording
-  (`\clew@meaning@<status>` from `clew export-tex`, scitex-clew 0.45 and
+  (`\clew@meaning@<status>` from `clew export-tex`, scitex-clew 0.46 and
   later), the same text the Key shows. With an older Clew the labels stand
   alone and the compile warns; Writer does not invent the meaning.
 
