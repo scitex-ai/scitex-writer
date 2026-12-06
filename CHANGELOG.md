@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.52.0] - 2026-12-07
+
+### Changed
+
+- **scitex-clew floor raised to 0.46.0** (`[all]` and `[dev]`), the first Clew
+  that writes the status wording the "Provenance marks" box prints (the box
+  added in 2.51.0 read it from 0.45).
+
+### Fixed
+
+- **A fresh store no longer gets stuck on a claim whose data changed.** In a
+  fresh clone (or any empty store) the first sync imports every claim from the
+  committed `claims.json`. A claim whose source now says something else (the
+  pipeline was re-run) raised and aborted the whole sync, and since every
+  `writer_claim_add` syncs first, the new value could not be registered
+  either. Such a claim is now held, not imported, with a warning naming it;
+  the other claims import as before, and the author registers the current
+  value normally. The location and hash helpers moved to
+  `_claim_locate.py` (re-exported, no API change).
+
 ## [2.51.0] - 2026-12-07
 
 ### Added
