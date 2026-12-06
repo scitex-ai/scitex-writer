@@ -1,4 +1,4 @@
-/* Writer's phone layout (<=768px): one pane at a time plus a bottom action bar.
+/* Writer's phone layout (<=768px): one pane at a time; actions in the toolbar.
  *
  * WHY A LAYOUT OF OUR OWN: below 768px the scitex-ui shell stacks every pane
  * vertically (css/shell/mobile.css), which is right for a workspace and wrong
@@ -145,16 +145,13 @@
     font-weight: 600;
   }
 
-  /* --- the toolbar, reduced to what the action bar does not own ----------- */
+  /* --- the toolbar: the actions row ---------------------------------------- */
 
-  /* Compile / Log / Preview-mode live in the action bar now; their toolbar
-     twins would be the same controls in a second row of a 390px screen. The
-     section dropdown moves into the Files pane, which shows the same sections
-     from the same fetch. */
+  /* The toolbar is the ONLY place Compile, Log and the Draft/Full choice live
+     (the bottom action bar is gone), so all three stay on a phone: Compile is
+     the step every first manuscript needs. Only the section dropdown leaves,
+     for the Files pane, which shows the same sections from the same fetch. */
   body[data-writer-mobile-pane] #section-tabs,
-  body[data-writer-mobile-pane] #btn-compile,
-  body[data-writer-mobile-pane] #compile-mode-select,
-  body[data-writer-mobile-pane] #btn-toggle-log,
   body[data-writer-mobile-pane] .current-file {
     display: none;
   }
@@ -165,9 +162,24 @@
     gap: 6px;
   }
 
+  /* Its own full-width row: Draft/Full, then Compile, then Log; the outcome
+     line drops below them instead of squeezing the buttons. */
   body[data-writer-mobile-pane] .writer-toolbar-right {
     flex: 1 1 100%;
+    flex-wrap: wrap;
     justify-content: flex-start;
+    row-gap: 4px;
+  }
+
+  body[data-writer-mobile-pane] .writer-toolbar-right > .compile-status-text {
+    order: 1;
+    flex: 1 1 100%;
+    max-width: none;
+    text-align: left;
+  }
+
+  body[data-writer-mobile-pane] #btn-compile {
+    flex: 1 1 auto;
   }
 
   /* Every remaining control is a finger target, not a 25px mouse target. */

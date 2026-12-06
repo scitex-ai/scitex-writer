@@ -74,3 +74,175 @@ def test_preview_download_cannot_follow_a_foreign_artifact_symlink(tmp_path):
     response = handle_section_pdf(request, ProjectState(root))
     # Assert
     assert response.status_code == 403
+
+# --- a failed section compile explains itself ---------------------------------
+
+WRAPPER_HEAD = "\\documentclass{article}\n\\begin{document}\n"
+SECTION_BODY = "First line.\nSecond line uses \\undefinedmacro here.\n"
+LATEX_LOG = (
+    "This is pdfTeX\n"
+    "! Undefined control sequence.\n"
+    "l.4 Second line uses \\undefinedmacro\n"
+    "                                      here.\n"
+)
+
+
+def _failed_preview(tmp_path, *, log=LATEX_LOG, exit_code=12):
+    from scitex_writer._dataclasses import CompilationResult
+
+    name = "section-" + "b" * 32
+    (tmp_path / f"{name}.tex").write_text(
+        WRAPPER_HEAD + SECTION_BODY + "\\end{document}\n"
+    )
+    log_file = tmp_path / f"{name}.log"
+    log_file.write_text(log)
+    result = CompilationResult(
+        success=False,
+        exit_code=exit_code,
+        stdout="",
+        stderr="",
+        log_file=log_file,
+        temp_dir=tmp_path,
+        message=f"Compilation failed with exit code {exit_code}",
+    )
+    return result, name
+
+
+def test_a_latex_error_in_a_section_is_reported_as_a_latex_error(tmp_path):
+    # Arrange
+    from scitex_writer._django.handlers.preview import _preview_failure
+
+    result, name = _failed_preview(tmp_path)
+    # Act
+    _, failure = _preview_failure(
+        result,
+        name=name,
+        content=SECTION_BODY,
+        section_path="01_manuscript/contents/abstract.tex",
+    )
+    # Assert
+    assert failure["reason"] == "latex-error"
+
+
+def test_a_section_error_points_at_the_section_line_the_user_edits(tmp_path):
+    # Arrange
+    from scitex_writer._django.handlers.preview import _preview_failure
+
+    result, name = _failed_preview(tmp_path)
+    # Act
+    diagnostics, _ = _preview_failure(
+        result,
+        name=name,
+        content=SECTION_BODY,
+        section_path="01_manuscript/contents/abstract.tex",
+    )
+    # Assert
+    first = diagnostics["items"][0]
+    assert (first["cause"], first["file"], first["line"]) == (
+        "undefined-control-sequence",
+        "01_manuscript/contents/abstract.tex",
+        2,
+    )
+
+
+def test_a_timed_out_section_is_reported_as_a_timeout(tmp_path):
+    # Arrange
+    from scitex_writer._django.handlers.preview import _preview_failure
+
+    result, name = _failed_preview(tmp_path, log="", exit_code=124)
+    # Act
+    _, failure = _preview_failure(
+        result,
+        name=name,
+        content=SECTION_BODY,
+        section_path="01_manuscript/contents/abstract.tex",
+    )
+    # Assert
+    assert failure["reason"] == "timeout"
+
+
+def test_no_failure_wording_blames_the_session(tmp_path):
+    # Arrange
+    from scitex_writer._django.handlers.preview import _preview_failure
+
+    result, name = _failed_preview(tmp_path)
+    # Act
+    _, failure = _preview_failure(
+        result,
+        name=name,
+        content=SECTION_BODY,
+        section_path="01_manuscript/contents/abstract.tex",
+    )
+    # Assert
+    assert "session" not in (failure["title"] + failure["next_step"]).lower()
+
+
+def _has_latex_package(sty):
+    import shutil
+    import subprocess
+
+    if shutil.which("latexmk") is None:
+        return False
+    try:
+        proc = subprocess.run(
+            ["kpsewhich", sty], capture_output=True, text=True, timeout=30
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return proc.returncode == 0 and bool(proc.stdout.strip())
+
+
+_REQUIRES_LATEXMK = pytest.mark.skipif(
+    not _has_latex_package("pagecolor.sty"),
+    reason="latexmk or the pagecolor.sty TeX package not available",
+)
+
+
+def _new_project(root):
+    section = root / "01_manuscript" / "contents" / "abstract.tex"
+    section.parent.mkdir(parents=True)
+    body = "\\begin{abstract}\nFrom \\vclaim{response_min} to \\vclaim{response_max}.\n\\end{abstract}\n"
+    section.write_text(body)
+    return section, body
+
+
+@_REQUIRES_LATEXMK
+def test_a_new_projects_section_with_claims_previews_on_first_open(tmp_path):
+    # Arrange: a project whose claims have never been rendered (no full compile yet)
+    section, body = _new_project(tmp_path)
+    request = RequestFactory().post(
+        "/api/preview",
+        data=json.dumps(
+            {"section_path": "01_manuscript/contents/abstract.tex", "content": body}
+        ),
+        content_type="application/json",
+    )
+    # Act
+    response = handle_section_preview(request, ProjectState(tmp_path))
+    # Assert
+    assert json.loads(response.content)["success"] is True
+
+
+@_REQUIRES_LATEXMK
+def test_a_real_section_error_comes_back_located_in_the_section(tmp_path):
+    # Arrange
+    _new_project(tmp_path)
+    body = "First line.\nSecond line uses \\undefinedmacro here.\n"
+    request = RequestFactory().post(
+        "/api/preview",
+        data=json.dumps(
+            {"section_path": "01_manuscript/contents/abstract.tex", "content": body}
+        ),
+        content_type="application/json",
+    )
+    # Act
+    payload = json.loads(
+        handle_section_preview(request, ProjectState(tmp_path)).content
+    )
+    # Assert
+    first = payload["diagnostics"]["items"][0]
+    assert (payload["failure"]["reason"], first["file"], first["line"]) == (
+        "latex-error",
+        "01_manuscript/contents/abstract.tex",
+        2,
+    )

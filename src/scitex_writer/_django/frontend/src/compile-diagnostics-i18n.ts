@@ -26,8 +26,9 @@ export const DIAGNOSTICS_STRINGS = {
     noDetails:
       "The compile failed and no log was returned. Open the full log or try again.",
     requestFailed: "The compile request failed: {error}",
-    requestFailedHint:
-      "The server did not accept or answer the request: reload the page (your session may have expired) and compile again",
+    requestFailedHint: "The server could not finish the request. Compile again in a moment",
+    requestSignedOutHint: "You are signed out. Reload the page, then compile again",
+    requestOfflineHint: "The server could not be reached. Check your connection, then compile again",
   },
   ja: {
     panelTitle: "コンパイルログ",
@@ -45,8 +46,9 @@ export const DIAGNOSTICS_STRINGS = {
     noDetails:
       "コンパイルに失敗しましたが、ログが返されませんでした。ログ全体を確認するか、もう一度お試しください。",
     requestFailed: "コンパイル要求が失敗しました: {error}",
-    requestFailedHint:
-      "サーバーが要求を受け付けないか応答しませんでした。ページを再読み込みして（セッション切れの可能性があります）もう一度コンパイルしてください",
+    requestFailedHint: "サーバーが要求を完了できませんでした。少し待ってからもう一度コンパイルしてください",
+    requestSignedOutHint: "サインアウトしています。ページを再読み込みしてからコンパイルしてください",
+    requestOfflineHint: "サーバーに接続できません。接続を確認してからコンパイルしてください",
   },
 } as const;
 
