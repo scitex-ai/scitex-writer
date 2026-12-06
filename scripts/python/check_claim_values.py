@@ -77,7 +77,7 @@ def main(argv=None) -> int:
         return 0
 
     if claims_store_unavailable():
-        # Registered claims were refused before the engine ran.
+        # No store for this project: no claim values were rendered.
         print(f"  {GREEN}[PASS]{NC} {NO_STORE_LINE}")
         return 0
 
@@ -96,6 +96,11 @@ def main(argv=None) -> int:
             f"{result.get('error')}",
         )
         return blocking
+
+    if result.get("store_state") == "none":
+        # No claim store on this host: no values were rendered to compare.
+        print(f"  {GREEN}[PASS]{NC} {NO_STORE_LINE}")
+        return 0
 
     for row in result["checked"]:
         print(f"  {GREEN}[PASS]{NC} {row['claim_id']}.{row['field']}: {row['detail']}")

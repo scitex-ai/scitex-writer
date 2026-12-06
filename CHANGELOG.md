@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.49.14] - 2026-12-06
+
+### Added
+
+- **Link a number to its source from the editor.** Select a number, right-click
+  "Link to source", pick the project file it came from (data files at the
+  project root are listed, `GET api/claim-sources`), and press Link: the claim
+  is registered through the existing `POST api/claims` and the number becomes
+  `\vclaim{<name>}` (#597).
+
+### Fixed
+
+- **A first compile without a claim store builds the PDF.** A fresh project
+  on a host with no Clew store (a compile sandbox without PostgreSQL, a new
+  laptop, a host passing `ClaimsStore.none()`) was refused with
+  `claims-render-failed`. The claims step now degrades: `claims_rendered.tex`
+  holds no values, each `\vclaim{id}` prints `[claim:id]`, and the compile log
+  says "No claims yet." (or how many claims are waiting for a store). A store
+  that IS configured (`SCITEX_STORE_DSN`, a host store) but fails still stops
+  the compile with its readable reason (#596).
+- In a hub, the editor's claim endpoints (`api/claims*`) now run against the
+  project's own claim store, as the compile already did; with no store for
+  the project they refuse with a readable message instead of using the server
+  process's store. A claim source outside the project is refused (400) (#597).
+
 ## [2.49.13] - 2026-12-05
 
 ### Fixed

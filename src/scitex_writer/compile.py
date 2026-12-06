@@ -87,10 +87,12 @@ def manuscript(
         engine: LaTeX engine override ('tectonic', 'latexmk', '3pass').
         claims_store: The project's claim store, from a host that owns one
             store per project (:class:`ClaimsStore`). Claims render from it,
-            in this thread only. ``ClaimsStore.none()``: the host has none, so
-            a manuscript with registered claims returns ``success: False``
-            with a message saying so. ``None`` (default): the environment's
-            store (``SCITEX_STORE_DSN`` / per-user local), as before.
+            in this thread only. ``ClaimsStore.none()``: the host has none,
+            so the PDF is still built and every ``\\vclaim`` prints as
+            ``[claim:<id>]`` (no value, never a stale one). ``None``
+            (default): the environment's store (``SCITEX_STORE_DSN`` /
+            per-user local); a host where neither exists is treated the same
+            as ``ClaimsStore.none()``.
 
     Returns:
         Dict with success status, pdf_path, and any errors.

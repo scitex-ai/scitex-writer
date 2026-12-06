@@ -20,7 +20,7 @@ from pathlib import Path
 _DJANGO_DIR = Path(__file__).resolve().parents[3] / "src" / "scitex_writer" / "_django"
 _EDITOR_CSS = _DJANGO_DIR / "static" / "writer" / "css" / "editor.css"
 _INSERT_TS = _DJANGO_DIR / "frontend" / "src" / "insert-panel.ts"
-_INDEX_TS = _DJANGO_DIR / "frontend" / "src" / "index.ts"
+_INSERT_DROP_TS = _DJANGO_DIR / "frontend" / "src" / "editor-insert-drop.ts"
 
 
 def _rule_block(selector: str) -> str:
@@ -67,8 +67,8 @@ def test_figtable_row_click_does_not_insert_into_the_editor():
 
 
 def test_monaco_accepts_ref_payloads_on_drop():
-    # Arrange: the drop gate in the entry point.
-    source = _INDEX_TS.read_text(encoding="utf-8")
+    # Arrange: the drop gate (split out of the entry point).
+    source = _INSERT_DROP_TS.read_text(encoding="utf-8")
     # Act
     # Assert
     assert 'payload.startsWith("\\\\ref")' in source
