@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **New projects get the workspace, not the whole scitex-writer repository.**
+  A project was a full clone of the template repository, which is
+  scitex-writer itself: package source, tests, docs and tooling (~45 MB
+  against ~1.5 MB of manuscript), all of it pushed to the project's remote by
+  a host. Projects now come from a shallow, sparse clone of the manuscript
+  tree, config, `.gitignore` and `README.md` (~2.8 MB with history). Links that
+  are absolute or leave the workspace are dropped; the template no longer
+  tracks the absolute `00_shared/scholar/library` link into its author's home
+  (the per-machine link is created at runtime and is gitignored).
+- **A workspace without `scripts/` passes the pre-compile check.** The compile
+  scripts ship in the installed package since 2.49, but the tree check still
+  looked for `scripts/shell` in the workspace and refused such projects with
+  "Required directory missing"; it now checks the installed engine.
+
 ### Added
 
 - **Link a number to its source from the editor.** Select a number, right-click
