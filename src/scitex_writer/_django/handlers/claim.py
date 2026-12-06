@@ -10,6 +10,7 @@ the response.
 
 from __future__ import annotations
 
+import functools
 import json
 
 from scitex_logging import getLogger
@@ -19,6 +20,28 @@ from django.http import JsonResponse
 logger = getLogger(__name__)
 
 
+def _project_store(handler):
+    """Run a claim handler against THIS project's claim store.
+
+    In a hub, the server process's environment store belongs to the
+    deployment, not to the tenant: reading or writing claims there would mix
+    projects. The compile already runs against the host's per-project store
+    (``compile._claims_store``); the claim endpoints do the same here. With no
+    host (standalone) nothing changes; a host without a store for the project
+    refuses claim writes with a readable message instead of guessing one.
+    """
+
+    @functools.wraps(handler)
+    def wrapped(request, project, *args, **kwargs):
+        from ...compile import claims_store_scope
+        from .compile import _claims_store
+
+        with claims_store_scope(_claims_store(request)):
+            return handler(request, project, *args, **kwargs)
+
+    return wrapped
+
+
 def _parse_json(request) -> dict:
     try:
         return json.loads(request.body) if request.body else {}
@@ -26,18 +49,21 @@ def _parse_json(request) -> dict:
         return {}
 
 
+@_project_store
 def handle_list_claims(request, project):
     from ..._mcp.handlers._claim import list_claims
 
     return JsonResponse(list_claims(str(project.project_dir)))
 
 
+@_project_store
 def handle_get_claim(request, project, claim_id: str):
     from ..._mcp.handlers._claim import get_claim
 
     return JsonResponse(get_claim(str(project.project_dir), claim_id))
 
 
+@_project_store
 def handle_add_claim(request, project):
     from ..._mcp.handlers._claim import add_claim
 
@@ -48,6 +74,19 @@ def handle_add_claim(request, project):
         return JsonResponse(
             {"success": False, "error": f"Missing fields: {missing}"}, status=400
         )
+    from pathlib import Path
+
+    from .claim_source import outside_project
+
+    for field in ("output_file", "tex_file"):
+        if outside_project(Path(project.project_dir), data.get(field)):
+            return JsonResponse(
+                {
+                    "success": False,
+                    "error": f"{field} must be a file inside this project.",
+                },
+                status=400,
+            )
     return JsonResponse(
         add_claim(
             str(project.project_dir),
@@ -67,12 +106,14 @@ def handle_add_claim(request, project):
     )
 
 
+@_project_store
 def handle_remove_claim(request, project, claim_id: str):
     from ..._mcp.handlers._claim import remove_claim
 
     return JsonResponse(remove_claim(str(project.project_dir), claim_id))
 
 
+@_project_store
 def handle_claim_chain(request, project, claim_id: str):
     from pathlib import Path
 
@@ -130,6 +171,7 @@ def handle_claim_chain(request, project, claim_id: str):
     return JsonResponse(response)
 
 
+@_project_store
 def handle_render_claims(request, project):
     from ..._mcp.handlers._claim import render_claims
 

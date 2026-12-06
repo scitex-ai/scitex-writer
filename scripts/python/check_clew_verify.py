@@ -318,9 +318,8 @@ def main():
         return 0
 
     if claims_store_unavailable():
-        # The compile already refused any manuscript WITH registered claims on
-        # a host without a store, so reaching here means there are none. Say
-        # so, and never open a store: the only one left is the server's own.
+        # No store for this project: the compile rendered no claim values.
+        # Say so, and never open a store: the only one left is the server's own.
         soft_report(NO_STORE_LINE)
         log_detail(NO_STORE_FIX)
         print()

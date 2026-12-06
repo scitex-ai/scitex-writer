@@ -36,6 +36,7 @@ _NARROW_CSS = _DJANGO_DIR / "static" / "writer" / "css" / "editor-narrow-and-doc
 _MOBILE_TS = _DJANGO_DIR / "frontend" / "src" / "mobile.ts"
 _SECTIONS_TS = _DJANGO_DIR / "frontend" / "src" / "sections.ts"
 _INDEX_TS = _DJANGO_DIR / "frontend" / "src" / "index.ts"
+_SRC = _DJANGO_DIR / "frontend" / "src"
 _INDEX_JS = _DJANGO_DIR / "static" / "writer" / "assets" / "index.js"
 _MANIFEST = _DJANGO_DIR / "manifest.json"
 
@@ -171,7 +172,7 @@ def test_mobile_wires_no_action_bar_forwarding():
 def test_ctrl_wheel_steps_editor_font_through_the_select():
     # Arrange: operator 2026-10-23 — ctrl+wheel is desktop IDE behavior;
     # it reuses the toolbar select so control and editor stay in sync.
-    source = _INDEX_TS.read_text(encoding="utf-8")
+    source = (_SRC / "editor-font-zoom.ts").read_text(encoding="utf-8")
     # Act
     # Assert
     assert (
@@ -186,7 +187,7 @@ def test_monaco_uses_writer_scoped_chrome_matching_themes():
     # shared scitex-* themes with shell-matching surfaces only. The dark
     # surface is the app's bluish-gray (--bg-secondary/--toolbar-bg),
     # not neutral-black, so the editor sits flat against the chrome.
-    source = _INDEX_TS.read_text(encoding="utf-8")
+    source = (_SRC / "editor-theme.ts").read_text(encoding="utf-8")
     # Act
     # Assert
     assert (
@@ -413,9 +414,9 @@ def test_the_pdf_pane_cannot_overflow_its_container():
 
 def test_the_phone_editor_drops_the_glyph_margin_and_minimap():
     # Arrange
-    source = _INDEX_TS.read_text(encoding="utf-8")
+    source = (_SRC / "mobile.ts").read_text(encoding="utf-8")
     # Act
-    compact = source[source.index("function compactPhoneEditor()") :]
+    compact = source[source.index("function compactPhoneEditor(") :]
     # Assert
     assert 'minimap: { enabled: false }' in compact and "glyphMargin: false" in compact
 

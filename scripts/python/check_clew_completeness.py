@@ -258,8 +258,8 @@ def main():
         return 0
 
     if claims_store_unavailable():
-        # Registered claims were refused before the engine ran; never open a
-        # store here (the only one left is the server's own).
+        # No store for this project: no claim values were rendered. Never open
+        # a store here (the only one left is the server's own).
         soft_report(NO_STORE_LINE)
         log_detail(NO_STORE_FIX)
         _summary()

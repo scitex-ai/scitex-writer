@@ -4,6 +4,7 @@
  */
 
 import type { UiTheme } from "./host-theme-fallback";
+import { humanize } from "./sections";
 import {
   applyUiTheme,
   syncWriterThemeButton,
@@ -85,4 +86,29 @@ export function countWords(text: string): number {
     .replace(/[{}]/g, " ");
   const matches = plain.trim().match(/\S+/g);
   return matches ? matches.length : 0;
+}
+
+/* Operator 2026-10-23: the Draft option names the open section
+ * (e.g. "Abstract") and Full names the document (e.g. "Manuscript")
+ * instead of the generic static labels. Runs on every section load,
+ * so tab switches, hint jumps and doc-type reloads all stay current. */
+export function updateCompileModeLabels(
+root: HTMLElement | null,
+section: { name: string },
+): void {
+  const modeSelect = root?.querySelector<HTMLSelectElement>(
+    "#compile-mode-select",
+  );
+  const docLabel =
+    root
+      ?.querySelector<HTMLSelectElement>("#doc-type-select")
+      ?.selectedOptions[0]?.textContent?.trim() || "Manuscript";
+  const preview = modeSelect?.querySelector<HTMLOptionElement>(
+    'option[value="preview"]',
+  );
+  const full = modeSelect?.querySelector<HTMLOptionElement>(
+    'option[value="full"]',
+  );
+  if (preview) preview.textContent = humanize(section.name);
+  if (full) full.textContent = docLabel;
 }

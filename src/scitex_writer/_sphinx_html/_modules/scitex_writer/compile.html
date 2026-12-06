@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer.compile &mdash; SciTeX Writer v2.49.13</title>
+  <title>scitex_writer.compile &mdash; SciTeX Writer v2.49.14</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -13,7 +13,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=dd7107f6"></script>
+      <script src="../../_static/documentation_options.js?v=16f8973b"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -276,10 +276,12 @@
 <span class="sd">        engine: LaTeX engine override ('tectonic', 'latexmk', '3pass').</span>
 <span class="sd">        claims_store: The project's claim store, from a host that owns one</span>
 <span class="sd">            store per project (:class:`ClaimsStore`). Claims render from it,</span>
-<span class="sd">            in this thread only. ``ClaimsStore.none()``: the host has none, so</span>
-<span class="sd">            a manuscript with registered claims returns ``success: False``</span>
-<span class="sd">            with a message saying so. ``None`` (default): the environment's</span>
-<span class="sd">            store (``SCITEX_STORE_DSN`` / per-user local), as before.</span>
+<span class="sd">            in this thread only. ``ClaimsStore.none()``: the host has none,</span>
+<span class="sd">            so the PDF is still built and every ``\\vclaim`` prints as</span>
+<span class="sd">            ``[claim:&lt;id&gt;]`` (no value, never a stale one). ``None``</span>
+<span class="sd">            (default): the environment's store (``SCITEX_STORE_DSN`` /</span>
+<span class="sd">            per-user local); a host where neither exists is treated the same</span>
+<span class="sd">            as ``ClaimsStore.none()``.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        Dict with success status, pdf_path, and any errors.</span>

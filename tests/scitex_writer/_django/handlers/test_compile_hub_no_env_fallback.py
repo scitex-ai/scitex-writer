@@ -10,8 +10,8 @@ to it when the host reports no project store, one tenant's claims would be
 read from (and migrated into) the deployment's shared store. These tests drive
 the real mounted editor (hub mode, real SDK host boundary, real Django client)
 with the environment store REACHABLE and HOLDING the manuscript's claim, and
-no ``SCITEX_PROJECT_STORE`` configured: the compile must refuse with the
-no-store message and render nothing.
+no ``SCITEX_PROJECT_STORE`` configured: the compile must go on WITHOUT claim
+values (never refused for a missing store) and read nothing from that store.
 
 Standalone mode keeps the environment path (``test__compile_claims_store``).
 """
@@ -31,9 +31,6 @@ from scitex_sdk.ui import project_scope  # noqa: E402
 
 from scitex_writer._django import services  # noqa: E402
 from scitex_writer._mcp.handlers._claim import add_claim  # noqa: E402
-from scitex_writer._mcp.handlers._claim_clew import (  # noqa: E402
-    NO_CLAIMS_STORE_MESSAGE,
-)
 
 
 class SessionIdentity:
@@ -133,22 +130,23 @@ def test_control_the_env_store_is_reachable_and_holds_the_claim(hub_editor):
     assert (result["success"], result["claims_count"]) == (True, 1)
 
 
-def test_hub_without_project_store_refuses_with_the_no_store_message(hub_editor):
+def test_hub_without_project_store_is_not_refused_for_claims(hub_editor):
     # Arrange
     client, _ = hub_editor
     # Act
     result = _compile(client)
     # Assert
-    assert (result["success"], result["error"]) == (False, NO_CLAIMS_STORE_MESSAGE)
+    assert result.get("reason") != "claims-render-failed", result
 
 
-def test_hub_without_project_store_renders_nothing_from_the_env_store(hub_editor):
+def test_hub_without_project_store_renders_no_value_from_the_env_store(hub_editor):
     # Arrange
     client, workspace = hub_editor
     # Act
     _compile(client)
-    # Assert
-    assert not (workspace / "00_shared" / "claims_rendered.tex").exists()
+    # Assert: the file exists (the compile went on) and holds no env value.
+    rendered = (workspace / "00_shared" / "claims_rendered.tex").read_text()
+    assert "0.91" not in rendered
 
 
 # EOF

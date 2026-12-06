@@ -38,8 +38,10 @@ class ClaimsStore:
     ``dsn`` and ``project_scope`` are the host's store for this project (for
     the Hub: ``scitex_sdk.host.store_access(request, project_id)``). An EMPTY
     instance, :meth:`none`, says "this host has no claim store for this
-    project": a manuscript with registered claims is then refused with a
-    message saying so, instead of falling back to the environment.
+    project": the compile still builds the PDF, with every ``\\vclaim``
+    printed as ``[claim:<id>]`` (no value, never a stale one), and claim
+    writes are refused with a message saying so. Nothing falls back to the
+    environment's store.
 
     Not passing ``claims_store`` at all (the CLI, MCP and scripts) keeps the
     environment-resolved store, unchanged.
@@ -124,6 +126,33 @@ def active_claims_store() -> Optional[ClaimsStore]:
     return _ACTIVE.get()
 
 
+def host_declared_no_store() -> bool:
+    """True when the host said this project has no claim store.
+
+    In-process through :meth:`ClaimsStore.none` (:func:`claims_store_scope`),
+    or in an engine subprocess through ``SCITEX_WRITER_CLAIMS_STORE=unavailable``
+    (:func:`claims_store_engine_env`).
+    """
+    active = _ACTIVE.get()
+    if active is not None:
+        return not active.available
+    return os.environ.get(CLAIMS_STORE_STATE_ENV, "").strip().lower() == "unavailable"
+
+
+def claims_store_configured() -> bool:
+    """True when a claim store was NAMED: a host's store or ``SCITEX_STORE_DSN``.
+
+    Without one, clew uses the per-user local store, which a host may not be
+    able to create (no PostgreSQL binaries in a compile sandbox, a fresh
+    machine). Failing to reach THAT store means "this host has no store";
+    failing to reach a named one is an error the user must see.
+    """
+    active = _ACTIVE.get()
+    if active is not None:
+        return active.available
+    return bool(os.environ.get("SCITEX_STORE_DSN", "").strip())
+
+
 @contextmanager
 def claims_store_scope(claims_store: Optional[ClaimsStore]) -> Iterator[None]:
     """Run every writer claim operation in the block against a host's store.
@@ -135,9 +164,10 @@ def claims_store_scope(claims_store: Optional[ClaimsStore]) -> Iterator[None]:
       (``scitex_clew.project_store``), and so do the compiles and their engine
       subprocesses (``scitex_writer.compile.*`` use this store when they are
       not given one);
-    * :meth:`ClaimsStore.none`: claim operations and compiles of manuscripts
-      with registered claims REFUSE with the no-store message; nothing falls
-      back to the process environment's store.
+    * :meth:`ClaimsStore.none`: claim reads and writes REFUSE with the
+      no-store message; compiles render no claim values (each ``\\vclaim``
+      prints ``[claim:<id>]``) and still build the PDF. Nothing falls back
+      to the process environment's store.
 
     ``None`` is a no-op. Context-local: enter it in the thread (or task) that
     does the work; the process environment is never touched.
@@ -258,8 +288,10 @@ __all__ = [
     "ClaimsStoreUnavailableError",
     "ClewUnavailableError",
     "NO_CLAIMS_STORE_MESSAGE",
+    "claims_store_configured",
     "claims_store_description",
     "active_claims_store",
+    "host_declared_no_store",
     "claims_store_engine_env",
     "claims_store_scope",
 ]

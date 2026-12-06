@@ -19,6 +19,8 @@
 #          checks which a team may legitimately set to warn/off.
 #
 #          No-op (exit 0) when claims.json is absent: claims are optional.
+#          No claim store on this host: exit 0 with a notice; the file holds
+#          no values, so every \vclaim prints [claim:<id>] (never stale).
 
 import hashlib
 import os
@@ -55,17 +57,6 @@ def main(argv) -> int:
         )
         return 0
 
-    if os.environ.get("SCITEX_WRITER_CLAIMS_STORE", "").strip() == "unavailable":
-        # No store on this host and the caller's render is not (or no longer)
-        # in place: refuse rather than open the server's own store.
-        print(
-            "ERRO:     claims_rendered.tex cannot be rendered: no claim store is "
-            "configured for this project on this server. Ask the server "
-            "administrator to enable the claim store for this project.",
-            file=sys.stderr,
-        )
-        return 1
-
     try:
         from scitex_writer._mcp.handlers._claim import render_claims
     except Exception as exc:  # ImportError or a broken install -- surface it
@@ -76,9 +67,16 @@ def main(argv) -> int:
         )
         return 1
 
+    # No claim store on this host (the compile said so, or none exists):
+    # render_claims writes no values -- each \vclaim prints [claim:<id>] --
+    # and says so in a notice. That is information, not a failure.
     result = render_claims(str(project_path))
+    no_store = result.get("store_state") == "none"
     for notice in result.get("notices") or ():
-        print(f"WARN:     {notice}", file=sys.stderr)
+        if no_store:
+            print(f"INFO:     {notice}")
+        else:
+            print(f"WARN:     {notice}", file=sys.stderr)
     if not result.get("success"):
         print(
             f"ERRO:     Failed to render claims_rendered.tex from {claims_json}: "
@@ -90,6 +88,11 @@ def main(argv) -> int:
         )
         return 1
 
+    if no_store:
+        print(
+            "INFO:     Rendered claims_rendered.tex without claim values (no claim store)"
+        )
+        return 0
     print(
         f"INFO:     Rendered claims_rendered.tex "
         f"({result.get('claims_count', 0)} claims) from the scitex-clew store"
