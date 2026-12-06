@@ -4,9 +4,10 @@ The word-count line of a compile printed "1 figures, 1 tables": the nouns were
 fixed plurals. A count of exactly 1 takes the singular, any other count the
 plural ("0 figures", "2 tables", "1 word for abstract").
 
-No mocks: each test sources the REAL count_words.sh (sourcing defines its
-functions without counting anything) and runs its real display_counts over
-count files written into a sandbox word-count directory.
+No mocks: each test sources the REAL count_words_display.src (the summary
+code count_words.sh sources; it loads no config and needs no yq or texcount)
+and runs its real display_counts over count files written into a sandbox
+word-count directory.
 """
 
 import os
@@ -14,7 +15,10 @@ import re
 import subprocess
 from pathlib import Path
 
-_MODULE = Path(__file__).resolve().parents[4] / "scripts/shell/modules/count_words.sh"
+_DISPLAY = (
+    Path(__file__).resolve().parents[4]
+    / "scripts/shell/modules/count_words_display.src"
+)
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 
@@ -37,12 +41,11 @@ def _counts_line(tmp_path, wordcount, doc="manuscript"):
     env = {
         "HOME": str(tmp_path),
         "PATH": os.environ["PATH"],
-        "PROJECT_ROOT": str(tmp_path),
         "SCITEX_WRITER_DOC_TYPE": doc,
-        "SCITEX_WRITER_LOG_DIR": str(tmp_path),
     }
     script = (
-        f'source "{_MODULE}" >/dev/null 2>&1\n'
+        'echo_success() { echo "SUCC: $1"; }\n'
+        f'source "{_DISPLAY}"\n'
         f'SCITEX_WRITER_WORDCOUNT_DIR="{wordcount}"\n'
         "display_counts\n"
     )

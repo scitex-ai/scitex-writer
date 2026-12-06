@@ -135,57 +135,9 @@ count_IMRaD() {
     echo "$imrd_total" >"$SCITEX_WRITER_WORDCOUNT_DIR/imrd_count.txt"
 }
 
-_fmt_number() {
-    # Format number with comma separators (e.g., 1234 -> 1,234)
-    # Portable: uses sed instead of locale-dependent printf %'d
-    echo "$1" | sed -E ':a;s/([0-9])([0-9]{3})(,|$)/\1,\2\3/;ta'
-}
-
-_count_noun() {
-    # "<n> <noun>" with the noun singular for exactly 1, plural otherwise
-    # (1 figure, 0 figures, 2 figures). The number is formatted by
-    # _fmt_number; the plural defaults to the singular plus "s".
-    local n="$1" singular="$2" plural="${3:-${2}s}"
-    if [ "$n" = "1" ]; then
-        echo "$(_fmt_number "$n") $singular"
-    else
-        echo "$(_fmt_number "$n") $plural"
-    fi
-}
-
-display_counts() {
-    local fig_count
-    local tab_count
-    local abs_count
-    local imrd_count
-    local intro_count
-    local meth_count
-    local res_count
-    local disc_count
-    fig_count=$(cat "$SCITEX_WRITER_WORDCOUNT_DIR/figure_count.txt" 2>/dev/null || echo 0)
-    tab_count=$(cat "$SCITEX_WRITER_WORDCOUNT_DIR/table_count.txt" 2>/dev/null || echo 0)
-    abs_count=$(cat "$SCITEX_WRITER_WORDCOUNT_DIR/abstract_count.txt" 2>/dev/null || echo 0)
-    imrd_count=$(cat "$SCITEX_WRITER_WORDCOUNT_DIR/imrd_count.txt" 2>/dev/null || echo 0)
-    intro_count=$(cat "$SCITEX_WRITER_WORDCOUNT_DIR/introduction_count.txt" 2>/dev/null || echo 0)
-    meth_count=$(cat "$SCITEX_WRITER_WORDCOUNT_DIR/methods_count.txt" 2>/dev/null || echo 0)
-    res_count=$(cat "$SCITEX_WRITER_WORDCOUNT_DIR/results_count.txt" 2>/dev/null || echo 0)
-    disc_count=$(cat "$SCITEX_WRITER_WORDCOUNT_DIR/discussion_count.txt" 2>/dev/null || echo 0)
-
-    echo_success "    Word counts updated:"
-
-    # For supplementary, don't show abstract if it doesn't exist
-    if [ "$SCITEX_WRITER_DOC_TYPE" = "supplementary" ]; then
-        echo_success "      $(_count_noun "$fig_count" figure), $(_count_noun "$tab_count" table)"
-        if [ "$abs_count" -gt 0 ]; then
-            echo_success "      $(_count_noun "$abs_count" word) for abstract"
-        fi
-        if [ "$imrd_count" -gt 0 ]; then
-            echo_success "      $(_count_noun "$imrd_count" word) for supplementary text"
-        fi
-    else
-        echo_success "      $(_count_noun "$fig_count" figure), $(_count_noun "$tab_count" table), $(_count_noun "$abs_count" word) for abstract, and $(_count_noun "$imrd_count" word) for main text ($(_fmt_number "$intro_count") for introduction, $(_fmt_number "$meth_count") for methods, $(_fmt_number "$res_count") for results, $(_fmt_number "$disc_count") for discussion)"
-    fi
-}
+# The summary line (_fmt_number, _count_noun, display_counts).
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/count_words_display.src"
 
 main() {
     # Resolve texcount command once at startup
@@ -203,8 +155,6 @@ main() {
     display_counts
 }
 
-if [ "${BASH_SOURCE[0]}" = "$0" ]; then
-    main
-fi
+main
 
 # EOF
