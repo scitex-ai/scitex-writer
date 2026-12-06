@@ -9,7 +9,8 @@ WHY. A PDF reader that frames figures (scitex-live-paper) needs, per figure,
 the page and the box the graphic occupies, under an id that also names the
 figure elsewhere. figrecipe records an id for every figure it saves (``id:``
 in the recipe written beside the image); that is the figure id here. A figure
-not made with figrecipe is keyed by its image file stem.
+not made with figrecipe is keyed by its image file stem, and also names its
+``source_image`` (the real file behind the included copy) when there is one.
 
 HOW. The flattener injects :data:`RECORDER_TEX` before ``\begin{document}``,
 so every workspace gets it whatever its template version. It wraps graphics'
@@ -163,6 +164,21 @@ def _source_candidates(image: Path) -> list:
     return unique
 
 
+def produced_image(image: Path) -> Path | None:
+    """The real file a run may have written for the included ``image``.
+
+    The first of :func:`_source_candidates`, symbolic links resolved, that is
+    not scitex-writer's own converted copy (``jpg_for_compilation/``): for a
+    figure linked into the media directory, the file its producing script
+    saved. ``None`` when only the converted copy exists.
+    """
+    for candidate in _source_candidates(image):
+        real = candidate.resolve()
+        if real.parent.name != "jpg_for_compilation" and real.is_file():
+            return real
+    return None
+
+
 def find_recipe(image: Path) -> tuple:
     """``(recipe, source_image, text)`` of the figrecipe recipe behind ``image``.
 
@@ -223,6 +239,13 @@ def describe_figure(ref: str, project_root: Path) -> dict:
     if label:
         entry["label"] = label
     if recipe is None:
+        # No recipe: the figure is keyed by its stem. Its source image is
+        # still named, so a figure saved by a recorded run through any writer
+        # (``stx.io.save``, a composed and cropped image) can be linked to
+        # that run, the way a figrecipe figure is.
+        source = produced_image(image)
+        if source is not None:
+            entry["source_image"] = _relative(source, project_root)
         return {"id": image.stem, **entry, "figrecipe": False}
     return {
         "id": _RECIPE_ID.search(text).group(1),

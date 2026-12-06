@@ -118,6 +118,8 @@ function gather_table_tex_files() {
         echo_warning "           \`$SCITEX_WRITER_TABLE_CAPTION_MEDIA_DIR\`."
         echo_warning "    → Why: tables rendered at compile time from CSV are chain-verifiable;"
         echo_warning "           inline \\begin{table} blocks are NOT (data is invisible to Clew)."
+    elif [ "$table_count" -eq 1 ]; then
+        echo_success "    $table_count table compiled"
     else
         echo_success "    $table_count tables compiled"
     fi

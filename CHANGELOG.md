@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.51.3] - 2026-12-07
+
+### Fixed
+
+- **"1 figure", not "1 figures".** The compile's word-count line (and the
+  "N figures/tables compiled" lines) take the singular for a count of
+  exactly 1: "1 figure, 1 table, 1 word for abstract"; other counts keep
+  the plural.
+- **A figure without a figrecipe recipe gets its figure claim too.** Only
+  figures whose figrecipe recipe sat beside the image were registered, so a
+  figure that a recorded run saved some other way (`stx.io.save` of a
+  composed or cropped image) was never framed in the Live Paper. The anchors
+  file now names such a figure's `source_image` (the real file behind the
+  linked copy), and the compile registers a figure claim under its id (the
+  file stem) when Clew knows the run that wrote those bytes; otherwise no
+  claim is kept, as before. A figure id that already names a claim of
+  another type is left alone.
+
 ## [2.51.2] - 2026-12-07
 
 ### Fixed
