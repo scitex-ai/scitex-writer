@@ -112,6 +112,26 @@ def update_project(
                 ),
             }
 
+        # MIGRATION (2.49): the engine runs from the installed package, so the
+        # copies an older release vendored in (compile.sh, scripts/,
+        # config/load_config.sh, the vendor stamp) are dead weight that only
+        # misleads a reader about which engine runs. Remove them -- listed in
+        # the result, recoverable from git, never user content.
+        #
+        # This runs BEFORE the git-safety and outdated-source refusals below:
+        # removing stale engine copies needs no template, is right whatever
+        # version is installed, and touches no user content (so uncommitted
+        # author edits are no reason to keep it). Behind those refusals, a
+        # workspace with local edits, or whose writer was merely behind PyPI,
+        # kept its 2.45-era scripts/, and `./compile.sh` in it went on running
+        # the old bibliography merge (dog-food 2026-12-06).
+        engine_removed = [
+            str(p.relative_to(project_path))
+            for p in vendored_engine_paths(project_path)
+        ]
+        if not dry_run and engine_removed:
+            prune_vendored_engine(project_path)
+
         # Git safety checks
         warnings: list[str] = []
         git_safe = True
@@ -120,27 +140,13 @@ def update_project(
             project_path, project_dir, dry_run, force, warnings
         )
         if safety_error:
+            safety_error["engine_removed"] = engine_removed
+            safety_error["error"] = safety_error.get("error", "") + (
+                _engine_removed_message(engine_removed, dry_run)
+            )
             return safety_error
         if warnings:
             git_safe = False
-
-        # MIGRATION (2.49): the engine runs from the installed package, so the
-        # copies an older release vendored in (compile.sh, scripts/,
-        # config/load_config.sh, the vendor stamp) are dead weight that only
-        # misleads a reader about which engine runs. Remove them -- listed in
-        # the result, recoverable from git, never user content.
-        #
-        # This runs BEFORE the outdated-source refusal below: removing stale
-        # engine copies needs no template and is right whatever version is
-        # installed. Behind the refusal, a workspace whose installed writer was
-        # merely behind PyPI kept its 2.45-era scripts/, and `./compile.sh` in
-        # it went on running the old bibliography merge (dog-food 2026-12-06).
-        engine_removed = [
-            str(p.relative_to(project_path))
-            for p in vendored_engine_paths(project_path)
-        ]
-        if not dry_run and engine_removed:
-            prune_vendored_engine(project_path)
 
         # Resolve source template
         source_dir, is_temp = find_package_root(branch, tag)

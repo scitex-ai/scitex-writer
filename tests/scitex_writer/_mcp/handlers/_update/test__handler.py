@@ -89,6 +89,28 @@ def test_update_removes_the_vendored_engine_even_when_the_install_is_behind(
     ) == (False, False, True)
 
 
+def test_update_removes_the_vendored_engine_in_a_repo_with_local_edits(tmp_path):
+    """Second dog-food rerun: the workspace had uncommitted author edits, the
+    git-safety refusal returned first, and compile.sh stayed."""
+    # Arrange
+    import subprocess
+
+    project = _v245_project(tmp_path)
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.org"]
+    git += ["-c", "core.hooksPath=/dev/null"]
+    subprocess.run(git + ["init", "-q"], cwd=project, check=True)
+    subprocess.run(git + ["add", "-A"], cwd=project, check=True)
+    subprocess.run(git + ["commit", "-qm", "v2.45 workspace"], cwd=project, check=True)
+    (project / "00_shared" / "title.tex").write_text("\\title{Edited}\n")
+    # Act: no force -- the template sync is refused for the local edit.
+    update_project(str(project), dry_run=False, allow_outdated=True)
+    # Assert
+    assert ((project / "compile.sh").exists(), (project / "scripts").exists()) == (
+        False,
+        False,
+    )
+
+
 def test_after_update_the_engine_merge_runs_with_the_installed_bibtexparser(
     tmp_path,
 ):

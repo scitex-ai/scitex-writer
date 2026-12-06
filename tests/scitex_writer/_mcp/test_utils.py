@@ -167,6 +167,16 @@ def test_failed_compile_keeps_the_existing_error_field(tmp_path):
     assert result["error"] == "Compilation failed with exit code 1"
 
 
+def test_failed_compile_names_its_first_latex_error(tmp_path):
+    """Dog-food 2026-12-06: a failed compile came back with errors: null."""
+    # Arrange
+    _compile_sh_that_fails_with_log(tmp_path, "unicode_char_not_set_up.log")
+    # Act
+    result = run_compile_script(tmp_path, "manuscript")
+    # Assert
+    assert "Unicode character" in (result.get("errors") or [""])[0]
+
+
 def test_failed_compile_diagnostics_status_is_the_exit_code(tmp_path):
     # Arrange
     _compile_sh_that_fails_with_log(tmp_path, "undefined_control_sequence.log")

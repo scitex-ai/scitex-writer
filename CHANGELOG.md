@@ -44,6 +44,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   merge. Removing stale engine copies needs no template, so it now happens
   before the refusal, and the message says to compile with
   `scitex-writer compile-manuscript -p <project>`.
+  It also runs before the git-safety refusal, so uncommitted author edits no
+  longer keep a stale engine in place.
+- **A `\paragraph` no longer stops an elsarticle manuscript.** titlesec cannot
+  read elsarticle's `\paragraph`/`\subparagraph`, so the first one raised "No
+  format for this command"; latexmk then never ran bibtex (no `.bbl`, every
+  citation undefined, front-matter table count wrong). The template's
+  `packages.tex` now gives both an explicit run-in format.
+- **A failed compile says why.** The result, the event log and the CLI now carry
+  the first LaTeX errors (with file:line) and the engine's `ERRO`/`[FAIL]` lines,
+  plus the log path, instead of `errors: null`.
 - **A failing claim store says how to proceed** (repair it, or build without claim
   values via `SCITEX_WRITER_CLAIMS_STORE=unavailable`).
 - **A new project's first open no longer shows a failed compile.** The section
