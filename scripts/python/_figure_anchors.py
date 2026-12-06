@@ -29,6 +29,7 @@ without a savepos primitive, and ``\nofiles`` runs, record nothing.
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -182,10 +183,21 @@ def find_recipe(image: Path) -> tuple:
 
 
 def _relative(path: Path, project_root: Path) -> str:
+    """``path`` relative to ``project_root`` (``../`` allowed), never absolute.
+
+    The anchors file travels with the PDF into a published bundle, so a host
+    path must never appear in it. A writer workspace nested in its project
+    (``<project>/.scitex/writer``) reaches the project's figures as
+    ``../../scripts/...``. Only the file name is kept when no relative path
+    exists (another drive).
+    """
+    plain = Path(os.path.abspath(path)), Path(os.path.abspath(project_root))
+    if plain[0].is_relative_to(plain[1]):
+        return plain[0].relative_to(plain[1]).as_posix()
     try:
-        return path.resolve().relative_to(project_root.resolve()).as_posix()
+        return Path(os.path.relpath(path.resolve(), project_root.resolve())).as_posix()
     except ValueError:
-        return str(path)
+        return path.name
 
 
 def _caption_label(image: Path) -> str | None:

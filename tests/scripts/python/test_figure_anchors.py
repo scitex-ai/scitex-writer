@@ -160,6 +160,24 @@ def test_symlinked_figure_finds_the_recipe_at_its_target(tmp_path):
     assert (entry["id"], entry["source_image"]) == (FIGURE_ID, "scripts/out/acc.png")
 
 
+def test_figure_outside_a_nested_workspace_has_no_host_path(tmp_path):
+    # Arrange
+    out = tmp_path / "scripts" / "out"
+    out.mkdir(parents=True)
+    (out / "acc.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    (out / "acc.yaml").write_text(RECIPE, encoding="utf-8")
+    workspace = tmp_path / ".scitex" / "writer"
+    workspace.mkdir(parents=True)
+    (workspace / "fig.png").symlink_to(out / "acc.png")
+    # Act
+    entry = describe_figure("fig.png", workspace)
+    # Assert
+    assert (entry["source_image"], entry["recipe"]) == (
+        "../../scripts/out/acc.png",
+        "../../scripts/out/acc.yaml",
+    )
+
+
 def test_real_figrecipe_figure_is_keyed_by_the_id_figrecipe_recorded(tmp_path):
     # Arrange
     fr = pytest.importorskip("figrecipe")

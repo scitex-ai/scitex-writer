@@ -150,7 +150,7 @@ def to_contract(verdict: dict, fields: dict | None, offline: bool = False) -> di
                 "status": "unverified",
                 "match": "unresolved",
                 **_doi_link(doi),
-                "reason": "The entry's identifier did not resolve to a matching record.",
+                "reason": "The identifier did not resolve to a record whose title matches the entry.",
                 **extra,
             }
         return {
