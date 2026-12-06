@@ -120,6 +120,15 @@
     real explanation}%
   \textit{Provenance wording pending from SciTeX Clew.}}
 
+%% Clew's own links (the claim marks, the badge, the attestation line) draw no
+%% hyperref link border: the coloured mark IS the cue, and the default cyan
+%% box around it reads as a rendering fault. Scoped: \clewNoLinkBorder is only
+%% ever called inside a group around one of these links, so the user's other
+%% links keep whatever border/hidelinks/colorlinks setting the document chose.
+\newcommand{\clewNoLinkBorder}{%
+  \ifdefined\hypersetup\hypersetup{pdfborder={0 0 0}}\fi}
+\newcommand{\clewHref}[2]{{\clewNoLinkBorder\href{#1}{#2}}}
+
 %% Marker composition: highlight (tint of verdict) + wavy underline (verdict).
 %% ALL-LETTER names (no @): these are called from the expl3 \clewval/\clewmark
 %% below, and under \ExplSyntaxOn '@' is catcode-12 "other" -- a \clew@... name
@@ -134,7 +143,7 @@
 %% values. ulem \uwave handles both robustly. A highlight-too needs a non-soul
 %% mechanism (tikz background / lua-ul under xelatex) -- deferred to the operator.
 \newcommand{\clewDecorate}[1]{%
-  {\color{clewVerdict}\uwave{#1}}}
+  {\clewNoLinkBorder\color{clewVerdict}\uwave{#1}}}
 
 %% Figure provenance CHIP: a small verdict-colored filled square, appended to a
 %% figure caption (a wavy underline is for inline text/cites; a figure mark is a
@@ -281,10 +290,10 @@
 %% --- "Clew Verified" badge (hyperlinked to the clew repo) ---
 \newcommand{\clewVerifiedBadge}{%
   \ifnum\clew@allverified=1
-    \href{\clewBadgeURL}{\colorbox{clewVerified!12!white}{%
+    \clewHref{\clewBadgeURL}{\colorbox{clewVerified!12!white}{%
       \textcolor{clewVerified}{\small\faCheckCircle\ Clew Verified}}}%
   \else
-    \href{\clewBadgeURL}{\colorbox{clewUnverified!12!white}{%
+    \clewHref{\clewBadgeURL}{\colorbox{clewUnverified!12!white}{%
       \textcolor{clewUnverified}{\small\faExclamationTriangle\ %
         \clew@total\ claims, \the\numexpr\clew@total-\clew@verified\relax\ unverified}}}%
   \fi}
@@ -310,7 +319,7 @@
 \newcommand{\clewSignature}{%
   \par\vspace{0.8em}%
   {\footnotesize\color{gray}\raggedleft
-    \href{\clewSigURL}{\clewColophonIcon\clewSigText\writerVersionSuffix}\par}}
+    \clewHref{\clewSigURL}{\clewColophonIcon\clewSigText\writerVersionSuffix}\par}}
 %% Tool-version suffix: " vX.Y.Z" when render_clew stamped \clew@version (from
 %% the clew export or `clew --version`); nothing when absent. \@empty test =
 %% the \providecommand{}{} fallback below.
@@ -328,7 +337,7 @@
 %% "Provenance audited by SciTeX Clew vX.Y.Z" -> clew repo, right-aligned, same snake.
 \newcommand{\clewAttestation}{%
   {\footnotesize\color{gray}\raggedleft
-    \href{\clewAttestURL}{\clewColophonIcon\clewAttestText\clewVersionSuffix}\par}}
+    \clewHref{\clewAttestURL}{\clewColophonIcon\clewAttestText\clewVersionSuffix}\par}}
 
 %% --- status legend (SELF-DEMONSTRATING) ---
 %% Each label word is rendered in its OWN marker color -- "verified" green+wavy,
@@ -364,6 +373,18 @@
       \end{minipage}}\par\medskip
   \fi}
 
+%% \clewMeaning{status}: " -- <what it means>", the wording Clew supplies as
+%% \clew@meaning@<status> in clew_rendered.tex (scitex-clew 0.45 and later).
+%% Clew owns the status wording, so the PDF and the Live Paper Key say the
+%% same thing. FAIL-LOUD like \clewExplainerBody: without Clew's wording the
+%% label stands alone and the compile warns; writer never invents a meaning.
+\newcommand{\clewMeaning}[1]{%
+  \@ifundefined{clew@meaning@#1}{%
+    \PackageWarningNoLine{scitex-writer}{%
+      Clew status wording (clew@meaning@#1) not supplied -- upgrade
+      scitex-clew so clew_rendered.tex carries it}}{%
+    \ -- \@nameuse{clew@meaning@#1}}}
+
 %% --- clew provenance INTRO section (replaces the old bottom legend) ---
 %% A top-of-document boxed callout that EXPLAINS the four provenance statuses
 %% with a worked, self-demonstrating example of each -- reusing \clewLabel so
@@ -387,14 +408,10 @@
         \ifclewpresbadge\hfill\clewVerifiedBadge\fi\par\smallskip
         \clewExplainerBody\par\smallskip
         \begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parsep}{0pt}%
-          \item \clewLabel{clewVerified}{verified} --
-                the value matches the analysis output that produced it.
-          \item \clewLabel{clewSuspect}{suspect} --
-                the source drifted since it was last checked; re-verify.
-          \item \clewLabel{clewUnverified}{failed} --
-                the value does not match its recorded source.
-          \item \clewLabel{clewException}{exception} --
-                verification could not be run for this value.
+          \item \clewLabel{clewVerified}{verified}\clewMeaning{verified}
+          \item \clewLabel{clewSuspect}{suspect}\clewMeaning{suspect}
+          \item \clewLabel{clewUnverified}{failed}\clewMeaning{failed}
+          \item \clewLabel{clewException}{exception}\clewMeaning{exception}
         \end{itemize}
       \end{minipage}}\par\medskip
   \fi\fi}
