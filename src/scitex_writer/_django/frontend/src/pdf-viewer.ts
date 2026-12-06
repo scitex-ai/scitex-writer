@@ -34,7 +34,8 @@ import {
 } from "./annotations";
 import { type ContextMenuItem, showContextMenu } from "./context-menu";
 
-import { createWriterPdfViewer } from "./rich-pdf-adapter";
+import { isMobileViewport } from "./mobile";
+import { type ContentFit, createWriterPdfViewer } from "./rich-pdf-adapter";
 
 interface PDFViewerOptions {
   container: HTMLElement;
@@ -62,6 +63,21 @@ const TOOL_ANN_TO_L1: Partial<Record<AnnotationTool, PdfTool>> = {
 
 const MIN_SCALE = 0.4;
 const MAX_SCALE = 3;
+/**
+ * Which fit the PDF pane gets. On a phone layout a whole sheet's text is too
+ * small to read (a 390px phone showed the abstract a third of the screen high,
+ * wide margins around it), so "fit" means fitting the page's text block. The
+ * desktop layout keeps fitting the whole sheet, however narrow its pane.
+ *
+ * @param mobileLayout - the phone layout is active (mobile.ts breakpoint)
+ * @param width - the pane's width in CSS px (0 before it is laid out)
+ */
+export function fitModeFor(
+  mobileLayout: boolean,
+  width: number,
+): "content" | "sheet" {
+  return mobileLayout && width > 0 ? "content" : "sheet";
+}
 
 export class PDFViewer {
   private readonly container: HTMLElement;
@@ -120,7 +136,7 @@ export class PDFViewer {
       this.refitTimer = window.setTimeout(() => {
         this.refitTimer = null;
         this.fittedWidth = this.container.clientWidth;
-        void this.api.fitWidth();
+        void this.fit();
       }, 150);
     }).observe(this.container);
   }
@@ -149,7 +165,7 @@ export class PDFViewer {
       this.clearPlaceholder();
       try {
         await this.api.load(resourceUrl(`${endpoint}&t=${Date.now()}`));
-        await this.api.fitWidth();
+        await this.fit();
         this.followsWidth = true;
         this.fittedWidth = this.container.clientWidth;
         if (sequence !== this.loadSequence) return false;
@@ -205,7 +221,16 @@ export class PDFViewer {
   setFitWidth(): void {
     this.followsWidth = true;
     this.fittedWidth = this.container.clientWidth;
-    void this.api.fitWidth();
+    void this.fit();
+  }
+
+  /** Fit the sheet to the pane, or in the phone layout its text block. */
+  private fit(): Promise<void> {
+    const fitContent = (this.api as ContentFit).fitContentWidth;
+    const mode = fitModeFor(isMobileViewport(), this.container.clientWidth);
+    return mode === "content" && fitContent
+      ? fitContent.call(this.api)
+      : this.api.fitWidth();
   }
 
   /** Scroll a 1-based page into view (the Hints "jump to page" anchor). */

@@ -1,0 +1,31 @@
+<!doctype html>
+{% comment %}
+A Writer page that cannot open its project (_host_boundary.refusal_page).
+Self-contained: it must render on any host, with no shell or static files.
+{% endcomment %}
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Writer</title>
+    <style>
+      :root { color-scheme: light dark; --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #1e1e1e; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; } }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--fg);
+             font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+      main { max-width: 32rem; margin: 0 16px; padding: 24px; border: 1px solid var(--line); border-radius: 8px; }
+      h1 { margin: 0 0 8px; font-size: 1.125rem; }
+      p { margin: 0 0 16px; color: var(--muted); }
+      a { color: inherit; margin-right: 16px; }
+    </style>
+  </head>
+  <body>
+    <main data-writer-unavailable="{{ status }}">
+      <h1>Writer cannot open this project</h1>
+      <p>{{ reason }}.</p>
+      <a href="">Try again</a>
+      <a href="/">Home</a>
+    </main>
+  </body>
+</html>
