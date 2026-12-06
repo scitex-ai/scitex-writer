@@ -227,8 +227,10 @@ def process(
 
         converted = composed = placeholders = cropped = 0
         if not no_figs:
-            converted = convert_formats(caption_media_dir, pptx)
-            composed = compose_panels(caption_media_dir)
+            # Derived JPEGs (converted, composed) go to jpg_dir, never beside
+            # their sources: the media-provenance gate rejects loose files there.
+            converted = convert_formats(caption_media_dir, pptx, out_dir=jpg_dir)
+            composed = compose_panels(caption_media_dir, out_dir=jpg_dir)
             warnings += link_compilation_jpgs(caption_media_dir, jpg_dir)
             placeholders = create_placeholders(caption_media_dir, jpg_dir)
             if crop:

@@ -66,14 +66,12 @@ dependencies = [
     "scitex-logging>=0.2.1",
     "django>=4.2",
     # bibtexparser is used by the compile scripts (merge_bibliographies.py,
-    # explore_bibtex.py) but was never declared, so CI resolved "latest".
-    # 2.0.0 (released 2026-09-08) is a non-compatible rewrite that dropped
-    # `bibtexparser.bibdatabase`; that import sits at module level in
-    # merge_bibliographies.py, so under pytest-xdist it raises SystemExit at
-    # collection time and takes the whole run down (KeyError gw0). The code
-    # targets the 1.x API, so cap below 2.0 until it is adapted. Declaring it
-    # also stops relying on a transitive install.
-    "bibtexparser>=1.4,<2.0",
+    # explore_bibtex.py). 2.0 is a non-compatible rewrite (no `loads`,
+    # `bibdatabase`, `bwriter`); the scripts reach it only through
+    # scripts/python/_bibtex_compat.py, which supports 1.x and 2.x, so either
+    # works. (The <2.0 cap did not hold in practice: a shared environment that
+    # another package had moved to 2.x broke the Bibliography Merge stage.)
+    "bibtexparser>=1.4",
     # SDK owns the shared Django shell and assets under scitex_sdk.ui.
     # Pillow powers the thumbnail service for figure/table previews in the
     # editor's insert panel. Core — removing it breaks `api/thumbnail` and

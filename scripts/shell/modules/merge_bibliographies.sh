@@ -25,6 +25,12 @@
 : "${SCITEX_WRITER_ENGINE_ROOT:=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
 export SCITEX_WRITER_ENGINE_ROOT
 
+# The compile scripts EXECUTE this module, so their echo_* helpers are not
+# inherited; define plain ones unless a sourcing caller already has them.
+command -v echo_info >/dev/null 2>&1 || echo_info() { echo "INFO: $1"; }
+command -v echo_warning >/dev/null 2>&1 || echo_warning() { echo "WARN: $1"; }
+command -v echo_error >/dev/null 2>&1 || echo_error() { echo "ERRO: $1" >&2; }
+
 BIB_DIR="./00_shared/bib_files"
 BIB_OUTPUT="bibliography.bib"
 MERGE_SCRIPT="$SCITEX_WRITER_ENGINE_ROOT/scripts/python/merge_bibliographies.py"
@@ -43,7 +49,14 @@ if [ "$bib_file_count" -gt 0 ]; then
         # cites it via the contents/ symlink), so it is merged as an INPUT.
         # Without this the merge regenerates it from the OTHER .bib files only
         # and silently destroys every entry that lived just in bibliography.bib.
-        python3 "$MERGE_SCRIPT" "$BIB_DIR" -o "$BIB_OUTPUT" --include-output -q
+        # A failed merge FAILS the stage: it used to be ignored, so the stage
+        # showed a check mark while the manuscript compiled against an empty
+        # or stale bib and every \cite came out undefined.
+        if ! "${SCITEX_WRITER_PYTHON:-python3}" "$MERGE_SCRIPT" "$BIB_DIR" \
+            -o "$BIB_OUTPUT" --include-output -q; then
+            echo_error "Bibliography merge failed (see the ERROR line above); $BIB_DIR/$BIB_OUTPUT was not rebuilt"
+            exit 1
+        fi
     else
         echo_warning "Bibliography files found but merge script missing: $MERGE_SCRIPT"
         echo_warning "Skipping bibliography merge"

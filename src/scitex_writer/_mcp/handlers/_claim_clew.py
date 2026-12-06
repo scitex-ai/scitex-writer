@@ -222,7 +222,11 @@ def _store_failure(exc: Exception) -> ClewUnavailableError:
     return ClewUnavailableError(
         f"scitex-clew claim store is unreachable ({type(exc).__name__}: {exc}). "
         f"SCITEX_STORE_DSN is {dsn_state}. Claims were NOT read or written; "
-        "there is no local-JSON fallback."
+        "there is no local-JSON fallback.\n"
+        "fix: repair or provision that store (`scitex-clew` reports how), or, "
+        "to build the PDF now WITHOUT claim values (each \\vclaim prints "
+        f"[claim:<id>]), set {CLAIMS_STORE_STATE_ENV}=unavailable for this "
+        "compile."
     )
 
 

@@ -43,6 +43,7 @@ was trusted most.
 from __future__ import annotations
 
 import os
+import sys
 import warnings
 from pathlib import Path
 from typing import Optional, Union
@@ -274,6 +275,10 @@ ENGINE_RELPATHS = (
 before 2.49, the vendored copies a project may still carry."""
 
 ENGINE_ROOT_ENV = "SCITEX_WRITER_ENGINE_ROOT"
+
+PYTHON_ENV = "SCITEX_WRITER_PYTHON"
+"""The interpreter the engine runs its Python steps with (default: the one
+scitex-writer is installed in, see :func:`engine_env`)."""
 """Names the engine explicitly; the compile scripts export it to each other."""
 
 LOG_RELPATH = Path("logs")
@@ -373,6 +378,10 @@ def engine_env(workspace: PathLike, base: Optional[dict] = None) -> dict:
     env["SCITEX_WRITER_PROJECT_ROOT"] = str(ws)
     env["PROJECT_ROOT"] = str(ws)
     env["SCITEX_WRITER_LOG_DIR"] = str(log_dir)
+    # The engine's Python steps run under the interpreter scitex-writer is
+    # installed in -- the one that has its dependencies -- not whatever
+    # `python3` comes first on PATH. An explicit SCITEX_WRITER_PYTHON wins.
+    env.setdefault(PYTHON_ENV, sys.executable)
     return env
 
 

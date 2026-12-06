@@ -47,13 +47,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_citations import STUB_JOURNAL_MARKERS, STUB_NOTE_MARKERS  # noqa: E402
 
 try:
-    import bibtexparser
-    from bibtexparser.bibdatabase import BibDatabase
-    from bibtexparser.bwriter import BibTexWriter
-except ImportError:
-    print("ERROR: bibtexparser not installed")
-    print("Install with: pip install bibtexparser")
-    exit(1)
+    from _bibtex_compat import format_entries, parse_entries
+except ImportError as exc:
+    # Name the import that failed: "not installed" was printed for ANY
+    # ImportError, including bibtexparser 2.x being installed (its 1.x modules
+    # are gone), which sent people looking for a missing package.
+    print(f"ERROR: cannot import bibtexparser: {exc}")
+    print(f"  interpreter: {sys.executable}")
+    print("  fix: pip install 'bibtexparser>=1.4' into that interpreter")
+    sys.exit(1)
 
 
 def normalize_title(title: str) -> str:
@@ -389,36 +391,35 @@ def merge_bibtex_files(
 
     # Load and parse all files
     all_entries = []
+    failed = []
     for bib_file in bib_files:
         try:
-            with open(bib_file, "r", encoding="utf-8") as f:
-                parser = bibtexparser.bparser.BibTexParser(
-                    common_strings=True, ignore_nonstandard_types=False
-                )
-                bib_db = bibtexparser.load(f, parser=parser)
-                all_entries.extend(bib_db.entries)
-                if verbose:
-                    print(
-                        f"  Loaded: {len(bib_db.entries)} entries from {bib_file.name}"
-                    )
+            entries = parse_entries(bib_file.read_text(encoding="utf-8"))
         except Exception as e:
             print(f"ERROR: Failed to parse {bib_file}: {e}")
+            failed.append(bib_file)
             continue
+        all_entries.extend(entries)
+        if verbose:
+            print(f"  Loaded: {len(entries)} entries from {bib_file.name}")
+
+    # A bib that could not be read must not be merged around: with
+    # --include-output the output is also an input, so writing now would
+    # replace the author's bibliography.bib with whatever DID parse (or with
+    # nothing at all), and the compile would go on with undefined citations.
+    if failed:
+        print(
+            f"ERROR: {len(failed)} bibliography file(s) could not be parsed; "
+            f"{output_path} was left unchanged."
+        )
+        return False
 
     # Deduplicate
     unique_entries, stats = deduplicate_entries(all_entries)
 
-    # Create output database
-    output_db = BibDatabase()
-    output_db.entries = unique_entries
-
-    # Write output
-    writer = BibTexWriter()
-    writer.indent = "  "  # 2-space indentation
-    writer.order_entries_by = "ID"  # Sort by citation key
-
+    # Write output (2-space indentation, sorted by citation key)
     with open(output_path, "w", encoding="utf-8") as f:
-        f.write(writer.write(output_db))
+        f.write(format_entries(unique_entries, indent="  "))
 
     # Save cache
     input_hash = calculate_files_hash(bib_files)
