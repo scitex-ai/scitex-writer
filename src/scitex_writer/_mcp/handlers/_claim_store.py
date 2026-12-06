@@ -39,9 +39,7 @@ depends on, or changes, the process working directory.
 
 from __future__ import annotations
 
-import hashlib
 import json
-import re
 import warnings
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -61,6 +59,7 @@ from ._claim_fields import (
     decode_envelope,
     writer_payload,
 )
+from ._claim_locate import CLAIMS_FILE, hash_mismatch, locate_in_tex
 from ._claim_paths import portable_output_file, resolve_output_file
 from ._claim_scope import (
     MANUSCRIPT_KEY,
@@ -77,7 +76,6 @@ from ._claim_source import (
 
 logger = getLogger(__name__)
 
-CLAIMS_FILE = "00_shared/claims.json"
 LEGACY_BACKUP = "00_shared/claims.json.pre-clew"
 EXPORT_VERSION = "2.0"
 DERIVED_MARKER = "scitex-clew"
@@ -85,12 +83,6 @@ EXPORT_NOTE = (
     "DERIVED EXPORT of the scitex-clew claim store - do not edit. Register "
     "claims with scitex_writer.claim.add / writer_claim_add; the store is the "
     "single source of truth."
-)
-#: Where \vclaim call sites are searched for a claim's manuscript location.
-_TEX_DIRS = (
-    "01_manuscript/contents",
-    "02_supplementary/contents",
-    "03_revision/contents",
 )
 #: writer claim_type -> clew claim_type (clew has no "citation").
 _CLEW_TYPE = {"citation": "text"}
@@ -106,61 +98,11 @@ _COMPARED = (
     "tolerance",
 )
 _NO_LIMIT = 10**9
-_TEX_COMMENT = re.compile(r"(?<!\\)%.*")
-
-
-# ---------------------------------------------------------------------------
-# Location of the claim in the manuscript
-# ---------------------------------------------------------------------------
-
-
-def locate_in_tex(project_path: Path, claim_id: str) -> Tuple[Path, Optional[int]]:
-    r"""First ``\vclaim[..]{claim_id}`` call site, else the export file itself.
-
-    A claim may be registered before it is cited; it then anchors at
-    ``00_shared/claims.json`` with no line until it is re-registered.
-    """
-    pattern = re.compile(r"\\vclaim(?:\[[^\]]*\])?\{" + re.escape(claim_id) + r"\}")
-    for rel in _TEX_DIRS:
-        base = project_path / rel
-        if not base.is_dir():
-            continue
-        for tex in sorted(base.rglob("*.tex")):
-            try:
-                lines = tex.read_text(encoding="utf-8", errors="replace").splitlines()
-            except OSError:
-                continue
-            for lineno, line in enumerate(lines, start=1):
-                if pattern.search(_TEX_COMMENT.sub("", line)):
-                    return tex, lineno
-    return project_path / CLAIMS_FILE, None
 
 
 # ---------------------------------------------------------------------------
 # Registration
 # ---------------------------------------------------------------------------
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 16), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def _hash_mismatch(given: str, path: Path) -> Optional[str]:
-    if not path.is_file():
-        return None
-    want = given.lower().removeprefix("sha256:").strip()
-    have = _sha256(path)
-    if have == want or (len(want) >= 16 and have.startswith(want)):
-        return None
-    return (
-        f"output_hash {given!r} does not match the current SHA-256 of "
-        f"{path} ({have}). The value was computed from a different version of "
-        "the file; re-run the pipeline or re-read the value before registering."
-    )
 
 
 def register(
@@ -185,7 +127,7 @@ def register(
 
     source_abs = resolve_output_file(project_path, entry.get("output_file"))
     if entry.get("output_hash") and source_abs is not None:
-        problem = _hash_mismatch(entry["output_hash"], source_abs)
+        problem = hash_mismatch(entry["output_hash"], source_abs)
         if problem and strict_hash:
             raise ValueError(problem)
         if problem:
@@ -453,16 +395,28 @@ def sync(
             for cid in missing:
                 entry = dict(file_claims[cid])
                 entry.setdefault("type", "value")
-                notices.extend(
-                    register(
-                        project_path,
-                        cid,
-                        entry,
-                        render(entry),
-                        line_number=entry.get("line_number"),
-                        strict_hash=False,
+                try:
+                    notices.extend(
+                        register(
+                            project_path,
+                            cid,
+                            entry,
+                            render(entry),
+                            line_number=entry.get("line_number"),
+                            strict_hash=False,
+                        )
                     )
-                )
+                except ValueError as exc:
+                    # The file's value no longer matches its source (the data
+                    # was regenerated after the export was written). Importing
+                    # it would record a claim known to be false, and raising
+                    # aborted the whole sync, so the author could not even
+                    # register the new value. Hold this one claim instead.
+                    notices.append(
+                        f"claim {cid!r} is in {CLAIMS_FILE} but NOT imported: "
+                        f"{exc} Register its current value with "
+                        "writer_claim_add."
+                    )
             store = load_store_claims(project_path)
 
         for cid, file_entry in file_claims.items():

@@ -20,6 +20,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A fresh store no longer gets stuck on a claim whose data changed.** In a
+  fresh clone (or any empty store) the first sync imports every claim from the
+  committed `claims.json`. A claim whose source now says something else (the
+  pipeline was re-run) raised and aborted the whole sync, and since every
+  `writer_claim_add` syncs first, the new value could not be registered
+  either. Such a claim is now held, not imported, with a warning naming it;
+  the other claims import as before, and the author registers the current
+  value normally. The location and hash helpers moved to
+  `_claim_locate.py` (re-exported, no API change).
 - **No cyan link box around the claims badge or the claim marks.** Clew's own
   links (badge, attestation line, signature, every claim mark) now draw no
   hyperref border. The setting is scoped to those links: the document's other
