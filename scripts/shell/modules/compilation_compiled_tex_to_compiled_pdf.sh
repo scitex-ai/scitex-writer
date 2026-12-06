@@ -17,6 +17,8 @@ THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENGINES_DIR="${THIS_DIR}/engines"
 # Resolved here: sourcing config/load_config.sh below reassigns THIS_DIR.
 EMIT_CLAIM_ANCHORS_PY="$(cd "${THIS_DIR}/../../python" && pwd)/emit_claim_anchors.py"
+REGISTER_FIGURE_CLAIMS_PY="$(cd "${THIS_DIR}/../../python" && pwd)/register_figure_claims.py"
+EMIT_CITATION_VERIFICATION_PY="$(cd "${THIS_DIR}/../../python" && pwd)/emit_citation_verification.py"
 LOG_PATH="${SCITEX_WRITER_LOG_DIR:-$THIS_DIR}/.$(basename "$0").log"
 echo >"$LOG_PATH"
 
@@ -147,6 +149,27 @@ emit_claim_anchors() {
     if ! "$python" "$EMIT_CLAIM_ANCHORS_PY" \
         --aux "$aux_file" --pdf "$pdf_file"; then
         echo_warning "    Claim anchors not written for $pdf_file (see above); PDF readers cannot box its claims."
+        return 0
+    fi
+    # Figure claims under the figure ids the anchors file uses, for figures
+    # Clew knows the producing run of (scripts/python/register_figure_claims.py).
+    if ! "$python" "$REGISTER_FIGURE_CLAIMS_PY" \
+        --anchors "${pdf_file}-anchors.json" \
+        ${SCITEX_WRITER_COMPILED_TEX:+--manuscript-tex "$SCITEX_WRITER_COMPILED_TEX"}; then
+        echo_warning "    Figure claims not registered for $pdf_file (see above)."
+    fi
+}
+
+# Citation verdicts: <pdf>-citation-verification.json beside the PDF (see
+# scripts/python/emit_citation_verification.py): scitex-scholar's verdict for
+# every cited key, or "unchecked" with the reason when no check could run. A
+# PDF reader colours each citation by it. Loud but not fatal.
+emit_citation_verification() {
+    local pdf_file="$1"
+    local python="${SCITEX_WRITER_PYTHON:-python3}"
+    if ! "$python" "$EMIT_CITATION_VERIFICATION_PY" --pdf "$pdf_file" \
+        ${SCITEX_WRITER_COMPILED_TEX:+--tex "$SCITEX_WRITER_COMPILED_TEX"}; then
+        echo_warning "    Citation verdicts not written for $pdf_file (see above); PDF readers show its citations as unconfirmed."
     fi
 }
 
@@ -232,6 +255,7 @@ cleanup() {
         echo_success "    $pdf_file ready (${size})"
 
         emit_claim_anchors "$pdf_file" "${LOG_DIR}/${pdf_basename%.pdf}.aux"
+        emit_citation_verification "$pdf_file"
 
         # Create/update stable symlink to latest archive version (prevents corruption during compilation)
         local latest_path="${SCITEX_WRITER_ROOT_DIR}/${SCITEX_WRITER_DOC_TYPE}-latest.pdf"

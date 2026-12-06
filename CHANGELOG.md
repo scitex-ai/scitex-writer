@@ -7,6 +7,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.51.0] - 2026-12-07
+
+### Added
+
+- **Live Paper figure frames: figure anchors keyed by figrecipe's figure id,
+  and figure claims linked to their producing run.** The flattener injects a
+  recorder around graphics' `\Ginclude@graphics` (every workspace, whatever
+  its template), so each included graphic writes its page and box to the
+  `.aux`. `<pdf>-anchors.json` now carries `figures[<figure id>]` (page, box,
+  included image, figrecipe source image and recipe, LaTeX label), keyed by
+  the `id` figrecipe records beside every saved figure (else the image stem),
+  and the same box in `anchors[<figure id>]` with `kind: "figure"`. After the
+  anchors, `register_figure_claims.py` registers a Clew figure claim under that
+  id (`\ref{<label>}`, located at the caption's `\label`) for each figure saved
+  inside a Clew session, and keeps it only when Clew resolves the run that
+  produced the image. The Live Paper viewer then frames the figure and opens
+  its evidence; before, no figure was ever framed.
+- **Live Paper citation verdicts: `<pdf>-citation-verification.json`.** After
+  every compile, the keys the compiled document cites are verified with
+  scitex-scholar (the citation-trust check's verifier and verdict cache) and
+  written in scitex-live-paper's `citation-verification/v1` contract: a
+  resolved DOI is `verified`/`doi`, a title-only match `unverified`/`metadata`,
+  an identifier that did not resolve `unverified`/`unresolved`, a reference no
+  source has `stub`/`not_found`. When no check can run (scholar missing, no
+  bibliography, `citation_trust.level: off`, offline lookups), the file still
+  says so: `checker.state: "unchecked"` with the reason and every citation
+  `unknown`. scitex-clew's bundle export carries it as
+  `citation-verification.json`; before, every citation showed "not yet
+  confirmed". The citation-trust cache now also keeps the resolved DOI and
+  resolver.
+
+### Changed
+
+- **The "Provenance marks" box takes each status's meaning from Clew.** The
+  four lines (verified / suspect / failed / exception) were Writer's own text
+  and disagreed with the Live Paper Key; they now print Clew's wording
+  (`\clew@meaning@<status>` from `clew export-tex`, scitex-clew 0.45 and
+  later), the same text the Key shows. With an older Clew the labels stand
+  alone and the compile warns; Writer does not invent the meaning.
+
+### Fixed
+
+- **No cyan link box around the claims badge or the claim marks.** Clew's own
+  links (badge, attestation line, signature, every claim mark) now draw no
+  hyperref border. The setting is scoped to those links: the document's other
+  links keep their border, `hidelinks` or `colorlinks` choice.
+
 ## [2.50.0] - 2026-12-07
 
 ### Added

@@ -82,8 +82,12 @@ def default_verifier(
             "status": (status.status or "").strip().lower(),
             "detail": getattr(status, "provenance", "") or "",
             "confidence": getattr(status, "match_confidence", None),
+            # What resolved it (citation-verification.json carries both).
+            "doi": getattr(status, "doi", None) or None,
+            "resolver_source": getattr(status, "resolver_source", None) or None,
         }
         for status in report.statuses
     ]
+
 
 # EOF

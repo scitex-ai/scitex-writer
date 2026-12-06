@@ -95,6 +95,27 @@ to box each claim:
 - `\vclaim` records the positions in the `.aux`
   (`scripts/python/emit_claim_anchors.py` reads them). Copy the file with the
   PDF; a reader ignores it when `pdf_sha256` does not match the PDF.
+- Figures are in the same file: `figures[<figure id>] = {"page", "bbox",
+  "image", "source_image", "recipe", "label", "figrecipe"}`, keyed by the `id`
+  figrecipe records beside each saved figure (else the image file stem), and
+  the same box in `anchors[<figure id>]` with `"kind": "figure"`.
+- For a figure saved by figrecipe inside a Clew session, the compile registers
+  a Clew figure claim under the figure id (`register_figure_claims.py`), kept
+  only when Clew knows the run that produced the image. A Live Paper reader
+  then frames the figure and opens its evidence.
+
+## Citation verdicts in the PDF
+
+Every compile also writes `<pdf>-citation-verification.json` (e.g.
+`01_manuscript/manuscript.pdf-citation-verification.json`): scitex-scholar's
+verdict for each cited key, in scitex-live-paper's `citation-verification/v1`
+contract (`status` verified / unverified / stub / unknown, `match` doi /
+identifier / metadata / unresolved / not_found / placeholder / not_in_bib /
+unchecked, plus `doi`, `link`, `reason`). When no check can run (scholar not
+installed, no bibliography, `citation_trust.level: off`, offline), the file
+says `"checker": {"state": "unchecked", "reason": ...}` and every citation is
+`unknown`. scitex-clew's `export_live_paper_bundle` copies both files into the
+bundle.
 
 ## MCP Tools
 
