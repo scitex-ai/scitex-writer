@@ -91,8 +91,17 @@ def _validate_config_structure(project_dir: Path) -> bool:
 
 
 def _validate_scripts_structure(project_dir: Path) -> bool:
-    """Validates scripts structure."""
-    return _validate_tree_structure_base(project_dir, **TREE_VALIDATORS["scripts"])
+    """Validates the compile scripts -- at the installed engine, not the workspace.
+
+    Since 2.49 the engine (``scripts/shell``, ``scripts/python``) runs from the
+    installed package and a workspace carries none of it (a fresh workspace
+    has no ``scripts/`` at all; an older one has its copies pruned). Checking
+    the workspace refused every such project with "Required directory
+    missing: scripts" before TeX ran.
+    """
+    from ..workspace_layout import engine_root
+
+    return _validate_tree_structure_base(engine_root(), **TREE_VALIDATORS["scripts"])
 
 
 def _validate_00_shared_structure(project_dir: Path) -> bool:

@@ -180,4 +180,19 @@ class TestDropEscapingLinks:
         assert removed == [ws / "a" / "escape"]
 
 
+class TestScriptsLiveInTheEngine:
+    def test_a_workspace_without_scripts_passes_the_scripts_check(self, tmp_path):
+        # Arrange: since 2.49 the compile scripts ship in the package.
+        from scitex_writer._utils._verify_tree_structure import (
+            _validate_scripts_structure,
+        )
+
+        workspace = tmp_path / "ws"
+        workspace.mkdir()
+        # Act
+        valid = _validate_scripts_structure(workspace)
+        # Assert
+        assert valid is True
+
+
 # EOF
