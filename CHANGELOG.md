@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A new project's first open no longer shows a failed compile.** The section
+  preview wrapped a section in a bare article preamble, so the first
+  `\vclaim` (the starter abstract has two) stopped LaTeX with "Undefined
+  control sequence" (latexmk exit 12). Previews now load the project's
+  generated claim macros (`00_shared/claims_rendered.tex`) and fall back to
+  placeholders for the writer's own macros (`\vclaim`, `\readwordcount`,
+  `\scitextabletotal`).
+- **A failed section preview says why.** It used to be shown as a failed
+  request with "your session may have expired". It now carries the same
+  diagnostics as a full compile (located on the section's own lines), an
+  automatic preview no longer pops the log open, and a request failure is
+  worded from its cause: signed out (401/403), unreachable, or a server error.
+- **Writer fits a narrow host container.** Width rules follow the writer's own
+  width (container queries), so with a host side panel open the toolbar wraps
+  and Compile stays fully visible; the compile log is anchored to the writer
+  instead of the window, so it no longer runs under the panel.
+- **A phone can compile.** The phone toolbar hid Compile, Log and Draft/Full
+  for a bottom bar that no longer exists. They are back, and pressing Compile
+  on a phone shows the PDF pane.
+
 - **New projects get the workspace, not the whole scitex-writer repository.**
   A project was a full clone of the template repository, which is
   scitex-writer itself: package source, tests, docs and tooling (~45 MB

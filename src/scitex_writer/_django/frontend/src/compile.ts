@@ -3,7 +3,7 @@
  * Status lamp (green/yellow/red), log drawer, preview-full toggle.
  */
 
-import { apiPost, apiGet } from "./api";
+import { apiPost, apiGet, HttpError } from "./api";
 import {
   type CompileDiagnostics,
   type JumpToLocation,
@@ -22,6 +22,17 @@ export interface CompileFailure {
   title: string;
   next_step: string;
   detail: string;
+}
+
+/** The section-preview endpoint's answer (`handlers/preview.py`). */
+interface PreviewResponse {
+  success: boolean;
+  preview_id: string;
+  section_path: string;
+  error?: string;
+  log?: string;
+  diagnostics?: CompileDiagnostics;
+  failure?: CompileFailure | null;
 }
 
 interface CompileStatusResponse {
@@ -87,6 +98,20 @@ function genericFailure(status: CompileStatusResponse): CompileFailure {
   };
 }
 
+/**
+ * The next step for a request that never produced a compile result, worded
+ * from what actually went wrong: only a refused identity (401/403) is a
+ * session problem; an unreachable server and a server error are not.
+ */
+export function requestFailureHint(err: unknown): string {
+  if (err instanceof HttpError || (err as { name?: string })?.name === "HttpError") {
+    const status = (err as { status?: number }).status ?? 0;
+    return t(status === 401 || status === 403 ? "requestSignedOutHint" : "requestFailedHint");
+  }
+  if (err instanceof TypeError) return t("requestOfflineHint");
+  return t("requestFailedHint");
+}
+
 export class CompileController {
   private opts: CompileOptions;
   private mode: CompileMode = "preview";
@@ -150,7 +175,7 @@ export class CompileController {
   }
 
   async compile(): Promise<void> {
-    if (this.mode === "preview") { await this.compilePreview(); return; }
+    if (this.mode === "preview") { await this.compilePreview(false); return; }
     if (this.status === "compiling") return;
     const docType = this.opts.getDocType();
     this.updateLamp("compiling");
@@ -181,11 +206,16 @@ export class CompileController {
 
   /** Section navigation replaces the preview; full mode retains its artifact. */
   async sectionChanged(): Promise<void> {
-    if (this.mode === "preview") await this.compilePreview();
+    if (this.mode === "preview") await this.compilePreview(true);
     else await this.opts.pdf.load(this.opts.getDocType());
   }
 
-  private async compilePreview(): Promise<void> {
+  /**
+   * Compile the selected section. `automatic` previews (opening a section,
+   * switching mode) report a failure beside the lamp but leave the log closed;
+   * a preview the user asked for opens it.
+   */
+  private async compilePreview(automatic: boolean): Promise<void> {
     const section = this.opts.getSection();
     if (!section) return;
     const sequence = ++this.previewSequence;
@@ -194,14 +224,13 @@ export class CompileController {
     this.setLog("");
     try {
       const { effectivePdfDarkMode } = await import("./pdf-theme");
-      const result = await apiPost<{success: boolean; preview_id: string; section_path: string; error?: string; log?: string}>("api/preview", {
+      const result = await apiPost<PreviewResponse>("api/preview", {
         section_path: section.path, content: section.content,
         dark_mode: effectivePdfDarkMode(),
       });
       if (sequence !== this.previewSequence || this.mode !== "preview" || this.opts.getSection()?.path !== section.path) return;
       if (!result.success) {
-        this.showRequestFailure(result.error || "Section preview failed");
-        if (result.log) this.setLog(result.log);
+        this.showPreviewFailure(result, !automatic);
         return;
       }
       const loaded = await this.opts.pdf.loadPreview(result.preview_id);
@@ -215,15 +244,32 @@ export class CompileController {
     }
   }
 
+  /** The section compiled and failed: say why, from its own log. */
+  private showPreviewFailure(result: PreviewResponse, openLog: boolean): void {
+    const detail = result.error || "";
+    const failure: CompileFailure = result.failure ?? {
+      reason: "unknown",
+      title: t("compileFailed"),
+      next_step: t("noDetails"),
+      detail,
+    };
+    this.setLog(result.log || detail);
+    this.updateLamp("error");
+    this.showFailure(failure);
+    this.showDiagnostics(result.diagnostics, false, failure);
+    if (openLog) this.setLogOpen(true);
+  }
+
   /** A compile request that never reached the engine still explains itself. */
   private showRequestFailure(err: unknown): void {
     const message = String(err);
+    const hint = requestFailureHint(err);
     this.setLog(message);
     this.updateLamp("error");
     this.showFailure({
       reason: "request-failed",
       title: t("requestFailed", { error: message }),
-      next_step: t("requestFailedHint"),
+      next_step: hint,
       detail: message,
     });
     this.showDiagnostics(
@@ -235,7 +281,7 @@ export class CompileController {
             cause: "unknown",
             severity: "error",
             message: t("requestFailed", { error: message }),
-            hint: t("requestFailedHint"),
+            hint,
             context: "",
             file: null,
             line: null,

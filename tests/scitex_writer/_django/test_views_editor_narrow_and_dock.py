@@ -48,13 +48,48 @@ def project_dir():
         yield root
 
 
-def test_toolbar_wraps_at_narrow_widths():
+def test_toolbar_wraps_whenever_its_actions_do_not_fit():
+    # Arrange: a host panel can narrow writer on a wide window, so wrapping
+    # must not wait for a narrow viewport.
+    css = _NARROW_CSS.read_text(encoding="utf-8")
+    # Act
+    rule = re.search(r"(?m)^\.writer-toolbar\s*\{([^}]*)\}", css)
+    # Assert
+    assert rule and re.search(r"flex-wrap:\s*wrap", rule.group(1))
+
+
+def test_narrow_rules_follow_the_writers_width_not_the_windows():
     # Arrange
     css = _NARROW_CSS.read_text(encoding="utf-8")
     # Act
-    narrow = _media_block(css, "@media (max-width: 768px)")
+    container = re.search(
+        r"\.writer-app\s*\{[^}]*container:\s*writer\s*/\s*inline-size", css
+    )
+    narrow = _media_block(css, "@container writer (max-width: 768px)")
     # Assert
-    assert re.search(r"\.writer-toolbar\s*\{[^}]*flex-wrap:\s*wrap", narrow)
+    assert container and "@media" not in css and ".writer-toolbar-overflow" in narrow
+
+
+def test_compile_never_shrinks_while_the_status_line_gives_way():
+    # Arrange
+    css = _NARROW_CSS.read_text(encoding="utf-8")
+    # Act
+    buttons = re.search(r"\.writer-toolbar-right > \*\s*\{([^}]*)\}", css).group(1)
+    status = re.search(
+        r"\.writer-toolbar-right > \.compile-status-text\s*\{([^}]*)\}", css
+    ).group(1)
+    # Assert
+    assert "flex-shrink: 0" in buttons and "min-width: 0" in status
+
+
+def test_log_panel_is_anchored_to_the_writer_not_the_viewport():
+    # Arrange
+    css = _NARROW_CSS.read_text(encoding="utf-8")
+    # Act
+    app = re.search(r"\.writer-app\s*\{([^}]*)\}", css).group(1)
+    panel = re.search(r"\.writer-app \.log-panel\s*\{([^}]*)\}", css).group(1)
+    # Assert
+    assert "position: relative" in app and "position: absolute" in panel
 
 
 def test_editor_page_loads_the_narrow_and_dock_stylesheet(project_dir):
@@ -136,9 +171,7 @@ def test_shipped_bundle_was_rebuilt_with_the_autosave_guard():
     # Arrange
     bundle = _INDEX_JS.read_text(encoding="utf-8")
     # Act
-    guarded = re.search(
-        r"try\{[\w$]+\.setValue\([\w$]+\.content\)\}finally\{", bundle
-    )
+    guarded = re.search(r"try\{[\w$]+\.setValue\([\w$]+\.content\)\}finally\{", bundle)
     # Assert
     assert guarded is not None
 
