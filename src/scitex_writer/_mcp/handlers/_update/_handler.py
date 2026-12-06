@@ -8,6 +8,7 @@ import shutil
 from pathlib import Path
 from typing import Optional
 
+from ....workspace_layout import prune_vendored_engine, vendored_engine_paths
 from ...utils import resolve_project_path
 from ._constants import PRESERVED_PATHS
 from ._diff import backup_files, collect_sync_files, compare_files
@@ -19,7 +20,7 @@ from ._git_safety import (
 )
 from ._source import find_package_root, read_version
 from ._source_check import outdated_source_error, source_report
-from ....workspace_layout import prune_vendored_engine, vendored_engine_paths
+
 
 def _restamp_version_tex(project_path: Path, pkg_version: str) -> None:
     """Re-stamp 00_shared/scitex_writer_version.tex to the vendored version.
@@ -123,6 +124,24 @@ def update_project(
         if warnings:
             git_safe = False
 
+        # MIGRATION (2.49): the engine runs from the installed package, so the
+        # copies an older release vendored in (compile.sh, scripts/,
+        # config/load_config.sh, the vendor stamp) are dead weight that only
+        # misleads a reader about which engine runs. Remove them -- listed in
+        # the result, recoverable from git, never user content.
+        #
+        # This runs BEFORE the outdated-source refusal below: removing stale
+        # engine copies needs no template and is right whatever version is
+        # installed. Behind the refusal, a workspace whose installed writer was
+        # merely behind PyPI kept its 2.45-era scripts/, and `./compile.sh` in
+        # it went on running the old bibliography merge (dog-food 2026-12-06).
+        engine_removed = [
+            str(p.relative_to(project_path))
+            for p in vendored_engine_paths(project_path)
+        ]
+        if not dry_run and engine_removed:
+            prune_vendored_engine(project_path)
+
         # Resolve source template
         source_dir, is_temp = find_package_root(branch, tag)
         pkg_version = read_version(source_dir)
@@ -139,7 +158,9 @@ def update_project(
                     "success": False,
                     "error": outdated_source_error(
                         pkg_version, source_info["latest_version"]
-                    ),
+                    )
+                    + _engine_removed_message(engine_removed, dry_run),
+                    "engine_removed": engine_removed,
                     **source_info,
                 }
 
@@ -153,18 +174,6 @@ def update_project(
         finally:
             if is_temp:
                 shutil.rmtree(str(source_dir.parent), ignore_errors=True)
-
-        # MIGRATION (2.49): the engine runs from the installed package, so the
-        # copies an older release vendored in (compile.sh, scripts/,
-        # config/load_config.sh, the vendor stamp) are dead weight that only
-        # misleads a reader about which engine runs. Remove them -- listed in
-        # the result, recoverable from git, never user content.
-        engine_removed = [
-            str(p.relative_to(project_path))
-            for p in vendored_engine_paths(project_path)
-        ]
-        if not dry_run and engine_removed:
-            prune_vendored_engine(project_path)
 
         # The scaffolded engine CHANGELOG.md is in no sync list, so it freezes at
         # the version the project was created on and then keeps NAMING it -- a
@@ -320,7 +329,9 @@ def _engine_removed_message(engine_removed: list[str], dry_run: bool) -> str:
     verb = "Would remove" if dry_run else "Removed"
     return (
         f"\n{verb} {len(engine_removed)} vendored engine file(s) (compile.sh, "
-        "scripts/ ...): compiles run the installed scitex-writer package."
+        "scripts/ ...): compiles run the installed scitex-writer package. "
+        "Compile with `scitex-writer compile-manuscript -p <project>` (not "
+        "./compile.sh)."
     )
 
 

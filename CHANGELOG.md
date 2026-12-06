@@ -38,6 +38,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   not resolve inside the TeX container or in another clone).
 - **The template bibliography holds real references** (CrossRef-verified DOIs)
   instead of invented `10.1234/...` DOIs.
+- **`update-project` removes the vendored engine even when the installed writer
+  is behind PyPI.** The outdated-source refusal ran first, so a 2.45-era project
+  kept its `scripts/` and `./compile.sh` went on running the old bibliography
+  merge. Removing stale engine copies needs no template, so it now happens
+  before the refusal, and the message says to compile with
+  `scitex-writer compile-manuscript -p <project>`.
 - **A failing claim store says how to proceed** (repair it, or build without claim
   values via `SCITEX_WRITER_CLAIMS_STORE=unavailable`).
 - **A new project's first open no longer shows a failed compile.** The section
