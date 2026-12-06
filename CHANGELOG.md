@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **One command applies a release's CI-built offline docs patch.**
+  `python scripts/apply_docs_review_patch.py --pr <n>` waits for the pull
+  request's `vendor` run, downloads its artifact, refuses a patch built for
+  another commit, one that does not match its manifest's SHA-256 or one that
+  touches files outside `src/scitex_writer/_sphinx_html`, prints any change
+  beyond the version string, and commits the patch (`--dry-run` to inspect).
+  The workflow itself stays read-only. See `docs/DOCS_REVIEW.md`.
+
 ### Changed
 
 - **scitex-clew floor raised to 0.46.0** (`[all]` and `[dev]`), the first Clew
