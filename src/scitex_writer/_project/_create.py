@@ -18,7 +18,11 @@ from typing import Callable, Optional
 
 from scitex_logging import getLogger
 
-from ._workspace_files import stamp_workspace_version, write_workspace_gitignore
+from ._workspace_files import (
+    stamp_workspace_version,
+    write_workspace_config,
+    write_workspace_gitignore,
+)
 
 logger = getLogger(__name__)
 
@@ -134,6 +138,8 @@ def clone_writer_project(
             # scitex-writer repository; the project gets its own.
             write_workspace_gitignore(project_path)
             stamp_workspace_version(project_path)
+            # New-project defaults (provenance marks on); never overwrites.
+            write_workspace_config(project_path)
 
         # Handle git strategy. Only "origin" keeps the template's own history.
         # "parent" means the enclosing repository tracks the workspace, so the

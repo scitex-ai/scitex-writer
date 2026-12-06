@@ -1,0 +1,82 @@
+---
+description: |
+  [TOPIC] Provenance marks — the "Provenance marks" box, claims badge and coloured underlines scitex-clew supplies to a compiled manuscript.
+  [DETAILS] How to turn them on/off (`clew_presentation` in config.yaml), what each colour means, who owns what (Clew: data + wording; Writer: rendering), and what an author does to get them.
+tags: [scitex-writer-provenance-marks]
+---
+
+# Provenance marks
+
+A manuscript with registered Clew claims compiles with:
+
+- a **"Provenance marks" box** at the top: a short explanation written by
+  scitex-clew and a key to the four colours;
+- a **badge**: "Clew Verified" when every claim verifies, else
+  "N claims, M unverified";
+- a **coloured wavy underline** on every `\clewval{id}` value (hover shows the
+  status and the source file).
+
+Nothing is shown for a project that has no Clew claims.
+
+## What each mark means
+
+| Colour | Status | Meaning |
+|---|---|---|
+| green | verified | the value matches the analysis output it came from |
+| amber | suspect | not confirmed: never verified, or its source drifted; re-verify |
+| red | failed | the value does not match its recorded source, or the source is gone |
+| purple | exception | verification could not run through a declared step |
+
+A mark records **provenance** — where a value came from and that it is
+unchanged since. It does not say the analysis is correct.
+
+## Use it (author)
+
+1. Register the numbers you report as Clew claims from your analysis
+   (`stx.io.save` inside `@stx.session` records the lineage;
+   `clew claim add ...` / `scitex_clew.add_claim(...)` binds a value to its
+   source file).
+2. Write `\clewval{<claim_id>}` in the manuscript where the value appears.
+3. Compile as usual (`scitex-writer compile manuscript`). The pipeline runs
+   `clew export-tex`, which re-verifies every claim and writes
+   `00_shared/clew_rendered.tex`; Writer renders it.
+
+## Turn it on or off
+
+The workspace `config.yaml` key `clew_presentation`:
+
+```yaml
+clew_presentation: on        # box + badge + underlines (new projects)
+clew_presentation: off       # hide everything
+clew_presentation:           # pick parts
+  markers: true              # coloured underlines
+  badge: true                # "N claims, M unverified"
+  intro: true                # the "Provenance marks" box
+  signature: false           # "Compiled by SciTeX Writer" footer
+```
+
+Projects created by `scitex-writer create-project` start with
+`clew_presentation: on`. Existing projects keep their setting (absent = off).
+`SCITEX_WRITER_CLEW_PRESENTATION=on|off` or `compile --clew-overlay` overrides
+the config for one run. The config is also read from
+`<git root>/.scitex/writer/config.yaml` (a writer nested in a larger repo).
+
+## Who owns what
+
+| | Owner |
+|---|---|
+| which claims, values, statuses, colours, counts, the explanation text | scitex-clew (`clew export-tex` → `00_shared/clew_rendered.tex`) |
+| layout: box, badge, underlines, tooltips | scitex-writer (`00_shared/latex_styles/clew_presentation.tex`) |
+
+With a scitex-clew older than 0.44 (no `export-tex`), Writer renders the data
+from `.scitex/clew/runtime/claims.json` itself and the box shows
+"Provenance wording pending" until scitex-clew is upgraded.
+
+## Troubleshooting
+
+- **All claims unverified / no lineage** — the analyses ran against a
+  different Clew store than the claims, or a store is missing. Set
+  `SCITEX_STORE_DSN` identically in every process; on a managed database run
+  `clew store provision --dsn <migration-identity DSN>` once.
+- **`clew export-tex failed` warning** — the compile continues with the
+  previous marks; the lines under the warning are Clew's own error.

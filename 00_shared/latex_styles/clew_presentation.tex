@@ -13,7 +13,8 @@
 %%   badge states). So writer does NOT parse claims.json or decide colors --
 %%   it consumes a clew-emitted include.
 %%
-%%   CONTRACT -- scitex-clew emits 00_shared/clew_rendered.tex defining (all
+%%   CONTRACT -- scitex-clew emits 00_shared/clew_rendered.tex (`clew export-tex`,
+%%   run by the compile pipeline; scitex-clew >= 0.44) defining (all
 %%   inside \makeatletter ... \makeatother, claim_id sanitized to [a-zA-Z0-9]):
 %%     \definecolor{clewVerified}{HTML}{..} (+ clewSuspect/clewUnverified/
 %%       clewException) -- the 4-state palette (clew's; writer ships
@@ -166,11 +167,14 @@
     \tl_set:Nv \l__clew_tip_tl { clew@status@ #1 }
     \cs_if_exist:cT { clew@link@ #1 } {
       \tl_put_right:Nn \l__clew_tip_tl { ~---~source:~ }
-      %% :Nv (value-expansion, NOT :Nx) keeps the link's \_ / \# / \% escape
+      %% Value-expansion (v, NOT x) keeps the link's \_ / \# / \% escape
       %% tokens INTACT so hyperref's \pdfstringdef converts them to the literal
       %% char; x-expanding them here shatters \_ into low-level tokens ->
       %% "Token not allowed in a PDF string" -> the char is dropped from the tip.
-      \tl_put_right:Nv \l__clew_tip_tl { clew@link@ #1 }
+      %% Spelled \exp_args:NNv + \tl_put_right:Nn, not \tl_put_right:Nv: that
+      %% variant is missing from older l3kernels (TeX Live 2021, the writer's
+      %% texlive.sif), where it was an "Undefined control sequence".
+      \exp_args:NNv \tl_put_right:Nn \l__clew_tip_tl { clew@link@ #1 }
     }
     \pdftooltip {#2} { \tl_use:N \l__clew_tip_tl }
   } {
@@ -371,8 +375,10 @@
 %% of a cryptic key buried at the bottom. Gated by the toggle so an explicit
 %% call is a no-op when off. Dependency-light (no tcolorbox) -- same layout
 %% family as \clewExplainer so the demo compiles unchanged.
+%% Shown only when Clew supplied claims (\clew@total > 0): a project that has
+%% registered none gets no empty box, so the toggle can be on by default.
 \newcommand{\clewIntro}{%
-  \ifclewpresintro
+  \ifclewpresintro\ifnum\clew@total>0
     \par\medskip\noindent
     \fcolorbox{gray}{gray!6!white}{%
       \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
@@ -390,7 +396,7 @@
                 verification could not be run for this value.
         \end{itemize}
       \end{minipage}}\par\medskip
-  \fi}
+  \fi\fi}
 
 %% Auto-placement: badge (+ opt-in legend_first) at top; attestation at the end.
 %% Manual macros (\clewVerifiedBadge, \clewExplainer, \clewLegend, \clewIntro,
@@ -408,9 +414,9 @@
 %% macro stays defined for back-compat but is not auto-placed.
 \AtBeginDocument{%
   \ifclewpreslegendfirst\clewLegend\fi
-  \ifclewpresbadge\par\noindent\clewVerifiedBadge\par\fi}
+  \ifclewpresbadge\ifnum\clew@total>0 \par\noindent\clewVerifiedBadge\par\fi\fi}
 \AtEndDocument{%
-  \ifclewpresattest\clewAttestation\fi}
+  \ifclewpresattest\ifnum\clew@total>0 \clewAttestation\fi\fi}
 
 %% Safe fallbacks: if clew_rendered.tex was NOT input (no claims / layer off),
 %% \clewval / \clewmark still compile (plain passthrough), and the aggregate

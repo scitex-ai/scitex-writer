@@ -52,6 +52,7 @@ CSV-to-LaTeX), and verifiable claims linked to session hashes.
 - [16_audit-paper-figures-data.md](16_audit-paper-figures-data.md) — audit: figures, variables, data
 - [17_audit-paper-methods-output.md](17_audit-paper-methods-output.md) — audit: methods, structure, cross-doc, pitfalls
 - [18_mounted-editor.md](18_mounted-editor.md) — mounted GUI project context, presence, preview rail, and interaction checks
+- [19_provenance-marks.md](19_provenance-marks.md) — Clew "Provenance marks" box, badge and underlines: turn on/off, what each colour means
 
 ## Scientific writing standards
 

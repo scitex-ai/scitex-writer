@@ -8,10 +8,12 @@
 #   1. render_clew_toggles.py -> 00_shared/clew_presentation_toggles.tex: resolve
 #      the WRITER opt-in (config/env `clew_presentation`) into the \clewpres*
 #      \newif toggles (the ONE knob for the page-1 provenance set).
-#   2. render_clew.py -> 00_shared/clew_rendered.tex: emit the clew DATA (palette
-#      + per-claim val/hex/status) from scitex-clew's runtime export
-#      (.scitex/clew/runtime/claims.json). clew is renderer-agnostic (exports
-#      JSON, not TeX), so the JSON->TeX emit is writer's job.
+#   2. 00_shared/clew_rendered.tex: the clew DATA (palette, counts, the reader's
+#      explanation, per-claim value/status/colour/source). scitex-clew OWNS it
+#      and writes it itself (`clew export-tex`, scitex-clew >= 0.44), after
+#      re-verifying every claim. An older clew without that command falls back
+#      to render_clew.py (JSON -> TeX here), WARNING that the explanation in the
+#      "Provenance marks" box stays pending until scitex-clew is upgraded.
 # Both no-op gracefully when their input is absent (clew layer optional) and
 # FAIL LOUD (non-zero) on a malformed config / claims.json.
 
@@ -28,17 +30,31 @@ PY="${SCITEX_WRITER_PYTHON:-python3}"
 
 "$PY" "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/render_clew_toggles.py" "$PROJECT_ROOT" || exit $?
 
-# Refresh the canonical unified claims.json from scitex-clew's ledgers
-# (value + citation + figure claims -> ONE claims list, the frozen render
-# schema) LAST, so it is last-write-wins right before render. scitex-clew >=
-# 0.4.0 provides `export-claims --unified`. clew ABSENT -> skip (render_clew
-# then no-ops or reads an existing file); clew present but export FAILS ->
-# WARN + continue (a decorative-layer export must not abort the compile; the
-# citation/undefined-ref GATES are the fail-loud path, not this render).
+# Clew writes the provenance marks itself (`clew export-tex`: re-verify, then
+# write clew_rendered.tex), then refreshes the unified claims.json the live
+# paper and the legacy renderer read -- AFTER the verify, so both carry this
+# compile's statuses. clew ABSENT -> skip (the layer is optional). clew present
+# but a step FAILS -> show clew's own message and continue: the marks are a
+# decorative layer, the citation/clew_verify GATES are the fail-loud path.
 CLEW_BIN="${SCITEX_WRITER_CLEW_BIN:-clew}"
+CLEW_WROTE_TEX=false
 if command -v "$CLEW_BIN" >/dev/null 2>&1; then
-    if ! (cd "$PROJECT_ROOT" && "$CLEW_BIN" export-claims --unified) >/dev/null 2>&1; then
-        echo "WARN: clew export-claims --unified failed; using existing claims.json (if any)." >&2
+    CLEW_TEX="$PROJECT_ROOT/00_shared/clew_rendered.tex"
+    if "$CLEW_BIN" export-tex --help >/dev/null 2>&1; then
+        if _clew_err="$(cd "$PROJECT_ROOT" && "$CLEW_BIN" export-tex --path "$CLEW_TEX" 2>&1 >/dev/null)"; then
+            CLEW_WROTE_TEX=true
+            echo "INFO:     Provenance marks written by scitex-clew -> 00_shared/clew_rendered.tex"
+        else
+            echo "WARN: clew export-tex failed; the provenance marks may be stale:" >&2
+            printf '%s\n' "$_clew_err" | tail -n 15 | sed 's/^/      /' >&2
+        fi
+    else
+        echo "WARN: this scitex-clew has no \`clew export-tex\`; the 'Provenance marks'" >&2
+        echo "      explanation stays pending. Upgrade: pip install -U scitex-clew" >&2
+    fi
+    if ! _clew_err="$(cd "$PROJECT_ROOT" && "$CLEW_BIN" export-claims --unified 2>&1 >/dev/null)"; then
+        echo "WARN: clew export-claims --unified failed; using existing claims.json (if any):" >&2
+        printf '%s\n' "$_clew_err" | tail -n 15 | sed 's/^/      /' >&2
     fi
     # Capture the clew TOOL version so render_clew can stamp the rendered
     # provenance attestation ("audited by SciTeX Clew vX.Y.Z"). The export's
@@ -67,4 +83,6 @@ case "$_clew_pres" in
     ;;
 esac
 
+# Clew wrote the file itself: nothing left to render here.
+$CLEW_WROTE_TEX && exit 0
 exec "$PY" "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/render_clew.py" "$PROJECT_ROOT"
