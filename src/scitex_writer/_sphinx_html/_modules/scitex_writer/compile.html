@@ -86,6 +86,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../../api/scitex_writer.html#submodules">Submodules</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../api/scitex_writer.html#module-scitex_writer.compile">scitex_writer.compile</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.ClaimsStore"><code class="docutils literal notranslate"><span class="pre">ClaimsStore</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.claims_store_scope"><code class="docutils literal notranslate"><span class="pre">claims_store_scope()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.manuscript"><code class="docutils literal notranslate"><span class="pre">manuscript()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.supplementary"><code class="docutils literal notranslate"><span class="pre">supplementary()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.revision"><code class="docutils literal notranslate"><span class="pre">revision()</span></code></a></li>
@@ -123,6 +124,8 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/scitex_writer.html#module-scitex_writer.figures">scitex_writer.figures</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.figures.list"><code class="docutils literal notranslate"><span class="pre">list()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.figures.add"><code class="docutils literal notranslate"><span class="pre">add()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.figures.list_project"><code class="docutils literal notranslate"><span class="pre">list_project()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.figures.add_from_project"><code class="docutils literal notranslate"><span class="pre">add_from_project()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.figures.remove"><code class="docutils literal notranslate"><span class="pre">remove()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.figures.archive"><code class="docutils literal notranslate"><span class="pre">archive()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.figures.convert"><code class="docutils literal notranslate"><span class="pre">convert()</span></code></a></li>
@@ -231,7 +234,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">._mcp.handlers</span><span class="w"> </span><span class="kn">import</span> <span class="n">compile_supplementary</span> <span class="k">as</span> <span class="n">_compile_supplementary</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._mcp.handlers</span><span class="w"> </span><span class="kn">import</span> <span class="n">process_archive</span> <span class="k">as</span> <span class="n">_process_archive</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._mcp.handlers</span><span class="w"> </span><span class="kn">import</span> <span class="n">process_diff</span> <span class="k">as</span> <span class="n">_process_diff</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">._mcp.handlers._claim_clew</span><span class="w"> </span><span class="kn">import</span> <span class="n">ClaimsStore</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._mcp.handlers._claim_clew</span><span class="w"> </span><span class="kn">import</span> <span class="n">ClaimsStore</span><span class="p">,</span> <span class="n">claims_store_scope</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._utils._latexmk</span><span class="w"> </span><span class="kn">import</span> <span class="n">DEFAULT_TIMEOUT_SEC</span> <span class="k">as</span> <span class="n">_DIFF_TIMEOUT_SEC</span>
 
 <span class="k">try</span><span class="p">:</span>
@@ -273,10 +276,12 @@
 <span class="sd">        engine: LaTeX engine override ('tectonic', 'latexmk', '3pass').</span>
 <span class="sd">        claims_store: The project's claim store, from a host that owns one</span>
 <span class="sd">            store per project (:class:`ClaimsStore`). Claims render from it,</span>
-<span class="sd">            in this thread only. ``ClaimsStore.none()``: the host has none, so</span>
-<span class="sd">            a manuscript with registered claims returns ``success: False``</span>
-<span class="sd">            with a message saying so. ``None`` (default): the environment's</span>
-<span class="sd">            store (``SCITEX_STORE_DSN`` / per-user local), as before.</span>
+<span class="sd">            in this thread only. ``ClaimsStore.none()``: the host has none,</span>
+<span class="sd">            so the PDF is still built and every ``\\vclaim`` prints as</span>
+<span class="sd">            ``[claim:&lt;id&gt;]`` (no value, never a stale one). ``None``</span>
+<span class="sd">            (default): the environment's store (``SCITEX_STORE_DSN`` /</span>
+<span class="sd">            per-user local); a host where neither exists is treated the same</span>
+<span class="sd">            as ``ClaimsStore.none()``.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        Dict with success status, pdf_path, and any errors.</span>
@@ -506,6 +511,7 @@
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"ClaimsStore"</span><span class="p">,</span>
+    <span class="s2">"claims_store_scope"</span><span class="p">,</span>
     <span class="s2">"manuscript"</span><span class="p">,</span>
     <span class="s2">"supplementary"</span><span class="p">,</span>
     <span class="s2">"revision"</span><span class="p">,</span>

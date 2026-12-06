@@ -88,6 +88,7 @@
 <li class="toctree-l2"><a class="reference internal" href="#submodules">Submodules</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#module-scitex_writer.compile">scitex_writer.compile</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.ClaimsStore"><code class="docutils literal notranslate"><span class="pre">ClaimsStore</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.claims_store_scope"><code class="docutils literal notranslate"><span class="pre">claims_store_scope()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.manuscript"><code class="docutils literal notranslate"><span class="pre">manuscript()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.supplementary"><code class="docutils literal notranslate"><span class="pre">supplementary()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.revision"><code class="docutils literal notranslate"><span class="pre">revision()</span></code></a></li>
@@ -125,6 +126,8 @@
 <li class="toctree-l3"><a class="reference internal" href="#module-scitex_writer.figures">scitex_writer.figures</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.figures.list"><code class="docutils literal notranslate"><span class="pre">list()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.figures.add"><code class="docutils literal notranslate"><span class="pre">add()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#scitex_writer.figures.list_project"><code class="docutils literal notranslate"><span class="pre">list_project()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#scitex_writer.figures.add_from_project"><code class="docutils literal notranslate"><span class="pre">add_from_project()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.figures.remove"><code class="docutils literal notranslate"><span class="pre">remove()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.figures.archive"><code class="docutils literal notranslate"><span class="pre">archive()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.figures.convert"><code class="docutils literal notranslate"><span class="pre">convert()</span></code></a></li>
@@ -625,8 +628,10 @@ share one: <code class="docutils literal notranslate"><span class="pre">scitex_w
 <p><code class="docutils literal notranslate"><span class="pre">dsn</span></code> and <code class="docutils literal notranslate"><span class="pre">project_scope</span></code> are the host’s store for this project (for
 the Hub: <code class="docutils literal notranslate"><span class="pre">scitex_sdk.host.store_access(request,</span> <span class="pre">project_id)</span></code>). An EMPTY
 instance, <a class="reference internal" href="#scitex_writer.compile.ClaimsStore.none" title="scitex_writer.compile.ClaimsStore.none"><code class="xref py py-meth docutils literal notranslate"><span class="pre">none()</span></code></a>, says “this host has no claim store for this
-project”: a manuscript with registered claims is then refused with a
-message saying so, instead of falling back to the environment.</p>
+project”: the compile still builds the PDF, with every <code class="docutils literal notranslate"><span class="pre">\vclaim</span></code>
+printed as <code class="docutils literal notranslate"><span class="pre">[claim:&lt;id&gt;]</span></code> (no value, never a stale one), and claim
+writes are refused with a message saying so. Nothing falls back to the
+environment’s store.</p>
 <p>Not passing <code class="docutils literal notranslate"><span class="pre">claims_store</span></code> at all (the CLI, MCP and scripts) keeps the
 environment-resolved store, unchanged.</p>
 <dl class="py attribute">
@@ -663,6 +668,31 @@ environment-resolved store, unchanged.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="scitex_writer.compile.claims_store_scope">
+<span class="sig-prename descclassname"><span class="pre">scitex_writer.compile.</span></span><span class="sig-name descname"><span class="pre">claims_store_scope</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">claims_store</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/_mcp/handlers/_claim_clew.html#claims_store_scope"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.compile.claims_store_scope" title="Link to this definition"></a></dt>
+<dd><p>Run every writer claim operation in the block against a host’s store.</p>
+<p>For a host that calls writer WITHOUT a <code class="docutils literal notranslate"><span class="pre">claims_store=</span></code> parameter, such as
+an MCP tool or any API that takes only <code class="docutils literal notranslate"><span class="pre">project_dir</span></code>. Inside the block:</p>
+<ul class="simple">
+<li><p>a store with <code class="docutils literal notranslate"><span class="pre">dsn</span></code> + <code class="docutils literal notranslate"><span class="pre">project_scope</span></code>: every clew call uses it
+(<code class="docutils literal notranslate"><span class="pre">scitex_clew.project_store</span></code>), and so do the compiles and their engine
+subprocesses (<code class="docutils literal notranslate"><span class="pre">scitex_writer.compile.*</span></code> use this store when they are
+not given one);</p></li>
+<li><p><a class="reference internal" href="#scitex_writer.compile.ClaimsStore.none" title="scitex_writer.compile.ClaimsStore.none"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ClaimsStore.none()</span></code></a>: claim reads and writes REFUSE with the
+no-store message; compiles render no claim values (each <code class="docutils literal notranslate"><span class="pre">\vclaim</span></code>
+prints <code class="docutils literal notranslate"><span class="pre">[claim:&lt;id&gt;]</span></code>) and still build the PDF. Nothing falls back
+to the process environment’s store.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">None</span></code> is a no-op. Context-local: enter it in the thread (or task) that
+does the work; the process environment is never touched.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="scitex_writer.compile.manuscript">
 <span class="sig-prename descclassname"><span class="pre">scitex_writer.compile.</span></span><span class="sig-name descname"><span class="pre">manuscript</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">300</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">no_figs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">no_tables</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">no_diff</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">draft</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dark_mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">quiet</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verbose</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">claims_store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/compile.html#manuscript"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.compile.manuscript" title="Link to this definition"></a></dt>
 <dd><p>Compile manuscript to PDF.</p>
@@ -681,10 +711,12 @@ environment-resolved store, unchanged.</p>
 <li><p><strong>engine</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></a></span>) – LaTeX engine override (‘tectonic’, ‘latexmk’, ‘3pass’).</p></li>
 <li><p><strong>claims_store</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference internal" href="#scitex_writer.compile.ClaimsStore" title="scitex_writer._mcp.handlers._claim_clew.ClaimsStore"><code class="xref py py-class docutils literal notranslate"><span class="pre">ClaimsStore</span></code></a>]</span>) – The project’s claim store, from a host that owns one
 store per project (<a class="reference internal" href="#scitex_writer.compile.ClaimsStore" title="scitex_writer.compile.ClaimsStore"><code class="xref py py-class docutils literal notranslate"><span class="pre">ClaimsStore</span></code></a>). Claims render from it,
-in this thread only. <code class="docutils literal notranslate"><span class="pre">ClaimsStore.none()</span></code>: the host has none, so
-a manuscript with registered claims returns <code class="docutils literal notranslate"><span class="pre">success:</span> <span class="pre">False</span></code>
-with a message saying so. <code class="docutils literal notranslate"><span class="pre">None</span></code> (default): the environment’s
-store (<code class="docutils literal notranslate"><span class="pre">SCITEX_STORE_DSN</span></code> / per-user local), as before.</p></li>
+in this thread only. <code class="docutils literal notranslate"><span class="pre">ClaimsStore.none()</span></code>: the host has none,
+so the PDF is still built and every <code class="docutils literal notranslate"><span class="pre">\vclaim</span></code> prints as
+<code class="docutils literal notranslate"><span class="pre">[claim:&lt;id&gt;]</span></code> (no value, never a stale one). <code class="docutils literal notranslate"><span class="pre">None</span></code>
+(default): the environment’s store (<code class="docutils literal notranslate"><span class="pre">SCITEX_STORE_DSN</span></code> /
+per-user local); a host where neither exists is treated the same
+as <code class="docutils literal notranslate"><span class="pre">ClaimsStore.none()</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -1315,6 +1347,55 @@ upstream edits.</p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>Dict with image_path, caption_path, label.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="scitex_writer.figures.list_project">
+<span class="sig-prename descclassname"><span class="pre">scitex_writer.figures.</span></span><span class="sig-name descname"><span class="pre">list_project</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">doc_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'manuscript'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/figures.html#list_project"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.figures.list_project" title="Link to this definition"></a></dt>
+<dd><p>List figures made elsewhere in the project (e.g. by FigRecipe).</p>
+<p>Searches the project root (outside hidden directories and the writer
+workspace) for compilable images, newest first, and marks the ones
+already added to <code class="docutils literal notranslate"><span class="pre">doc_type</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>project_dir</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – The project root or its writer workspace.</p></li>
+<li><p><strong>doc_type</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Literal</span></code></a>[<code class="docutils literal notranslate"><span class="pre">'manuscript'</span></code>, <code class="docutils literal notranslate"><span class="pre">'supplementary'</span></code>, <code class="docutils literal notranslate"><span class="pre">'revision'</span></code>]</span>) – Document to compare against.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Dict with <code class="docutils literal notranslate"><span class="pre">figures</span></code> (path, name, ext, recipe, mtime, label, figure)
+and <code class="docutils literal notranslate"><span class="pre">count</span></code>.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="scitex_writer.figures.add_from_project">
+<span class="sig-prename descclassname"><span class="pre">scitex_writer.figures.</span></span><span class="sig-name descname"><span class="pre">add_from_project</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">doc_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'manuscript'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/figures.html#add_from_project"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.figures.add_from_project" title="Link to this definition"></a></dt>
+<dd><p>Add a project image to a document (relative symlink + caption stub).</p>
+<p>The image is linked into <code class="docutils literal notranslate"><span class="pre">caption_and_media</span></code> as <code class="docutils literal notranslate"><span class="pre">NN_&lt;name&gt;</span></code> with a
+caption recording its project-relative source. Adding the same source
+again re-links it and keeps its label.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>project_dir</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – The project root or its writer workspace.</p></li>
+<li><p><strong>source</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Project-relative image path (from <a class="reference internal" href="#scitex_writer.figures.list_project" title="scitex_writer.figures.list_project"><code class="xref py py-func docutils literal notranslate"><span class="pre">list_project()</span></code></a>).</p></li>
+<li><p><strong>doc_type</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Literal</span></code></a>[<code class="docutils literal notranslate"><span class="pre">'manuscript'</span></code>, <code class="docutils literal notranslate"><span class="pre">'supplementary'</span></code>, <code class="docutils literal notranslate"><span class="pre">'revision'</span></code>]</span>) – Target document.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Dict with name, label, insert (<code class="docutils literal notranslate"><span class="pre">Figure~\ref{...}</span></code>), caption_path,
+image_path, source, recipe, refreshed.</p>
 </dd>
 </dl>
 </dd></dl>
