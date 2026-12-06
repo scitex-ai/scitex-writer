@@ -251,12 +251,17 @@ class TestMovedCheckout:
             moved.parent.resolve() / "data" / "metrics.json"
         )
 
-    def test_the_move_is_reported(self, moved):
-        # Arrange
+    def test_the_move_is_reported(self, moved, caplog):
+        # Arrange -- scitex-clew >= 0.43 re-keys a moved project itself when
+        # it opens the store and reports it as a warning; older clew leaves it
+        # to writer's own RELOCATED notice. Either way the author is told.
+        caplog.set_level("WARNING")
         # Act
         listed = _compile_from(moved)
         # Assert
-        assert [n for n in listed["notices"] if n.startswith("RELOCATED 1 claim")]
+        assert [n for n in listed["notices"] if n.startswith("RELOCATED 1 claim")] or (
+            "project moved from" in caplog.text
+        )
 
     def test_the_migration_is_idempotent(self, moved):
         # Arrange

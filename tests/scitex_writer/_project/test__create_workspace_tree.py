@@ -26,7 +26,9 @@ from scitex_writer._project._create import (
 )
 from scitex_writer._project._workspace_files import (
     VERSION_STAMP_RELPATH,
+    WORKSPACE_CONFIG,
     WORKSPACE_GITIGNORE,
+    write_workspace_config,
 )
 
 
@@ -233,6 +235,34 @@ def _check_ignore(project: Path, rel: str) -> int:
     return subprocess.run(
         ["git", "check-ignore", "-q", "--no-index", rel], cwd=project
     ).returncode
+
+
+class TestWorkspaceConfig:
+    """New projects start with the provenance marks on (operator 2026-12-07)."""
+
+    def test_new_project_turns_provenance_marks_on(self, template, tmp_path):
+        # Arrange
+        project = _create(template, tmp_path)
+        # Act
+        lines = (project / "config.yaml").read_text().splitlines()
+        # Assert
+        assert "clew_presentation: on" in lines
+
+    def test_existing_config_is_never_replaced(self, tmp_path):
+        # Arrange
+        (tmp_path / "config.yaml").write_text("clew_presentation: off\n")
+        # Act
+        write_workspace_config(tmp_path)
+        # Assert
+        assert (tmp_path / "config.yaml").read_text() == "clew_presentation: off\n"
+
+    def test_written_config_is_the_documented_default(self, tmp_path):
+        # Arrange
+        target = tmp_path / "config.yaml"
+        # Act
+        write_workspace_config(tmp_path)
+        # Assert
+        assert target.read_text() == WORKSPACE_CONFIG
 
 
 class TestWorkspaceGitignore:
