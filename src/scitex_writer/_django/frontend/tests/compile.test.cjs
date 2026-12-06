@@ -40,16 +40,17 @@ const REFUSED_STATUS = {
   log: CLAIMS_DETAIL,
 };
 
-function loadController(statusPayload) {
+function loadController(statusPayload, { respond = null, section = null } = {}) {
   const dom = new JSDOM(EDITOR_DOM, { url: "http://testserver/apps/writer/" });
   const { document } = dom.window;
   const requests = [];
   const globals = {
     document, window: dom.window, location: dom.window.location, localStorage: dom.window.localStorage,
-    URLSearchParams, URL, setTimeout, clearTimeout, console,
+    URLSearchParams, URL, setTimeout, clearTimeout, console, TypeError,
     async fetch(url, options) {
       requests.push(url);
       const pathname = new URL(url, "http://testserver").pathname;
+      if (respond) return respond(pathname);
       const body = pathname.endsWith("api/compile/status") ? statusPayload : { status: "started" };
       return { ok: true, status: 200, async json() { return body; } };
     },
@@ -85,7 +86,7 @@ function loadController(statusPayload) {
     modeToggleBtn: null,
     modeSelect: root.querySelector("#compile-mode-select"),
     pdf,
-    getSection: () => null,
+    getSection: () => section,
     getDocType: () => "manuscript",
   });
   return { dom, document, root, controller, requests };
@@ -148,4 +149,101 @@ test("a failure from a server that sends no worded reason still says the compile
     },
     { status: "Compilation failed", log: "boom" },
   );
+});
+
+// --- section preview: a LaTeX failure is not a request failure ---------------
+
+const SECTION = { path: "01_manuscript/contents/abstract.tex", content: "\\badmacro" };
+
+// The /api/preview payload for a section whose LaTeX fails (handlers/preview.py).
+const PREVIEW_LATEX_FAILURE = {
+  success: false,
+  section_path: SECTION.path,
+  error: "Compilation failed with exit code 12",
+  log: "! Undefined control sequence.",
+  diagnostics: {
+    status: { kind: "process", code: 12, message: "compile.sh exited 12" },
+    report: { package: "scitex-writer", ok: false, checks: [], summary: "" },
+    items: [{
+      cause: "undefined-control-sequence", severity: "error",
+      message: "Undefined control sequence \\badmacro", hint: "Define \\badmacro or remove it",
+      context: "", file: SECTION.path, line: 1,
+    }],
+    log_path: null,
+  },
+  failure: {
+    reason: "latex-error",
+    title: "LaTeX reported errors",
+    next_step: "Fix the first error listed in the log, then compile again",
+    detail: "Compilation failed with exit code 12",
+  },
+};
+
+function answer(status, body) {
+  return { ok: status < 400, status, statusText: status === 403 ? "Forbidden" : "Error", async json() { return body; } };
+}
+
+async function automaticPreview(respond) {
+  const fixture = loadController(null, { respond, section: SECTION });
+  await fixture.controller.sectionChanged();
+  return fixture;
+}
+
+test("a section whose LaTeX fails says LaTeX reported errors, not that the request failed", async (t) => {
+  const fixture = await automaticPreview(() => answer(200, PREVIEW_LATEX_FAILURE));
+  t.after(() => fixture.dom.window.close());
+  const statusText = fixture.document.querySelector("#compile-status-text");
+  assert.deepEqual(
+    { text: statusText.textContent, reason: statusText.dataset.reason },
+    { text: "LaTeX reported errors", reason: "latex-error" },
+  );
+});
+
+test("a failed automatic preview leaves the log panel closed", async (t) => {
+  const fixture = await automaticPreview(() => answer(200, PREVIEW_LATEX_FAILURE));
+  t.after(() => fixture.dom.window.close());
+  assert.equal(fixture.document.querySelector("#log-panel").classList.contains("u-hidden"), true);
+});
+
+test("a failed preview the user asked for opens the log with the located error", async (t) => {
+  const fixture = loadController(null, { respond: () => answer(200, PREVIEW_LATEX_FAILURE), section: SECTION });
+  t.after(() => fixture.dom.window.close());
+  await fixture.controller.compile();
+  const diagnostics = fixture.document.querySelector("#log-diagnostics").textContent;
+  assert.deepEqual(
+    {
+      open: !fixture.document.querySelector("#log-panel").classList.contains("u-hidden"),
+      names: /Undefined control sequence \\badmacro/.test(diagnostics),
+      session: /session/i.test(diagnostics),
+    },
+    { open: true, names: true, session: false },
+  );
+});
+
+test("only a refused identity tells the user they are signed out", async (t) => {
+  const fixture = loadController(null, { respond: () => answer(403, {}), section: SECTION });
+  t.after(() => fixture.dom.window.close());
+  await fixture.controller.compile();
+  assert.match(fixture.document.querySelector("#log-diagnostics").textContent, /signed out/);
+});
+
+test("a server error does not blame the session", async (t) => {
+  const fixture = loadController(null, { respond: () => answer(500, {}), section: SECTION });
+  t.after(() => fixture.dom.window.close());
+  await fixture.controller.compile();
+  const text = fixture.document.querySelector("#log-diagnostics").textContent;
+  assert.deepEqual(
+    { blamesSession: /signed out|session/i.test(text), retry: /Compile again in a moment/.test(text) },
+    { blamesSession: false, retry: true },
+  );
+});
+
+test("an unreachable server says so", async (t) => {
+  const fixture = loadController(null, {
+    respond: () => { throw new TypeError("Failed to fetch"); },
+    section: SECTION,
+  });
+  t.after(() => fixture.dom.window.close());
+  await fixture.controller.compile();
+  assert.match(fixture.document.querySelector("#log-diagnostics").textContent, /could not be reached/);
 });

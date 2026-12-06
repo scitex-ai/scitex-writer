@@ -212,6 +212,12 @@ async function bootstrap(): Promise<void> {
     },
   });
 
+  // On a phone the editor and the PDF are separate panes: pressing Compile
+  // shows the PDF pane, where the result appears when the compile finishes.
+  root.querySelector<HTMLElement>("#btn-compile")?.addEventListener("click", () => {
+    if (isMobileViewport()) mobile.setPane("preview");
+  });
+
   wirePdfControls(root, {
     pdf,
     compile,

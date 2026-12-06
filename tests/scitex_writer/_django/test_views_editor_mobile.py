@@ -292,7 +292,9 @@ def test_the_switcher_switches_that_state_on_click():
     # Arrange
     source = _MOBILE_TS.read_text(encoding="utf-8")
     # Act
-    handler = source[source.index('querySelectorAll<HTMLButtonElement>("[data-mobile-pane]")') :]
+    handler = source[
+        source.index('querySelectorAll<HTMLButtonElement>("[data-mobile-pane]")') :
+    ]
     # Assert
     assert 'addEventListener("click", () => this.setPane(pane))' in handler
 
@@ -418,7 +420,7 @@ def test_the_phone_editor_drops_the_glyph_margin_and_minimap():
     # Act
     compact = source[source.index("function compactPhoneEditor(") :]
     # Assert
-    assert 'minimap: { enabled: false }' in compact and "glyphMargin: false" in compact
+    assert "minimap: { enabled: false }" in compact and "glyphMargin: false" in compact
 
 
 def test_the_editor_is_relaid_out_when_its_pane_comes_back():
@@ -443,36 +445,40 @@ def test_the_typescript_and_the_stylesheet_share_one_breakpoint():
     assert declared and f"@media ({declared.group(1)})" in css
 
 
-def test_the_phone_toolbar_drops_the_controls_the_bar_owns():
-    # Arrange
-    owned_by_the_bar = [
-        "#btn-compile",
-        "#btn-toggle-log",
-        "#compile-mode-select",
-    ]
+def test_the_phone_toolbar_keeps_compile_log_and_mode():
+    # Arrange: the bottom action bar is gone, so the toolbar is the only
+    # place these live; hiding them left a phone with no way to compile.
+    kept = ["#btn-compile", "#btn-toggle-log", "#compile-mode-select"]
     css = _MOBILE_CSS.read_text(encoding="utf-8")
     # Act
     phone = _media_block(css, _MOBILE_QUERY)
-    hidden = [
-        match.group(1)
-        for match in re.finditer(
-            r"body\[data-writer-mobile-pane\]([^{]*)\{\s*display:\s*none", phone
-        )
-    ]
-    # Assert
-    assert any(
-        all(control in selector_list for control in owned_by_the_bar)
-        for selector_list in hidden
+    hidden = " ".join(
+        match.group(1) for match in re.finditer(r"([^{}]*)\{\s*display:\s*none", phone)
     )
+    # Assert
+    assert [control for control in kept if control in hidden] == []
 
 
-def test_the_narrow_toolbar_rule_still_wraps_at_768():
+def test_pressing_compile_on_a_phone_shows_the_pdf_pane():
+    # Arrange
+    source = _INDEX_TS.read_text(encoding="utf-8")
+    # Act
+    wired = re.search(
+        r'"#btn-compile"\)\?\.addEventListener\("click", \(\) => \{\s*'
+        r'if \(isMobileViewport\(\)\) mobile\.setPane\("preview"\);',
+        source,
+    )
+    # Assert
+    assert wired is not None
+
+
+def test_the_narrow_toolbar_rule_still_hides_secondary_controls_at_768():
     # Arrange
     css = _NARROW_CSS.read_text(encoding="utf-8")
     # Act
-    narrow = _media_block(css, _MOBILE_QUERY)
+    narrow = _media_block(css, "@container writer (max-width: 768px)")
     # Assert
-    assert re.search(r"\.writer-toolbar\s*\{[^}]*flex-wrap:\s*wrap", narrow)
+    assert ".writer-toolbar-overflow" in narrow
 
 
 def test_shipped_bundle_was_rebuilt_with_the_mobile_layout():
