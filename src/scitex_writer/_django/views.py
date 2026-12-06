@@ -37,6 +37,10 @@ from ..workspace_layout import NotAWriterWorkspaceError
 
 logger = getLogger(__name__)
 
+#: Refusal for a project with no Writer workspace (yet): a host may still be
+#: creating it, or the project was made without one.
+WORKSPACE_MISSING = "This project has no Writer manuscript yet"
+
 
 def _app_config():
     """The registered writer Django app config (its manifest is the SDK's view)."""
@@ -95,7 +99,7 @@ def _get_project(request):
             workspace = resolve_workspace(access.root).resolve()
             relative = workspace.relative_to(access.root).as_posix()
         except (FileNotFoundError, NotAWriterWorkspaceError):
-            raise host.AccessError("Writer workspace is not available", 404) from None
+            raise host.AccessError(WORKSPACE_MISSING, 404) from None
         except ValueError:
             raise host.AccessError("Writer workspace must be inside this project", 403) from None
         # A workspace symlink may escape even though the project root is owned.

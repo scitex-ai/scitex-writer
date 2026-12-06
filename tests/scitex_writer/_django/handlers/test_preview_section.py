@@ -12,11 +12,13 @@ from scitex_writer._django.handlers.preview import (
 from scitex_writer._django.services import ProjectState
 
 
-@pytest.mark.parametrize("body", ["null", "[]", "not-json", '{}'])
+@pytest.mark.parametrize("body", ["null", "[]", "not-json", "{}"])
 def test_malformed_preview_requests_are_rejected(tmp_path, body):
     # Arrange
     project = ProjectState(tmp_path)
-    request = RequestFactory().post("/api/preview", data=body, content_type="application/json")
+    request = RequestFactory().post(
+        "/api/preview", data=body, content_type="application/json"
+    )
     # Act
     response = handle_section_preview(request, project)
     # Assert
@@ -29,7 +31,11 @@ def test_section_outside_project_is_refused_before_compilation(tmp_path):
     project.project_dir.mkdir()
     foreign = tmp_path / "foreign.tex"
     foreign.write_text("private")
-    request = RequestFactory().post("/api/preview", data=json.dumps({"section_path": "../foreign.tex", "content": "ignored"}), content_type="application/json")
+    request = RequestFactory().post(
+        "/api/preview",
+        data=json.dumps({"section_path": "../foreign.tex", "content": "ignored"}),
+        content_type="application/json",
+    )
     # Act
     response = handle_section_preview(request, project)
     # Assert
@@ -44,7 +50,11 @@ def test_preview_directory_cannot_redirect_output_outside_project(tmp_path):
     foreign.mkdir()
     (root / "abstract.tex").write_text("Abstract")
     (root / ".preview").symlink_to(foreign, target_is_directory=True)
-    request = RequestFactory().post("/api/preview", data=json.dumps({"section_path": "abstract.tex", "content": "Abstract"}), content_type="application/json")
+    request = RequestFactory().post(
+        "/api/preview",
+        data=json.dumps({"section_path": "abstract.tex", "content": "Abstract"}),
+        content_type="application/json",
+    )
     # Act
     response = handle_section_preview(request, ProjectState(root))
     # Assert
@@ -74,6 +84,7 @@ def test_preview_download_cannot_follow_a_foreign_artifact_symlink(tmp_path):
     response = handle_section_pdf(request, ProjectState(root))
     # Assert
     assert response.status_code == 403
+
 
 # --- a failed section compile explains itself ---------------------------------
 
@@ -246,3 +257,59 @@ def test_a_real_section_error_comes_back_located_in_the_section(tmp_path):
         "01_manuscript/contents/abstract.tex",
         2,
     )
+
+
+# --- the cached preview follows the claim values ------------------------------
+
+CLAIMS_RENDERED = "00_shared/claims_rendered.tex"
+
+
+def _preview(root, body):
+    request = RequestFactory().post(
+        "/api/preview",
+        data=json.dumps(
+            {"section_path": "01_manuscript/contents/abstract.tex", "content": body}
+        ),
+        content_type="application/json",
+    )
+    return json.loads(handle_section_preview(request, ProjectState(root)).content)
+
+
+def test_the_preview_key_changes_when_the_claim_values_change(tmp_path):
+    # Arrange: seen on a new project, the first preview ran before the starter
+    # run had rendered the values, and every later section compile of the
+    # same text was served that cached [claim:<id>] PDF.
+    from scitex_writer._django.handlers.preview import _preamble_fingerprint
+
+    project = ProjectState(tmp_path)
+    before = _preamble_fingerprint(project)
+    (tmp_path / "00_shared").mkdir()
+    (tmp_path / CLAIMS_RENDERED).write_text("% values of run 1\n")
+    recorded = _preamble_fingerprint(project)
+    (tmp_path / CLAIMS_RENDERED).write_text("% values of run 2\n")
+    # Act
+    rerun = _preamble_fingerprint(project)
+    # Assert
+    assert len({before, recorded, rerun}) == 3
+
+
+@_REQUIRES_LATEXMK
+def test_a_section_previewed_before_its_values_existed_is_recompiled_after(tmp_path):
+    # Arrange
+    _section, body = _new_project(tmp_path)
+    first = _preview(tmp_path, body)
+    (tmp_path / "00_shared").mkdir()
+    (tmp_path / CLAIMS_RENDERED).write_text(
+        "\\providecommand{\\vclaim}[2][nature]{value-#2}\n"
+    )
+    # Act
+    second = _preview(tmp_path, body)
+    again = _preview(tmp_path, body)
+    # Assert
+    assert (
+        first["success"],
+        second["cached"],
+        second["preview_id"] != first["preview_id"],
+        again["cached"],
+        again["preview_id"] == second["preview_id"],
+    ) == (True, False, True, True, True)

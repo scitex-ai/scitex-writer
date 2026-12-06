@@ -1338,6 +1338,12 @@ select:focus {
   background: var(--bg-secondary);
   min-height: 100%;
 }
+/* Dark: the PDF half sits on the editor's own background, so the two halves
+   of Writer match (operator 2026-12-06). */
+[data-theme="dark"] .writer-app .pdf-viewer-host,
+.writer-app[data-theme="dark"] .pdf-viewer-host {
+  background: var(--cm-bg);
+}
 .pdf-page-canvas {
   background: white;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);

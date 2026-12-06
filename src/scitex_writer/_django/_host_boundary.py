@@ -5,10 +5,30 @@ from functools import wraps
 from urllib.parse import urlencode
 
 from django.conf import settings
-from django.http import HttpResponseRedirect, JsonResponse
+from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
+from django.template.loader import render_to_string
 from django.shortcuts import resolve_url
 from django.views.decorators.csrf import csrf_protect
 from scitex_sdk import host
+
+
+CAPABILITY_UNAVAILABLE = "Project capability is unavailable"
+
+
+def refusal_page(request, reason: str, status: int) -> HttpResponse:
+    """A page navigation that cannot open the project gets a page, not JSON.
+
+    The browser shows a response body as the whole page; a JSON body there
+    reads as a crash (seen on a hub: ``{"error": "Writer workspace is not
+    available"}`` on a project opened while it was still being created).
+    API requests keep their JSON refusals.
+    """
+    html = render_to_string(
+        "writer/unavailable.html", {"reason": reason, "status": status}, request=request
+    )
+    response = HttpResponse(html, status=status)
+    response["Cache-Control"] = "no-store"
+    return response
 
 
 def standalone() -> bool:
@@ -78,11 +98,13 @@ def project_boundary(*, page=False, project_from_url=False, project_selector=Non
                         + separator
                         + urlencode({"next": request.get_full_path()})
                     )
+                if page:
+                    return refusal_page(request, str(exc), exc.status)
                 return JsonResponse({"error": str(exc)}, status=exc.status)
             except host.CapabilityUnavailable:
-                return JsonResponse(
-                    {"error": "Project capability is unavailable"}, status=503
-                )
+                if page:
+                    return refusal_page(request, CAPABILITY_UNAVAILABLE, 503)
+                return JsonResponse({"error": CAPABILITY_UNAVAILABLE}, status=503)
 
         return guarded
 
