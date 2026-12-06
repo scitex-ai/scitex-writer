@@ -191,3 +191,23 @@ export class MobileLayout {
     });
   }
 }
+
+/**
+ * Monaco's desktop chrome costs a 390px viewport real code width: the gutter,
+ * the glyph margin (~20px of breakpoint dots), the folding arrows and the
+ * minimap together leave roughly half the width for the manuscript. Applied
+ * whenever the phone layout is entered, with the numbers still readable
+ * (3 line-number chars covers a 3-digit LaTeX file).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function compactPhoneEditor(mEditor: any): void {
+  if (!isMobileViewport()) return;
+  mEditor?.updateOptions({
+    minimap: { enabled: false },
+    glyphMargin: false,
+    folding: false,
+    lineDecorationsWidth: 2,
+    lineNumbersMinChars: 3,
+    scrollBeyondLastLine: false,
+  });
+}

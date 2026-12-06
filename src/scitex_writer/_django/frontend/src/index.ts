@@ -12,10 +12,10 @@ import {
 
 import { PROJECT_DIR, getFile, saveFile, projectInfo } from "./api";
 import type { SectionEntry } from "./api";
-import { SectionTabs, humanize } from "./sections";
-import { countWords, mountToolbar } from "./toolbar";
+import { SectionTabs } from "./sections";
+import { countWords, mountToolbar, updateCompileModeLabels } from "./toolbar";
 import { wireHostThemeToggle } from "./host-theme-fallback";
-import { MobileLayout, isMobileViewport } from "./mobile";
+import { MobileLayout, compactPhoneEditor, isMobileViewport } from "./mobile";
 import { PDFViewer } from "./pdf-viewer";
 import { type AnnotationUIHandle, mountAnnotationUI } from "./annotation-ui";
 import { CompileController } from "./compile";
@@ -25,12 +25,11 @@ import { controlsTranslate } from "./controls-i18n";
 import { registerCiteProviders } from "./cite-completion";
 import { ClaimsTab } from "./claims-tab";
 import { mountPdfMenu } from "./pdf-menu";
-import {
-  cyclePdfThemeMode,
-  getPdfThemeMode,
-  pdfThemeIcon,
-  pdfThemeLabel,
-} from "./pdf-theme";
+import { applyWriterThemes } from "./editor-theme";
+import { wireFontZoom } from "./editor-font-zoom";
+import { wireInsertDrop } from "./editor-insert-drop";
+import { mountLinkToSource, revealClaim } from "./editor-claims";
+import { wirePdfControls } from "./pdf-controls";
 
 const SAVE_DEBOUNCE_MS = 800;
 
@@ -84,120 +83,9 @@ async function bootstrap(): Promise<void> {
     editor.getEditor()?.layout();
   });
 
-  // Operator 2026-10-23: writer-scoped Monaco themes matching the shell
-  // chrome (cool GitHub-dark neutrals; paper-white light). Token rules
-  // mirror the shared scitex-* LaTeX rules so highlighting stays
-  // identical — only the editor/gutter surfaces move. (The SDK module
-  // does not export its rule lists, hence the local copy; if the SDK
-  // lane adopts these surfaces fleet-wide, this block goes away.)
-  // Registered after the SDK observer, so this wins each data-theme
-  // toggle deterministically.
-  const monacoNs = editor.getMonaco?.();
-  if (monacoNs) {
-    monacoNs.editor.defineTheme("writer-dark", {
-      base: "vs-dark",
-      inherit: true,
-      rules: [
-        { token: "comment.latex", foreground: "6A9955", fontStyle: "italic" },
-        { token: "keyword.latex", foreground: "569CD6" },
-        { token: "keyword.control.latex", foreground: "C586C0" },
-        { token: "keyword.section.latex", foreground: "DCDCAA", fontStyle: "bold" },
-        { token: "keyword.math.latex", foreground: "9CDCFE" },
-        { token: "string.math.latex", foreground: "CE9178" },
-        { token: "type.identifier.latex", foreground: "4EC9B0" },
-        { token: "delimiter.curly.latex", foreground: "FFD700" },
-        { token: "delimiter.square.latex", foreground: "DA70D6" },
-        { token: "number.latex", foreground: "B5CEA8" },
-        { token: "operator.latex", foreground: "D4D4D4" },
-      ],
-      colors: {
-        // Operator 2026-10-23: match the app's bluish-gray surface
-        // (--bg-secondary / --toolbar-bg, #161b22) instead of the
-        // neutral-black #0d1117, so the editor sits flat against the
-        // toolbar + preview chrome with no black-box seam. Monaco
-        // needs a literal hex — keep in sync with editor.css.
-        "editor.background": "#161b22",
-        "editorGutter.background": "#161b22",
-      },
-    });
-    monacoNs.editor.defineTheme("writer-light", {
-      base: "vs",
-      inherit: true,
-      rules: [
-        { token: "comment.latex", foreground: "008000", fontStyle: "italic" },
-        { token: "keyword.latex", foreground: "3366aa" },
-        { token: "keyword.control.latex", foreground: "7744aa" },
-        { token: "keyword.section.latex", foreground: "795E26", fontStyle: "bold" },
-        { token: "keyword.math.latex", foreground: "001080" },
-        { token: "string.math.latex", foreground: "A31515" },
-        { token: "type.identifier.latex", foreground: "267F99" },
-        { token: "delimiter.curly.latex", foreground: "B8860B" },
-        { token: "delimiter.square.latex", foreground: "800080" },
-        { token: "number.latex", foreground: "098658" },
-        { token: "operator.latex", foreground: "333333" },
-      ],
-      colors: {
-        "editor.background": "#ffffff",
-        "editorGutter.background": "#f8f7f5",
-      },
-    });
-    const applyWriterTheme = (): void => {
-      const dark =
-        document.documentElement.getAttribute("data-theme") === "dark";
-      editor.getEditor()?.updateOptions({
-        theme: dark ? "writer-dark" : "writer-light",
-      });
-    };
-    applyWriterTheme();
-    new MutationObserver(applyWriterTheme).observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme"],
-    });
-  }
+  applyWriterThemes(editor);
 
-  // Operator 2026-10-23: ctrl+wheel (or the middle button held while
-  // wheeling) steps the editor font through the toolbar select's own
-  // sizes (desktop IDE behavior). Reusing the select keeps the control
-  // and the editor in sync with no new state. Middle-drag scrolling (no
-  // button held) is untouched — only an explicit hold zooms.
-  const fontSizeEl = root.querySelector<HTMLSelectElement>(
-    "#font-size-select",
-  );
-  let middleZoomHeld = false;
-  editorContainer.addEventListener("mousedown", (event: MouseEvent) => {
-    if (event.button === 1) {
-      middleZoomHeld = true;
-      event.preventDefault();
-    }
-  });
-  window.addEventListener("mouseup", (event: MouseEvent) => {
-    if (event.button === 1) middleZoomHeld = false;
-  });
-  editorContainer.addEventListener(
-    "wheel",
-    (event: WheelEvent) => {
-      if (
-        (!event.ctrlKey && !middleZoomHeld) ||
-        !fontSizeEl ||
-        fontSizeEl.options.length === 0
-      )
-        return;
-      event.preventDefault();
-      event.stopPropagation();
-      const step = event.deltaY < 0 ? 1 : -1;
-      const next = Math.min(
-        fontSizeEl.options.length - 1,
-        Math.max(0, fontSizeEl.selectedIndex + step),
-      );
-      if (next !== fontSizeEl.selectedIndex) {
-        fontSizeEl.selectedIndex = next;
-        fontSizeEl.dispatchEvent(new Event("change"));
-      }
-    },
-    // Monaco consumes bubbling wheel events; capture the explicit font
-    // gesture before its scroll layer so the select and editor stay in sync.
-    { passive: false, capture: true },
-  );
+  wireFontZoom(root, editorContainer);
 
   // Toolbar wiring
   const tabsEl = root.querySelector<HTMLElement>("#section-tabs");
@@ -317,30 +205,18 @@ async function bootstrap(): Promise<void> {
     onPaneChange: (pane) => {
       if (!isMobileViewport()) return;
       if (pane === "editor") {
-        compactPhoneEditor();
+        compactPhoneEditor(editor.getEditor());
         editor.getEditor()?.layout();
       }
       if (pane === "preview") pdf?.setFitWidth();
     },
   });
 
-  // Download PDF
-  root
-    .querySelector<HTMLElement>("#btn-pdf-download")
-    ?.addEventListener("click", () => {
-      const docType =
-        root.querySelector<HTMLSelectElement>("#doc-type-select")?.value ||
-        "manuscript";
-      const a = document.createElement("a");
-      if (!pdf?.downloadUrl) return;
-      a.href = pdf.downloadUrl;
-      a.download = compile?.isSectionPreview
-        ? `${currentPath?.split("/").pop()?.replace(/\.tex$/, "") || "section"}.pdf`
-        : `${docType}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    });
+  wirePdfControls(root, {
+    pdf,
+    compile,
+    getCurrentPath: () => currentPath,
+  });
 
   const toolbar = mountToolbar(root, {
     onDocType: async (docType) => {
@@ -354,38 +230,6 @@ async function bootstrap(): Promise<void> {
       // scitex-ui's theme observer handles Monaco — nothing else needed
     },
   });
-
-  root
-    .querySelector<HTMLElement>("#btn-refresh-pdf")
-    ?.addEventListener("click", async () => {
-      await compile?.sectionChanged();
-    });
-
-  root
-    .querySelector<HTMLElement>("#btn-pdf-zoom-in")
-    ?.addEventListener("click", () => pdf?.setZoom(0.1));
-  root
-    .querySelector<HTMLElement>("#btn-pdf-zoom-out")
-    ?.addEventListener("click", () => pdf?.setZoom(-0.1));
-  root
-    .querySelector<HTMLElement>("#btn-pdf-fit")
-    ?.addEventListener("click", () => pdf?.setFitWidth());
-
-  // PDF theme override (auto / light / dark) — separate from UI theme.
-  const pdfThemeBtn = root.querySelector<HTMLElement>("#btn-pdf-theme");
-  if (pdfThemeBtn) {
-    const syncBtn = () => {
-      const mode = getPdfThemeMode();
-      const icon = pdfThemeBtn.querySelector<HTMLElement>("i");
-      if (icon) icon.className = `fas ${pdfThemeIcon(mode)}`;
-      pdfThemeBtn.setAttribute("title", `${pdfThemeLabel(mode)} (Alt+T)`);
-    };
-    syncBtn();
-    pdfThemeBtn.addEventListener("click", () => {
-      cyclePdfThemeMode();
-      syncBtn();
-    });
-  }
 
   // CCT4485: PDF ops live in the hamburger menu; shortcuts work globally.
   mountPdfMenu(root);
@@ -492,55 +336,7 @@ async function bootstrap(): Promise<void> {
       t.addEventListener("click", () => showPreviewView("claims")),
     );
 
-  // Insert drop: drag a card/item into the Monaco host → insert at drop
-  // position. Only accept our own custom MIME type so arbitrary text
-  // drops (e.g. a paragraph from another tab) don't go through this path.
-  // Cite cards carry \cite{...}; figure/table items carry \ref{...}.
-  const INSERT_MIME = "application/x-scitex-insert";
-  const CITE_MIME = "application/x-scitex-cite"; // legacy, kept reading
-  host.addEventListener("dragover", (e) => {
-    if (
-      e.dataTransfer?.types.includes(INSERT_MIME) ||
-      e.dataTransfer?.types.includes(CITE_MIME)
-    ) {
-      e.preventDefault();
-      e.dataTransfer.dropEffect = "copy";
-    }
-  });
-  host.addEventListener("drop", (e) => {
-    const types = e.dataTransfer?.types ?? [];
-    const mime = types.includes(INSERT_MIME)
-      ? INSERT_MIME
-      : types.includes(CITE_MIME)
-        ? CITE_MIME
-        : null;
-    if (!mime) return;
-    const payload = e.dataTransfer!.getData(mime);
-    if (
-      !payload ||
-      !(payload.startsWith("\\cite") || payload.startsWith("\\ref"))
-    )
-      return;
-    e.preventDefault();
-    const mEditor = editor.getEditor();
-    if (!mEditor) return;
-    const target = mEditor.getTargetAtClientPoint?.(e.clientX, e.clientY);
-    const position = target?.position || mEditor.getPosition();
-    if (!position) return;
-    mEditor.executeEdits("cite-drop", [
-      {
-        range: {
-          startLineNumber: position.lineNumber,
-          endLineNumber: position.lineNumber,
-          startColumn: position.column,
-          endColumn: position.column,
-        },
-        text: payload,
-        forceMoveMarkers: true,
-      },
-    ]);
-    mEditor.focus();
-  });
+  wireInsertDrop(host, editor);
 
   // Declare state BEFORE any loadSection trigger (TDZ guard).
   let currentPath: string | null = null;
@@ -556,29 +352,7 @@ async function bootstrap(): Promise<void> {
   claimsTab = claimsMount
     ? new ClaimsTab({
         mount: claimsMount,
-        onJumpToClaim: (claimId) => {
-          const mEditor = editor.getEditor();
-          if (!mEditor) return;
-          const model = mEditor.getModel();
-          if (!model) return;
-          const matches = model.findMatches(
-            `\\vclaim{${claimId}}`,
-            false,
-            false,
-            true,
-            null,
-            false,
-          ) as Array<{ range: unknown }>;
-          if (matches.length === 0) return;
-          const range = (matches[0] as { range: { startLineNumber: number } })
-            .range;
-          mEditor.revealLineInCenter(range.startLineNumber);
-          mEditor.setPosition({
-            lineNumber: range.startLineNumber,
-            column: 1,
-          });
-          mEditor.focus();
-        },
+        onJumpToClaim: (claimId) => revealClaim(editor.getEditor(), claimId),
       })
     : null;
 
@@ -587,6 +361,14 @@ async function bootstrap(): Promise<void> {
   compile?.onAfterCompile?.(() => {
     if (claimsLoaded) void claimsTab?.refresh();
     void details?.refreshHints();
+  });
+
+  // Select a number -> right-click "Link to source" -> it becomes a claim.
+  mountLinkToSource(editor.getEditor(), {
+    getTexFile: () => currentPath,
+    onLinked: () => {
+      if (claimsLoaded) void claimsTab?.refresh();
+    },
   });
 
   // Initial load: discover doc types then load the first section of the first type.
@@ -615,28 +397,6 @@ async function bootstrap(): Promise<void> {
   // The selected section loads its own isolated preview through loadSection.
   }
 
-  /* Operator 2026-10-23: the Draft option names the open section
-   * (e.g. "Abstract") and Full names the document (e.g. "Manuscript")
-   * instead of the generic static labels. Runs on every section load,
-   * so tab switches, hint jumps and doc-type reloads all stay current. */
-  function updateCompileModeLabels(section: SectionEntry): void {
-    const modeSelect = root?.querySelector<HTMLSelectElement>(
-      "#compile-mode-select",
-    );
-    const docLabel =
-      root
-        ?.querySelector<HTMLSelectElement>("#doc-type-select")
-        ?.selectedOptions[0]?.textContent?.trim() || "Manuscript";
-    const preview = modeSelect?.querySelector<HTMLOptionElement>(
-      'option[value="preview"]',
-    );
-    const full = modeSelect?.querySelector<HTMLOptionElement>(
-      'option[value="full"]',
-    );
-    if (preview) preview.textContent = humanize(section.name);
-    if (full) full.textContent = docLabel;
-  }
-
   async function loadSection(section: SectionEntry): Promise<void> {
     const sequence = ++sectionLoadSequence;
     if (saveTimer) {
@@ -647,7 +407,7 @@ async function bootstrap(): Promise<void> {
     }
     currentPath = null;
     compile?.sectionPending();
-    updateCompileModeLabels(section);
+    updateCompileModeLabels(root, section);
     try {
       const file = await getFile(section.path);
       if (sequence !== sectionLoadSequence) return;
@@ -690,25 +450,6 @@ async function bootstrap(): Promise<void> {
 
   function updateWordCount(): void {
     toolbar.setWordCount(countWords(editor.getValue()));
-  }
-
-  /**
-   * Monaco's desktop chrome costs a 390px viewport real code width: the gutter,
-   * the glyph margin (~20px of breakpoint dots), the folding arrows and the
-   * minimap together leave roughly half the width for the manuscript. Applied
-   * whenever the phone layout is entered, with the numbers still readable
-   * (3 line-number chars covers a 3-digit LaTeX file).
-   */
-  function compactPhoneEditor(): void {
-    if (!isMobileViewport()) return;
-    editor.getEditor()?.updateOptions({
-      minimap: { enabled: false },
-      glyphMargin: false,
-      folding: false,
-      lineDecorationsWidth: 2,
-      lineNumbersMinChars: 3,
-      scrollBeyondLastLine: false,
-    });
   }
 
   const mEditor = editor.getEditor();
