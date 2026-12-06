@@ -383,7 +383,8 @@
     \fcolorbox{gray}{gray!6!white}{%
       \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
         \small
-        {\bfseries Provenance marks}\par\smallskip
+        {\bfseries Provenance marks}%
+        \ifclewpresbadge\hfill\clewVerifiedBadge\fi\par\smallskip
         \clewExplainerBody\par\smallskip
         \begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parsep}{0pt}%
           \item \clewLabel{clewVerified}{verified} --
@@ -414,7 +415,11 @@
 %% macro stays defined for back-compat but is not auto-placed.
 \AtBeginDocument{%
   \ifclewpreslegendfirst\clewLegend\fi
-  \ifclewpresbadge\ifnum\clew@total>0 \par\noindent\clewVerifiedBadge\par\fi\fi}
+  %% With the intro box on, the badge sits in the box's heading line instead:
+  %% placed here, before the front matter, it filled a page of its own.
+  \ifclewpresintro\else
+    \ifclewpresbadge\ifnum\clew@total>0 \par\noindent\clewVerifiedBadge\par\fi\fi
+  \fi}
 \AtEndDocument{%
   \ifclewpresattest\ifnum\clew@total>0 \clewAttestation\fi\fi}
 
