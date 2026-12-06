@@ -38,6 +38,20 @@ DEFAULT_TEMPLATE_BRANCH = "develop"
 #: ``git clone`` accepts: a mirror, a Gitea copy, a local bare repository).
 TEMPLATE_URL_ENV = "SCITEX_WRITER_TEMPLATE_URL"
 
+#: What a workspace takes from the template repository: the manuscript tree,
+#: the config YAML and the two files that describe it. The template is the
+#: scitex-writer repository itself, so a whole clone also brought the package
+#: source, tests, docs and tooling (~45 MB against ~1.5 MB of manuscript) into
+#: every project, and a host pushed all of it to the project's remote.
+WORKSPACE_TEMPLATE_DIRS = (
+    "00_shared",
+    "01_manuscript",
+    "02_supplementary",
+    "03_revision",
+    "config",
+)
+WORKSPACE_TEMPLATE_FILES = (".gitignore", "README.md")
+
 
 def resolve_template_url(template_url: Optional[str] = None) -> str:
     """Return the template source to clone.
@@ -92,34 +106,28 @@ def clone_writer_project(
             logger.error(f"Directory already exists: {project_path}")
             return False
 
-        # Build git clone command
-        cmd = ["git", "clone"]
+        # No explicit branch/tag: clone the canonical default branch (develop)
+        # rather than the repo's default (historically main), so a fresh
+        # workspace tracks the latest merged fixes.
+        ref = branch or tag or DEFAULT_TEMPLATE_BRANCH
+        url = resolve_template_url(template_url)
 
-        if branch:
-            cmd.extend(["--branch", branch])
-        elif tag:
-            cmd.extend(["--branch", tag])
+        # "origin" keeps the template whole (it is for working ON the
+        # template); every other strategy makes a project, which gets only
+        # the workspace tree.
+        if git_strategy == "origin":
+            ok = _run_git(["clone", "--branch", ref, url, str(project_path)])
         else:
-            # No explicit branch/tag: clone the canonical default branch
-            # (develop) rather than the repo's default (historically main),
-            # so a fresh workspace tracks the latest merged fixes.
-            cmd.extend(["--branch", DEFAULT_TEMPLATE_BRANCH])
-
-        cmd.extend([resolve_template_url(template_url), str(project_path)])
-
-        # Execute git clone
-        result = subprocess.run(cmd, capture_output=True, text=True)
-
-        if result.returncode != 0:
-            logger.error(f"Git clone failed: {result.stderr}")
+            ok = _clone_workspace_tree(url, ref, project_path)
+        if not ok:
             return False
 
-        # The template repository carries the engine; the project must not.
-        # "origin" keeps the template as-is (it is for working ON the template).
         if git_strategy != "origin":
             from ..workspace_layout import prune_vendored_engine
 
+            # The template repository carries the engine; the project must not.
             prune_vendored_engine(project_path)
+            drop_escaping_links(project_path)
 
         # Handle git strategy. Only "origin" keeps the template's own history.
         # "parent" means the enclosing repository tracks the workspace, so the
@@ -152,6 +160,78 @@ def clone_writer_project(
     except Exception as e:
         logger.error(f"Failed to initialize writer directory: {e}")
         return False
+
+
+def _run_git(args: list, cwd: Optional[Path] = None) -> bool:
+    """Run ``git <args>``; log stderr and return False on failure."""
+    result = subprocess.run(
+        ["git", *args],
+        cwd=str(cwd) if cwd else None,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        logger.error(f"git {args[0]} failed: {result.stderr.strip()}")
+        return False
+    return True
+
+
+def _clone_workspace_tree(url: str, ref: str, project_path: Path) -> bool:
+    """Shallow, sparse clone of ``ref`` holding only the workspace paths.
+
+    ``--depth 1`` and ``--filter=blob:none`` keep history and other trees off
+    the wire; the sparse checkout writes only the workspace paths. A local
+    path template ignores depth/filter (git hard-links it instead), and the
+    sparse checkout still limits what lands in the project.
+    """
+    if not _run_git(
+        [
+            "clone",
+            "--depth",
+            "1",
+            "--filter=blob:none",
+            "--no-checkout",
+            "--branch",
+            ref,
+            url,
+            str(project_path),
+        ]
+    ):
+        return False
+    patterns = [f"/{d}/" for d in WORKSPACE_TEMPLATE_DIRS]
+    patterns += [f"/{f}" for f in WORKSPACE_TEMPLATE_FILES]
+    return _run_git(
+        ["sparse-checkout", "set", "--no-cone", *patterns], cwd=project_path
+    ) and _run_git(["checkout", ref], cwd=project_path)
+
+
+def drop_escaping_links(workspace: Path) -> list[Path]:
+    """Remove symlinks that are absolute or point outside ``workspace``.
+
+    A template link to its author's home (``/home/<user>/...``) names a path
+    on another machine: in a project it is dead at best and leaks that path
+    to every collaborator at worst. Links that stay inside the workspace
+    (``latex_styles`` -> ``../../00_shared/latex_styles``) are kept.
+    """
+    workspace = Path(workspace)
+    root = workspace.resolve()
+    removed: list[Path] = []
+    for current, dirnames, filenames in os.walk(workspace, followlinks=False):
+        if ".git" in dirnames:
+            dirnames.remove(".git")
+        for name in [*dirnames, *filenames]:
+            path = Path(current) / name
+            if not path.is_symlink():
+                continue
+            target = os.readlink(path)
+            lexical = os.path.normpath(os.path.join(current, target))
+            inside = not os.path.isabs(target) and Path(lexical).resolve(
+                strict=False
+            ).is_relative_to(root)
+            if not inside:
+                path.unlink()
+                removed.append(path)
+    return removed
 
 
 def ensure_project_exists(
@@ -225,7 +305,10 @@ __all__ = [
     "DEFAULT_TEMPLATE_BRANCH",
     "TEMPLATE_REPO_URL",
     "TEMPLATE_URL_ENV",
+    "WORKSPACE_TEMPLATE_DIRS",
+    "WORKSPACE_TEMPLATE_FILES",
     "clone_writer_project",
+    "drop_escaping_links",
     "ensure_project_exists",
     "resolve_template_url",
 ]
