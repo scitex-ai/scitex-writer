@@ -20,6 +20,27 @@ def _artifact(project, preview_id):
     return _resolve_safe(project.project_dir, f".preview/section-{preview_id}.pdf")
 
 
+def _preamble_fingerprint(project):
+    """Digest of the project files the section compile reads besides its text.
+
+    The section preview stages ``PROJECT_PREAMBLE_FILES`` (the generated
+    ``\\vclaim`` values) into its compile, so they are part of what the PDF
+    shows. A preview cached on the section text alone kept showing
+    ``[claim:<id>]`` after the values were recorded, for as long as the text
+    was unchanged.
+    """
+    from scitex_writer._compile.content import PROJECT_PREAMBLE_FILES
+
+    digest = hashlib.sha256()
+    for relative in PROJECT_PREAMBLE_FILES:
+        source = _resolve_safe(project.project_dir, relative)
+        digest.update(relative.encode() + b"\0")
+        if source is not None and source.is_file():
+            digest.update(source.read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
 def _body_line_offset(result, name, content):
     """Lines the snippet wrapper puts before the section's first line."""
     if not result.temp_dir:
@@ -115,7 +136,10 @@ def handle_section_preview(request, project):
         return JsonResponse({"error": "Section preview is too large"}, status=413)
     color = "dark" if data.get("dark_mode") else "light"
     preview_id = hashlib.sha256(
-        json.dumps([path, content, color, __version__], ensure_ascii=False).encode()
+        json.dumps(
+            [path, content, color, __version__, _preamble_fingerprint(project)],
+            ensure_ascii=False,
+        ).encode()
     ).hexdigest()[:32]
     artifact = _artifact(project, preview_id)
     if artifact is None:

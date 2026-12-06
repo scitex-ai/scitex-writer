@@ -483,7 +483,15 @@ def test_the_narrow_toolbar_rule_still_hides_secondary_controls_at_768():
 
 def test_shipped_bundle_was_rebuilt_with_the_mobile_layout():
     # Arrange
-    bundle = _INDEX_JS.read_text(encoding="utf-8")
+    # The entry and the chunk it shares with the viewer (mobile.ts lands in
+    # whichever the bundler picks; pdf-viewer.ts imports it too).
+    static = _INDEX_JS.parent.parent
+    manifest = json.loads((static / ".vite" / "manifest.json").read_text("utf-8"))
+    bundle = " ".join(
+        (static / entry["file"]).read_text(encoding="utf-8")
+        for entry in manifest.values()
+        if entry.get("name") in ("index", "pdf-menu")
+    )
     # Act
     mounted = re.findall(r"writer-mobile-panes|writerMobilePane", bundle)
     # Assert

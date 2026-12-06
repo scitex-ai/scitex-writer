@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.49.17] - 2026-12-06
+
+### Fixed
+
+- **A page Writer cannot open is a page, not raw JSON.** Opening Writer on a
+  project that has no manuscript yet (for example one still being created)
+  showed `{"error": "Writer workspace is not available"}` as the whole page.
+  Page requests now get a short HTML page with the same status ("This project
+  has no Writer manuscript yet"); API requests still get JSON (#603).
+- **Claim numbers appear once their values exist.** A section previewed
+  before the project's claim values were written kept showing `[claim:…]`,
+  even after another section compile, because the preview cache ignored the
+  values file. The cache now follows the claim values, so the next preview
+  shows the numbers (#603).
+- **The PDF is readable on a phone.** On a phone the PDF fits the page's text
+  block instead of the whole sheet and renders at the screen's pixel density,
+  so the text fills the width and is sharp. The desktop layout still fits the
+  whole sheet (#603).
+- **Dark mode: the PDF pane matches the editor.** Its background now uses the
+  editor's background colour (#603).
+
 ## [2.49.16] - 2026-12-06
 
 ### Fixed
