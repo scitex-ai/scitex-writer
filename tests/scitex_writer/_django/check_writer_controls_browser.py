@@ -15,6 +15,50 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 
+def check_compile_log(page, css_directory):
+    page.set_content(
+        """<main class="writer-app">
+          <div class="log-panel" id="log-panel">
+            <div class="log-header"><button class="log-full-toggle">Show full log</button></div>
+            <div class="log-body">
+              <p class="log-empty-message">No compilation log is available yet.</p>
+              <div class="compile-diagnostics u-hidden"></div>
+              <pre class="log-content"></pre>
+            </div>
+          </div>
+        </main>"""
+    )
+    for name in ("editor.css", "editor-narrow-and-dock.css", "compile-diagnostics.css"):
+        page.add_style_tag(content=(css_directory / name).read_text())
+
+    panel = page.locator("#log-panel")
+    empty_state = page.locator(".log-empty-message")
+    raw_log = page.locator(".log-content")
+    assert empty_state.is_visible()
+    assert panel.bounding_box()["height"] < 100
+    assert not page.locator(".log-full-toggle").is_visible()
+
+    raw_log.evaluate("(element) => {element.textContent = 'Output\\n'.repeat(100);}")
+    raw_log.evaluate("(element) => element.classList.add('u-hidden')")
+    assert not empty_state.is_visible()
+    assert page.locator(".log-full-toggle").is_visible()
+    raw_log.evaluate("(element) => element.classList.remove('u-hidden')")
+    assert page.locator(".log-body").evaluate(
+        "(element) => element.scrollHeight > element.clientHeight"
+    )
+
+    raw_log.evaluate("(element) => {element.textContent = '';}")
+    diagnostics = page.locator(".compile-diagnostics")
+    diagnostics.evaluate(
+        "(element) => {"
+        "element.textContent = 'Compilation failed'; "
+        "element.classList.remove('u-hidden');"
+        "}"
+    )
+    assert diagnostics.is_visible()
+    assert not empty_state.is_visible()
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--chromium", required=True)
@@ -145,6 +189,7 @@ window.mountPdfMenu(document.querySelector('.writer-app'));
             )
             assert edge == ["1px", "1px", "rgb(80, 90, 100)"]
             assert errors == [], errors
+            check_compile_log(page, django / "static/writer/css")
             print(
                 json.dumps(
                     {
@@ -162,6 +207,11 @@ window.mountPdfMenu(document.querySelector('.writer-app'));
                             "empty toolbar hidden",
                         ],
                         "gutter": edge,
+                        "compile_log": [
+                            "compact empty state",
+                            "scrolling output",
+                            "visible diagnostics",
+                        ],
                         "page_errors": errors,
                     }
                 )
