@@ -146,7 +146,8 @@ def tables_render(project, doc_type, no_tables, as_json):
         click.echo("No tables found: emitted comment-only fallback header.")
         return 0
     click.echo(
-        f"Compiled {result['tables_compiled']} tables "
+        f"Compiled {result['tables_compiled']} "
+        f"table{'' if result['tables_compiled'] == 1 else 's'} "
         f"(captions_created={result['captions_created']}, "
         f"xlsx_converted={result['xlsx_converted']}) -> {result['compiled_file']}"
     )

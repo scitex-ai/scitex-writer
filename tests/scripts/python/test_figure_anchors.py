@@ -178,6 +178,39 @@ def test_figure_outside_a_nested_workspace_has_no_host_path(tmp_path):
     )
 
 
+def test_linked_figure_without_recipe_names_the_file_its_script_saved(tmp_path):
+    # Arrange: a figure saved by a script (no recipe), linked into a nested
+    # workspace's media dir, with the engine's converted copy beside it.
+    out = tmp_path / "scripts" / "plot_out"
+    out.mkdir(parents=True)
+    (out / "01_example.jpg").write_bytes(b"\xff\xd8\xff saved by the run")
+    workspace = tmp_path / ".scitex" / "writer"
+    media = workspace / "01_manuscript" / "contents" / "figures" / "caption_and_media"
+    (media / "jpg_for_compilation").mkdir(parents=True)
+    (media / "01_example.jpg").symlink_to(out / "01_example.jpg")
+    (media / "jpg_for_compilation" / "01_example.jpg").write_bytes(b"\xff\xd8\xff")
+    ref = "01_manuscript/contents/figures/caption_and_media/jpg_for_compilation/01_example"
+    # Act
+    entry = describe_figure(ref, workspace)
+    # Assert
+    assert (entry["id"], entry["figrecipe"], entry["source_image"]) == (
+        "01_example",
+        False,
+        "../../scripts/plot_out/01_example.jpg",
+    )
+
+
+def test_converted_copy_alone_names_no_source_image(tmp_path):
+    # Arrange: only the engine's converted copy exists, nothing a run saved.
+    media = tmp_path / "caption_and_media"
+    (media / "jpg_for_compilation").mkdir(parents=True)
+    (media / "jpg_for_compilation" / "02_copy.jpg").write_bytes(b"\xff\xd8\xff")
+    # Act
+    entry = describe_figure("caption_and_media/jpg_for_compilation/02_copy", tmp_path)
+    # Assert
+    assert "source_image" not in entry
+
+
 def test_real_figrecipe_figure_is_keyed_by_the_id_figrecipe_recorded(tmp_path):
     # Arrange
     fr = pytest.importorskip("figrecipe")
