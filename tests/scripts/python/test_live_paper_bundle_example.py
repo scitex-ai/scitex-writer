@@ -68,12 +68,12 @@ def _run(cmd, cwd):
     subprocess.run(cmd, cwd=cwd, check=True, capture_output=True, timeout=300)
 
 
-@pytest.fixture(scope="module")
-def built(tmp_path_factory):
+@pytest.fixture
+def built(tmp_path):
     """The example project compiled, with both sidecars beside its PDF."""
     fr = pytest.importorskip("figrecipe")
     yaml = pytest.importorskip("yaml")
-    root = tmp_path_factory.mktemp("example")
+    root = tmp_path
     (root / "scripts" / "out").mkdir(parents=True)
     fig, ax = fr.subplots()
     ax.plot([1, 2, 3], [0.7, 0.8, 0.9])
@@ -98,7 +98,7 @@ def built(tmp_path_factory):
     return root, figure_id, anchors, citations
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def bundle(built):
     """The bundle directory, laid out like scitex-clew's export_live_paper_bundle."""
     root, figure_id, _anchors, _citations = built
