@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.50.0] - 2026-12-07
+
+### Added
+
+- **Provenance marks are on by default in new projects, with Clew's own
+  wording.** `create-project` writes a workspace `config.yaml` with
+  `clew_presentation: on` (existing projects keep their setting), and
+  `render_clew_toggles` now also reads the workspace `config.yaml`. The compile
+  pipeline asks scitex-clew to write `00_shared/clew_rendered.tex` itself
+  (`clew export-tex`, scitex-clew >= 0.44: re-verify, then palette, counts,
+  per-claim data and the explanation `\clewExplainerBody`), so the
+  "Provenance marks" box shows Clew's explanation instead of "Provenance
+  wording pending". With an older clew the previous JSON-to-TeX path runs and
+  says to upgrade; clew's own error lines are shown when an export fails
+  (they were discarded). The box, badge and attestation are shown only when
+  there are claims, so a project without any gets no empty box; with the box
+  on, the badge sits in its heading line (placed before the front matter it
+  filled page 1 on its own). New skill
+  leaf `19_provenance-marks.md`: how to turn the marks on/off and what each
+  colour means.
+
+### Fixed
+
+- **Provenance marks with a source link compile on TeX Live 2021.**
+  `clew_presentation.tex` used `\tl_put_right:Nv`, which the l3kernel in the
+  writer's texlive.sif does not define: every `\clewval` whose claim had a
+  source link stopped the compile with "Undefined control sequence". It is now
+  `\exp_args:NNv \tl_put_right:Nn` (same expansion), covered by a compile test
+  that runs in that image.
+
 ## [2.49.20] - 2026-12-07
 
 ### Fixed
