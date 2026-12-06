@@ -34,7 +34,7 @@ import {
 } from "./annotations";
 import { type ContextMenuItem, showContextMenu } from "./context-menu";
 
-import { createWriterPdfViewer } from "./rich-pdf-adapter";
+import { type ContentFit, createWriterPdfViewer } from "./rich-pdf-adapter";
 
 interface PDFViewerOptions {
   container: HTMLElement;
@@ -62,6 +62,17 @@ const TOOL_ANN_TO_L1: Partial<Record<AnnotationTool, PdfTool>> = {
 
 const MIN_SCALE = 0.4;
 const MAX_SCALE = 3;
+/**
+ * Below this pane width a whole sheet's text is too small to read (a 390px
+ * phone showed the abstract a third of the screen high, wide margins around
+ * it), so "fit" means fitting the page's text block, not the sheet.
+ */
+export const NARROW_PANE_PX = 600;
+
+/** Which fit a pane of `width` CSS px gets. */
+export function fitModeFor(width: number): "content" | "sheet" {
+  return width > 0 && width < NARROW_PANE_PX ? "content" : "sheet";
+}
 
 export class PDFViewer {
   private readonly container: HTMLElement;
@@ -120,7 +131,7 @@ export class PDFViewer {
       this.refitTimer = window.setTimeout(() => {
         this.refitTimer = null;
         this.fittedWidth = this.container.clientWidth;
-        void this.api.fitWidth();
+        void this.fit();
       }, 150);
     }).observe(this.container);
   }
@@ -149,7 +160,7 @@ export class PDFViewer {
       this.clearPlaceholder();
       try {
         await this.api.load(resourceUrl(`${endpoint}&t=${Date.now()}`));
-        await this.api.fitWidth();
+        await this.fit();
         this.followsWidth = true;
         this.fittedWidth = this.container.clientWidth;
         if (sequence !== this.loadSequence) return false;
@@ -205,7 +216,15 @@ export class PDFViewer {
   setFitWidth(): void {
     this.followsWidth = true;
     this.fittedWidth = this.container.clientWidth;
-    void this.api.fitWidth();
+    void this.fit();
+  }
+
+  /** Fit the sheet to the pane, or on a narrow pane its text block. */
+  private fit(): Promise<void> {
+    const fitContent = (this.api as ContentFit).fitContentWidth;
+    return fitModeFor(this.container.clientWidth) === "content" && fitContent
+      ? fitContent.call(this.api)
+      : this.api.fitWidth();
   }
 
   /** Scroll a 1-based page into view (the Hints "jump to page" anchor). */

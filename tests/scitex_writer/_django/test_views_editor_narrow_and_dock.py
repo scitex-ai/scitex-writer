@@ -90,10 +90,7 @@ def test_pdf_refits_when_its_pane_narrows_without_a_window_resize():
     # Act
     observer = source[source.index("private refitOnResize(") :]
     # Assert
-    assert (
-        "new ResizeObserver(" in observer[:900]
-        and "this.api.fitWidth()" in observer[:900]
-    )
+    assert "new ResizeObserver(" in observer[:900] and "this.fit()" in observer[:900]
 
 
 def test_a_chosen_zoom_is_not_overridden_by_a_refit():
