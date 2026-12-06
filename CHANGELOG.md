@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The "Provenance marks" box takes each status's meaning from Clew.** The
+  four lines (verified / suspect / failed / exception) were Writer's own text
+  and disagreed with the Live Paper Key; they now print Clew's wording
+  (`\clew@meaning@<status>` from `clew export-tex`, scitex-clew 0.45 and
+  later), the same text the Key shows. With an older Clew the labels stand
+  alone and the compile warns; Writer does not invent the meaning.
+
+### Fixed
+
+- **No cyan link box around the claims badge or the claim marks.** Clew's own
+  links (badge, attestation line, signature, every claim mark) now draw no
+  hyperref border. The setting is scoped to those links: the document's other
+  links keep their border, `hidelinks` or `colorlinks` choice.
+
 ### Added
 
 - **Live Paper figure frames: figure anchors keyed by figrecipe's figure id,
