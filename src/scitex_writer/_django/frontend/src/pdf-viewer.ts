@@ -34,6 +34,7 @@ import {
 } from "./annotations";
 import { type ContextMenuItem, showContextMenu } from "./context-menu";
 
+import { isMobileViewport } from "./mobile";
 import { type ContentFit, createWriterPdfViewer } from "./rich-pdf-adapter";
 
 interface PDFViewerOptions {
@@ -63,15 +64,19 @@ const TOOL_ANN_TO_L1: Partial<Record<AnnotationTool, PdfTool>> = {
 const MIN_SCALE = 0.4;
 const MAX_SCALE = 3;
 /**
- * Below this pane width a whole sheet's text is too small to read (a 390px
- * phone showed the abstract a third of the screen high, wide margins around
- * it), so "fit" means fitting the page's text block, not the sheet.
+ * Which fit the PDF pane gets. On a phone layout a whole sheet's text is too
+ * small to read (a 390px phone showed the abstract a third of the screen high,
+ * wide margins around it), so "fit" means fitting the page's text block. The
+ * desktop layout keeps fitting the whole sheet, however narrow its pane.
+ *
+ * @param mobileLayout - the phone layout is active (mobile.ts breakpoint)
+ * @param width - the pane's width in CSS px (0 before it is laid out)
  */
-export const NARROW_PANE_PX = 600;
-
-/** Which fit a pane of `width` CSS px gets. */
-export function fitModeFor(width: number): "content" | "sheet" {
-  return width > 0 && width < NARROW_PANE_PX ? "content" : "sheet";
+export function fitModeFor(
+  mobileLayout: boolean,
+  width: number,
+): "content" | "sheet" {
+  return mobileLayout && width > 0 ? "content" : "sheet";
 }
 
 export class PDFViewer {
@@ -219,10 +224,11 @@ export class PDFViewer {
     void this.fit();
   }
 
-  /** Fit the sheet to the pane, or on a narrow pane its text block. */
+  /** Fit the sheet to the pane, or in the phone layout its text block. */
   private fit(): Promise<void> {
     const fitContent = (this.api as ContentFit).fitContentWidth;
-    return fitModeFor(this.container.clientWidth) === "content" && fitContent
+    const mode = fitModeFor(isMobileViewport(), this.container.clientWidth);
+    return mode === "content" && fitContent
       ? fitContent.call(this.api)
       : this.api.fitWidth();
   }
