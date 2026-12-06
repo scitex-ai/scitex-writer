@@ -10,7 +10,10 @@ writer's LaTeX image:
 * the style compiles on its l3kernel (``\\tl_put_right:Nv`` was undefined in the
   TeX Live 2021 image; every marker with a source link hit it);
 * the box shows Clew's explanation, not the "wording pending" marker;
-* the badge counts the unverified claim.
+* the badge counts the unverified claim;
+* each status line carries Clew's wording (``clew@meaning@<status>``);
+* Clew's own links (badge, claim marks) draw no link border, while a link the
+  author wrote keeps the document's default border.
 
 Runs ``pdflatex`` from PATH, else inside the writer's texlive SIF
 (``$STXW_TEXLIVE_APPTAINER_SIF`` or ``~/.scitex/writer/containers/texlive.sif``)
@@ -90,6 +93,7 @@ _DOC = r"""\documentclass{article}
 \clewIntro
 We analysed \clewval{n_patients} patients; the mean AUC was \clewval{auc}
 and the effect was significant (\clewval{p_value}).
+See \href{https://example.org/}{the author's own link}.
 \end{document}
 """
 
@@ -123,12 +127,12 @@ def compiled(tmp_path):
             text=True,
             timeout=60,
         ).stdout
-    return latex, " ".join(text.split())
+    return latex, " ".join(text.split()), tmp_path / "doc.pdf"
 
 
 def test_banner_compiles_in_writer_latex_image(compiled):
     # Arrange
-    latex, _text = compiled
+    latex, _text, _pdf = compiled
     # Act
     log_tail = latex.stdout[-2000:]
     # Assert
@@ -137,7 +141,7 @@ def test_banner_compiles_in_writer_latex_image(compiled):
 
 def test_banner_shows_clew_explanation(compiled):
     # Arrange
-    _latex, text = compiled
+    _latex, text, _pdf = compiled
     # Act
     has_explainer = "Underlined values in this manuscript" in text
     # Assert
@@ -146,7 +150,7 @@ def test_banner_shows_clew_explanation(compiled):
 
 def test_badge_counts_the_unverified_claim(compiled):
     # Arrange
-    _latex, text = compiled
+    _latex, text, _pdf = compiled
     # Act
     badge = "3 claims, 1 unverified"
     # Assert
@@ -155,8 +159,52 @@ def test_badge_counts_the_unverified_claim(compiled):
 
 def test_banner_heading_is_present(compiled):
     # Arrange
-    _latex, text = compiled
+    _latex, text, _pdf = compiled
     # Act
     heading = "Provenance marks"
     # Assert
     assert heading in text
+
+
+def _link_borders(pdf_path):
+    """{uri-or-'internal': [border, ...]} for every /Link annotation."""
+    pypdf = pytest.importorskip("pypdf")
+    borders: dict[str, list] = {}
+    for page in pypdf.PdfReader(str(pdf_path)).pages:
+        for ref in page.get("/Annots") or []:
+            annot = ref.get_object()
+            if annot.get("/Subtype") != "/Link":
+                continue
+            action = annot.get("/A") or {}
+            uri = str(action.get("/URI", "internal"))
+            border = [float(x) for x in annot.get("/Border", [0, 0, 1])]
+            borders.setdefault(uri, []).append(border)
+    return borders
+
+
+def test_status_lines_use_clews_wording(compiled):
+    # Arrange
+    legend = pytest.importorskip("scitex_clew._claim._legend")
+    _latex, text, _pdf = compiled
+    # Act
+    missing = [m for m in legend.STATUS_MEANINGS.values() if m not in text]
+    # Assert
+    assert not missing
+
+
+def test_badge_link_has_no_border(compiled):
+    # Arrange
+    _latex, _text, pdf = compiled
+    # Act
+    badge = _link_borders(pdf).get("https://github.com/ywatanabe1989/scitex-clew")
+    # Assert
+    assert badge and all(b[2] == 0 for b in badge)
+
+
+def test_authors_link_keeps_its_border(compiled):
+    # Arrange
+    _latex, _text, pdf = compiled
+    # Act
+    own = _link_borders(pdf).get("https://example.org/")
+    # Assert -- the scoped setting did not leak into the rest of the document
+    assert own and all(b[2] > 0 for b in own)
