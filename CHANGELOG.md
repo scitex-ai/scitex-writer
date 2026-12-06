@@ -44,8 +44,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   merge. Removing stale engine copies needs no template, so it now happens
   before the refusal, and the message says to compile with
   `scitex-writer compile-manuscript -p <project>`.
-  It also runs before the git-safety refusal, so uncommitted author edits no
-  longer keep a stale engine in place.
+  It also runs before the git-safety refusal, so uncommitted author edits
+  elsewhere no longer keep a stale engine in place. Only provably recoverable
+  files are removed at that point: byte-identical copies of the installed
+  engine, and (in a git workspace) files git tracks unmodified. An untracked or
+  edited file under `scripts/`, or any non-identical file in a workspace without
+  git, is kept and listed (`engine_kept`).
+- **The merged `bibliography.bib` is written as `field = {value}` throughout.**
+  One-time textual churn on the first compile after upgrading from a release that
+  wrote it with bibtexparser 1.x's `BibTexWriter`; the entries are unchanged.
 - **A `\paragraph` no longer stops an elsarticle manuscript.** titlesec cannot
   read elsarticle's `\paragraph`/`\subparagraph`, so the first one raised "No
   format for this command"; latexmk then never ran bibtex (no `.bbl`, every
