@@ -41,11 +41,21 @@ export function csrfHeaders(): Record<string, string> {
   return { "X-CSRFToken": token };
 }
 
+/** A response the server answered with a non-2xx status (message unchanged). */
+export class HttpError extends Error {
+  readonly status: number;
+  constructor(status: number, statusText: string) {
+    super(`${status} ${statusText}`);
+    this.name = "HttpError";
+    this.status = status;
+  }
+}
+
 export async function apiGet<T>(endpoint: string): Promise<T> {
   const url = resourceUrl(endpoint);
   const response = await fetch(url);
   if (!response.ok)
-    throw new Error(`${response.status} ${response.statusText}`);
+    throw new HttpError(response.status, response.statusText);
   return (await response.json()) as T;
 }
 
@@ -58,7 +68,7 @@ export async function apiPost<T>(endpoint: string, body: unknown): Promise<T> {
     body: JSON.stringify(body),
   });
   if (!response.ok)
-    throw new Error(`${response.status} ${response.statusText}`);
+    throw new HttpError(response.status, response.statusText);
   return (await response.json()) as T;
 }
 
@@ -66,7 +76,7 @@ export async function apiDelete<T>(endpoint: string): Promise<T> {
   const url = resourceUrl(endpoint);
   const response = await fetch(url, { method: "DELETE", credentials: "same-origin", headers: csrfHeaders() });
   if (!response.ok)
-    throw new Error(`${response.status} ${response.statusText}`);
+    throw new HttpError(response.status, response.statusText);
   return (await response.json()) as T;
 }
 

@@ -1,14 +1,44 @@
 /* Writer layout at narrow widths and under the hub's fixed site dock.
  * Loaded after editor.css; overrides only what those two contexts break.
+ *
+ * NARROW MEANS THE WRITER'S OWN WIDTH, NOT THE WINDOW'S. A host can give
+ * writer less than the viewport (the hub's agent side panel takes ~380px of a
+ * 1280px screen), so every width rule here is a container query on
+ * `.writer-app`, and nothing is positioned against the viewport.
  */
 
-/* Narrow toolbar: wrap so Compile stays on screen. The first row is the
-   document picker and section tabs; status and actions wrap below it. */
-@media (max-width: 768px) {
-  .writer-toolbar {
-    flex-wrap: wrap;
-    row-gap: 6px;
-  }
+.writer-app {
+  container: writer / inline-size;
+  /* The log panel is anchored to the writer, not to the window. */
+  position: relative;
+}
+
+/* The toolbar wraps instead of overflowing: when the actions do not fit
+   beside the document picker they move to a row of their own, and Compile
+   never ends up past the right edge. Within the action group the status
+   line gives way first (it ellipsizes); the buttons never shrink. */
+.writer-toolbar {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.writer-toolbar-right {
+  margin-left: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.writer-toolbar-right > * {
+  flex-shrink: 0;
+}
+.writer-toolbar-right > .compile-status-text {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.writer-section-tabs {
+  max-width: 50vw;
+  max-width: 50cqw;
+}
+
+@container writer (max-width: 768px) {
   .writer-toolbar-left {
     flex: 1 1 100%;
     min-width: 0;
@@ -23,10 +53,7 @@
     flex: 1 0 auto;
     justify-content: flex-start;
   }
-  .writer-toolbar-right {
-    margin-left: auto;
-  }
-  /* Keyboard-only controls earn no row space on a touch screen. They now live
+  /* Keyboard-only controls earn no row space in a narrow writer. They live
      inside the overflow disclosure, so hiding the whole disclosure hides them
      together instead of naming each control. */
   .writer-toolbar-overflow,
@@ -35,9 +62,14 @@
   }
 }
 
-/* The fixed log panel sits at the viewport bottom, where the hub's site dock
-   (or the iOS home bar when standalone) would cover its last lines. */
+/* The log panel sits at the writer's bottom edge and spans the writer's
+   width only, so a host panel beside writer never has it running underneath.
+   The hub's site dock (or the iOS home bar when standalone) would cover its
+   last lines, hence the bottom inset. */
 .writer-app .log-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
   --log-panel-bottom-inset: var(
     --site-dock-clearance,
     env(safe-area-inset-bottom, 0px)

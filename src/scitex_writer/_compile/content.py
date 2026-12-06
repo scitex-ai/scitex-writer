@@ -23,6 +23,29 @@ from ._confine import InputPathRefused, refuse_escaping_paths, tex_env
 #: Exit code reported when a source names a path outside its directory.
 EXIT_INPUT_REFUSED = 77
 
+#: Project files holding generated macro definitions a section may use
+#: (``\\vclaim``). Copied into the private compile directory, never read in
+#: place, so the confined compile still names nothing outside it.
+PROJECT_PREAMBLE_FILES = ("00_shared/claims_rendered.tex",)
+
+
+def _stage_project_preamble(project_dir: Optional[str], temp_dir: Path) -> list[Path]:
+    """Copy the project's generated macro files into ``temp_dir``."""
+    if not project_dir:
+        return []
+    root = Path(project_dir).resolve()
+    staged = []
+    for index, relative in enumerate(PROJECT_PREAMBLE_FILES):
+        source = (root / relative).resolve()
+        if not source.is_file() or root not in source.parents:
+            continue
+        target = temp_dir / f"preamble_{index}_{source.name}"
+        target.write_text(
+            source.read_text(encoding="utf-8", errors="replace"), encoding="utf-8"
+        )
+        staged.append(target)
+    return staged
+
 
 def _get_scripts_dir(project_dir: Optional[str] = None) -> Path:
     """Get the installed engine's scripts directory.
@@ -59,7 +82,10 @@ def compile_content(
         or body-only content (will be wrapped automatically).
     project_dir : str, optional
         Path to scitex-writer project. If provided, PDF is copied to
-        the project's .preview/ directory.
+        the project's .preview/ directory, and body-only content can use the
+        project's generated macros (``\\vclaim`` from
+        ``00_shared/claims_rendered.tex``). Writer macros the project does not
+        define render as placeholders instead of failing the compile.
     color_mode : str
         Color theme: 'light' (default) or 'dark' (Monaco #1E1E1E).
     name : str
@@ -142,6 +168,9 @@ def compile_content(
         ]
         if is_complete:
             build_cmd.append("--complete-document")
+        else:
+            for preamble in _stage_project_preamble(project_dir, temp_dir):
+                build_cmd.extend(["--preamble-file", str(preamble)])
 
         build_result = subprocess.run(
             build_cmd,
