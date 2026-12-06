@@ -186,6 +186,27 @@ class TestCli:
         # Assert
         assert not out.exists()
 
+    def test_workspace_config_yaml_turns_marks_on(self, tmp_path):
+        # Arrange: a create-project workspace (its own git root) with the
+        # new-project default in its config.yaml
+        (tmp_path / ".git").mkdir()
+        (tmp_path / "config.yaml").write_text("clew_presentation: on\n")
+        # Act
+        self._run(tmp_path)
+        # Assert
+        assert "\\clewpresintrotrue" in (tmp_path / _OUT).read_text()
+
+    def test_scitex_writer_config_wins_over_workspace_config(self, tmp_path):
+        # Arrange
+        (tmp_path / "config.yaml").write_text("clew_presentation: on\n")
+        cfg = tmp_path / ".scitex" / "writer"
+        cfg.mkdir(parents=True)
+        (cfg / "config.yaml").write_text("clew_presentation: off\n")
+        # Act
+        self._run(tmp_path)
+        # Assert
+        assert not (tmp_path / _OUT).exists()
+
     def test_malformed_config_exits_nonzero(self, tmp_path):
         # Arrange
         cfg = tmp_path / ".scitex" / "writer"

@@ -15,7 +15,9 @@ sparse clone brought into a project described the repository, not the project:
   the template at whatever version last touched it (2.13.4), so a project
   created by 2.45 claimed to have been built by 2.13.4 until its first compile.
 
-Both are written here, at creation, by the package that creates the project.
+Both are written here, at creation, by the package that creates the project,
+together with the workspace ``config.yaml`` that holds the new-project
+defaults (:data:`WORKSPACE_CONFIG`).
 """
 
 from __future__ import annotations
@@ -79,6 +81,30 @@ __pycache__/
 """
 
 
+#: The workspace ``config.yaml`` a NEW project starts with. Only defaults that
+#: differ from the engine's built-in ones belong here; an existing project never
+#: gets this file, so its behaviour does not change on upgrade.
+WORKSPACE_CONFIG = """\
+# scitex-writer workspace config -- written by `scitex-writer create-project`.
+
+# Provenance marks (scitex-clew): the "Provenance marks" box at the top of the
+# manuscript, a badge "N claims, M unverified", and a coloured wavy underline
+# on every \\clewval{id} value. Shown only when the project has Clew claims.
+# `off` hides all of it; a mapping picks parts, e.g.
+#   clew_presentation: {markers: true, badge: true, intro: false}
+clew_presentation: on
+"""
+
+
+def write_workspace_config(workspace: Path) -> Path | None:
+    """Write the new-project ``config.yaml``; never replace an existing one."""
+    target = Path(workspace) / "config.yaml"
+    if target.exists():
+        return None
+    target.write_text(WORKSPACE_CONFIG, encoding="utf-8")
+    return target
+
+
 def write_workspace_gitignore(workspace: Path) -> Path:
     """Replace the template repository's ``.gitignore`` with the workspace one."""
     target = Path(workspace) / ".gitignore"
@@ -116,8 +142,10 @@ def stamp_workspace_version(workspace: Path) -> Optional[str]:
 
 __all__ = [
     "VERSION_STAMP_RELPATH",
+    "WORKSPACE_CONFIG",
     "WORKSPACE_GITIGNORE",
     "stamp_workspace_version",
+    "write_workspace_config",
     "write_workspace_gitignore",
 ]
 

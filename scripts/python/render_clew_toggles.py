@@ -17,6 +17,9 @@
 #          Precedence (highest -> lowest):
 #            1. env SCITEX_WRITER_CLEW_PRESENTATION  (on/off master)
 #            2. project .scitex/writer/config.yaml   clew_presentation
+#               (git root first, then the project dir), else the
+#               workspace config.yaml -- new projects are created with
+#               `clew_presentation: on` there
 #            3. off (all toggles false -> no marks; the file is removed)
 #
 #          `clew_presentation` may be a scalar master switch (on/true/yes ->
@@ -34,6 +37,7 @@ import sys
 from pathlib import Path
 
 CONFIG_YAML = ".scitex/writer/config.yaml"
+WORKSPACE_CONFIG_YAML = "config.yaml"
 OUTPUT_TEX = "00_shared/clew_presentation_toggles.tex"
 ENV_VAR = "SCITEX_WRITER_CLEW_PRESENTATION"
 
@@ -93,6 +97,14 @@ def _resolve_config_yaml(project_dir):
     root = _find_git_root(project_dir)
     if root is not None and (root / CONFIG_YAML).is_file():
         return root / CONFIG_YAML
+    if (project_dir / CONFIG_YAML).is_file():
+        return project_dir / CONFIG_YAML
+    # The workspace's own config.yaml -- where every other writer knob lives
+    # (paper_symlink, clew_verify, ...) and where `create-project` writes the
+    # new-project default `clew_presentation: on` (a child-git workspace is its
+    # own git root, so the two paths above never reach it).
+    if (project_dir / WORKSPACE_CONFIG_YAML).is_file():
+        return project_dir / WORKSPACE_CONFIG_YAML
     return project_dir / CONFIG_YAML
 
 
