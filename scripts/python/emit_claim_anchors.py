@@ -33,6 +33,13 @@ Each anchor also carries ``rects`` (one box per line or line block, any page)
 and ``occurrences`` (one ``{page, bbox}`` per place the claim is printed);
 readers that only know ``page``/``bbox`` ignore them. When a claim is printed
 more than once the anchor is the earliest occurrence in reading order.
+
+FIGURES. The same file records where each figure is printed (see
+``_figure_anchors.py``): ``figures[<figure id>] = {"page", "bbox", "image",
+...}``, keyed by figrecipe's recipe id (else the image file stem). The box is
+also written to ``anchors[<figure id>]`` with ``"kind": "figure"``, so a figure
+claim whose claim_id is the figure id is framed by any reader of ``anchors``.
+A claim anchor of the same id is never replaced.
 """
 
 from __future__ import annotations
@@ -43,6 +50,9 @@ import json
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _figure_anchors import build_figures  # noqa: E402
 
 SCHEMA = "scitex-writer.pdf-anchors/v1"
 
@@ -201,14 +211,31 @@ def anchors_path_for(pdf: Path) -> Path:
     return pdf.with_name(f"{pdf.stem}.pdf-anchors.json")
 
 
-def emit(aux: Path, pdf: Path, out: Path) -> dict:
-    """Write the anchors file for ``pdf`` from ``aux``; return its payload."""
-    occurrences = parse_aux(aux.read_text(encoding="utf-8", errors="replace"))
+def add_figures(anchors: dict, figures: dict) -> dict:
+    """``anchors`` plus one ``kind: "figure"`` anchor per figure id."""
+    merged = dict(anchors)
+    for figure_id, figure in figures.items():
+        merged.setdefault(
+            figure_id,
+            {"page": figure["page"], "bbox": figure["bbox"], "kind": "figure"},
+        )
+    return merged
+
+
+def emit(aux: Path, pdf: Path, out: Path, project_root: Path | None = None) -> dict:
+    """Write the anchors file for ``pdf`` from ``aux``; return its payload.
+
+    ``project_root`` resolves the paths the manuscript includes graphics by
+    (default: the current directory, where every engine runs).
+    """
+    text = aux.read_text(encoding="utf-8", errors="replace")
+    figures = build_figures(text, Path(project_root or Path.cwd()))
     payload = {
         "schema": SCHEMA,
         "pdf": pdf.name,
         "pdf_sha256": sha256_file(pdf),
-        "anchors": build_anchors(occurrences),
+        "anchors": add_figures(build_anchors(parse_aux(text)), figures),
+        "figures": figures,
     }
     tmp = out.with_name(out.name + ".tmp")
     tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -225,6 +252,12 @@ def main(argv=None) -> int:
         "--pdf", required=True, type=Path, help="the PDF the .aux belongs to"
     )
     parser.add_argument("--out", type=Path, help="default: <pdf stem>.pdf-anchors.json")
+    parser.add_argument(
+        "--project-root",
+        type=Path,
+        default=None,
+        help="base of the paths graphics are included by (default: cwd)",
+    )
     args = parser.parse_args(argv)
 
     out = args.out or anchors_path_for(args.pdf)
@@ -239,8 +272,12 @@ def main(argv=None) -> int:
             file=sys.stderr,
         )
         return 1
-    payload = emit(args.aux, args.pdf, out)
-    print(f"INFO:     Claim anchors: {len(payload['anchors'])} claim(s) -> {out}")
+    payload = emit(args.aux, args.pdf, out, args.project_root)
+    figures = len(payload["figures"])
+    claims = len(payload["anchors"]) - sum(
+        1 for a in payload["anchors"].values() if a.get("kind") == "figure"
+    )
+    print(f"INFO:     Claim anchors: {claims} claim(s), {figures} figure(s) -> {out}")
     return 0
 
 

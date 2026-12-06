@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
+# File: scripts/python/register_figure_claims.py
+r"""Register a Clew figure claim for each figrecipe figure Clew knows.
+
+WHY. A PDF reader (scitex-live-paper) frames a figure and opens its evidence
+when the bundle carries a figure claim whose ``claim_id`` has an anchor. The
+anchors file (``<pdf>-anchors.json``, see ``_figure_anchors.py``) keys each
+figure by figrecipe's figure id; registering the claim under that same id
+links the printed figure to the run that produced it.
+
+WHAT. For every ``figures`` entry made with figrecipe inside a Clew session
+(the recipe says ``clew_tracked: true``), ``scitex_clew.add_claim`` registers
+``claim_type="figure"``, ``claim_id=<figure id>``, ``source_file=<the image
+figrecipe saved>``, located at the figure's ``\label`` in its caption file and
+stating ``\ref{<label>}``. Clew resolves the producing session from the
+image's content hash. When it knows none (the image was not written by a
+recorded run, or changed since), the claim is withdrawn again: a figure claim
+is only kept when it links to its producing session. Registered ids are
+written back into the anchors file as ``figures[<id>].claim_id``.
+
+Skipped, with a notice, when scitex-clew is not installed or the host has no
+claim store for the project. Never fatal: the PDF and its anchors are fine
+without figure claims.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import warnings
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _claims_store import claims_store_unavailable  # noqa: E402
+
+#: Recorded in each claim's metadata, so the claim says who registered it.
+METADATA_SCHEMA = "scitex-writer-figure-claim/v1"
+
+
+def caption_location(figure: dict, project_root: Path) -> tuple:
+    """``(file, line)`` of the figure's ``\\label`` in its caption, else ``(None, None)``."""
+    image = figure.get("image")
+    label = figure.get("label")
+    if not image or not label:
+        return None, None
+    included = project_root / image
+    caption = included.parent.parent / f"{included.stem}.tex"
+    if included.parent.name != "jpg_for_compilation" or not caption.is_file():
+        return None, None
+    pattern = re.compile(r"\\label\{" + re.escape(label) + r"\}")
+    for number, line in enumerate(
+        caption.read_text(encoding="utf-8", errors="replace").splitlines(), 1
+    ):
+        if pattern.search(line):
+            return caption, number
+    return caption, None
+
+
+def register(
+    anchors_file: Path, project_root: Path, manuscript_tex: Path | None = None
+) -> list:
+    """Register the figure claims; return ``[(figure_id, outcome), ...]``."""
+    payload = json.loads(anchors_file.read_text(encoding="utf-8"))
+    figures = payload.get("figures") or {}
+    candidates = {
+        fid: fig
+        for fid, fig in figures.items()
+        if fig.get("figrecipe") and fig.get("clew_tracked") and fig.get("source_image")
+    }
+    if not candidates:
+        return []
+    if claims_store_unavailable():
+        return [
+            (fid, "skipped: no claim store for this project on this host")
+            for fid in candidates
+        ]
+    try:
+        import scitex_clew as clew
+    except ImportError as exc:
+        return [
+            (fid, f"skipped: scitex-clew is not installed ({exc})")
+            for fid in candidates
+        ]
+
+    outcomes = []
+    for fid, fig in candidates.items():
+        caption, line = caption_location(fig, project_root)
+        where = caption or manuscript_tex
+        if where is None:
+            outcomes.append(
+                (fid, "skipped: no caption or manuscript file to locate it in")
+            )
+            continue
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter(
+                    "ignore", RuntimeWarning
+                )  # NO_LINEAGE: handled below
+                claim = clew.add_claim(
+                    str(where),
+                    "figure",
+                    line_number=line,
+                    claim_value=f"\\ref{{{fig['label']}}}"
+                    if fig.get("label")
+                    else None,
+                    source_file=str(project_root / fig["source_image"]),
+                    claim_id=fid,
+                    metadata={
+                        "schema": METADATA_SCHEMA,
+                        "figure_id": fid,
+                        "recipe": fig.get("recipe"),
+                        "image": fig.get("image"),
+                    },
+                )
+            if claim.source_session:
+                fig["claim_id"] = fid
+                outcomes.append((fid, f"registered (session {claim.source_session})"))
+            else:
+                clew.remove_claim(fid)
+                outcomes.append(
+                    (fid, "not registered: Clew knows no run that produced this image")
+                )
+        except Exception as exc:  # noqa: BLE001 - reported; figure claims are optional
+            outcomes.append((fid, f"not registered: {type(exc).__name__}: {exc}"))
+    if any(fig.get("claim_id") for fig in figures.values()):
+        tmp = anchors_file.with_name(anchors_file.name + ".tmp")
+        tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, anchors_file)
+    return outcomes
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--anchors", required=True, type=Path, help="<pdf>-anchors.json"
+    )
+    parser.add_argument("--project-root", type=Path, default=Path.cwd())
+    parser.add_argument(
+        "--manuscript-tex",
+        type=Path,
+        default=None,
+        help="file to locate a figure in when it has no caption file",
+    )
+    args = parser.parse_args(argv)
+    if not args.anchors.is_file():
+        print(
+            f"WARN:     figure claims: no anchors file at {args.anchors}",
+            file=sys.stderr,
+        )
+        return 0
+    for fid, outcome in register(
+        args.anchors, args.project_root.resolve(), args.manuscript_tex
+    ):
+        print(f"INFO:     Figure claim {fid}: {outcome}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+# EOF
