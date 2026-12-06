@@ -78,9 +78,15 @@ png2jpg() {
         [ -e "$png_file" ] || continue
         local base_name
         base_name=$(basename "$png_file" .png)
-        local jpg_file="$SCITEX_WRITER_FIGURE_CAPTION_MEDIA_DIR/${base_name}.jpg"
+        # The JPEG is a compile DERIVATIVE: it goes to jpg_for_compilation/
+        # (regenerated, ignored by the workspace .gitignore, skipped by the
+        # media-provenance gate), never beside its source. Written into
+        # caption_and_media/ it was a loose, non-symlink copy, and the strict
+        # media gate failed every rebuild on the pipeline's own output.
+        local jpg_file="$SCITEX_WRITER_FIGURE_JPG_DIR/${base_name}.jpg"
 
-        if [ ! -f "$jpg_file" ] || [ "$png_file" -nt "$jpg_file" ]; then
+        if [ ! -f "$jpg_file" ] || [ -L "$jpg_file" ] || [ "$png_file" -nt "$jpg_file" ]; then
+            rm -f "$jpg_file"
             echo_info "Converting ${base_name}.png to JPG..."
 
             # Handle symlinks specially
@@ -147,16 +153,18 @@ copy_composed_jpg_files() {
     for base_pattern in $(ls "$SCITEX_WRITER_FIGURE_CAPTION_MEDIA_DIR"/[0-9]*[a-z]_*.jpg 2>/dev/null | sed 's/[a-z]_.*//' | sort -u); do
         local base_name
         base_name=$(basename "$base_pattern")
-        local composed_file="$SCITEX_WRITER_FIGURE_CAPTION_MEDIA_DIR/${base_name}.jpg"
+        # A derivative: into jpg_for_compilation/, never a loose copy in
+        # caption_and_media/ (which the media-provenance gate rejects).
+        local composed_file="$SCITEX_WRITER_FIGURE_JPG_DIR/${base_name}.jpg"
 
         # Check if we have panels for this figure
         local panels=($(ls "$SCITEX_WRITER_FIGURE_CAPTION_MEDIA_DIR"/${base_name}[a-z]_*.jpg 2>/dev/null))
 
         if [ ${#panels[@]} -gt 0 ]; then
             # Create composed figure (this would be done by tile_panels function)
-            if [ ! -f "$composed_file" ]; then
+            if [ ! -f "$composed_file" ] && [ ! -e "$SCITEX_WRITER_FIGURE_CAPTION_MEDIA_DIR/${base_name}.jpg" ]; then
                 # For now, just copy the first panel as placeholder
-                cp "${panels[0]}" "$composed_file"
+                cp -fL "${panels[0]}" "$composed_file"
                 echo_success "Created composed figure: $(basename "$composed_file")"
             fi
         fi
@@ -181,18 +189,22 @@ copy_composed_jpg_files() {
             continue
         fi
 
-        # Resolve source to an absolute path so the symlink survives
-        # downstream `cd` into other subdirs during compile.
-        local abs_src
-        abs_src=$(readlink -f "$jpg_file")
+        # RELATIVE link, ../<name>.jpg (jpg_for_compilation/ sits inside
+        # caption_and_media/). An absolute link (readlink -f) named the host
+        # path of the checkout, which does not exist inside the TeX container
+        # or in another clone, so pdftex reported "File not found: using draft
+        # setting" and the PDF embedded no images. A relative link survives
+        # both, and keeps the author's provenance link
+        # (caption_and_media/<name>.jpg -> scripts/...) as the one hop out.
         local dest="$SCITEX_WRITER_FIGURE_JPG_DIR/$filename"
+        rm -f "$dest"
 
-        # Prefer symlink; -f replaces any stale link/file already there.
-        if ln -sf "$abs_src" "$dest" 2>/dev/null; then
+        if ln -s "../$filename" "$dest" 2>/dev/null && [ -e "$dest" ]; then
             echo_success "Linked composed figure: $filename"
         else
             # Symlink rejected (e.g. nosymfollow / network FS); copy instead.
-            cp "$jpg_file" "$dest"
+            rm -f "$dest"
+            cp -fL "$jpg_file" "$dest"
             echo_warning "Symlink unsupported on $SCITEX_WRITER_FIGURE_JPG_DIR; copied $filename instead"
         fi
         ((placed_count++))

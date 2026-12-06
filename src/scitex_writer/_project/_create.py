@@ -18,6 +18,8 @@ from typing import Callable, Optional
 
 from scitex_logging import getLogger
 
+from ._workspace_files import stamp_workspace_version, write_workspace_gitignore
+
 logger = getLogger(__name__)
 
 # Template repository URL.
@@ -128,6 +130,10 @@ def clone_writer_project(
             # The template repository carries the engine; the project must not.
             prune_vendored_engine(project_path)
             drop_escaping_links(project_path)
+            # The template's .gitignore and version stamp describe the
+            # scitex-writer repository; the project gets its own.
+            write_workspace_gitignore(project_path)
+            stamp_workspace_version(project_path)
 
         # Handle git strategy. Only "origin" keeps the template's own history.
         # "parent" means the enclosing repository tracks the workspace, so the

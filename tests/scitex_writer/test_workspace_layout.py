@@ -482,6 +482,29 @@ def test_engine_env_sends_logs_to_the_workspace_never_the_package(tmp_path: Path
     )
 
 
+def test_engine_env_runs_python_steps_with_the_installed_interpreter(tmp_path: Path):
+    """Not the first ``python3`` on PATH, which may lack writer's dependencies."""
+    # Arrange
+    import sys
+
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    # Act
+    env = engine_env(ws, base={})
+    # Assert
+    assert env["SCITEX_WRITER_PYTHON"] == sys.executable
+
+
+def test_engine_env_keeps_an_explicit_python(tmp_path: Path):
+    # Arrange
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    # Act
+    env = engine_env(ws, base={"SCITEX_WRITER_PYTHON": "/opt/py/bin/python"})
+    # Assert
+    assert env["SCITEX_WRITER_PYTHON"] == "/opt/py/bin/python"
+
+
 def test_engine_root_env_override_names_another_engine(tmp_path: Path):
     # Arrange
     other = tmp_path / "engine"

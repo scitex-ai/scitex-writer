@@ -71,6 +71,11 @@ from _citation_trust_cache import (  # noqa: E402
     load_cache,
     save_cache,
 )
+from _citation_trust_verifier import (  # noqa: E402,F401  (re-exported API)
+    VerificationUnavailable,
+    default_verifier,
+    scholar_entries,
+)
 from _severity import env_truthy, resolve_level  # noqa: E402
 from check_citations import (  # noqa: E402
     _load_text,
@@ -113,8 +118,14 @@ STATUS_SEVERITY = {
 
 # Statuses whose verdict is a property of the bib entry and may be reused until
 # the entry changes. LOOKUP_FAILED is a property of the service at that moment,
-# so it is never cached -- the next compile asks again.
-CACHEABLE_STATUSES = {s: v for s, v in STATUS_SEVERITY.items() if s != LOOKUP_FAILED}
+# so it is never cached -- the next compile asks again. UNLINKED ("not in the
+# bib") is a property of how the bib was READ, not of the entry: an entry that
+# has a fingerprint is in the bib by definition, and caching the verdict kept
+# the "unlinked" left by scholar's bibtexparser-2.x parse failure alive after
+# the parse was fixed. It costs no network to recompute.
+CACHEABLE_STATUSES = {
+    s: v for s, v in STATUS_SEVERITY.items() if s not in (LOOKUP_FAILED, UNLINKED)
+}
 
 _STATUS_EXPLAIN = {
     UNVERIFIED: "has an identifier but did NOT resolve (or its title matched "
@@ -129,14 +140,6 @@ _STATUS_EXPLAIN = {
 
 # Force offline verification (no network) without touching the CLI.
 OFFLINE_ENV = "SCITEX_WRITER_CITATION_TRUST_OFFLINE"
-
-
-class VerificationUnavailable(RuntimeError):
-    """Verification could not be RUN (missing scholar, bad bib, network, crash).
-
-    Distinct from "verification ran and found problems". This is the fail-loud
-    signal: the check reports it at the resolved level and never emits a PASS.
-    """
 
 
 class Reporter:
@@ -179,55 +182,6 @@ class Reporter:
 
     def exit_code(self):
         return 1 if self.errors > 0 else 0
-
-
-def default_verifier(
-    project_dir, bib=None, offline=False, min_confidence=0.8, cited_keys=None
-):
-    """Verify cited keys via scitex-scholar; return a list of verdict dicts.
-
-    ``cited_keys`` is the set to verify (the gate's own cited set, so scholar
-    does not re-scan the project's .tex on its own); ``None`` lets scholar
-    discover them.
-
-    Each verdict is ``{"key", "status", "detail", "confidence"}``. Raises
-    :class:`VerificationUnavailable` when verification cannot be run at all
-    (scitex-scholar absent, bib unresolvable, resolver/network failure) -- the
-    caller turns that into a loud warning/error, never a pass.
-
-    This is the DEFAULT injection seam: callers (and tests) pass a callable with
-    the same signature to exercise the check without a network.
-    """
-    try:
-        from scitex_scholar.verify_cites import verify_cites
-    except Exception as exc:  # not installed, too old, or a broken install
-        raise VerificationUnavailable(
-            "scitex_scholar.verify_cites is unavailable "
-            f"({type(exc).__name__}: {exc}), so citations could NOT be verified "
-            "-- install the extra: uv pip install 'scitex-writer[all]'"
-        ) from exc
-    try:
-        report = verify_cites(
-            str(project_dir),
-            bib=Path(bib) if bib else None,
-            min_confidence=min_confidence,
-            offline=offline,
-            cited_keys=None if cited_keys is None else sorted(cited_keys),
-            write=False,
-        )
-    except Exception as exc:  # resolver / network / bib failure -- never swallow
-        raise VerificationUnavailable(
-            f"scitex-scholar verify_cites() failed: {type(exc).__name__}: {exc}"
-        ) from exc
-    return [
-        {
-            "key": status.key,
-            "status": (status.status or "").strip().lower(),
-            "detail": getattr(status, "provenance", "") or "",
-            "confidence": getattr(status, "match_confidence", None),
-        }
-        for status in report.statuses
-    ]
 
 
 def effective_severity(status, level):

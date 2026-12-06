@@ -80,10 +80,12 @@ compile_figure_tex_files() {
         local original_caption_file="$SCITEX_WRITER_FIGURE_CAPTION_MEDIA_DIR/${figure_id}.tex"
         if [ -f "$original_caption_file" ] || [ -L "$original_caption_file" ]; then
             caption_content=$(cat "$original_caption_file" | grep -v "^%" | grep -v "^$")
-            # Extract title from first textbf for the figure comment
-            if [[ "$caption_content" =~ \\textbf\{([^}]*)\} ]]; then
-                figure_title="${BASH_REMATCH[1]}"
-            fi
+            # Title for the bookmark: brace-balanced and markup-free (a
+            # [^}]* regex cut \textbf{... \texttt{x} ...} short and left
+            # \pdfbookmark unbalanced -> "Runaway argument", no PDF).
+            figure_title=$("${SCITEX_WRITER_PYTHON:-python3}" \
+                "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/caption_title.py" \
+                "$original_caption_file")
         fi
 
         # Use simple fallback if no caption found

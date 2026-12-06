@@ -24,6 +24,10 @@ from scitex_writer._project._create import (
     clone_writer_project,
     drop_escaping_links,
 )
+from scitex_writer._project._workspace_files import (
+    VERSION_STAMP_RELPATH,
+    WORKSPACE_GITIGNORE,
+)
 
 
 def _git(*args, cwd):
@@ -72,9 +76,19 @@ def template(tmp_path) -> Path:
         "tests/test_x.py",
         "docs/index.rst",
         "README.md",
-        ".gitignore",
+        ".github/workflows/ci.yml",
+        "LICENSE",
+        "Makefile",
     ):
         _write(work, rel)
+    # The repository's own developer ignore list and its committed (stale)
+    # provenance stamp -- the two files that describe the repo, not a project.
+    _write(work, ".gitignore", "**/*.png\n**/*.csv\n**/*.jpg\n**/*.pdf\n*old*\n")
+    _write(
+        work,
+        "00_shared/scitex_writer_version.tex",
+        "\\def\\ScitexWriterVersion{2.13.4}\n",
+    )
     (work / "01_manuscript" / "contents").mkdir(parents=True)
     os.symlink(
         "../../00_shared/latex_styles", work / "01_manuscript/contents/latex_styles"
@@ -166,6 +180,119 @@ class TestWorkspaceTree:
         present = (project / "src").is_dir() and (project / "tests").is_dir()
         # Assert
         assert present
+
+
+class TestParentStrategy:
+    """``--git-strategy parent``: the enclosing repository tracks the files."""
+
+    def _create_in_parent(self, template, tmp_path) -> tuple[Path, Path]:
+        parent = tmp_path / "research"
+        parent.mkdir()
+        _git("init", "-b", "main", cwd=parent)
+        project = parent / ".scitex" / "writer"
+        assert clone_writer_project(str(project), "parent", template_url=str(template))
+        return parent, project
+
+    def test_no_nested_repository_is_left(self, template, tmp_path):
+        # Arrange
+        _, project = self._create_in_parent(template, tmp_path)
+        # Act
+        nested = os.path.lexists(project / ".git")
+        # Assert
+        assert nested is False
+
+    def test_only_the_manuscript_workspace_is_copied(self, template, tmp_path):
+        # Arrange
+        _, project = self._create_in_parent(template, tmp_path)
+        # Act
+        repo_only = (
+            ".github",
+            "src",
+            "tests",
+            "docs",
+            "scripts",
+            "LICENSE",
+            "Makefile",
+        )
+        present = {p for p in repo_only if os.path.lexists(project / p)}
+        # Assert
+        assert present == set()
+
+    def test_parent_tracks_workspace_files_not_a_gitlink(self, template, tmp_path):
+        # Arrange
+        parent, _ = self._create_in_parent(template, tmp_path)
+        _git("add", "-A", cwd=parent)
+        # Act
+        tracked = _tracked(parent)
+        # Assert
+        assert ".scitex/writer/01_manuscript/base.tex" in tracked
+
+
+def _check_ignore(project: Path, rel: str) -> int:
+    """``git check-ignore`` exit code: 0 = ignored, 1 = not ignored."""
+    return subprocess.run(
+        ["git", "check-ignore", "-q", "--no-index", rel], cwd=project
+    ).returncode
+
+
+class TestWorkspaceGitignore:
+    """Media the figure/table gates require must be trackable (dog-food 2026-12-06)."""
+
+    def test_template_repository_gitignore_is_replaced(self, template, tmp_path):
+        # Arrange
+        project = _create(template, tmp_path)
+        # Act
+        text = (project / ".gitignore").read_text()
+        # Assert
+        assert text == WORKSPACE_GITIGNORE
+
+    @pytest.mark.parametrize(
+        "rel",
+        [
+            "01_manuscript/contents/figures/caption_and_media/01_threshold.png",
+            "01_manuscript/contents/figures/caption_and_media/02_scatter.jpg",
+            "01_manuscript/contents/figures/caption_and_media/03_panel.pdf",
+            "01_manuscript/contents/tables/caption_and_media/01_results.csv",
+        ],
+    )
+    def test_figure_and_table_media_are_not_ignored(self, template, tmp_path, rel):
+        # Arrange
+        project = _create(template, tmp_path)
+        _write(project, rel)
+        # Act
+        code = _check_ignore(project, rel)
+        # Assert
+        assert code == 1
+
+    def test_latex_build_byproducts_are_ignored(self, template, tmp_path):
+        # Arrange
+        project = _create(template, tmp_path)
+        # Act
+        code = _check_ignore(project, "01_manuscript/manuscript.aux")
+        # Assert
+        assert code == 0
+
+
+class TestVersionStamp:
+    """The project is born stamped with the installed version, not the template's."""
+
+    def test_stamp_names_the_installed_version(self, template, tmp_path):
+        # Arrange
+        from scitex_writer._mcp.handlers._version_truth import stamp_version
+
+        project = _create(template, tmp_path)
+        # Act
+        text = (project / VERSION_STAMP_RELPATH).read_text()
+        # Assert
+        assert f"\\def\\ScitexWriterVersion{{{stamp_version()}}}" in text
+
+    def test_stale_template_version_is_gone(self, template, tmp_path):
+        # Arrange
+        project = _create(template, tmp_path)
+        # Act
+        text = (project / VERSION_STAMP_RELPATH).read_text()
+        # Assert
+        assert "2.13.4" not in text
 
 
 class TestDropEscapingLinks:

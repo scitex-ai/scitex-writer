@@ -8,18 +8,24 @@ import shutil
 from pathlib import Path
 from typing import Optional
 
+from ....workspace_layout import (
+    is_pristine_engine_copy,
+    prune_vendored_engine,
+    vendored_engine_paths,
+)
 from ...utils import resolve_project_path
 from ._constants import PRESERVED_PATHS
 from ._diff import backup_files, collect_sync_files, compare_files
 from ._fossil import neutralise_fossil_changelog
 from ._git_safety import (
+    committed_unmodified,
     git_status_summary,
     has_uncommitted_changes,
     is_git_repo,
 )
 from ._source import find_package_root, read_version
 from ._source_check import outdated_source_error, source_report
-from ....workspace_layout import prune_vendored_engine, vendored_engine_paths
+
 
 def _restamp_version_tex(project_path: Path, pkg_version: str) -> None:
     """Re-stamp 00_shared/scitex_writer_version.tex to the vendored version.
@@ -111,6 +117,23 @@ def update_project(
                 ),
             }
 
+        # MIGRATION (2.49): the engine runs from the installed package, so the
+        # copies an older release vendored in (compile.sh, scripts/,
+        # config/load_config.sh, the vendor stamp) are dead weight that only
+        # misleads a reader about which engine runs.
+        #
+        # This runs BEFORE the git-safety and outdated-source refusals below,
+        # because behind them a workspace with unrelated local edits, or whose
+        # writer was merely behind PyPI, kept its 2.45-era scripts/ and
+        # `./compile.sh` went on running the old bibliography merge (dog-food
+        # 2026-12-06). Running first is only safe because it deletes nothing
+        # that cannot be recovered: see _split_engine_copies.
+        engine_removed, engine_kept = _split_engine_copies(project_path)
+        if not dry_run and engine_removed:
+            prune_vendored_engine(
+                project_path, only=[project_path / rel for rel in engine_removed]
+            )
+
         # Git safety checks
         warnings: list[str] = []
         git_safe = True
@@ -119,6 +142,11 @@ def update_project(
             project_path, project_dir, dry_run, force, warnings
         )
         if safety_error:
+            safety_error["engine_removed"] = engine_removed
+            safety_error["engine_kept"] = engine_kept
+            safety_error["error"] = safety_error.get("error", "") + (
+                _engine_removed_message(engine_removed, engine_kept, dry_run)
+            )
             return safety_error
         if warnings:
             git_safe = False
@@ -139,7 +167,10 @@ def update_project(
                     "success": False,
                     "error": outdated_source_error(
                         pkg_version, source_info["latest_version"]
-                    ),
+                    )
+                    + _engine_removed_message(engine_removed, engine_kept, dry_run),
+                    "engine_removed": engine_removed,
+                    "engine_kept": engine_kept,
                     **source_info,
                 }
 
@@ -153,18 +184,6 @@ def update_project(
         finally:
             if is_temp:
                 shutil.rmtree(str(source_dir.parent), ignore_errors=True)
-
-        # MIGRATION (2.49): the engine runs from the installed package, so the
-        # copies an older release vendored in (compile.sh, scripts/,
-        # config/load_config.sh, the vendor stamp) are dead weight that only
-        # misleads a reader about which engine runs. Remove them -- listed in
-        # the result, recoverable from git, never user content.
-        engine_removed = [
-            str(p.relative_to(project_path))
-            for p in vendored_engine_paths(project_path)
-        ]
-        if not dry_run and engine_removed:
-            prune_vendored_engine(project_path)
 
         # The scaffolded engine CHANGELOG.md is in no sync list, so it freezes at
         # the version the project was created on and then keeps NAMING it -- a
@@ -185,6 +204,7 @@ def update_project(
             "dry_run": dry_run,
             "fossil_changelog_neutralised": fossil_neutralised,
             "engine_removed": engine_removed,
+            "engine_kept": engine_kept,
             "git_safe": git_safe,
             "warnings": warnings,
             "source": str(source_dir),
@@ -205,7 +225,7 @@ def update_project(
             "message": _build_message(
                 project_path, modified, added, unchanged, dry_run, backup_dir
             )
-            + _engine_removed_message(engine_removed, dry_run),
+            + _engine_removed_message(engine_removed, engine_kept, dry_run),
         }
 
     except Exception as e:
@@ -313,15 +333,64 @@ def _set_engine_readonly(project_path: Path, written_rels: list[str]) -> None:
             pass
 
 
-def _engine_removed_message(engine_removed: list[str], dry_run: bool) -> str:
-    """One line on the vendored engine copies, or nothing when there were none."""
-    if not engine_removed:
-        return ""
-    verb = "Would remove" if dry_run else "Removed"
-    return (
-        f"\n{verb} {len(engine_removed)} vendored engine file(s) (compile.sh, "
-        "scripts/ ...): compiles run the installed scitex-writer package."
+def _split_engine_copies(project_path: Path) -> tuple[list[str], list[str]]:
+    """Split the workspace's old engine paths into (removable, kept).
+
+    :func:`vendored_engine_paths` lists by LOCATION -- everything under
+    ``scripts/shell`` and ``scripts/python`` among it -- so it also matches an
+    author's own helper or edited copy placed there. A path is removable only
+    when deleting it provably loses nothing:
+
+    * its bytes equal the installed engine's file (or it is writer's own
+      stamp/marker), so it is an engine copy whatever the workspace is; or
+    * in a git workspace, git tracks it and it is unmodified against
+      ``HEAD``, so ``git checkout`` restores it exactly.
+
+    Everything else -- untracked or modified files in a git workspace, and any
+    non-matching file in a workspace without git -- is kept and reported.
+    """
+    candidates = vendored_engine_paths(project_path)
+    recoverable = (
+        committed_unmodified(project_path, candidates)
+        if candidates and is_git_repo(project_path)
+        else set()
     )
+    removable: list[str] = []
+    kept: list[str] = []
+    for path in candidates:
+        rel = path.relative_to(project_path).as_posix()
+        if path in recoverable or is_pristine_engine_copy(project_path, path):
+            removable.append(rel)
+        else:
+            kept.append(rel)
+    return removable, kept
+
+
+def _engine_removed_message(
+    engine_removed: list[str], engine_kept: list[str], dry_run: bool
+) -> str:
+    """Lines on the vendored engine copies, or nothing when there were none."""
+    parts = []
+    if engine_removed:
+        verb = "Would remove" if dry_run else "Removed"
+        parts.append(
+            f"\n{verb} {len(engine_removed)} vendored engine file(s) (compile.sh, "
+            "scripts/ ...): compiles run the installed scitex-writer package. "
+            "Compile with `scitex-writer compile-manuscript -p <project>` (not "
+            "./compile.sh)."
+        )
+    if engine_kept:
+        shown = "\n".join(f"  {rel}" for rel in engine_kept[:10])
+        more = (
+            f"\n  ... and {len(engine_kept) - 10} more" if len(engine_kept) > 10 else ""
+        )
+        parts.append(
+            f"\nKept {len(engine_kept)} file(s) at old engine paths: they differ "
+            "from the installed engine and git cannot restore them (untracked, "
+            "modified, or no git repository). Compiles ignore them. Delete any "
+            f"that are stale engine copies yourself:\n{shown}{more}"
+        )
+    return "".join(parts)
 
 
 def _build_message(

@@ -52,8 +52,7 @@ function csv2tex() {
                 local _tbl_title=""
                 local _tbl_num="${base_name%%_*}"
                 if [ -f "$caption_file" ] || [ -L "$caption_file" ]; then
-                    _tbl_title=$(sed -n 's/.*\\textbf{\([^}]*\)}.*/\1/p' "$caption_file" | head -1)
-                    [ -z "$_tbl_title" ] && _tbl_title=$(sed -n 's/.*\\caption{\([^.]*\)\..*/\1/p' "$caption_file" | head -1)
+                    _tbl_title=$("${SCITEX_WRITER_PYTHON:-python3}" "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/caption_title.py" "$caption_file")
                 fi
                 _tbl_title="${_tbl_title%.}"
                 local _tbl_bookmark="Table ${_tbl_num}"
@@ -157,8 +156,7 @@ function csv2tex_single_fallback() {
     {
         local _tbl_title=""
         if [ -f "$caption_file" ] || [ -L "$caption_file" ]; then
-            _tbl_title=$(sed -n 's/.*\\textbf{\([^}]*\)}.*/\1/p' "$caption_file" | head -1)
-            [ -z "$_tbl_title" ] && _tbl_title=$(sed -n 's/.*\\caption{\([^.]*\)\..*/\1/p' "$caption_file" | head -1)
+            _tbl_title=$("${SCITEX_WRITER_PYTHON:-python3}" "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/caption_title.py" "$caption_file")
         fi
         _tbl_title="${_tbl_title%.}"
         local _tbl_bookmark="Table ${table_number}"

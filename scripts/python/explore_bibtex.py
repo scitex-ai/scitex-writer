@@ -44,11 +44,12 @@ import sys
 from pathlib import Path
 from typing import List, Optional, Set
 
-# Import bibtexparser
+# bibtexparser 1.x or 2.x, through one adapter (see _bibtex_compat.py)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
-    import bibtexparser
-except ImportError:
-    print("Error: bibtexparser is required. Install with: pip install bibtexparser")
+    from _bibtex_compat import format_entries, parse_entries
+except ImportError as exc:
+    print(f"Error: cannot import bibtexparser: {exc} (interpreter: {sys.executable})")
     sys.exit(1)
 
 
@@ -91,11 +92,10 @@ class Papers:
     @classmethod
     def from_bibtex(cls, filepath: Path) -> "Papers":
         """Load papers from BibTeX file."""
-        with open(filepath, "r", encoding="utf-8") as f:
-            bib_db = bibtexparser.load(f)
+        entries = parse_entries(Path(filepath).read_text(encoding="utf-8"))
 
         papers = []
-        for entry in bib_db.entries:
+        for entry in entries:
             # Parse fields
             authors = []
             if "author" in entry:
@@ -236,11 +236,9 @@ class Papers:
         """Save papers to file."""
         if format == "bibtex":
             # Reconstruct BibTeX
-            bib_db = bibtexparser.bibdatabase.BibDatabase()
-            bib_db.entries = [p._original_entry for p in self._papers]
-
+            entries = [p._original_entry for p in self._papers]
             with open(filepath, "w", encoding="utf-8") as f:
-                bibtexparser.dump(bib_db, f)
+                f.write(format_entries(entries))
 
 
 def get_cited_papers(manuscript_dir: Path) -> Set[str]:

@@ -67,6 +67,10 @@ def _print_compile_result(result, as_json) -> int:
         click.echo(f"PDF: {path}")
         return 0
     click.echo(f"Error: {result.get('error', 'Unknown error')}", err=True)
+    for line in result.get("errors") or []:
+        click.echo(f"  {line}", err=True)
+    if result.get("log_path"):
+        click.echo(f"Log: {result['log_path']}", err=True)
     if result.get("log"):
         click.echo(f"Log: {result['log'][-500:]}", err=True)
     return 1

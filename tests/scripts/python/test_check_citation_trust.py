@@ -661,4 +661,60 @@ def test_cli_level_off_exits_zero_and_says_disabled(tmp_path):
     assert "disabled (level=off)" in proc.stdout
 
 
+# ------------------------------------------- bib parsing (bibtexparser 1.x/2.x)
+
+_MISC_BIB = """
+@misc{Tool2024,
+  title = {A research software package},
+  author = {Dev, C.},
+  year = {2024},
+  howpublished = {Software release}
+}
+"""
+
+
+def test_unlinked_verdict_is_not_served_from_the_cache(tmp_path):
+    """An UNLINKED verdict describes how the bib was read (scholar's parse
+    failed on bibtexparser 2.x), not the entry; reusing it kept the false
+    "not in the bib" after the parse was fixed."""
+    # Arrange
+    project = _project(tmp_path)
+    verifier = _StubVerifier(_verdicts(real="unlinked"))
+    run_check(project, level="warn", verifier=verifier)
+    # Act
+    run_check(project, level="warn", verifier=verifier)
+    # Assert
+    assert verifier.cited_keys == ["Real2020"]
+
+
+def test_scholar_entries_reads_every_entry_type(tmp_path):
+    # Arrange
+    from check_citation_trust import scholar_entries
+
+    bib = tmp_path / "refs.bib"
+    bib.write_text(_MISC_BIB + _BIB, encoding="utf-8")
+    # Act
+    keys = sorted(scholar_entries(bib))
+    # Assert
+    assert keys == ["Bogus2099", "NoIdent2021", "Real2020", "Tool2024"]
+
+
+def test_default_verifier_does_not_report_a_misc_entry_as_unlinked(tmp_path):
+    """Regression (dog-food 2026-12-06): scholar's own parse needs the
+    bibtexparser 1.x ``loads``; on 2.x it fell back to an article/book-only
+    regex, so a cited @misc came back UNLINKED ("not in the bib")."""
+    # Arrange
+    pytest.importorskip("scitex_scholar.verify_cites")
+    from check_citation_trust import default_verifier
+
+    bib = tmp_path / "refs.bib"
+    bib.write_text(_MISC_BIB, encoding="utf-8")
+    # Act
+    verdicts = default_verifier(
+        tmp_path, bib=bib, offline=True, cited_keys=["Tool2024"]
+    )
+    # Assert
+    assert [v["status"] for v in verdicts if v["status"] == "unlinked"] == []
+
+
 # EOF
