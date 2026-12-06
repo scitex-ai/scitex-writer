@@ -86,6 +86,7 @@
 <li class="toctree-l2"><a class="reference internal" href="api/scitex_writer.html#submodules">Submodules</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="api/scitex_writer.html#module-scitex_writer.compile">scitex_writer.compile</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.compile.ClaimsStore"><code class="docutils literal notranslate"><span class="pre">ClaimsStore</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.compile.claims_store_scope"><code class="docutils literal notranslate"><span class="pre">claims_store_scope()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.compile.manuscript"><code class="docutils literal notranslate"><span class="pre">manuscript()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.compile.supplementary"><code class="docutils literal notranslate"><span class="pre">supplementary()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.compile.revision"><code class="docutils literal notranslate"><span class="pre">revision()</span></code></a></li>
@@ -123,6 +124,8 @@
 <li class="toctree-l3"><a class="reference internal" href="api/scitex_writer.html#module-scitex_writer.figures">scitex_writer.figures</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.figures.list"><code class="docutils literal notranslate"><span class="pre">list()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.figures.add"><code class="docutils literal notranslate"><span class="pre">add()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.figures.list_project"><code class="docutils literal notranslate"><span class="pre">list_project()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.figures.add_from_project"><code class="docutils literal notranslate"><span class="pre">add_from_project()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.figures.remove"><code class="docutils literal notranslate"><span class="pre">remove()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.figures.archive"><code class="docutils literal notranslate"><span class="pre">archive()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.figures.convert"><code class="docutils literal notranslate"><span class="pre">convert()</span></code></a></li>
@@ -247,6 +250,8 @@
         <li><a href="api/scitex_writer.html#scitex_writer.tables.add">(in module scitex_writer.tables)</a>
 </li>
       </ul></li>
+      <li><a href="api/scitex_writer.html#scitex_writer.figures.add_from_project">add_from_project() (in module scitex_writer.figures)</a>
+</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/scitex_writer.html#scitex_writer.compile.archive">archive() (in module scitex_writer.compile)</a>
@@ -273,6 +278,8 @@
 <h2 id="C">C</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_writer.html#scitex_writer.compile.claims_store_scope">claims_store_scope() (in module scitex_writer.compile)</a>
+</li>
       <li><a href="api/scitex_writer.html#scitex_writer.compile.ClaimsStore">ClaimsStore (class in scitex_writer.compile)</a>
 </li>
       <li><a href="api/scitex_writer.html#scitex_writer.export.clean_latex">clean_latex() (in module scitex_writer.export)</a>
@@ -285,14 +292,14 @@
         <li><a href="api/scitex_writer.html#scitex_writer.writer.Writer.compile_manuscript">(scitex_writer.writer.Writer method)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/scitex_writer.html#scitex_writer.Writer.compile_revision">compile_revision() (scitex_writer.Writer method)</a>
 
       <ul>
         <li><a href="api/scitex_writer.html#scitex_writer.writer.Writer.compile_revision">(scitex_writer.writer.Writer method)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/scitex_writer.html#scitex_writer.Writer.compile_supplementary">compile_supplementary() (scitex_writer.Writer method)</a>
 
       <ul>
@@ -385,13 +392,15 @@
         <li><a href="api/scitex_writer.html#scitex_writer.tables.list">(in module scitex_writer.tables)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/scitex_writer.html#scitex_writer.project.list_document_types">list_document_types() (in module scitex_writer.project)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/scitex_writer.html#scitex_writer.bib.list_entries">list_entries() (in module scitex_writer.bib)</a>
 </li>
       <li><a href="api/scitex_writer.html#scitex_writer.bib.list_files">list_files() (in module scitex_writer.bib)</a>
+</li>
+      <li><a href="api/scitex_writer.html#scitex_writer.figures.list_project">list_project() (in module scitex_writer.figures)</a>
 </li>
       <li><a href="api/scitex_writer.html#scitex_writer.guidelines.list_sections">list_sections() (in module scitex_writer.guidelines)</a>
 </li>

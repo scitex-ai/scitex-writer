@@ -86,6 +86,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../../api/scitex_writer.html#submodules">Submodules</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../api/scitex_writer.html#module-scitex_writer.compile">scitex_writer.compile</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.ClaimsStore"><code class="docutils literal notranslate"><span class="pre">ClaimsStore</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.claims_store_scope"><code class="docutils literal notranslate"><span class="pre">claims_store_scope()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.manuscript"><code class="docutils literal notranslate"><span class="pre">manuscript()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.supplementary"><code class="docutils literal notranslate"><span class="pre">supplementary()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.revision"><code class="docutils literal notranslate"><span class="pre">revision()</span></code></a></li>
@@ -123,6 +124,8 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/scitex_writer.html#module-scitex_writer.figures">scitex_writer.figures</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.figures.list"><code class="docutils literal notranslate"><span class="pre">list()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.figures.add"><code class="docutils literal notranslate"><span class="pre">add()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.figures.list_project"><code class="docutils literal notranslate"><span class="pre">list_project()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.figures.add_from_project"><code class="docutils literal notranslate"><span class="pre">add_from_project()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.figures.remove"><code class="docutils literal notranslate"><span class="pre">remove()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.figures.archive"><code class="docutils literal notranslate"><span class="pre">archive()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.figures.convert"><code class="docutils literal notranslate"><span class="pre">convert()</span></code></a></li>
@@ -215,6 +218,8 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">._mcp.handlers</span><span class="w"> </span><span class="kn">import</span> <span class="n">pdf_to_images</span> <span class="k">as</span> <span class="n">_pdf_to_images</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._mcp.handlers._figures_pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">process</span> <span class="k">as</span> <span class="n">_process</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._mcp.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_project_path</span> <span class="k">as</span> <span class="n">_resolve_project_path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._ports</span><span class="w"> </span><span class="kn">import</span> <span class="n">project_figures</span> <span class="k">as</span> <span class="n">_project_figures</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.workspace_layout</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_workspace</span> <span class="k">as</span> <span class="n">_resolve_workspace</span>
 
 <span class="k">try</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">scitex_dev.decorators</span><span class="w"> </span><span class="kn">import</span> <span class="n">supports_return_as</span> <span class="k">as</span> <span class="n">_supports_return_as</span>
@@ -531,9 +536,75 @@
 
 
 
+<div class="viewcode-block" id="list_project">
+<a class="viewcode-back" href="../../api/scitex_writer.html#scitex_writer.figures.list_project">[docs]</a>
+<span class="nd">@_supports_return_as</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">list_project</span><span class="p">(</span>
+    <span class="n">project_dir</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">doc_type</span><span class="p">:</span> <span class="n">_Literal</span><span class="p">[</span><span class="s2">"manuscript"</span><span class="p">,</span> <span class="s2">"supplementary"</span><span class="p">,</span> <span class="s2">"revision"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"manuscript"</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""List figures made elsewhere in the project (e.g. by FigRecipe).</span>
+
+<span class="sd">    Searches the project root (outside hidden directories and the writer</span>
+<span class="sd">    workspace) for compilable images, newest first, and marks the ones</span>
+<span class="sd">    already added to ``doc_type``.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        project_dir: The project root or its writer workspace.</span>
+<span class="sd">        doc_type: Document to compare against.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Dict with ``figures`` (path, name, ext, recipe, mtime, label, figure)</span>
+<span class="sd">        and ``count``.</span>
+<span class="sd">    """</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">workspace</span> <span class="o">=</span> <span class="n">_resolve_workspace</span><span class="p">(</span><span class="n">_resolve_project_path</span><span class="p">(</span><span class="n">project_dir</span><span class="p">))</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">_project_figures</span><span class="o">.</span><span class="n">list_project_figures</span><span class="p">(</span><span class="n">workspace</span><span class="p">,</span> <span class="n">doc_type</span><span class="o">=</span><span class="n">doc_type</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"figures"</span><span class="p">:</span> <span class="n">rows</span><span class="p">,</span> <span class="s2">"count"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)}</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)}</span></div>
+
+
+
+<div class="viewcode-block" id="add_from_project">
+<a class="viewcode-back" href="../../api/scitex_writer.html#scitex_writer.figures.add_from_project">[docs]</a>
+<span class="nd">@_supports_return_as</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">add_from_project</span><span class="p">(</span>
+    <span class="n">project_dir</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">doc_type</span><span class="p">:</span> <span class="n">_Literal</span><span class="p">[</span><span class="s2">"manuscript"</span><span class="p">,</span> <span class="s2">"supplementary"</span><span class="p">,</span> <span class="s2">"revision"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"manuscript"</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Add a project image to a document (relative symlink + caption stub).</span>
+
+<span class="sd">    The image is linked into ``caption_and_media`` as ``NN_&lt;name&gt;`` with a</span>
+<span class="sd">    caption recording its project-relative source. Adding the same source</span>
+<span class="sd">    again re-links it and keeps its label.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        project_dir: The project root or its writer workspace.</span>
+<span class="sd">        source: Project-relative image path (from :func:`list_project`).</span>
+<span class="sd">        doc_type: Target document.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Dict with name, label, insert (``Figure~\\ref{...}``), caption_path,</span>
+<span class="sd">        image_path, source, recipe, refreshed.</span>
+<span class="sd">    """</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">workspace</span> <span class="o">=</span> <span class="n">_resolve_workspace</span><span class="p">(</span><span class="n">_resolve_project_path</span><span class="p">(</span><span class="n">project_dir</span><span class="p">))</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="n">_project_figures</span><span class="o">.</span><span class="n">add_project_figure</span><span class="p">(</span>
+            <span class="n">workspace</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">doc_type</span><span class="o">=</span><span class="n">doc_type</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="o">**</span><span class="n">result</span><span class="p">}</span>
+    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)}</span></div>
+
+
+
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"list"</span><span class="p">,</span>
     <span class="s2">"add"</span><span class="p">,</span>
+    <span class="s2">"list_project"</span><span class="p">,</span>
+    <span class="s2">"add_from_project"</span><span class="p">,</span>
     <span class="s2">"remove"</span><span class="p">,</span>
     <span class="s2">"archive"</span><span class="p">,</span>
     <span class="s2">"convert"</span><span class="p">,</span>
