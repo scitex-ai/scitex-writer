@@ -28,6 +28,7 @@ from _expand_inputs import (  # noqa: E402,F401  (re-exported)
     _style_fallback,
     expand_inputs,
 )
+from _figure_anchors import inject_recorder as inject_figure_recorder  # noqa: E402
 from _signature_footer import (  # noqa: E402
     build_footer_injection,
     footer_already_present,
@@ -125,6 +126,10 @@ def compile_tex_structure(
     expanded_content = inject_build_metadata(
         expanded_content, build_id, writer_version=resolve_writer_version()
     )
+    # Record where each included graphic lands, for <pdf>-anchors.json's
+    # figure frames (_figure_anchors.py). Injected, not templated, so every
+    # workspace gets it whatever its template version.
+    expanded_content = inject_figure_recorder(expanded_content)
 
     # Prepend signature (now includes Build ID line)
     signature = generate_signature(source_file=base_tex, build_id=build_id)

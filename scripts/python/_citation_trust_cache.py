@@ -106,6 +106,8 @@ def cache_lookup(cached, key, fingerprint, known_statuses, now=None):
         "status": status,
         "detail": record.get("detail", ""),
         "confidence": record.get("confidence"),
+        "doi": record.get("doi"),
+        "resolver_source": record.get("resolver_source"),
         "cached": True,
     }
 
@@ -126,6 +128,9 @@ def cache_store(cached, verdicts, fingerprints, known_statuses, now=None):
             "confidence": verdict.get("confidence"),
             "verified_at": now,
         }
+        for extra in ("doi", "resolver_source"):
+            if verdict.get(extra):
+                cached[key][extra] = verdict[extra]
     return cached
 
 
