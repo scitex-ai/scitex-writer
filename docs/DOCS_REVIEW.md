@@ -66,6 +66,22 @@ git apply /tmp/writer-docs-review/bundle.patch
 git diff -- src/scitex_writer/_sphinx_html
 ```
 
+For a release pull request (the version bump changes the version string in
+every page), one command does these steps on the checked-out release branch.
+It waits for the PR's `vendor` run, downloads its artifact, refuses a patch
+built for another commit, a patch that does not match the manifest's SHA-256,
+or one that touches files outside the bundle. It prints every changed line
+beyond the version string, then applies the patch and commits it:
+
+```bash
+python scripts/apply_docs_review_patch.py --pr <number> --dry-run   # inspect
+python scripts/apply_docs_review_patch.py --pr <number>             # apply + commit
+git push
+```
+
+[Its tests](../tests/integration/test_writer_docs_review_apply.py) pin the
+refusals and the version-only detection.
+
 Submit the reviewed result through a normal pull request. CI uploads the
 candidate before failing when regenerated docs differ from committed source;
 an uploaded artifact or successful build alone is not reviewed delivery or

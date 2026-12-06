@@ -7,7 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.51.3] - 2026-12-07
+## [2.51.4] - 2026-12-07
+
+### Added
+
+- **One command applies a release's CI-built offline docs patch.**
+  `python scripts/apply_docs_review_patch.py --pr <n>` waits for the pull
+  request's `vendor` run, downloads its artifact, refuses a patch built for
+  another commit, one that does not match its manifest's SHA-256 or one that
+  touches files outside `src/scitex_writer/_sphinx_html`, prints any change
+  beyond the version string, and commits the patch (`--dry-run` to inspect).
+  The workflow itself stays read-only. See `docs/DOCS_REVIEW.md`.
 
 ### Fixed
 
@@ -24,6 +34,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   file stem) when Clew knows the run that wrote those bytes; otherwise no
   claim is kept, as before. A figure id that already names a claim of
   another type is left alone.
+- **The plural test runs where `yq` is missing.** It sourced the whole
+  `count_words.sh`, which loads the YAML config and exits without `yq`;
+  the summary code now lives in `count_words_display.src`, which the
+  test sources alone.
+
+## [2.51.3] - 2026-12-07
+
+Tagged, not published: its release tests failed in the release image,
+which has no `yq` (see 2.51.4). Its fixes ship in 2.51.4.
 
 ## [2.51.2] - 2026-12-07
 
