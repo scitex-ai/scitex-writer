@@ -30,11 +30,11 @@ import re
 from pathlib import Path
 from typing import Optional, Union
 
+from ._caption_title import caption_title  # noqa: F401 -- re-exported
+
 MAX_ROWS = 30
 """Data rows shown before the table is truncated with an omitted-rows marker."""
 
-_TEXTBF_RE = re.compile(r"\\textbf\{([^}]*)\}")
-_CAPTION_HEAD_RE = re.compile(r"\\caption\{([^.]*)\.")
 
 _ESCAPES = (
     ("\\", r"\textbackslash{}"),  # must be first
@@ -186,24 +186,6 @@ def split_table_name(base_name: str):
         return base_name, base_name
     number = match.group(1).lstrip("0") or "0"
     return number, match.group(2).replace("_", " ")
-
-
-def caption_title(caption: Optional[str]) -> str:
-    r"""The table title carried by a caption, for the PDF bookmark.
-
-    Prefers the ``\textbf{...}`` title (the template's shape), else the caption
-    text up to its first period. Trailing periods are stripped. Empty when the
-    caption carries neither -- the caller then emits a bare ``Table N``
-    bookmark. Mirrors the sed pair in ``process_tables_modules/03_csv2tex.src``.
-    """
-    if not caption:
-        return ""
-    match = _TEXTBF_RE.search(caption)
-    if not match:
-        match = _CAPTION_HEAD_RE.search(caption)
-    if not match:
-        return ""
-    return match.group(1).strip().rstrip(".").strip()
 
 
 def _tabcolsep(num_columns: int) -> str:

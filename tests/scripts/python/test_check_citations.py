@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 # Test file for: check_citations.py (compiler-owns citation stub gate)
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -258,6 +259,47 @@ class TestResolveTexPathsFallback:
         # Assert
         assert paths == [str(compiled)]
 
+    def _stale_compiled(self, tmp_path):
+        """A compiled manuscript.tex OLDER than the author's edited source --
+        the dog-food state: the template's own build, then the author wrote
+        the paper (which cites different keys)."""
+        live = self._tree(tmp_path)
+        compiled = tmp_path / "01_manuscript" / "manuscript.tex"
+        compiled.write_text(r"\cite{example_reference_2020}")
+        os.utime(compiled, (1_000_000_000, 1_000_000_000))
+        return live, compiled
+
+    def test_stale_compiled_tex_from_env_is_not_scanned(self, tmp_path):
+        # Arrange
+        live, compiled = self._stale_compiled(tmp_path)
+        env = {"SCITEX_WRITER_COMPILED_TEX": str(compiled)}
+        # Act
+        paths = _resolve_tex_paths(tmp_path, None, environ=env)
+        # Assert
+        assert paths == [str(live)]
+
+    def test_compiled_document_is_not_scanned_as_a_source(self, tmp_path):
+        # Arrange
+        live, _ = self._stale_compiled(tmp_path)
+        # Act
+        paths = _resolve_tex_paths(tmp_path, None, environ={})
+        # Assert
+        assert paths == [str(live)]
+
+    def test_gate_reports_the_sources_citations_not_the_templates(self, tmp_path):
+        # Arrange
+        live, compiled = self._stale_compiled(tmp_path)
+        env = {"SCITEX_WRITER_COMPILED_TEX": str(compiled)}
+        # Act
+        keys = extract_cited_keys(
+            "\n".join(
+                Path(p).read_text()
+                for p in _resolve_tex_paths(tmp_path, None, environ=env)
+            )
+        )
+        # Assert
+        assert keys == {"Live2020"}
+
 
 class TestResolveBibPaths:
     def _make_symlinked_tree(self, tmp_path):
@@ -313,8 +355,17 @@ class TestBannerModeCli:
         tex = _make_project_with_stub(tmp_path)
         # Act
         proc = subprocess.run(
-            [sys.executable, _CHECK, str(tmp_path), "--tex", str(tex), "--level", "banner"],
-            capture_output=True, text=True,
+            [
+                sys.executable,
+                _CHECK,
+                str(tmp_path),
+                "--tex",
+                str(tex),
+                "--level",
+                "banner",
+            ],
+            capture_output=True,
+            text=True,
         )
         # Assert
         assert proc.returncode == 0
@@ -324,8 +375,17 @@ class TestBannerModeCli:
         tex = _make_project_with_stub(tmp_path)
         # Act
         subprocess.run(
-            [sys.executable, _CHECK, str(tmp_path), "--tex", str(tex), "--level", "banner"],
-            capture_output=True, text=True,
+            [
+                sys.executable,
+                _CHECK,
+                str(tmp_path),
+                "--tex",
+                str(tex),
+                "--level",
+                "banner",
+            ],
+            capture_output=True,
+            text=True,
         )
         # Assert
         assert banner_tex_path(tmp_path).is_file()
@@ -335,8 +395,17 @@ class TestBannerModeCli:
         tex = _make_project_with_stub(tmp_path)
         # Act
         proc = subprocess.run(
-            [sys.executable, _CHECK, str(tmp_path), "--tex", str(tex), "--level", "error"],
-            capture_output=True, text=True,
+            [
+                sys.executable,
+                _CHECK,
+                str(tmp_path),
+                "--tex",
+                str(tex),
+                "--level",
+                "error",
+            ],
+            capture_output=True,
+            text=True,
         )
         # Assert
         assert (proc.returncode == 1) and (not banner_tex_path(tmp_path).exists())
@@ -356,8 +425,17 @@ class TestBannerModeCli:
         banner_tex_path(tmp_path).write_text("stale banner")
         # Act
         subprocess.run(
-            [sys.executable, _CHECK, str(tmp_path), "--tex", str(tex), "--level", "banner"],
-            capture_output=True, text=True,
+            [
+                sys.executable,
+                _CHECK,
+                str(tmp_path),
+                "--tex",
+                str(tex),
+                "--level",
+                "banner",
+            ],
+            capture_output=True,
+            text=True,
         )
         # Assert
         assert not banner_tex_path(tmp_path).exists()

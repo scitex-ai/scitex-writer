@@ -198,7 +198,10 @@ parse_arguments() {
 
     # 2. Merge bibliography files if multiple exist
     log_stage_start "Bibliography Merge"
-    "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/merge_bibliographies.sh
+    if ! "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/merge_bibliographies.sh; then
+        echo_error "Bibliography merge failed -- compiling now would leave every \\cite undefined"
+        exit 1
+    fi
     log_stage_end "Bibliography Merge"
 
     # 3. Apply citation style from config

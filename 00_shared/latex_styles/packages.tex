@@ -68,6 +68,14 @@
 \usepackage[pass]{geometry}
 \usepackage{pdflscape, indentfirst, calc}
 \usepackage{titlesec}  % For custom section formatting
+%% elsarticle defines \paragraph/\subparagraph in a form titlesec cannot read,
+%% so the first \paragraph{...} stopped LaTeX with "titlesec Error: No format
+%% for this command" -- and latexmk then never ran bibtex (no .bbl, every
+%% citation undefined). Give both an explicit run-in format.
+\titleformat{\paragraph}[runin]{\normalfont\normalsize\bfseries}{\theparagraph}{1em}{}
+\titlespacing*{\paragraph}{0pt}{3.25ex plus 1ex minus .2ex}{1em}
+\titleformat{\subparagraph}[runin]{\normalfont\normalsize\bfseries}{\thesubparagraph}{1em}{}
+\titlespacing*{\subparagraph}{\parindent}{3.25ex plus 1ex minus .2ex}{1em}
 
 %% Captions and references
 %% justification=justified + singlelinecheck=false: captions span the full

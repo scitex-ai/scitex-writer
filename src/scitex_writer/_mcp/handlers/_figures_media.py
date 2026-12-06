@@ -24,6 +24,7 @@ port deliberately changed (all of them silent degradations, never working paths)
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -119,7 +120,12 @@ def init_figures(
             caption_media_dir / f"{orphan.stem}{suffix}"
             for suffix in REGENERABLE_SUFFIXES
         )
-        if not any(source.exists() for source in sources):
+        # A panel composite NN.jpg is derived from NN<letter>_*.* panels.
+        composite = any(
+            panel_letter(p.stem) is not None
+            for p in caption_media_dir.glob(f"{orphan.stem}[a-z]_*")
+        )
+        if not composite and not any(source.exists() for source in sources):
             warnings.append(
                 f"Preserving user-placed {orphan.name} in jpg_for_compilation "
                 f"(no caption_and_media source to regenerate it from); move it to "
@@ -286,15 +292,23 @@ def mmd_to_png(caption_media_dir: Path) -> int:
     return converted
 
 
-def png_to_jpg(caption_media_dir: Path) -> int:
+def png_to_jpg(caption_media_dir: Path, out_dir: Optional[Path] = None) -> int:
     """Cascade step 4: PNG -> JPG (alpha flattened onto white), refreshed if newer.
 
     A symlinked PNG is read through transparently (Pillow follows the link), so the
     shell's ``cp -L`` temp-file dance is gone.
+
+    ``out_dir`` is where the JPEG goes; the pipeline passes ``jpg_for_compilation``.
+    The JPEG is a DERIVATIVE: written beside its source it was a loose, non-symlink
+    file in ``caption_and_media/``, and the strict media-provenance gate failed the
+    next compile on the pipeline's own output. Default: beside the source.
     """
+    out_dir = caption_media_dir if out_dir is None else out_dir
     converted = 0
     for png_file in numbered(caption_media_dir, ".png"):
-        jpg_file = caption_media_dir / f"{png_file.stem}.jpg"
+        jpg_file = out_dir / f"{png_file.stem}.jpg"
+        if jpg_file.is_symlink():
+            jpg_file.unlink()
         source_mtime = png_file.resolve().stat().st_mtime
         if jpg_file.exists() and jpg_file.stat().st_mtime >= source_mtime:
             continue
@@ -303,21 +317,38 @@ def png_to_jpg(caption_media_dir: Path) -> int:
     return converted
 
 
-def convert_formats(caption_media_dir: Path, pptx: bool = False) -> int:
-    """Stage 5: run the whole conversion cascade; return the conversion count."""
+def convert_formats(
+    caption_media_dir: Path, pptx: bool = False, out_dir: Optional[Path] = None
+) -> int:
+    """Stage 5: run the whole conversion cascade; return the conversion count.
+
+    ``out_dir`` receives the final JPEGs (see :func:`png_to_jpg`).
+    """
     converted = 0
     if pptx:
         converted += pptx_to_tif(caption_media_dir)
     converted += tif_to_png(caption_media_dir)
     converted += mmd_to_png(caption_media_dir)
-    converted += png_to_jpg(caption_media_dir)
+    converted += png_to_jpg(caption_media_dir, out_dir)
     return converted
 
 
-def panel_groups(caption_media_dir: Path) -> dict:
-    """Map ``NN`` -> its sorted panel JPGs (``01a_x.jpg``, ``01b_y.jpg``, ...)."""
+def panel_groups(caption_media_dir: Path, *extra_dirs: Path) -> dict:
+    """Map ``NN`` -> its sorted panel JPGs (``01a_x.jpg``, ``01b_y.jpg``, ...).
+
+    ``extra_dirs`` are searched too (panels converted from PNG live in
+    ``jpg_for_compilation``); an authored panel wins over a derived one of the
+    same name.
+    """
     groups: dict = {}
-    for jpg_file in numbered(caption_media_dir, ".jpg"):
+    seen = set()
+    candidates = [
+        p for d in (caption_media_dir, *extra_dirs) for p in numbered(d, ".jpg")
+    ]
+    for jpg_file in candidates:
+        if jpg_file.name in seen:
+            continue
+        seen.add(jpg_file.name)
         letter: Optional[str] = panel_letter(jpg_file.stem)
         if letter is None:
             continue
@@ -328,18 +359,29 @@ def panel_groups(caption_media_dir: Path) -> dict:
     return groups
 
 
-def compose_panels(caption_media_dir: Path) -> int:
+def compose_panels(caption_media_dir: Path, out_dir: Optional[Path] = None) -> int:
     """Stage 6: tile each panel group ``NN<letter>_*.jpg`` into a composite ``NN.jpg``.
 
     ``NN.jpg`` is exactly the name the float assembler falls back to when a figure
     ``NN_name`` has no ``NN_name.jpg`` of its own, so a panelled figure needs no
     special casing downstream. An existing ``NN.jpg`` is NEVER overwritten -- an
     author who composed the figure themselves keeps their version (shell parity).
+
+    With ``out_dir`` (the pipeline passes ``jpg_for_compilation``) the composite
+    is written there, as the derivative it is, and rebuilt when a panel is newer;
+    an authored ``caption_and_media/NN.jpg`` still wins.
     """
     composed = 0
-    for number, panels in sorted(panel_groups(caption_media_dir).items()):
-        composite = caption_media_dir / f"{number}.jpg"
-        if composite.exists():
+    extra = () if out_dir is None else (out_dir,)
+    for number, panels in sorted(panel_groups(caption_media_dir, *extra).items()):
+        if (caption_media_dir / f"{number}.jpg").exists():
+            continue
+        composite = (out_dir or caption_media_dir) / f"{number}.jpg"
+        if composite.exists() and (
+            out_dir is None
+            or composite.stat().st_mtime
+            >= max(p.resolve().stat().st_mtime for p in panels)
+        ):
             continue
         tile_panels(panels, composite)
         composed += 1
@@ -351,6 +393,11 @@ def link_compilation_jpgs(caption_media_dir: Path, jpg_dir: Path) -> List[str]:
 
     Symlink-first (operator decision 1b, 2026-06-12) so an edit to the upstream
     ``caption_and_media`` copy shows up in the next compile with no re-copy step.
+    The link is RELATIVE (``../<name>.jpg``): an absolute link names the host path
+    of this checkout, which does not exist inside the TeX container or in another
+    clone, so pdftex reported "File not found: using draft setting" and the PDF
+    embedded no images. The author's own provenance link
+    (``caption_and_media/<name>.jpg -> scripts/...``) stays the one hop out.
     A filesystem that rejects symlinks (a share mounted ``nosymlinks``) gets a copy
     plus a warning -- degraded, but never silently.
     """
@@ -360,7 +407,7 @@ def link_compilation_jpgs(caption_media_dir: Path, jpg_dir: Path) -> List[str]:
         if dest.exists() or dest.is_symlink():
             dest.unlink()
         try:
-            dest.symlink_to(jpg_file.resolve())
+            dest.symlink_to(os.path.relpath(jpg_file, jpg_dir))
         except OSError:
             shutil.copyfile(jpg_file, dest)
             warnings.append(

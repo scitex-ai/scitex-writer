@@ -43,6 +43,7 @@ was trusted most.
 from __future__ import annotations
 
 import os
+import sys
 import warnings
 from pathlib import Path
 from typing import Optional, Union
@@ -276,6 +277,10 @@ before 2.49, the vendored copies a project may still carry."""
 ENGINE_ROOT_ENV = "SCITEX_WRITER_ENGINE_ROOT"
 """Names the engine explicitly; the compile scripts export it to each other."""
 
+PYTHON_ENV = "SCITEX_WRITER_PYTHON"
+"""The interpreter the engine runs its Python steps with (default: the one
+scitex-writer is installed in, see :func:`engine_env`)."""
+
 LOG_RELPATH = Path("logs")
 """Where the engine's per-step logs go, relative to the WORKSPACE."""
 
@@ -373,87 +378,20 @@ def engine_env(workspace: PathLike, base: Optional[dict] = None) -> dict:
     env["SCITEX_WRITER_PROJECT_ROOT"] = str(ws)
     env["PROJECT_ROOT"] = str(ws)
     env["SCITEX_WRITER_LOG_DIR"] = str(log_dir)
+    # The engine's Python steps run under the interpreter scitex-writer is
+    # installed in -- the one that has its dependencies -- not whatever
+    # `python3` comes first on PATH. An explicit SCITEX_WRITER_PYTHON wins.
+    env.setdefault(PYTHON_ENV, sys.executable)
     return env
 
 
-def vendored_engine_paths(workspace: PathLike) -> list[Path]:
-    """Engine copies a workspace created before 2.49 still carries.
-
-    ``compile.sh``, ``config/load_config.sh``, the retired vendor stamp and
-    refresh marker, and
-    every file under ``scripts/`` whose path the installed engine also owns,
-    plus everything under ``scripts/shell`` and ``scripts/python`` (wholly
-    engine; older releases shipped files that have since been retired). A file
-    the author added elsewhere under ``scripts/`` is NOT listed.
-    """
-    ws = Path(workspace)
-    found: list[Path] = []
-    for rel in (
-        Path("compile.sh"),
-        Path("config") / "load_config.sh",
-        _VENDOR_STAMP_RELPATH,
-    ):
-        if (ws / rel).is_file() or (ws / rel).is_symlink():
-            found.append(ws / rel)
-    ws_scripts = ws / "scripts"
-    if not ws_scripts.is_dir() or ws_scripts.is_symlink():
-        return found
-    engine_scripts = package_scripts_dir()
-    wholly_engine = ("shell", "python")
-    for path in sorted(ws_scripts.rglob("*")):
-        if path.is_dir() and not path.is_symlink():
-            continue
-        rel = path.relative_to(ws_scripts)
-        if (
-            rel.name == _SCRIPTS_SENTINEL
-            or rel.parts[0] in wholly_engine
-            or (engine_scripts is not None and (engine_scripts / rel).exists())
-        ):
-            found.append(path)
-    return found
-
-
-def prune_vendored_engine(workspace: PathLike, dry_run: bool = False) -> list[Path]:
-    """Remove the vendored engine copies from a workspace; return what went.
-
-    The one-time migration for projects created before the package became the
-    engine. Compiles ignore these copies either way; removing them makes the
-    project say what it is. Only paths from :func:`vendored_engine_paths` are
-    removed, each re-checked to resolve inside the workspace, then any
-    directory under ``scripts/`` left empty. Refuses a workspace reached
-    through a symlink, and the engine root itself (the scitex-writer
-    repository is a workspace too).
-    """
-    ws = Path(workspace)
-    if ws.is_symlink():
-        raise ValueError(f"refusing to prune through a symlinked workspace: {ws}")
-    try:
-        if ws.resolve() == engine_root().resolve():
-            raise ValueError(f"refusing to prune the engine itself: {ws}")
-    except EngineNotFoundError:
-        pass
-    targets = [p for p in vendored_engine_paths(ws) if is_inside(p.parent, ws)]
-    if dry_run:
-        return targets
-    removed: list[Path] = []
-    for path in targets:
-        try:
-            path.unlink()
-            removed.append(path)
-        except FileNotFoundError:
-            continue
-    ws_scripts = ws / "scripts"
-    if ws_scripts.is_dir() and not ws_scripts.is_symlink():
-        for directory in sorted(
-            (d for d in ws_scripts.rglob("*") if d.is_dir() and not d.is_symlink()),
-            key=lambda d: len(d.parts),
-            reverse=True,
-        ):
-            if not any(directory.iterdir()):
-                directory.rmdir()
-        if not any(ws_scripts.iterdir()):
-            ws_scripts.rmdir()
-    return removed
+# The pre-2.49 migration lives in its own module; re-exported here so the
+# layout API stays importable from one place.
+from ._project._vendored_engine import (  # noqa: E402 -- needs the names above
+    is_pristine_engine_copy,
+    prune_vendored_engine,
+    vendored_engine_paths,
+)
 
 
 # EOF

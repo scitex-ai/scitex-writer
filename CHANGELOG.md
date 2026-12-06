@@ -9,14 +9,65 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A new project gets its own `.gitignore` and version stamp.** The workspace
+  inherited the package repository's developer ignore list (`**/*.png`,
+  `**/*.csv`, `**/*.pdf`, `*old*`, ...), so the figure and table media the
+  compile gates require stayed untracked; and `00_shared/scitex_writer_version.tex`
+  said 2.13.4 until the first compile. `create-project` now writes a workspace
+  `.gitignore` that ignores only generated files, and stamps the installed version.
+- **The citation gates read the manuscript sources, not a stale build.** Before
+  a compile, `manuscript.tex` is the previous build (in a new project: the
+  template's), so the gates checked the template's citations. The compiled
+  document is used only while no source is newer, and is never scanned as a source.
+- **The bibliography works with bibtexparser 1.x and 2.x.** The merge script
+  imported 1.x modules, reported any ImportError as "bibtexparser not installed",
+  and the stage still showed a check mark while the manuscript compiled against an
+  empty bib. Bib I/O now goes through one adapter for both versions; a failed merge
+  fails the stage and leaves `bibliography.bib` unchanged. The citation-trust check
+  hands scitex-scholar the entries it parsed itself (scholar's own parse needed 1.x
+  and dropped every `@misc` on 2.x).
+- **Engine Python steps run under the interpreter scitex-writer is installed in**
+  (`SCITEX_WRITER_PYTHON` defaults to it), not the first `python3` on PATH.
+- **A caption title with a command no longer stops LaTeX.** The bookmark title was
+  cut at the first `}` (`\textbf{... (\texttt{node\_q}).}`), leaving
+  `\pdfbookmark` unbalanced ("Runaway argument", no PDF). Titles are now read by
+  brace balancing and written as plain text.
+- **Figure JPEGs no longer fail the media gate on the next compile.** PNG-derived
+  JPEGs are written to `jpg_for_compilation/` instead of beside their source, and
+  authored JPEGs are linked there by a relative link (an absolute host path does
+  not resolve inside the TeX container or in another clone).
+- **The template bibliography holds real references** (CrossRef-verified DOIs)
+  instead of invented `10.1234/...` DOIs.
+- **`update-project` removes the vendored engine even when the installed writer
+  is behind PyPI.** The outdated-source refusal ran first, so a 2.45-era project
+  kept its `scripts/` and `./compile.sh` went on running the old bibliography
+  merge. Removing stale engine copies needs no template, so it now happens
+  before the refusal, and the message says to compile with
+  `scitex-writer compile-manuscript -p <project>`.
+  It also runs before the git-safety refusal, so uncommitted author edits
+  elsewhere no longer keep a stale engine in place. Only provably recoverable
+  files are removed at that point: byte-identical copies of the installed
+  engine, and (in a git workspace) files git tracks unmodified. An untracked or
+  edited file under `scripts/`, or any non-identical file in a workspace without
+  git, is kept and listed (`engine_kept`).
+- **The merged `bibliography.bib` is written as `field = {value}` throughout.**
+  One-time textual churn on the first compile after upgrading from a release that
+  wrote it with bibtexparser 1.x's `BibTexWriter`; the entries are unchanged.
+- **A `\paragraph` no longer stops an elsarticle manuscript.** titlesec cannot
+  read elsarticle's `\paragraph`/`\subparagraph`, so the first one raised "No
+  format for this command"; latexmk then never ran bibtex (no `.bbl`, every
+  citation undefined, front-matter table count wrong). The template's
+  `packages.tex` now gives both an explicit run-in format.
+- **A failed compile says why.** The result, the event log and the CLI now carry
+  the first LaTeX errors (with file:line) and the engine's `ERRO`/`[FAIL]` lines,
+  plus the log path, instead of `errors: null`.
+- **A failing claim store says how to proceed** (repair it, or build without claim
+  values via `SCITEX_WRITER_CLAIMS_STORE=unavailable`).
 - **A client that asks for JSON gets JSON, even on a page route.** Since
   2.49.17 a Writer page that cannot open its project answers with a short
   HTML page. A host's API client calling that route with
   `Accept: application/json` got the HTML page too; it now keeps the JSON
   refusal. Browsers (which accept HTML) still get the page.
-
-### Fixed
-
 - **A new project's first open no longer shows a failed compile.** The section
   preview wrapped a section in a bare article preamble, so the first
   `\vclaim` (the starter abstract has two) stopped LaTeX with "Undefined
