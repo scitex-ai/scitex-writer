@@ -23,6 +23,10 @@ interface StoredAnnotation {
   source_ref?: { locked?: boolean; readonly?: boolean };
   author?: string;
 }
+/** The SDK viewer's optional text-block fit, when its version has one. */
+export interface ContentFit {
+  fitContentWidth?(): Promise<void>;
+}
 export interface WriterPdfAdapterOptions {
   getDocType(): string;
   canMutate(action: string): boolean;
@@ -212,6 +216,10 @@ export function createWriterPdfViewer(
     setScale: (scale) => rich.renderer.setScale(scale),
     getScale: () => rich.renderer.getScale(),
     fitWidth: () => rich.renderer.fitWidth(),
+    // Optional in the SDK interface (scitex-sdk >= the release adding it).
+    fitContentWidth: () =>
+      (rich.renderer as ContentFit).fitContentWidth?.() ??
+      rich.renderer.fitWidth(),
     scrollToPage: (page) => rich.renderer.scrollToPage(page),
     setMarks(values) {
       marks = [...values];

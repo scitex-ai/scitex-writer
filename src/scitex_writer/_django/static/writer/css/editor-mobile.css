@@ -215,6 +215,18 @@
   body[data-writer-mobile-pane="preview"] .pdf-viewer-host {
     padding-left: 0;
     padding-right: 0;
+    /* On a phone the viewer fits the TEXT block to the pane (pdf-viewer.ts,
+       fitContentWidth), so the sheet's margins extend past both edges. A
+       centred flex item that overflows is cut off on the left, out of scroll
+       reach; stretch lets the page's own auto margins centre a narrower page
+       and start a wider one at the left edge, scrollable sideways. */
+    align-items: stretch;
+    overflow-x: auto;
+  }
+
+  /* Finger drags scroll and pinch the PDF on a phone; they do not draw. */
+  body[data-writer-mobile-pane="preview"] .pdf-viewer-host canvas {
+    touch-action: pan-x pan-y pinch-zoom !important;
   }
 
   body[data-writer-mobile-pane="preview"] .preview-header {
