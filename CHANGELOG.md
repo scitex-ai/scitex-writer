@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.49.19] - 2026-12-06
+
+### Fixed
+
+- **An empty compilation log no longer covers the editor.** Before the first
+  compile, opening the log panel took almost half the screen (up to 45% of the
+  window height) to show nothing. The panel now shrinks to one line, "No
+  compilation log is available yet.", so the editor and PDF stay visible. Once
+  a compile produces output or diagnostics, the panel opens at its full size
+  as before (#608).
+
 ## [2.49.18] - 2026-12-06
 
 ### Fixed

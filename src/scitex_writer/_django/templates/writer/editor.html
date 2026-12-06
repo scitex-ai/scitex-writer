@@ -1,5 +1,5 @@
 {% extends writer_shell_template|default:"scitex_sdk/ui/standalone_shell.html" %}
-{% load static scitex_static %}
+{% load static scitex_static i18n %}
 {% block extra_css %}
     <meta name="stx-app-scope" content="{{ app_scope }}">
     <meta name="writer-csrf-token" content="{{ csrf_token }}">
@@ -241,6 +241,7 @@
                 </span>
             </div>
             <div class="log-body">
+                <p class="log-empty-message">{% translate "No compilation log is available yet." %}</p>
                 <div class="compile-diagnostics u-hidden"
                      id="log-diagnostics"
                      role="status"
