@@ -155,7 +155,8 @@ def figures_render(project, doc_type, no_figs, pptx, crop, as_json):
         click.echo("No figures found: emitted comment-only fallback header.")
         return 0
     click.echo(
-        f"Compiled {result['figures_compiled']} figures "
+        f"Compiled {result['figures_compiled']} "
+        f"figure{'' if result['figures_compiled'] == 1 else 's'} "
         f"(captions_created={result['captions_created']}, "
         f"converted={result['converted']}, composed={result['composed']}, "
         f"placeholders={result['placeholders_created']}) "
