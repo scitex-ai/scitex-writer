@@ -20,12 +20,17 @@ Nothing is shown for a project that has no Clew claims.
 
 ## What each mark means
 
-| Colour | Status | Meaning |
+| Colour | Status | Meaning (Clew's wording, as printed in the box) |
 |---|---|---|
-| green | verified | the value matches the analysis output it came from |
-| amber | suspect | not confirmed: never verified, or its source drifted; re-verify |
-| red | failed | the value does not match its recorded source, or the source is gone |
-| purple | exception | verification could not run through a declared step |
+| green | verified | matches its source; the analysis behind it still checks out |
+| amber | suspect | not confirmed: never checked, or its analysis trail is broken |
+| red | failed | differs from its source, or the source changed or is gone |
+| purple | exception | matches its source, but a hand-declared step is not checked |
+
+The meanings come from Clew (`\clew@meaning@<status>` in `clew_rendered.tex`,
+written by Clew 0.45 and later): the same text the Live Paper Key shows, so
+the PDF and the web reader say the same thing. With an older Clew the box
+lists the four labels without meanings and the compile warns.
 
 A mark records **provenance** — where a value came from and that it is
 unchanged since. It does not say the analysis is correct.
@@ -65,8 +70,8 @@ the config for one run. The config is also read from
 
 | | Owner |
 |---|---|
-| which claims, values, statuses, colours, counts, the explanation text | scitex-clew (`clew export-tex` → `00_shared/clew_rendered.tex`) |
-| layout: box, badge, underlines, tooltips | scitex-writer (`00_shared/latex_styles/clew_presentation.tex`) |
+| which claims, values, statuses, colours, counts, the explanation and the status wording | scitex-clew (`clew export-tex` → `00_shared/clew_rendered.tex`) |
+| layout: box, badge, underlines (no link border), tooltips | scitex-writer (`00_shared/latex_styles/clew_presentation.tex`) |
 
 With a scitex-clew older than 0.44 (no `export-tex`), Writer renders the data
 from `.scitex/clew/runtime/claims.json` itself and the box shows
