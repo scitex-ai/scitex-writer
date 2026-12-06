@@ -24,7 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Writer fits a narrow host container.** Width rules follow the writer's own
   width (container queries), so with a host side panel open the toolbar wraps
   and Compile stays fully visible; the compile log is anchored to the writer
-  instead of the window, so it no longer runs under the panel.
+  instead of the window, so it no longer runs under the panel; and the PDF
+  re-fits when its pane narrows (unless the user chose a zoom).
 - **A phone can compile.** The phone toolbar hid Compile, Log and Draft/Full
   for a bottom bar that no longer exists. They are back, and pressing Compile
   on a phone shows the PDF pane.

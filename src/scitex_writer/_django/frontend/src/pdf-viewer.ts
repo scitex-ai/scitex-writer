@@ -76,6 +76,10 @@ export class PDFViewer {
   private loadSequence = 0;
   private loading: Promise<boolean> = Promise.resolve(true);
   private placeholder: HTMLElement | null = null;
+  /** The page follows the pane's width until the user picks a zoom. */
+  private followsWidth = true;
+  private fittedWidth = 0;
+  private refitTimer: number | null = null;
 
   constructor(options: PDFViewerOptions) {
     this.container = options.container;
@@ -98,6 +102,27 @@ export class PDFViewer {
     this.container.addEventListener("contextmenu", (e) =>
       this.handleContextMenu(e),
     );
+    this.refitOnResize();
+  }
+
+  /**
+   * Re-fit the page when the pane changes width without the window doing so,
+   * e.g. a host opens a side panel beside writer: a page fitted to the old
+   * width would otherwise run past the pane's edge.
+   */
+  private refitOnResize(): void {
+    if (typeof ResizeObserver === "undefined") return;
+    new ResizeObserver(() => {
+      const width = this.container.clientWidth;
+      if (!this.followsWidth || !this.currentEndpoint || width === 0) return;
+      if (Math.abs(width - this.fittedWidth) < 8) return;
+      if (this.refitTimer) window.clearTimeout(this.refitTimer);
+      this.refitTimer = window.setTimeout(() => {
+        this.refitTimer = null;
+        this.fittedWidth = this.container.clientWidth;
+        void this.api.fitWidth();
+      }, 150);
+    }).observe(this.container);
   }
 
   async load(docType: string): Promise<boolean> {
@@ -125,6 +150,8 @@ export class PDFViewer {
       try {
         await this.api.load(resourceUrl(`${endpoint}&t=${Date.now()}`));
         await this.api.fitWidth();
+        this.followsWidth = true;
+        this.fittedWidth = this.container.clientWidth;
         if (sequence !== this.loadSequence) return false;
         this.container.style.visibility = "";
         this.echoMarks();
@@ -171,10 +198,13 @@ export class PDFViewer {
       MIN_SCALE,
       Math.min(MAX_SCALE, this.api.getScale() + delta),
     );
+    this.followsWidth = false;
     void this.api.setScale(next);
   }
 
   setFitWidth(): void {
+    this.followsWidth = true;
+    this.fittedWidth = this.container.clientWidth;
     void this.api.fitWidth();
   }
 
