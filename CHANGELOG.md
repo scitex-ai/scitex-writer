@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.49.18] - 2026-12-06
+
+### Fixed
+
+- **A client that asks for JSON gets JSON, even on a page route.** Since
+  2.49.17 a Writer page that cannot open its project answers with a short
+  HTML page. A host's API client calling that route with
+  `Accept: application/json` got the HTML page too; it now keeps the JSON
+  refusal. Browsers (which accept HTML) still get the page (#606).
+
 ## [2.49.17] - 2026-12-06
 
 ### Fixed
