@@ -1,7 +1,8 @@
 """`scitex-writer skills` — list / get / install agent-facing skills.
 
-Self-contained. No scitex-dev runtime dep — walks the package's own
-`_skills/scitex-writer/` directory directly.
+`list` and `get` walk the package's own `_skills/scitex-writer/` directory
+directly. `install` delegates to scitex-dev's one-root layout
+(`~/.scitex/skills/<pkg>/public/`) when the installed scitex-dev provides it.
 """
 
 from __future__ import annotations
@@ -13,16 +14,28 @@ import click
 
 PKG = "scitex-writer"
 
-# Plugin-port override per PS-145: the default install base stays
-# ~/.scitex/dev/skills/ so behaviour is unchanged when unset.
+# Plugin-port override per PS-145: a flat install base. When unset, install
+# delegates to scitex-dev's layout (~/.scitex/skills/writer/public/).
 _SKILLS_BASE_ENV = "SCITEX_WRITER_SKILLS_BASE"
 
 
-def _skills_base() -> Path:
-    """Install base dir; overridable without touching the default."""
+def _env_skills_base() -> Path | None:
+    """``SCITEX_WRITER_SKILLS_BASE`` as a path, or None when unset."""
     override = _os.environ.get(_SKILLS_BASE_ENV)
-    if override:
-        return Path(override).expanduser()
+    return Path(override).expanduser() if override else None
+
+
+def _layout_installer():
+    """scitex-dev's layout installer, or None when scitex-dev predates it."""
+    try:
+        from scitex_dev.cli import install_package_skills
+    except ImportError:
+        return None
+    return install_package_skills
+
+
+def _legacy_skills_base() -> Path:
+    """Pre-layout store, used only when scitex-dev has no layout installer."""
     return Path.home() / ".scitex" / "dev" / "skills"
 
 
@@ -50,8 +63,8 @@ def skills_group(ctx) -> None:
     Examples:
       $ scitex-writer skills list
       $ scitex-writer skills get 01_installation
-      $ scitex-writer skills install                  # → ~/.scitex/dev/skills/scitex-writer/
-      $ scitex-writer skills install --claude-symlink # also expose to ~/.claude/skills/scitex/
+      $ scitex-writer skills install                  # → ~/.scitex/skills/writer/public/
+      $ scitex-writer skills install --dest /tmp/s    # flat symlink into /tmp/s/scitex-writer/
     """
     if ctx.invoked_subcommand is None:
         click.echo(ctx.get_help())
@@ -128,7 +141,8 @@ def skills_get(name: str, as_json: bool) -> None:
     "--dest",
     type=click.Path(),
     default=None,
-    help="Destination dir (default: ~/.scitex/dev/skills/scitex-writer/).",
+    help="Flat destination dir (default: $SCITEX_WRITER_SKILLS_BASE, else the "
+    "~/.scitex/skills/writer/public/ layout).",
 )
 @click.option(
     "--no-link",
@@ -139,7 +153,8 @@ def skills_get(name: str, as_json: bool) -> None:
 @click.option(
     "--claude-symlink",
     is_flag=True,
-    help="Also expose at ~/.claude/skills/scitex/ for Claude Code consumers.",
+    help="With a flat destination: also expose it at ~/.claude/skills/scitex/. "
+    "The default layout install links each skill into ~/.claude/skills/.",
 )
 @click.option("--dry-run", is_flag=True, help="Preview without copying/linking.")
 @click.option("--yes", "-y", is_flag=True, help="Skip confirmation prompt.")
@@ -150,17 +165,24 @@ def skills_install(
     dry_run: bool,
     yes: bool,
 ) -> None:
-    """Install this package's skills into a target directory.
+    """Install this package's skills.
 
     \b
-    Default: symlink the entire `_skills/scitex-writer/` dir to
-    ~/.scitex/dev/skills/scitex-writer/ so add/rename/delete in
-    source propagates immediately.
+    Destination (precedence order):
+      1. --dest <path>
+      2. $SCITEX_WRITER_SKILLS_BASE
+      3. scitex-dev's layout: ~/.scitex/skills/writer/public/scitex-writer/,
+         each skill linked into ~/.claude/skills/ and ~/.codex/skills/
+      4. ~/.scitex/dev/skills/ (deprecated; only with a scitex-dev that
+         predates the layout)
+
+    A flat destination (1, 2, 4) gets a symlink to the entire
+    `_skills/scitex-writer/` dir so add/rename/delete in source propagates.
 
     \b
     Example:
       $ scitex-writer skills install
-      $ scitex-writer skills install --claude-symlink
+      $ scitex-writer skills install --dry-run
       $ scitex-writer skills install --no-link --dest /tmp/scitex-writer-skills
     """
     del yes  # accepted for §2 compliance; install is non-interactive
@@ -169,7 +191,11 @@ def skills_install(
         click.echo(f"no skills directory at {src}", err=True)
         raise SystemExit(1)
 
-    base = Path(dest).expanduser() if dest else _skills_base()
+    base = Path(dest).expanduser() if dest else _env_skills_base()
+    install_layout = None if base else _layout_installer()
+    if install_layout is not None:
+        raise SystemExit(install_layout(PKG, no_link=no_link, dry_run=dry_run))
+    base = base or _legacy_skills_base()
     target = base / PKG
 
     if dry_run:
