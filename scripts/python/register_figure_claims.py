@@ -11,15 +11,19 @@ anchors file (``<pdf>-anchors.json``, see ``_figure_anchors.py``) keys each
 figure by figrecipe's figure id; registering the claim under that same id
 links the printed figure to the run that produced it.
 
-WHAT. For every ``figures`` entry made with figrecipe inside a Clew session
-(the recipe says ``clew_tracked: true``), ``scitex_clew.add_claim`` registers
-``claim_type="figure"``, ``claim_id=<figure id>``, ``source_file=<the image
-figrecipe saved>``, located at the figure's ``\label`` in its caption file and
-stating ``\ref{<label>}``. Clew resolves the producing session from the
-image's content hash. When it knows none (the image was not written by a
+WHAT. For every ``figures`` entry with a source image -- one made with
+figrecipe inside a Clew session (the recipe says ``clew_tracked: true``), or
+one without a recipe, keyed by its file stem, whose image some run may have
+saved (``stx.io.save``, a composed and cropped figure) --
+``scitex_clew.add_claim`` registers ``claim_type="figure"``,
+``claim_id=<figure id>``, ``source_file=<the source image>``, located at the
+figure's ``\label`` in its caption file and stating ``\ref{<label>}``. Clew
+resolves the producing session from the image's content hash. When it knows none (the image was not written by a
 recorded run, or changed since), the claim is withdrawn again: a figure claim
-is only kept when it links to its producing session. Registered ids are
-written back into the anchors file as ``figures[<id>].claim_id``.
+is only kept when it links to its producing session. A figure id that
+already names a claim of another type is left alone (never overwritten or
+withdrawn). Registered ids are written back into the anchors file as
+``figures[<id>].claim_id``.
 
 Skipped, with a notice, when scitex-clew is not installed or the host has no
 claim store for the project. Never fatal: the PDF and its anchors are fine
@@ -62,17 +66,21 @@ def caption_location(figure: dict, project_root: Path) -> tuple:
     return caption, None
 
 
+def is_candidate(figure: dict) -> bool:
+    """Whether a figure may carry a figure claim: it names a source image, and
+    a figrecipe figure was saved inside a Clew session (``clew_tracked``)."""
+    if not figure.get("source_image"):
+        return False
+    return bool(figure.get("clew_tracked")) if figure.get("figrecipe") else True
+
+
 def register(
     anchors_file: Path, project_root: Path, manuscript_tex: Path | None = None
 ) -> list:
     """Register the figure claims; return ``[(figure_id, outcome), ...]``."""
     payload = json.loads(anchors_file.read_text(encoding="utf-8"))
     figures = payload.get("figures") or {}
-    candidates = {
-        fid: fig
-        for fid, fig in figures.items()
-        if fig.get("figrecipe") and fig.get("clew_tracked") and fig.get("source_image")
-    }
+    candidates = {fid: fig for fid, fig in figures.items() if is_candidate(fig)}
     if not candidates:
         return []
     if claims_store_unavailable():
@@ -89,7 +97,17 @@ def register(
         ]
 
     outcomes = []
+    taken = {
+        c.claim_id: c.claim_type
+        for c in clew.list_claims(limit=1_000_000)
+        if c.claim_id in candidates and c.claim_type != "figure"
+    }
     for fid, fig in candidates.items():
+        if fid in taken:
+            outcomes.append(
+                (fid, f"skipped: claim id already names a {taken[fid]} claim")
+            )
+            continue
         caption, line = caption_location(fig, project_root)
         where = caption or manuscript_tex
         if where is None:

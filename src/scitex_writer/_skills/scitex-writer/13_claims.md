@@ -99,10 +99,12 @@ to box each claim:
   "image", "source_image", "recipe", "label", "figrecipe"}`, keyed by the `id`
   figrecipe records beside each saved figure (else the image file stem), and
   the same box in `anchors[<figure id>]` with `"kind": "figure"`.
-- For a figure saved by figrecipe inside a Clew session, the compile registers
-  a Clew figure claim under the figure id (`register_figure_claims.py`), kept
-  only when Clew knows the run that produced the image. A Live Paper reader
-  then frames the figure and opens its evidence.
+- For a figure saved inside a Clew session, by figrecipe or any other way
+  (`stx.io.save` of a composed image; the media file may be a link to the
+  script's output), the compile registers a Clew figure claim under the figure
+  id (`register_figure_claims.py`), kept only when Clew knows the run that
+  produced the image. A Live Paper reader then frames the figure and opens
+  its evidence. A figure id that already names another claim is left alone.
 
 ## Citation verdicts in the PDF
 

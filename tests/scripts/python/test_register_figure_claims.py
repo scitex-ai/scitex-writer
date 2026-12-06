@@ -131,6 +131,69 @@ def test_registered_claim_id_is_written_back(project, inside_project):
     )
 
 
+def _without_recipe(anchors, figure_id="01_accuracy"):
+    """Re-key the anchors' figure as one without a recipe (keyed by its stem)."""
+    payload = json.loads(anchors.read_text())
+    figure = payload["figures"].pop(FIGURE_ID)
+    for key in ("recipe", "clew_tracked"):
+        figure.pop(key)
+    figure["figrecipe"] = False
+    payload["figures"][figure_id] = figure
+    anchors.write_text(json.dumps(payload))
+    return figure_id
+
+
+@pytest.mark.usefixtures("clew_store")
+def test_figure_without_recipe_from_a_recorded_run_is_registered(
+    project, inside_project
+):
+    # Arrange: e.g. a composed figure the script cropped and saved itself.
+    import scitex_clew as clew
+
+    root, anchors = project
+    figure_id = _without_recipe(anchors)
+    clew.start_tracking(
+        "2026Y-12M-07D-10h00m00s_fig3", script_path=str(root / "plot.py")
+    )
+    clew.record_output(root / MEDIA / "01_accuracy.png")
+    clew.stop_tracking()
+    # Act
+    register(anchors, root)
+    # Assert
+    claims = {
+        c.claim_id: c.source_session for c in clew.list_claims(claim_type="figure")
+    }
+    assert claims == {figure_id: "2026Y-12M-07D-10h00m00s_fig3"}
+
+
+@pytest.mark.usefixtures("clew_store")
+def test_figure_id_naming_another_claim_leaves_that_claim_alone(
+    project, inside_project
+):
+    # Arrange: the figure's stem is already the id of a value claim.
+    import scitex_clew as clew
+
+    root, anchors = project
+    figure_id = _without_recipe(anchors)
+    clew.start_tracking(
+        "2026Y-12M-07D-10h00m00s_fig4", script_path=str(root / "plot.py")
+    )
+    clew.record_output(root / MEDIA / "01_accuracy.png")
+    clew.stop_tracking()
+    clew.add_claim(
+        str(root / MEDIA / "01_accuracy.tex"),
+        "value",
+        claim_value="7",
+        claim_id=figure_id,
+    )
+    # Act
+    register(anchors, root)
+    # Assert
+    assert [(c.claim_id, c.claim_type) for c in clew.list_claims(limit=1000)] == [
+        (figure_id, "value")
+    ]
+
+
 @pytest.fixture
 def inside_project(project):
     """Run inside the project (clew resolves its project from the cwd)."""
