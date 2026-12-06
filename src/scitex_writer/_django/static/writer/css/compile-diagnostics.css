@@ -4,6 +4,27 @@
   height: calc(min(45vh, 360px) + var(--log-panel-bottom-inset, 0px));
 }
 
+.log-empty-message {
+  display: none;
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--text-secondary);
+}
+
+/* Opening an empty log should leave the editor and PDF available. Keep the
+   larger panel when output exists, even if the raw log is currently hidden. */
+.writer-app .log-panel:not(:has(.compile-diagnostics:not(.u-hidden), .log-content:not(:empty))) {
+  height: auto;
+}
+
+.log-panel:not(:has(.compile-diagnostics:not(.u-hidden), .log-content:not(:empty))) .log-empty-message {
+  display: block;
+}
+
+.log-panel:not(:has(.compile-diagnostics:not(.u-hidden), .log-content:not(:empty))) :is(.log-full-toggle, .log-content) {
+  display: none;
+}
+
 .log-header-actions {
   display: inline-flex;
   align-items: center;
