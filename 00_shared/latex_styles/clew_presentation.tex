@@ -24,6 +24,8 @@
 %%     \@namedef{clew@hex@<id>}{<6hex>}     -- final per-claim color.
 %%     \@namedef{clew@status@<id>}{<status>}.
 %%     \def\clew@total{N} \def\clew@verified{M} \def\clew@allverified{0|1}.
+%%     \def\clewAttributionText{..} \def\clewAttributionURL{..} -- optional
+%%       (scitex-clew >= 0.47): the small "provided by" line at the box foot.
 %%   The OPT-IN toggles (markers/badge/signature/legend) are WRITER presentation
 %%   config -- set by the manuscript preamble or a writer-side config step, NOT
 %%   by clew. (demo/clew_rendered.sample.tex is a hand-written stand-in for
@@ -409,6 +411,26 @@
       scitex-clew so clew_rendered.tex carries it}}{%
     \ -- \@nameuse{clew@meaning@#1}}}
 
+%% \clewAttributionLine: one small grey line at the foot of the box saying what
+%% provided the marks ("Provenance marks provided by SciTeX Clew vX.Y.Z"),
+%% linked to Clew's project page. Clew owns the text and the link
+%% (\clewAttributionText / \clewAttributionURL in clew_rendered.tex, scitex-clew
+%% 0.47 and later); writer only renders them. Unlike \clewMeaning this is a
+%% credit, not content: with an older Clew that does not supply it, nothing is
+%% drawn and nothing is warned. Writer never provides a default for either.
+%% The negative space pulls it into the itemize's bottom margin, so the box
+%% grows by little more than the small line itself.
+\newcommand{\clewAttributionLine}{%
+  \ifdefined\clewAttributionText
+    \par\vspace{-0.5\baselineskip}%
+    {\scriptsize\color{gray}\raggedleft
+      \ifdefined\clewAttributionURL
+        \clewHref{\clewAttributionURL}{\clewAttributionText}%
+      \else
+        \clewAttributionText
+      \fi\par}%
+  \fi}
+
 %% --- clew provenance INTRO section (replaces the old bottom legend) ---
 %% A top-of-document boxed callout that EXPLAINS the four provenance statuses
 %% with a worked, self-demonstrating example of each -- reusing \clewLabel so
@@ -436,7 +458,8 @@
           \item \clewLabel{clewSuspect}{suspect}\clewMeaning{suspect}
           \item \clewLabel{clewUnverified}{failed}\clewMeaning{failed}
           \item \clewLabel{clewException}{exception}\clewMeaning{exception}
-        \end{itemize}
+        \end{itemize}%
+        \clewAttributionLine
       \end{minipage}}\par\medskip
   \fi\fi}
 

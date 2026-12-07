@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The "Provenance marks" box ends with Clew's attribution line.** One small
+  grey line at the foot of the box, "Provenance marks provided by SciTeX Clew
+  vX.Y.Z", linked to Clew's project page. Clew supplies the text and the link
+  (`\clewAttributionText` / `\clewAttributionURL` in `clew_rendered.tex`,
+  scitex-clew 0.47 and later); Writer only draws them. With an older Clew no
+  line is drawn and nothing is warned. The box grows by about one small line;
+  the demo manuscript's first page keeps its footnote.
+
 - **One command applies a release's CI-built offline docs patch.**
   `python scripts/apply_docs_review_patch.py --pr <n>` waits for the pull
   request's `vendor` run, downloads its artifact, refuses a patch built for
