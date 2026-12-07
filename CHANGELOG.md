@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.51.7] - 2026-12-07
+
+### Added
+
+- **Sentence claims and chi-square statistics.** `claim_type="sentence"`
+  registers a key sentence whose numbers are filled from data
+  (`{"template": "... {svc:.4f} ...", "svc": 0.9612}`; give `source_keys` so
+  Clew checks each number against its source). It is stored as Clew's `text`
+  claim, the kind the Live Paper lists under "Sentences". A `statistic` claim
+  now formats a chi-square test, `{"chi2": 553.8, "df": 1, "p": ...}` ->
+  `$\chi^2(1) = 553.80$, $p < 0.001$`.
+
+### Fixed
+
+- **The PDF's word-count line says "1 figure", not "1 figures".** The 2.51.4
+  fix reached only the terminal summary; the line in the PDF comes from the
+  project's own `contents/wordcount.tex`, whose nouns were literal text. It now
+  uses `\readwordcountnoun{<file>}{figure}{figures}` and
+  `\scitextabletotalnoun{table}{tables}` (new in `formatting.tex`), singular
+  for a count of exactly 1. `update-project` gives existing projects the new
+  `wordcount.tex` when theirs is byte-identical to a default an earlier release
+  shipped (backed up first; an edited file is the author's and stays), and
+  syncs the new macros with the other style files.
+- **A claim's wavy underline stays under the claim.** ulem's `\uwave` widened
+  each underlined stretch by half a wave period on both sides and laid the
+  wave on page-aligned leaders, so under "687" the wave started late and ran
+  about 2pt past the last digit, as if it underlined the following space.
+  Marks, the box's status labels and marked citations now use `\clewUwave`
+  (centred leaders, no widening); a compile test measures the wave against
+  each value's glyph box.
+
 ## [2.51.6] - 2026-12-07
 
 ### Added

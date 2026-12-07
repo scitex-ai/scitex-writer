@@ -16,8 +16,9 @@ def apply_tectonic_compat(expanded_content: str, base_tex: Path) -> str:
     r"""Rewrite the flattened TeX for tectonic compatibility.
 
     Disables packages/commands that tectonic chokes on (lineno, bashful,
-    \linenumbers) and inlines \readwordcount{file} with the file's contents
-    (tectonic has no shell-escape). Returns the transformed content.
+    \linenumbers) and inlines \readwordcount{file} (and \readwordcountnoun)
+    with the file's contents (tectonic has no shell-escape).
+    Returns the transformed content.
     """
     # Comment out incompatible packages
     expanded_content = re.sub(
@@ -68,6 +69,18 @@ def apply_tectonic_compat(expanded_content: str, base_tex: Path) -> str:
             # If file can't be read, return a placeholder with debug info
             return f"??({e})"
 
+    # \readwordcountnoun{file}{singular}{plural}: the count, then its noun
+    # (singular for exactly 1), as formatting.tex's macro prints it.
+    def replace_wordcount_noun(match):
+        count_text = replace_wordcount(match)
+        noun = match.group(2) if count_text == "1" else match.group(3)
+        return f"{count_text}~{noun}"
+
+    expanded_content = re.sub(
+        r"\\readwordcountnoun\{([^}]+)\}\{([^}]*)\}\{([^}]*)\}",
+        replace_wordcount_noun,
+        expanded_content,
+    )
     expanded_content = re.sub(
         r"\\readwordcount\{([^}]+)\}", replace_wordcount, expanded_content
     )
