@@ -462,6 +462,19 @@
       \fi\par}%
   \fi}
 
+%% \clewCitationLine: one short line under the statuses counting the
+%% manuscript's citations, which are their own kind of claim (the source is the
+%% cited work) and never among the claims above: "K citations, M checked against
+%% their source". Clew owns the wording (\clewCitationSummary in
+%% clew_rendered.tex, scitex-clew 0.50 and later; empty when nothing is cited);
+%% writer only renders it. With an older Clew nothing is drawn.
+\newcommand{\clewCitationLine}{%
+  \ifdefined\clewCitationSummary
+    \ifx\clewCitationSummary\@empty\else
+      \par\smallskip\noindent\clewCitationSummary.\par
+    \fi
+  \fi}
+
 %% --- clew provenance INTRO section (replaces the old bottom legend) ---
 %% A top-of-document boxed callout that EXPLAINS the four provenance statuses
 %% with a worked, self-demonstrating example of each -- reusing \clewLabel so
@@ -490,6 +503,7 @@
           \item \clewLabel{clewUnverified}{failed}\clewMeaning{failed}
           \item \clewLabel{clewException}{exception}\clewMeaning{exception}
         \end{itemize}%
+        \clewCitationLine
         \clewAttributionLine
       \end{minipage}}\par\medskip
   \fi\fi}

@@ -92,6 +92,10 @@ dependencies = [
     # The claim value-vs-source check (_mcp/handlers/_claim_source.py) reads a
     # claim's .yaml/.yml source to compare the manuscript value with it.
     "pyyaml>=6.0",
+    # The anchors file says where each citation mark is printed
+    # (scripts/python/_citation_anchors.py reads hyperref's cite.<key> link
+    # annotations back from the compiled PDF). Pure Python.
+    "pypdf>=4.0",
 ]
 
 [project.optional-dependencies]
@@ -144,7 +148,9 @@ all = [
     # and "p < 0.001" read as a bound by clew's value check.
     # 0.46.0: clew_rendered.tex carries the status wording (\clew@meaning@<status>)
     # that the Provenance marks box prints.
-    "scitex-clew>=0.46.0",
+    # 0.50.0: citation claims (register_citations; clew_rendered.tex carries
+    # the citation line \clewCitationSummary).
+    "scitex-clew>=0.50.0",
     # PS-221 closure: every public extra is a subset of `all`, so
     # `pip install scitex-writer[all]` pulls everything public.
     "scitex-writer[dev]",
@@ -182,7 +188,9 @@ dev = [
     # `[all]` (0.35.0: native claim columns, project_root=, bound-aware check).
     # 0.46.0: clew_rendered.tex carries the status wording (\clew@meaning@<status>)
     # that the Provenance marks box prints.
-    "scitex-clew>=0.46.0",
+    # 0.50.0: citation claims (register_citations; clew_rendered.tex carries
+    # the citation line \clewCitationSummary).
+    "scitex-clew>=0.50.0",
 ]
 docs = [
     "sphinx>=7.0",
