@@ -101,10 +101,15 @@ to box each claim:
   the same box in `anchors[<figure id>]` with `"kind": "figure"`.
 - For a figure saved inside a Clew session, by figrecipe or any other way
   (`stx.io.save` of a composed image; the media file may be a link to the
-  script's output), the compile registers a Clew figure claim under the figure
-  id (`register_figure_claims.py`), kept only when Clew knows the run that
-  produced the image. A Live Paper reader then frames the figure and opens
-  its evidence. A figure id that already names another claim is left alone.
+  script's output), the compile registers a Clew figure claim
+  (`register_figure_claims.py`), kept only when Clew knows the run that
+  produced the image. Its id is the figure's LaTeX label (else the source
+  image's project-relative path), which survives a redraw; figrecipe's id
+  does not. The id is written back as `figures[<figure id>].claim_id` and the
+  box copied to `anchors[<claim id>]`, so a Live Paper reader frames the
+  figure and opens its evidence. Each compile withdraws the figure claims it
+  registered earlier for that document that are no longer current; an id that
+  already names someone else's claim is left alone.
 
 ## Citation verdicts in the PDF
 

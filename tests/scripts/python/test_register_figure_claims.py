@@ -22,7 +22,8 @@ sys.path.insert(0, str(ROOT_DIR / "scripts" / "python"))
 
 from register_figure_claims import caption_location, register  # noqa: E402
 
-FIGURE_ID = "fig_0a1b2c3d"
+FIGURE_ID = "fig_0a1b2c3d"  # figrecipe: a fresh random id per save
+LABEL = "fig:01_accuracy"  # the stable claim id
 MEDIA = "01_manuscript/contents/figures/caption_and_media"
 
 
@@ -66,7 +67,8 @@ def test_caption_location_is_the_label_line(project):
     assert (where.name, line) == ("01_accuracy.tex", 3)
 
 
-def test_untracked_figure_is_not_registered(project):
+@pytest.mark.usefixtures("clew_store")
+def test_untracked_figure_is_not_registered(project, inside_project):
     # Arrange
     root, anchors = project
     payload = json.loads(anchors.read_text())
@@ -109,7 +111,7 @@ def test_figure_from_a_recorded_run_is_registered_with_its_session(
     claims = {
         c.claim_id: c.source_session for c in clew.list_claims(claim_type="figure")
     }
-    assert claims == {FIGURE_ID: "2026Y-12M-07D-10h00m00s_fig1"}
+    assert claims == {LABEL: "2026Y-12M-07D-10h00m00s_fig1"}
 
 
 @pytest.mark.usefixtures("clew_store")
@@ -126,9 +128,7 @@ def test_registered_claim_id_is_written_back(project, inside_project):
     # Act
     register(anchors, root)
     # Assert
-    assert (
-        json.loads(anchors.read_text())["figures"][FIGURE_ID]["claim_id"] == FIGURE_ID
-    )
+    assert json.loads(anchors.read_text())["figures"][FIGURE_ID]["claim_id"] == LABEL
 
 
 def _without_recipe(anchors, figure_id="01_accuracy"):
@@ -163,18 +163,18 @@ def test_figure_without_recipe_from_a_recorded_run_is_registered(
     claims = {
         c.claim_id: c.source_session for c in clew.list_claims(claim_type="figure")
     }
-    assert claims == {figure_id: "2026Y-12M-07D-10h00m00s_fig3"}
+    assert claims == {LABEL: "2026Y-12M-07D-10h00m00s_fig3"}
 
 
 @pytest.mark.usefixtures("clew_store")
 def test_figure_id_naming_another_claim_leaves_that_claim_alone(
     project, inside_project
 ):
-    # Arrange: the figure's stem is already the id of a value claim.
+    # Arrange: the figure's label is already the id of a value claim.
     import scitex_clew as clew
 
     root, anchors = project
-    figure_id = _without_recipe(anchors)
+    _without_recipe(anchors)
     clew.start_tracking(
         "2026Y-12M-07D-10h00m00s_fig4", script_path=str(root / "plot.py")
     )
@@ -184,13 +184,13 @@ def test_figure_id_naming_another_claim_leaves_that_claim_alone(
         str(root / MEDIA / "01_accuracy.tex"),
         "value",
         claim_value="7",
-        claim_id=figure_id,
+        claim_id=LABEL,
     )
     # Act
     register(anchors, root)
     # Assert
     assert [(c.claim_id, c.claim_type) for c in clew.list_claims(limit=1000)] == [
-        (figure_id, "value")
+        (LABEL, "value")
     ]
 
 
@@ -278,6 +278,143 @@ def test_earlier_duplicate_registered_by_the_compile_is_withdrawn(
     assert [c.claim_id for c in clew.list_claims(claim_type="figure")] == [
         "01_overview"
     ]
+
+
+def _record_figure(root, session, content=None):
+    """A recorded run (re)writes the figure's source image."""
+    import scitex_clew as clew
+
+    if content is not None:
+        (root / MEDIA / "01_accuracy.png").write_bytes(content)
+    clew.start_tracking(session, script_path=str(root / "plot.py"))
+    clew.record_output(root / MEDIA / "01_accuracy.png")
+    clew.stop_tracking()
+
+
+def _redraw(anchors, new_id="fig_9f8e7d6c"):
+    """figrecipe saved the figure again: same figure, a new random id."""
+    payload = json.loads(anchors.read_text())
+    payload["figures"][new_id] = payload["figures"].pop(FIGURE_ID)
+    payload["figures"][new_id].pop("claim_id", None)
+    anchors.write_text(json.dumps(payload))
+    return new_id
+
+
+@pytest.mark.usefixtures("clew_store")
+def test_redrawn_figure_keeps_exactly_one_claim(project, inside_project):
+    # Arrange: register, then redraw (new random figure id, new bytes).
+    import scitex_clew as clew
+
+    root, anchors = project
+    _record_figure(root, "2026Y-12M-07D-10h00m00s_fig8")
+    register(anchors, root)
+    _redraw(anchors)
+    _record_figure(root, "2026Y-12M-07D-11h00m00s_fig8", b"\x89PNG\r\n\x1a\n redrawn")
+    # Act
+    register(anchors, root)
+    # Assert
+    claims = {
+        c.claim_id: c.source_session for c in clew.list_claims(claim_type="figure")
+    }
+    assert claims == {LABEL: "2026Y-12M-07D-11h00m00s_fig8"}
+
+
+@pytest.mark.usefixtures("clew_store")
+def test_redrawn_figure_box_is_under_the_stable_claim_id(project, inside_project):
+    # Arrange: a reader frames a figure claim through anchors[<claim id>].
+    root, anchors = project
+    new_id = _redraw(anchors)
+    payload = json.loads(anchors.read_text())
+    box = {"page": 1, "bbox": [1, 2, 3, 4], "kind": "figure"}
+    payload["anchors"][new_id] = box
+    anchors.write_text(json.dumps(payload))
+    _record_figure(root, "2026Y-12M-07D-10h00m00s_fig9")
+    # Act
+    register(anchors, root)
+    # Assert
+    assert json.loads(anchors.read_text())["anchors"][LABEL] == box
+
+
+@pytest.mark.usefixtures("clew_store")
+def test_stale_random_id_claim_from_an_older_version_is_withdrawn(
+    project, inside_project
+):
+    # Arrange: an older writer registered the figure under figrecipe's id.
+    import scitex_clew as clew
+
+    root, anchors = project
+    _record_figure(root, "2026Y-12M-07D-10h00m00s_fig10")
+    clew.add_claim(
+        str(root / MEDIA / "01_accuracy.tex"),
+        "figure",
+        line_number=3,
+        source_file=str(root / MEDIA / "01_accuracy.png"),
+        claim_id="fig_deadbeef",
+        metadata={"schema": "scitex-writer-figure-claim/v1", "figure_id": "x"},
+    )
+    # Act
+    register(anchors, root)
+    # Assert
+    assert [c.claim_id for c in clew.list_claims(claim_type="figure")] == [LABEL]
+
+
+@pytest.mark.usefixtures("clew_store")
+def test_figure_claim_registered_by_another_tool_is_never_touched(
+    project, inside_project
+):
+    # Arrange: another tool's figure claim for a different image.
+    import scitex_clew as clew
+
+    root, anchors = project
+    other = root / "other.png"
+    other.write_bytes(b"\x89PNG\r\n\x1a\n other")
+    _record_figure(root, "2026Y-12M-07D-10h00m00s_fig11")
+    clew.add_claim(
+        str(root / MEDIA / "01_accuracy.tex"),
+        "figure",
+        source_file=str(other),
+        claim_id="fig_cafef00d",
+        metadata={"schema": "another-tool/v1"},
+    )
+    # Act
+    register(anchors, root)
+    # Assert
+    assert sorted(c.claim_id for c in clew.list_claims(claim_type="figure")) == [
+        LABEL,
+        "fig_cafef00d",
+    ]
+
+
+@pytest.mark.usefixtures("clew_store")
+def test_another_documents_figure_claims_are_never_withdrawn(project, inside_project):
+    # Arrange: the supplementary registered its figure; the manuscript has none.
+    import scitex_clew as clew
+
+    root, anchors = project
+    _record_figure(root, "2026Y-12M-07D-10h00m00s_fig12")
+    supplementary = root / "supplementary.pdf-anchors.json"
+    supplementary.write_text(anchors.read_text())
+    register(supplementary, root)
+    anchors.write_text(json.dumps({"anchors": {}, "figures": {}}))
+    # Act
+    register(anchors, root)
+    # Assert
+    assert [c.claim_id for c in clew.list_claims(claim_type="figure")] == [LABEL]
+
+
+@pytest.mark.usefixtures("clew_store")
+def test_removed_figure_claim_is_withdrawn(project, inside_project):
+    # Arrange: the figure left the manuscript after it was registered.
+    import scitex_clew as clew
+
+    root, anchors = project
+    _record_figure(root, "2026Y-12M-07D-10h00m00s_fig13")
+    register(anchors, root)
+    anchors.write_text(json.dumps({"anchors": {}, "figures": {}}))
+    # Act
+    register(anchors, root)
+    # Assert
+    assert [c.claim_id for c in clew.list_claims(claim_type="figure")] == []
 
 
 @pytest.fixture
