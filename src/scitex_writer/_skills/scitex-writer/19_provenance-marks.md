@@ -36,7 +36,7 @@ The box ends with one small grey line saying what provided the marks
 ("Provenance marks provided by SciTeX Clew vX.Y.Z", linked to Clew's project
 page). Clew writes it (`\clewAttributionText` / `\clewAttributionURL`, Clew
 0.47 and later); with an older Clew the line is simply absent.
-From Clew 0.48 the line starts with Clew's icon (`\clewAttributionIcon`, a
+From Clew 0.49 the line starts with Clew's icon (`\clewAttributionIcon`, a
 vector PDF Clew places in `00_shared/`), and the "Compiled with SciTeX Writer"
 footer starts with Writer's icon (shipped in the package, copied to
 `00_shared/` with the version stamp). No network or conversion at compile time.

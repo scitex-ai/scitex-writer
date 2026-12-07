@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Brand marks on the provenance lines.** The "Compiled with SciTeX Writer"
   footer now starts with the official SciTeX Writer icon, and the Provenance
-  marks box's attribution line with Clew's icon (when scitex-clew 0.48 or
+  marks box's attribution line with Clew's icon (when scitex-clew 0.49 or
   later places it beside `clew_rendered.tex`). Both are vector PDFs at text
   height, in SciTeX navy. Writer's PDF is shipped in the package
   (`scitex_writer/_assets/`, converted once from the SVG, checked by a test)
@@ -19,7 +19,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fetched at compile time. When a file is missing the line is drawn without
   its mark.
 
-### Added
 - **Sentence claims and chi-square statistics.** `claim_type="sentence"`
   registers a key sentence whose numbers are filled from data
   (`{"template": "... {svc:.4f} ...", "svc": 0.9612}`; give `source_keys` so

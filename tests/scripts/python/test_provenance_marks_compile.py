@@ -136,10 +136,10 @@ def compiled(tmp_path):
 
 @pytest.fixture
 def compiled_with_mark(tmp_path):
-    """The box compiled with Clew's mark placed beside clew_rendered.tex (>= 0.48)."""
+    """The box compiled with Clew's mark placed beside clew_rendered.tex (>= 0.49)."""
     legend = pytest.importorskip("scitex_clew._claim._legend")
     if not hasattr(legend, "ICON_PDF"):
-        pytest.skip("scitex-clew < 0.48 supplies no mark")
+        pytest.skip("scitex-clew < 0.49 supplies no mark")
     from scitex_clew._claim._manuscript_tex import render_manuscript_tex
 
     shutil.copy(legend.ICON_PDF, tmp_path / legend.ICON_PDF.name)
