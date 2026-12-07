@@ -55,6 +55,18 @@ class TestExtractVclaims:
         # Assert
         assert "group_effect" in used
 
+    def test_extracts_a_clewval(self, tmp_path):
+        # Arrange: \clewval{id} prints the registered value with its
+        # provenance mark, so an undefined id is the same defect.
+        tex = tmp_path / "m.tex"
+        tex.write_text("The accuracy was \\clewval{svc_accuracy}.\n")
+
+        # Act
+        used = extract_vclaims([tex])
+
+        # Assert
+        assert "svc_accuracy" in used
+
     def test_skips_a_commented_out_vclaim(self, tmp_path):
         # Arrange
         tex = tmp_path / "m.tex"

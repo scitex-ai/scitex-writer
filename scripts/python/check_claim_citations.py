@@ -52,7 +52,9 @@ _LEVEL = "error"
 
 # \vclaim[optional-style]{id} — the optional [..] is the render style; the
 # mandatory {..} is the claim id we validate.
-_VCLAIM = re.compile(r"\\vclaim(?:\[[^\]]*\])?\{([^}]+)\}")
+# \clewval{id} prints the same registered value with its provenance mark
+# (clew_presentation.tex), so it cites the claim exactly like \vclaim{id}.
+_VCLAIM = re.compile(r"\\(?:vclaim(?:\[[^\]]*\])?|clewval)\{([^}]+)\}")
 
 
 def log_pass(msg):

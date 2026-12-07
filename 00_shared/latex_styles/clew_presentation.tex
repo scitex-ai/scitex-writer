@@ -150,6 +150,26 @@
 %% discrete chip). Uses clewVerdict, \definecolor'd by \clewfig before this runs.
 \newcommand{\clewFigChip}{\,{\color{clewVerdict}\rule[0pt]{0.6em}{0.6em}}}
 
+%% --- claim positions for PDF readers (the Live Paper) ---
+%% \clewval / \clewmark record where their text starts and ends on the page,
+%% exactly as \vclaim does, so scripts/python/emit_claim_anchors.py writes
+%% them into <pdf>-anchors.json and a Live Paper reader can box the claim.
+%% The recorder (\v@claim@mark, \v@claim@seq) is defined by
+%% 00_shared/claims_rendered.tex; without it (no claims rendered, or a
+%% standalone compile of this style) nothing is recorded. All-letter names:
+%% they are called from the expl3 macros below.
+\makeatletter
+\newcommand{\clewPosStart}[1]{%
+  \@ifundefined{v@claim@mark}{}{%
+    \ifvmode\leavevmode\fi
+    \global\advance\v@claim@seq\@ne
+    \xdef\clew@pos@n{\the\v@claim@seq}%
+    \v@claim@mark{\detokenize{#1}}{\clew@pos@n s}}}
+\newcommand{\clewPosEnd}[1]{%
+  \@ifundefined{v@claim@mark}{}{%
+    \v@claim@mark{\detokenize{#1}}{\clew@pos@n e}}}
+\makeatother
+
 %% --- \clewval / \clewmark (expl3: robust id-sanitize + csname lookup) ---
 %% claim_id is sanitized to [a-zA-Z0-9] -- the SAME transform scitex-clew
 %% applies when emitting the macro names -- so authors write the raw claim_id.
@@ -214,6 +234,7 @@
   \__clew_key:n {#1}
   \__clew_anchor:nn { \l__clew_key_tl } {#1}
   \cs_if_exist:cTF { clew@val@ \l__clew_key_tl } {
+    \clewPosStart {#1}
     \legacy_if:nTF { clewpresmarkers } {
       \tl_set:Nx \l__clew_hex_tl { \use:c { clew@hex@ \l__clew_key_tl } }
       \definecolor { clewVerdict } { HTML } { \l__clew_hex_tl }
@@ -227,6 +248,7 @@
     } {
       \use:c { clew@val@ \l__clew_key_tl }
     }
+    \clewPosEnd {#1}
   } {
     \msg_warning:nnn { clew } { unknown-claim } {#1}
     \texttt { [clew: \tl_to_str:n {#1} ?] }
@@ -236,6 +258,7 @@
 \NewDocumentCommand \clewmark { m m } {
   \__clew_key:n {#1}
   \__clew_anchor:nn { \l__clew_key_tl } {#1}
+  \clewPosStart {#1}
   \legacy_if:nTF { clewpresmarkers } {
     \cs_if_exist:cTF { clew@hex@ \l__clew_key_tl } {
       \tl_set:Nx \l__clew_hex_tl { \use:c { clew@hex@ \l__clew_key_tl } }
@@ -247,6 +270,7 @@
   } {
     #2
   }
+  \clewPosEnd {#1}
 }
 %% \clewcite{bibkey}: \cite the key with a verdict-colored wavy underline
 %% (parallel to \clewval -- same 4-state color). Falls back to a plain \cite

@@ -22,7 +22,11 @@ resolves the producing session from the image's content hash. When it knows none
 recorded run, or changed since), the claim is withdrawn again: a figure claim
 is only kept when it links to its producing session. A figure id that
 already names a claim of another type is left alone (never overwritten or
-withdrawn). Registered ids are written back into the anchors file as
+withdrawn). An image that already has a figure claim under another id (the
+author registered it) gets no second claim: that claim's id is written back
+as the figure's ``claim_id`` and receives the figure's box in ``anchors``, and
+a claim this script registered for the image earlier is withdrawn.
+Registered ids are written back into the anchors file as
 ``figures[<id>].claim_id``.
 
 Skipped, with a notice, when scitex-clew is not installed or the host has no
@@ -33,6 +37,7 @@ without figure claims.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -74,6 +79,31 @@ def is_candidate(figure: dict) -> bool:
     return bool(figure.get("clew_tracked")) if figure.get("figrecipe") else True
 
 
+def _file_key(path) -> str | None:
+    """The bytes a path names (SHA-256), else None when it is not a file.
+
+    Content, not path: the author's claim may name the linked copy, the run's
+    output or a moved checkout of the same image.
+    """
+    path = Path(path)
+    if not path.is_file():
+        return None
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def covering_figure_claims(claims, candidates: dict) -> dict:
+    """``{image sha256: claim id}`` of active figure claims registered under an
+    id that is not a candidate figure id (an author's own figure claim)."""
+    covered = {}
+    for claim in claims:
+        if claim.claim_type != "figure" or claim.claim_id in candidates:
+            continue
+        key = _file_key(claim.source_file) if claim.source_file else None
+        if key:
+            covered.setdefault(key, claim.claim_id)
+    return covered
+
+
 def register(
     anchors_file: Path, project_root: Path, manuscript_tex: Path | None = None
 ) -> list:
@@ -97,16 +127,39 @@ def register(
         ]
 
     outcomes = []
+    active = clew.list_claims(limit=1_000_000)
     taken = {
         c.claim_id: c.claim_type
-        for c in clew.list_claims(limit=1_000_000)
+        for c in active
         if c.claim_id in candidates and c.claim_type != "figure"
     }
+    covered = covering_figure_claims(active, candidates)
+    own = {
+        c.claim_id
+        for c in active
+        if c.claim_id in candidates
+        and c.claim_type == "figure"
+        and (getattr(c, "metadata", None) or {}).get("schema") == METADATA_SCHEMA
+    }
+    anchors = payload.setdefault("anchors", {})
     for fid, fig in candidates.items():
         if fid in taken:
             outcomes.append(
                 (fid, f"skipped: claim id already names a {taken[fid]} claim")
             )
+            continue
+        owner = covered.get(_file_key(project_root / fig["source_image"]))
+        if owner:
+            # One figure, one claim: the author already registered this image
+            # under their own id. A second claim for the same figure would make
+            # the Live Paper bundle export refuse both (same figure file).
+            # Frame the author's claim instead: give it the figure's box.
+            fig["claim_id"] = owner
+            if owner not in anchors and fid in anchors:
+                anchors[owner] = dict(anchors[fid])
+            if fid in own:  # registered by an earlier compile: withdraw it
+                clew.remove_claim(fid)
+            outcomes.append((fid, f"skipped: figure claim {owner} covers this image"))
             continue
         caption, line = caption_location(fig, project_root)
         where = caption or manuscript_tex
