@@ -13,7 +13,7 @@ filesystem. Imported by ``_claim.py``; not part of the public MCP surface.
 import re
 from typing import Dict
 
-CLAIM_TYPES = ("statistic", "value", "citation", "figure", "table")
+CLAIM_TYPES = ("statistic", "value", "sentence", "citation", "figure", "table")
 FORMAT_STYLES = ("nature", "apa", "plain")
 
 
@@ -74,6 +74,7 @@ def _format_p(p: float, style: str) -> str:
 def _format_statistic(value: Dict, style: str) -> str:
     """Format a statistic claim."""
     t = value.get("t")
+    chi2 = value.get("chi2")
     f = value.get("F")
     df = value.get("df")
     df1 = value.get("df1")
@@ -90,6 +91,11 @@ def _format_statistic(value: Dict, style: str) -> str:
             parts.append(f"t({df}) = {t:.2f}")
         else:
             parts.append(f"$t({df}) = {t:.2f}$")
+    elif chi2 is not None and df is not None:
+        if style == "plain":
+            parts.append(f"chi2({df}) = {chi2:.2f}")
+        else:
+            parts.append(f"$\\chi^2({df}) = {chi2:.2f}$")
     elif f is not None and df1 is not None and df2 is not None:
         if style == "plain":
             parts.append(f"F({df1},{df2}) = {f:.2f}")
@@ -194,6 +200,20 @@ def _format_value(value: Dict, style: str) -> str:
     )
 
 
+def _format_sentence(value: Dict, style: str) -> str:
+    """Format a sentence claim: a key statement whose numbers come from data.
+
+    ``{"template": "... {svc:.4f} ...", "svc": 0.9612, ...}`` (or a
+    per-style ``template_<style>``) renders like a value template; a plain
+    ``{"text": "..."}`` is the sentence itself.
+    """
+    if isinstance(value, dict) and not any(
+        isinstance(k, str) and k.startswith("template") for k in value
+    ):
+        return _latex_escape_value(value.get("text", ""))
+    return _format_value(value, style)
+
+
 def _format_citation(value: Dict, style: str) -> str:
     """Format a citation claim — just returns user-supplied text."""
     return _latex_escape_value(value.get("text", ""))
@@ -243,6 +263,7 @@ def _render_claim(claim: Dict, style: str) -> str:
     formatters = {
         "statistic": _format_statistic,
         "value": _format_value,
+        "sentence": _format_sentence,
         "citation": _format_citation,
         "figure": _format_figure,
         "table": _format_table,

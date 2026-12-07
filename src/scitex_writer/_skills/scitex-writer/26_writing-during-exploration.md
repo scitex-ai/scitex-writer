@@ -51,7 +51,7 @@ registered:
 
 `sw.claim.add()` accepts `claim_type` ∈ {`value`, `statistic`,
 `text`, …}. **`text` is not a writer claim type** (writer's types are
-`statistic`, `value`, `citation`, `figure`, `table`); older versions
+`statistic`, `value`, `sentence`, `citation`, `figure`, `table`); older versions
 dropped such claims silently, current ones return `success: False` — check
 the return value. Symptom: the manuscript shows
 `[claim:<id>]` even though `register_claims.py` reported the claim

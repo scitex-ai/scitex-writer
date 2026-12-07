@@ -131,6 +131,22 @@
   \ifdefined\hypersetup\hypersetup{pdfborder={0 0 0}}\fi}
 \newcommand{\clewHref}[2]{{\clewNoLinkBorder\href{#1}{#2}}}
 
+%% \clewUwave{text}: ulem's \uwave, but the wave stays under the text. \uwave
+%% widens each underlined stretch by half a wave period on both sides (its
+%% \UL@pixel overlap) and lays the wave with page-aligned \leaders, so the wave
+%% started late and ran up to half a period past the value's last glyph -- it
+%% looked like the underline took the following space ("687 images").
+%% Centred \cleaders over the text alone, with ulem's default 1/300in overlap,
+%% keep every wave period inside the underlined text.
+\makeatletter
+\newcommand{\clewUwave}{\leavevmode\bgroup
+  \ifdim\ULdepth=\maxdimen\ULdepth3.5\p@\else\advance\ULdepth2\p@\fi
+  \let\ULleaders\cleaders
+  \markoverwith{\lower\ULdepth\hbox{\sixly\char58}}%
+  \UL@pixel=1in \divide\UL@pixel 300
+  \ULon}
+\makeatother
+
 %% Marker composition: highlight (tint of verdict) + wavy underline (verdict).
 %% ALL-LETTER names (no @): these are called from the expl3 \clewval/\clewmark
 %% below, and under \ExplSyntaxOn '@' is catcode-12 "other" -- a \clew@... name
@@ -145,7 +161,7 @@
 %% values. ulem \uwave handles both robustly. A highlight-too needs a non-soul
 %% mechanism (tikz background / lua-ul under xelatex) -- deferred to the operator.
 \newcommand{\clewDecorate}[1]{%
-  {\clewNoLinkBorder\color{clewVerdict}\uwave{#1}}}
+  {\clewNoLinkBorder\color{clewVerdict}\clewUwave{#1}}}
 
 %% Figure provenance CHIP: a small verdict-colored filled square, appended to a
 %% figure caption (a wavy underline is for inline text/cites; a figure mark is a
@@ -374,7 +390,7 @@
 %% NB: state names follow clew's unified schema 1.5 (the red state is "failed";
 %% the internal color macro stays clewUnverified for back-compat with existing
 %% clew_rendered.tex files).
-\newcommand{\clewLabel}[2]{{\color{#1}\uwave{#2}}}
+\newcommand{\clewLabel}[2]{{\color{#1}\clewUwave{#2}}}
 \newcommand{\clewLegend}{%
   \par\vspace{0.5em}\noindent{\footnotesize\color{gray}%
     \textbf{Clew status:}\ %

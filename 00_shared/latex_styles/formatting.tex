@@ -95,6 +95,7 @@
 \fi
 \closein\scitexwordcountstream
 \ifx\thewordcount\empty\def\thewordcount{0}\fi
+\let\scitexlastcount\thewordcount
 \begingroup\sisetup{round-mode=none,group-separator={,},group-minimum-digits=4}\num{\thewordcount}\endgroup%
 }
 
@@ -103,6 +104,7 @@
 \providecommand{\scitexpreviousTableTotal}{0}
 \newcommand{\scitextabletotal}{%
   \global\let\scitexdisplayedTableTotal\scitexpreviousTableTotal
+  \let\scitexlastcount\scitexpreviousTableTotal
   \scitexpreviousTableTotal
 }
 \makeatletter
@@ -130,6 +132,19 @@
   \fi
 }
 \makeatother
+
+%% A count with its noun: singular for exactly 1, plural otherwise ("1 figure",
+%% "0 figures", "2 figures"). \scitexcountnoun{<count>}{<singular>}{<plural>}
+%% prints only the noun; the leading 0 keeps \ifnum safe on an empty count.
+%% \readwordcountnoun{<file>}{<singular>}{<plural>} and
+%% \scitextabletotalnoun{<singular>}{<plural>} print "<count>~<noun>"; both
+%% read the count the number beside them shows (\scitexlastcount).
+\providecommand{\scitexlastcount}{0}
+\newcommand{\scitexcountnoun}[3]{\ifnum0#1=1\relax#2\else#3\fi}
+\newcommand{\readwordcountnoun}[3]{%
+  \readwordcount{#1}~\scitexcountnoun{\scitexlastcount}{#2}{#3}}
+\newcommand{\scitextabletotalnoun}[2]{%
+  \scitextabletotal~\scitexcountnoun{\scitexlastcount}{#1}{#2}}
 
 %% --- Text highlighting ---
 \usepackage{soul}

@@ -84,8 +84,9 @@ EXPORT_NOTE = (
     "claims with scitex_writer.claim.add / writer_claim_add; the store is the "
     "single source of truth."
 )
-#: writer claim_type -> clew claim_type (clew has no "citation").
-_CLEW_TYPE = {"citation": "text"}
+#: writer claim_type -> clew claim_type (no "citation" there; a sentence is
+#: the "text" claim, listed under "Sentences" in the Live Paper).
+_CLEW_TYPE = {"citation": "text", "sentence": "text"}
 #: fields that define a claim's identity for conflict detection
 _COMPARED = (
     "type",

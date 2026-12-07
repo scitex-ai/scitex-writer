@@ -72,7 +72,11 @@ def register_tools(mcp: FastMCP) -> None:
 
         claim_type options:
           - statistic: value={t, df, p, d} or {F, df1, df2, p, eta2} or {r, p}
+          - statistic: value={chi2, df, p} (chi-square tests)
           - value: value={value, unit}
+          - sentence: value={template, <numbers>} -- a key sentence whose
+            numbers are filled from data (template.format(**value)); give
+            source_keys for the numbers so they are checked
           - citation: value={text}
           - figure: value={label}
           - table: value={label}
