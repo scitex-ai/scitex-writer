@@ -737,3 +737,8 @@ Python-*.tgz
 # Per-machine link to the Scholar library (created by scitex_writer._ports.workspace);
 # it names a path in the local home directory, so it is never committed.
 /00_shared/scholar/library
+
+# Writer's mark (SVG source + vector PDF) for the compile-stamp footer ships with the package.
+!src/scitex_writer/_assets/*.svg
+!src/scitex_writer/_assets/*.pdf
+!src/scitex_writer/_assets/*.txt
