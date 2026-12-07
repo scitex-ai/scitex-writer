@@ -7,16 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **develop carries the released version.** Releases bumped `pyproject.toml`
+  only on the branch merged into `main`, so develop still said 2.45.3 at
+  2.51.10 and editable installs reported that version. `main` is merged back
+  into develop after each release, and a new check
+  (`version-not-behind-tags`, `scripts/ci/check_version_not_behind_tags.py`)
+  fails when develop's version is older than the newest `vX.Y.Z` tag.
+
+## [2.51.10] - 2026-12-07
+
 ### Fixed
 
-- **A redrawn figure keeps one figure claim.** figrecipe gives every save a
-  fresh random figure id, and the compile registered each figure claim under
-  it, so every redraw left the previous claim behind. Figure claims are now
-  keyed by the figure's LaTeX label (else its source image's project-relative
-  path), and each compile withdraws the figure claims it registered for that
-  document that are no longer current, including ones an older version
-  registered under a random id. Claims registered by other tools, and other
-  documents' figure claims, are never touched.
 - **The Provenance marks box appears with the default git strategy.** A
   `create-project` workspace (`<project>/.scitex/writer`) is its own git
   repository under the default `child` strategy, so Clew, run inside it, saw
@@ -44,6 +47,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with a warning. `--tag` and `--branch` still override.
 - The badge reads "1 claim", not "1 claims".
 
+## [2.51.9] - 2026-12-07
+
+### Fixed
+
+- **A redrawn figure keeps one figure claim.** figrecipe gives every save a
+  fresh random figure id, and the compile registered each figure claim under
+  it, so every redraw left the previous claim behind. Figure claims are now
+  keyed by the figure's LaTeX label (else its source image's project-relative
+  path), and each compile withdraws the figure claims it registered for that
+  document that are no longer current, including ones an older version
+  registered under a random id. Claims registered by other tools, and other
+  documents' figure claims, are never touched.
+
+## [2.51.8] - 2026-12-07
+
 ### Added
 
 - **Brand marks on the provenance lines.** The "Compiled with SciTeX Writer"
@@ -58,6 +76,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fetched at compile time. When a file is missing the line is drawn without
   its mark.
 
+## [2.51.7] - 2026-12-07
+
+### Added
+
 - **Sentence claims and chi-square statistics.** `claim_type="sentence"`
   registers a key sentence whose numbers are filled from data
   (`{"template": "... {svc:.4f} ...", "svc": 0.9612}`; give `source_keys` so
@@ -65,33 +87,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   claim, the kind the Live Paper lists under "Sentences". A `statistic` claim
   now formats a chi-square test, `{"chi2": 553.8, "df": 1, "p": ...}` ->
   `$\chi^2(1) = 553.80$, $p < 0.001$`.
-
-- **The "Provenance marks" box ends with Clew's attribution line.** One small
-  grey line at the foot of the box, "Provenance marks provided by SciTeX Clew
-  vX.Y.Z", linked to Clew's project page. Clew supplies the text and the link
-  (`\clewAttributionText` / `\clewAttributionURL` in `clew_rendered.tex`,
-  scitex-clew 0.47 and later); Writer only draws them. With an older Clew no
-  line is drawn and nothing is warned. The box grows by about one small line;
-  the demo manuscript's first page keeps its footnote.
-
-- **One command applies a release's CI-built offline docs patch.**
-  `python scripts/apply_docs_review_patch.py --pr <n>` waits for the pull
-  request's `vendor` run, downloads its artifact, refuses a patch built for
-  another commit, one that does not match its manifest's SHA-256 or one that
-  touches files outside `src/scitex_writer/_sphinx_html`, prints any change
-  beyond the version string, and commits the patch (`--dry-run` to inspect).
-  The workflow itself stays read-only. See `docs/DOCS_REVIEW.md`.
-
-### Changed
-
-- **scitex-clew floor raised to 0.46.0** (`[all]` and `[dev]`), the first Clew
-  that writes the status wording the "Provenance marks" box prints.
-- **The "Provenance marks" box takes each status's meaning from Clew.** The
-  four lines (verified / suspect / failed / exception) were Writer's own text
-  and disagreed with the Live Paper Key; they now print Clew's wording
-  (`\clew@meaning@<status>` from `clew export-tex`, scitex-clew 0.46 and
-  later), the same text the Key shows. With an older Clew the labels stand
-  alone and the compile warns; Writer does not invent the meaning.
 
 ### Fixed
 
@@ -111,6 +106,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Marks, the box's status labels and marked citations now use `\clewUwave`
   (centred leaders, no widening); a compile test measures the wave against
   each value's glyph box.
+
+## [2.51.6] - 2026-12-07
+
+### Added
+
+- **The "Provenance marks" box ends with Clew's attribution line.** One small
+  grey line at the foot of the box, "Provenance marks provided by SciTeX Clew
+  vX.Y.Z", linked to Clew's project page. Clew supplies the text and the link
+  (`\clewAttributionText` / `\clewAttributionURL` in `clew_rendered.tex`,
+  scitex-clew 0.47 and later); Writer only draws them. With an older Clew no
+  line is drawn and nothing is warned. The box grows by about one small line;
+  the demo manuscript's first page keeps its footnote.
+
+## [2.51.5] - 2026-12-07
+
+### Fixed
+
 - **`\clewval` claims are boxed in the Live Paper.** Only `\vclaim` wrote its
   position to the `.aux`, so a manuscript written with `\clewval` (the
   provenance-marked value) had marks in the PDF but no claim box in
@@ -125,6 +137,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   has a figure claim now gets no second one; that claim receives the figure's
   box in the anchors file, and a duplicate an earlier compile registered is
   withdrawn.
+
+## [2.51.4] - 2026-12-07
+
+### Added
+
+- **One command applies a release's CI-built offline docs patch.**
+  `python scripts/apply_docs_review_patch.py --pr <n>` waits for the pull
+  request's `vendor` run, downloads its artifact, refuses a patch built for
+  another commit, one that does not match its manifest's SHA-256 or one that
+  touches files outside `src/scitex_writer/_sphinx_html`, prints any change
+  beyond the version string, and commits the patch (`--dry-run` to inspect).
+  The workflow itself stays read-only. See `docs/DOCS_REVIEW.md`.
+
+### Fixed
+
 - **"1 figure", not "1 figures".** The compile's word-count line (and the
   "N figures/tables compiled" lines) take the singular for a count of
   exactly 1: "1 figure, 1 table, 1 word for abstract"; other counts keep
@@ -138,6 +165,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   file stem) when Clew knows the run that wrote those bytes; otherwise no
   claim is kept, as before. A figure id that already names a claim of
   another type is left alone.
+- **The plural test runs where `yq` is missing.** It sourced the whole
+  `count_words.sh`, which loads the YAML config and exits without `yq`;
+  the summary code now lives in `count_words_display.src`, which the
+  test sources alone.
+
+## [2.51.3] - 2026-12-07
+
+Tagged, not published: its release tests failed in the release image,
+which has no `yq` (see 2.51.4). Its fixes ship in 2.51.4.
+
+## [2.51.2] - 2026-12-07
+
+### Fixed
+
 - **A fresh store no longer gets stuck on a claim whose data changed.** In a
   fresh clone (or any empty store) the first sync imports every claim from the
   committed `claims.json`. A claim whose source now says something else (the
@@ -147,10 +188,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the other claims import as before, and the author registers the current
   value normally. The location and hash helpers moved to
   `_claim_locate.py` (re-exported, no API change).
-- **No cyan link box around the claims badge or the claim marks.** Clew's own
-  links (badge, attestation line, signature, every claim mark) now draw no
-  hyperref border. The setting is scoped to those links: the document's other
-  links keep their border, `hidelinks` or `colorlinks` choice.
+
+## [2.51.1] - 2026-12-07
+
+### Changed
+
+- **scitex-clew floor raised to 0.46.0** (`[all]` and `[dev]`), the first Clew
+  that writes the status wording the "Provenance marks" box prints
+  (`\clew@meaning@<status>`). 2.51.0 named 0.45; that version went to another
+  Clew release.
+
+## [2.51.0] - 2026-12-07
 
 ### Added
 
@@ -181,6 +229,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   confirmed". The citation-trust cache now also keeps the resolved DOI and
   resolver.
 
+### Changed
+
+- **The "Provenance marks" box takes each status's meaning from Clew.** The
+  four lines (verified / suspect / failed / exception) were Writer's own text
+  and disagreed with the Live Paper Key; they now print Clew's wording
+  (`\clew@meaning@<status>` from `clew export-tex`, scitex-clew 0.46 and
+  later), the same text the Key shows. With an older Clew the labels stand
+  alone and the compile warns; Writer does not invent the meaning.
+
+### Fixed
+
+- **No cyan link box around the claims badge or the claim marks.** Clew's own
+  links (badge, attestation line, signature, every claim mark) now draw no
+  hyperref border. The setting is scoped to those links: the document's other
+  links keep their border, `hidelinks` or `colorlinks` choice.
+
+## [2.50.0] - 2026-12-07
+
+### Added
+
 - **Provenance marks are on by default in new projects, with Clew's own
   wording.** `create-project` writes a workspace `config.yaml` with
   `clew_presentation: on` (existing projects keep their setting), and
@@ -206,6 +274,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   source link stopped the compile with "Undefined control sequence". It is now
   `\exp_args:NNv \tl_put_right:Nn` (same expansion), covered by a compile test
   that runs in that image.
+
+## [2.49.20] - 2026-12-07
+
+### Fixed
+
+Found by creating and compiling a real paper with scitex-writer (#605):
 
 - **A new project gets its own `.gitignore` and version stamp.** The workspace
   inherited the package repository's developer ignore list (`**/*.png`,
@@ -261,11 +335,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   plus the log path, instead of `errors: null`.
 - **A failing claim store says how to proceed** (repair it, or build without claim
   values via `SCITEX_WRITER_CLAIMS_STORE=unavailable`).
+
+## [2.49.19] - 2026-12-06
+
+### Fixed
+
+- **An empty compilation log no longer covers the editor.** Before the first
+  compile, opening the log panel took almost half the screen (up to 45% of the
+  window height) to show nothing. The panel now shrinks to one line, "No
+  compilation log is available yet.", so the editor and PDF stay visible. Once
+  a compile produces output or diagnostics, the panel opens at its full size
+  as before (#608).
+
+## [2.49.18] - 2026-12-06
+
+### Fixed
+
 - **A client that asks for JSON gets JSON, even on a page route.** Since
   2.49.17 a Writer page that cannot open its project answers with a short
   HTML page. A host's API client calling that route with
   `Accept: application/json` got the HTML page too; it now keeps the JSON
-  refusal. Browsers (which accept HTML) still get the page.
+  refusal. Browsers (which accept HTML) still get the page (#606).
+
+## [2.49.17] - 2026-12-06
+
+### Fixed
+
+- **A page Writer cannot open is a page, not raw JSON.** Opening Writer on a
+  project that has no manuscript yet (for example one still being created)
+  showed `{"error": "Writer workspace is not available"}` as the whole page.
+  Page requests now get a short HTML page with the same status ("This project
+  has no Writer manuscript yet"); API requests still get JSON (#603).
+- **Claim numbers appear once their values exist.** A section previewed
+  before the project's claim values were written kept showing `[claim:…]`,
+  even after another section compile, because the preview cache ignored the
+  values file. The cache now follows the claim values, so the next preview
+  shows the numbers (#603).
+- **The PDF is readable on a phone.** On a phone the PDF fits the page's text
+  block instead of the whole sheet and renders at the screen's pixel density,
+  so the text fills the width and is sharp. The desktop layout still fits the
+  whole sheet (#603).
+- **Dark mode: the PDF pane matches the editor.** Its background now uses the
+  editor's background colour (#603).
+
+## [2.49.16] - 2026-12-06
+
+### Fixed
+
 - **A new project's first open no longer shows a failed compile.** The section
   preview wrapped a section in a bare article preamble, so the first
   `\vclaim` (the starter abstract has two) stopped LaTeX with "Undefined
@@ -285,7 +401,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   re-fits when its pane narrows (unless the user chose a zoom).
 - **A phone can compile.** The phone toolbar hid Compile, Log and Draft/Full
   for a bottom bar that no longer exists. They are back, and pressing Compile
-  on a phone shows the PDF pane.
+  on a phone shows the PDF pane (#601).
+
+## [2.49.15] - 2026-12-06
+
+### Fixed
 
 - **New projects get the workspace, not the whole scitex-writer repository.**
   A project was a full clone of the template repository, which is
@@ -295,11 +415,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tree, config, `.gitignore` and `README.md` (~2.8 MB with history). Links that
   are absolute or leave the workspace are dropped; the template no longer
   tracks the absolute `00_shared/scholar/library` link into its author's home
-  (the per-machine link is created at runtime and is gitignored).
+  (the per-machine link is created at runtime and is gitignored) (#599).
 - **A workspace without `scripts/` passes the pre-compile check.** The compile
   scripts ship in the installed package since 2.49, but the tree check still
   looked for `scripts/shell` in the workspace and refused such projects with
-  "Required directory missing"; it now checks the installed engine.
+  "Required directory missing"; it now checks the installed engine (#599).
+
+## [2.49.14] - 2026-12-06
 
 ### Added
 
@@ -307,7 +429,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "Link to source", pick the project file it came from (data files at the
   project root are listed, `GET api/claim-sources`), and press Link: the claim
   is registered through the existing `POST api/claims` and the number becomes
-  `\vclaim{<name>}`.
+  `\vclaim{<name>}` (#597).
 
 ### Fixed
 
@@ -318,11 +440,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   holds no values, each `\vclaim{id}` prints `[claim:id]`, and the compile log
   says "No claims yet." (or how many claims are waiting for a store). A store
   that IS configured (`SCITEX_STORE_DSN`, a host store) but fails still stops
-  the compile with its readable reason.
+  the compile with its readable reason (#596).
 - In a hub, the editor's claim endpoints (`api/claims*`) now run against the
   project's own claim store, as the compile already did; with no store for
   the project they refuse with a readable message instead of using the server
-  process's store. A claim source outside the project is refused (400).
+  process's store. A claim source outside the project is refused (400) (#597).
+
+## [2.49.13] - 2026-12-05
+
+### Fixed
 
 - **Citing via Scholar works end to end in the editor's Cite panel.** Papers
   saved in Scholar with the project selected (the collection
@@ -397,17 +523,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (the thumbnail handler checks the resolved file against the project root,
   and a requested name may not climb out of its base).
 
-- **`scitex_writer.compile.claims_store_scope(store)`: a host's claim store
-  for a block, for callers that cannot pass `claims_store=`** (MCP tools,
-  `project_dir`-only APIs). Inside the block:
-  - with a store, every claim operation, compile and engine subprocess uses
-    that store when it is not given one;
-  - with `ClaimsStore.none()`, claim operations and compiles of manuscripts
-    with registered claims refuse with the no-store message, and nothing falls
-    back to the process environment's store.
 
-  The block is context-local: enter it in the thread or task that does the
-  work.
+## [2.49.12] - 2026-12-05
 
 ### Fixed
 
@@ -428,6 +545,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `\scitexfig`/`\scitextab` losing their `\input{\scitexfigdir/#1}` body
     in flattened builds.
 
+## [2.49.11] - 2026-12-04
+
+### Fixed
+
 - **A failing provenance rule now names itself, the offending item and the
   fix.** Before, a compile stopped with only "Provenance check failed (a check
   is set to error and found a violation)". `run_provenance_checks.sh` now
@@ -438,6 +559,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and item as the message and the fix as the hint, so the editor shows it.
   When a rule stopped the compile before LaTeX ran, the console is no longer
   parsed as a TeX log, so no "unknown" error appears next to it.
+
+## [2.49.10] - 2026-12-04
+
+### Fixed
 
 - **A refused or failed compile says why in the editor.** The compile status
   (`GET api/compile/status`) now carries `failure: {reason, title, next_step,
@@ -453,6 +578,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unavailable** (unreachable, or tables not provisioned for the app role). It
   returns 200 with an empty list and `available: false`; `POST` returns a
   well-formed 503 (`reason: annotation-store-unavailable`).
+
+## [2.49.9] - 2026-12-04
+
+### Added
+
+- **`scitex_writer.compile.claims_store_scope(store)`: a host's claim store
+  for a block, for callers that cannot pass `claims_store=`** (MCP tools,
+  `project_dir`-only APIs). Inside the block:
+  - with a store, every claim operation, compile and engine subprocess uses
+    that store when it is not given one;
+  - with `ClaimsStore.none()`, claim operations and compiles of manuscripts
+    with registered claims refuse with the no-store message, and nothing falls
+    back to the process environment's store.
+
+  The block is context-local: enter it in the thread or task that does the
+  work.
+
+## [2.49.8] - 2026-12-04
+
+### Fixed
+
 - **The compile's subprocesses use the compile's claim store too.** 2.49.7
   rendered claims from the host's project store in-process. The engine
   (compile.sh) and its python steps, among them the provenance checks, the claims
@@ -471,8 +617,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   Without `claims_store=` nothing changes.
 
+## [2.49.7] - 2026-12-04
+
+### Fixed
+
 - **The hub editor's compile renders claims from the project's own claim
-  store.** On SciTeX Cloud the editor's full compile failed for every
+  store** (#578). On SciTeX Cloud the editor's full compile failed for every
   manuscript with registered claims: claims were read from the store the
   server process's environment names, and the hub has none. The compile now
   takes the store from the host through writer's public interface:
@@ -484,27 +634,65 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   never modified, so concurrent compiles of different projects each read only
   their own store. The shell pipeline's own claims step does not re-render a
   file the compile just rendered from that store (matched by sha256).
-- **No claim store on the host: a clear refusal.** When the host has no store
-  for the project (`ClaimsStore.none()`) and the manuscript has registered
-  claims, the compile returns `success: false` with the message "This
-  manuscript has registered claims ... but no claim store is configured for
-  this project on this server ... ask the server administrator". Nothing is
-  rendered, so no stale `claims_rendered.tex` ships. A manuscript whose
-  `claims.json` lists no claims (the project template) still compiles.
+- **No claim store on the host: a clear refusal.** With `ClaimsStore.none()`
+  and registered claims the compile returns `success: false` saying no claim
+  store is configured for this project on this server (ask the
+  administrator). Nothing is rendered, so no stale `claims_rendered.tex`
+  ships. A `claims.json` listing no claims (the project template) still
+  compiles.
 - Without `claims_store=` (CLI, MCP, scripts) the environment-resolved store
   is used exactly as before. Requires scitex-clew >= 0.42.2 (floor raised).
 
-- **A moved checkout's claims follow the move, status kept.** Claims
-  recorded in a checkout that no longer exists are relocated to this one
-  with `clew.relocate_claims`, which rewrites `file_path` and `source_file`
-  and keeps each claim's verification status. Rows of another live checkout
-  (the main tree, seen from a linked worktree) are left alone. Idempotent;
-  reported as `RELOCATED`. Requires scitex-clew >= 0.41.0 (floor raised).
+## [2.49.6] - 2026-12-03
 
-- **A compile from another checkout no longer downgrades verified claims.**
-  Claims were looked up by absolute path prefix, so a checkout at another
-  path (a linked `git worktree`, a moved directory) saw none of them,
-  re-imported every one from `00_shared/claims.json`, and the
+### Fixed
+
+- **A moved checkout's claims follow the move, status kept** (#576).
+  Claims recorded in a checkout that no longer exists are relocated to this
+  one with `clew.relocate_claims`, which rewrites `file_path` and
+  `source_file` and keeps each claim's verification status. Rows of another
+  live checkout (the main tree, seen from a linked worktree) are left
+  alone. Idempotent; reported as `RELOCATED`. Requires scitex-clew >= 0.41.0
+  (floor raised), which also makes a linked `git worktree` share its main
+  checkout's claim scope.
+- `create-project` prints a runnable compile hint:
+  `scitex-writer compile-manuscript -p <path>`, path quoted (#575). The
+  printed `compile-manuscript <path>` failed with "Got unexpected extra
+  argument". Project URLs now point at `scitex-ai/scitex-writer`.
+- Release only: the release-identity tests wait for a fixture driver to
+  become ready with a 60 s ceiling instead of a 3 s wall clock, so a loaded
+  runner no longer fails the release before any signal is sent (#572).
+
+## [2.49.5] - 2026-12-03
+
+### Fixed
+
+- **Compile jobs reach the sandboxed workers when the web process runs as
+  another uid** (#571). The workers run as uid 1000 and claim a job by
+  renaming it out of `queued/`. A web process of another uid (root in a dev
+  container without a `USER`) staged jobs they could neither claim nor write:
+  every job waited until it expired, with no error. Set
+  `SCITEX_WRITER_COMPILE_SPOOL_OWNER=uid:gid` and a root web process chowns
+  the pool directories and each staged job to that owner before enqueue.
+- **A job no worker could claim is refused loudly instead of queued.** Before
+  staging, the submitter compares the live workers' uids (owners of their
+  heartbeat files) with the uid the job would have. A mismatch is a 503
+  `writer.compile_misconfigured` (not retryable, logged) and nothing is queued.
+
+### Added
+
+- `scitex_writer._rest._pool.build_parser()`: the compile worker's command
+  line, so a host can check its container arguments against it.
+- The compile-worker image creates `/spool` owned by `1000:1000`.
+
+## [2.49.4] - 2026-12-03
+
+### Fixed
+
+- **A compile from another checkout no longer downgrades verified claims**
+  (#563). Claims were looked up by absolute path prefix, so a checkout at
+  another path (a linked `git worktree`, a moved directory) saw none of
+  them, re-imported every one from `00_shared/claims.json`, and the
   re-registration reset each from `verified` to `registered` (shown as
   suspect), in the shared scope too. Claims are now looked up by clew
   project scope plus the repo-relative manuscript directory, recorded in
@@ -521,6 +709,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   display and the export. Rewriting the stored paths themselves follows
   with scitex-clew 0.41 (`clew.relocate_claims`).
 
+## [2.49.3] - 2026-12-03
+
+### Fixed
+
+- Release only: the release workflow runs its test and build jobs on the
+  qualified compute-01 runners (#565). This is the first published 2.49
+  release. 2.49.0, 2.49.1 and 2.49.2 were tagged but never reached PyPI.
+  2.49.0 stopped at the org driver's byte pin of the updated
+  release-identity helper. 2.49.1 and 2.49.2 waited in the queue for the
+  saturated compute-02 runner label until they were cancelled. 2.49.3
+  contains everything listed under 2.49.0 to 2.49.2.
+
+## [2.49.2] - 2026-12-03 (tagged, not published)
+
 ### Deprecated
 
 - `workspace_layout.compile_script()` is back as a deprecated alias (it was
@@ -528,6 +730,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pre-2.49 vendored script path as before and raises `DeprecationWarning`.
   It will be removed in 2.51. Use `engine_script()` with `engine_env()`,
   or `scitex_writer.compile.<doc_type>()`.
+
+## [2.49.1] - 2026-12-03 (tagged, not published)
+
+### Fixed
+
+- Release only: the release workflow uses the organisation release driver
+  that registers 2.49's updated release-identity helper. 2.49.0 was tagged
+  but never published: its release run stopped at the driver's byte pin of
+  that helper. 2.49.1 has the same package contents as the 2.49.0 notes below.
+
+## [2.49.0] - 2026-12-03 (tagged, not published)
 
 ### Changed
 
@@ -553,22 +766,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `/api/v1/writer` REST API (`scitex.apis` entry point `writer`, scitex-sdk
-  operation contract), with three operations:
-  - `writer.compiles.create`: a 202 Job that compiles an uploaded source
-    bundle;
-  - `writer.jobs.get`;
-  - `writer.compiles.get`: the PDF and the log tail, kept for 24 h.
-
-  All three are `public_eligible`. The compile runs out of process, in a
-  sandboxed worker pool fed through a spool directory
-  (`SCITEX_WRITER_COMPILE_SPOOL`). The worker is the new
-  `scitex-writer api serve-compiles` command. Shell escape is off, file
-  access is paranoid, and rlimits plus a wall timeout apply. Bundles are
-  validated before spooling: safe relative paths, a closed extension list,
-  size and count caps, and refusal of `\write18`/Lua/pipe primitives. See
-  `docs/05_DESIGN_PUBLIC_COMPILE_POOL.md`.
-- Requires `scitex-sdk>=0.5.0`.
 - The compiled PDF now records the versions that built it. `/Creator` is
   `SciTeX Writer vX.Y.Z (scitex vA.B.C)` and `/Producer` is
   `SciTeX Writer vX.Y.Z`. These are written on every compile.
@@ -589,20 +786,84 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`SCITEX_WRITER_TEXLIVE_APPTAINER_SIF`, else
   `~/.scitex/writer/containers/texlive.sif`), with the enclosing git work tree
   bound.
-
 - Diff pipeline: a failed or impossible diff compile no longer deletes a
   git-tracked diff PDF. `latexmk` availability is checked before the diff
   `.tex` is written, so a host without latexmk leaves every existing output
   untouched. After a real compile failure, an untracked stale diff PDF is
   still removed, but a tracked one is kept and the error names it as STALE.
   The shell `process_diff.sh` applies the same rule.
+- The media-provenance check no longer counts the compile's own JPEG
+  derivatives (`caption_and_media/jpg_for_compilation/`). At
+  `level=error` they failed the second compile of every project.
 
+## [2.48.0] - 2026-11-29
+
+### Added
+
+- `/api/v1/writer` REST API (`scitex.apis` entry point `writer`, scitex-sdk
+  operation contract), with three operations:
+  - `writer.compiles.create`: a 202 Job that compiles an uploaded source
+    bundle;
+  - `writer.jobs.get`;
+  - `writer.compiles.get`: the PDF and the log tail, kept for 24 h.
+
+  All three are `public_eligible`. The compile runs out of process, in a
+  sandboxed worker pool fed through a spool directory
+  (`SCITEX_WRITER_COMPILE_SPOOL`). The worker is the new
+  `scitex-writer api serve-compiles` command. Shell escape is off, file
+  access is paranoid, and rlimits plus a wall timeout apply. Bundles are
+  validated before spooling: safe relative paths, a closed extension list,
+  size and count caps, and refusal of `\write18`/Lua/pipe primitives. See
+  `docs/05_DESIGN_PUBLIC_COMPILE_POOL.md`.
+- Requires `scitex-sdk>=0.5.0`.
+- `scripts/containers/Dockerfile.compile-worker`: the sandbox image for the
+  compile worker (TeX Live, latexmk, biber, a bare python3).
+
+## [2.47.1] - 2026-11-29
+
+### Fixed
+
+- The version diff (`compile diff`, run by every compile) works in a writer
+  project nested in a larger repository (`<repo>/.scitex/writer`) (#551). It
+  failed with "`02_supplementary/supplementary.tex` does not exist at commit
+  X" because the old version was looked up from the repository top level, so
+  such projects never regenerated their `*_diff.tex`. Its latexdiff header
+  names both sides by `<commit>:<project path>` instead of the temp file that
+  held the old version (`%DIF DEL /tmp/tmpXXXX.tex ...`), which named the
+  build host and changed on every run.
+
+## [2.47.0] - 2026-11-28
+
+### Added
+
+- The template a new project is cloned from is configurable (#550): `Writer(...,
+  template_url=...)`, `clone_writer_project(..., template_url=...)`, or the
+  `SCITEX_WRITER_TEMPLATE_URL` environment variable (any URL or path `git
+  clone` accepts: a mirror, a self-hosted copy, a local bare repository). The
+  public GitHub template stays the default. Offline hosts and tests no longer
+  need the network to create a project.
+
+### Fixed
+
+- The generated `.tex` files most projects commit (the flattened
+  `manuscript.tex` / `supplementary.tex`, `00_shared/clew_rendered.tex`, the
+  `*_diff.tex`) no longer name the absolute path of the checkout that compiled
+  them (#547). `\clew@link` is made project-relative at render time (a file
+  outside the project is shown as `external: <file name>`); figure
+  `\includegraphics` and table `\input` paths are `./`-relative to the project
+  root; flatten comments and the latexdiff header name files by project path
+  (and commit, for the diff). Tectonic gets the project root on its search path
+  (`-Z search-path`) instead of absolute paths in the file. Previously every
+  rebuild in another checkout rewrote these tracked files and they leaked the
+  authors' home, scratch and worktree paths.
 - `git_strategy="parent"` now removes the template clone's `.git`, as its
-  documentation says ("use parent git repository"). The clone kept its own
-  repository, so the enclosing project committed `.scitex/writer` as a gitlink
-  with no `.gitmodules`: the project's repository held a dangling pointer
-  instead of the manuscript, and the workspace's origin was the template
-  repository. Only `"origin"` keeps the template history now.
+  documentation says ("use parent git repository") (#549). The clone kept its
+  own repository, so the enclosing project committed `.scitex/writer` as a
+  gitlink with no `.gitmodules`: the project's repository held a dangling
+  pointer instead of the manuscript, and the workspace's origin was the
+  template repository. Only `"origin"` keeps the template history now.
+
+## [2.46.0] - 2026-11-28
 
 ### Added
 
@@ -613,12 +874,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   template's example figures and tables are left out, and template links that
   would leave the workspace are skipped. Repeat calls keep the author's edits.
   Previously such a workspace was returned unchanged and could not compile.
-- The template a new project is cloned from is configurable: `Writer(...,
-  template_url=...)`, `clone_writer_project(..., template_url=...)`, or the
-  `SCITEX_WRITER_TEMPLATE_URL` environment variable (any URL or path `git
-  clone` accepts: a mirror, a self-hosted copy, a local bare repository). The
-  public GitHub template stays the default. Offline hosts and tests no longer
-  need the network to create a project.
 
 ## [2.45.3] - 2026-11-28
 
