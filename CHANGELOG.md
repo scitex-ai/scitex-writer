@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Sentence claims and chi-square statistics.** `claim_type="sentence"`
+  registers a key sentence whose numbers are filled from data
+  (`{"template": "... {svc:.4f} ...", "svc": 0.9612}`; give `source_keys` so
+  Clew checks each number against its source). It is stored as Clew's `text`
+  claim, the kind the Live Paper lists under "Sentences". A `statistic` claim
+  now formats a chi-square test, `{"chi2": 553.8, "df": 1, "p": ...}` ->
+  `$\chi^2(1) = 553.80$, $p < 0.001$`.
+
 - **The "Provenance marks" box ends with Clew's attribution line.** One small
   grey line at the foot of the box, "Provenance marks provided by SciTeX Clew
   vX.Y.Z", linked to Clew's project page. Clew supplies the text and the link
