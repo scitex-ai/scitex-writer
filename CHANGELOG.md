@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A redrawn figure keeps one figure claim.** figrecipe gives every save a
+  fresh random figure id, and the compile registered each figure claim under
+  it, so every redraw left the previous claim behind. Figure claims are now
+  keyed by the figure's LaTeX label (else its source image's project-relative
+  path), and each compile withdraws the figure claims it registered for that
+  document that are no longer current, including ones an older version
+  registered under a random id. Claims registered by other tools, and other
+  documents' figure claims, are never touched.
+
 ### Added
 
 - **Brand marks on the provenance lines.** The "Compiled with SciTeX Writer"
