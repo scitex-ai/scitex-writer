@@ -97,7 +97,12 @@ _FOOTER_TEX = r"""%(sentinel)s
   \put(\csname strip@pt\endcsname\dimexpr\paperwidth-8mm\relax,%%
        \csname strip@pt\endcsname\dimexpr-\paperheight+4mm\relax){%%
     \makebox(0,0)[rb]{\normalfont\fontsize{6}{7}\selectfont\sffamily
-      \ifdefined\color\color{gray}\fi\ScitexCompiledWith}}}
+      \ScitexStampIcon\ifdefined\color\color{gray}\fi\ScitexCompiledWith}}}
+\def\ScitexStampIcon{%%
+  \ifdefined\ScitexWriterIcon\ifdefined\includegraphics
+    \expandafter\IfFileExists\expandafter{\ScitexWriterIcon}{%%
+      \raisebox{-0.2em}{\includegraphics[height=1em]{\ScitexWriterIcon}}\kern0.3em}{}%%
+  \fi\fi}
 """
 
 
@@ -120,6 +125,7 @@ def version_stamp_tex(
     version: str,
     scitex_version: Optional[str] = None,
     footer: bool = True,
+    icon: Optional[str] = None,
 ) -> str:
     """Render the LaTeX provenance stamp for a version known to be truthful.
 
@@ -144,8 +150,40 @@ def version_stamp_tex(
         f"\\hypersetup{{pdfcreator={{{creator}}},pdfproducer={{SciTeX Writer v{writer}}}}}\n"
     )
     if footer:
+        if icon and _SAFE_ICON.fullmatch(icon):
+            # Writer's mark before the footer text, when the file is there.
+            tex += f"\\def\\ScitexWriterIcon{{{icon}}}\n"
         tex += _FOOTER_TEX % {"sentinel": STAMP_FOOTER_SENTINEL}
     return tex
+
+
+#: Writer's official mark (the SciTeX Writer app icon) as a vector PDF in
+#: SciTeX navy, converted once from ``scitex-writer-icon.svg`` beside it (the
+#: sidecar ``.source.json`` records the SVG's SHA-256). Nothing is converted
+#: at compile time.
+WRITER_ICON_PDF = (
+    Path(__file__).resolve().parents[2] / "_assets" / "scitex-writer-icon.pdf"
+)
+WRITER_ICON_RELPATH = Path("00_shared") / WRITER_ICON_PDF.name
+_SAFE_ICON = re.compile(r"[A-Za-z0-9._/-]+\.pdf")
+
+
+def place_writer_icon(workspace: Path) -> Optional[str]:
+    """Copy Writer's mark into ``<workspace>/00_shared``; its compile-relative path.
+
+    The compile runs from the workspace, so the returned path is what
+    ``\\includegraphics`` resolves. None when the file cannot be placed (the
+    footer is then drawn without it).
+    """
+    target = Path(workspace) / WRITER_ICON_RELPATH
+    try:
+        data = WRITER_ICON_PDF.read_bytes()
+        if not target.is_file() or target.read_bytes() != data:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+    except OSError:
+        return None
+    return WRITER_ICON_RELPATH.as_posix()
 
 
 def scitex_umbrella_version() -> Optional[str]:
@@ -208,10 +246,12 @@ def project_stamp_tex(
     workspace: Path, version: str, footer: Optional[bool] = None
 ) -> str:
     """The stamp a given workspace gets: umbrella version + its footer setting."""
+    enabled = resolve_footer_enabled(workspace, explicit=footer)
     return version_stamp_tex(
         version,
         scitex_version=scitex_umbrella_version(),
-        footer=resolve_footer_enabled(workspace, explicit=footer),
+        footer=enabled,
+        icon=place_writer_icon(workspace) if enabled else None,
     )
 
 

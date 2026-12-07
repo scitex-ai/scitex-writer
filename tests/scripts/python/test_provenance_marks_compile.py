@@ -135,6 +135,47 @@ def compiled(tmp_path):
 
 
 @pytest.fixture
+def compiled_with_mark(tmp_path):
+    """The box compiled with Clew's mark placed beside clew_rendered.tex (>= 0.48)."""
+    legend = pytest.importorskip("scitex_clew._claim._legend")
+    if not hasattr(legend, "ICON_PDF"):
+        pytest.skip("scitex-clew < 0.48 supplies no mark")
+    from scitex_clew._claim._manuscript_tex import render_manuscript_tex
+
+    shutil.copy(legend.ICON_PDF, tmp_path / legend.ICON_PDF.name)
+    rendered = render_manuscript_tex(_FEED, icon_file=legend.ICON_PDF.name)
+    return _compile(tmp_path, rendered)
+
+
+def _form_xobjects(pdf_path):
+    """Number of embedded vector graphics (Form XObjects) on page 1."""
+    pypdf = pytest.importorskip("pypdf")
+    page = pypdf.PdfReader(str(pdf_path)).pages[0]
+    xobjects = (page.get("/Resources") or {}).get("/XObject") or {}
+    return sum(
+        1 for ref in xobjects.values() if ref.get_object().get("/Subtype") == "/Form"
+    )
+
+
+def test_mark_is_embedded_as_vector_graphics(compiled_with_mark):
+    # Arrange
+    latex, _text, pdf = compiled_with_mark
+    # Act
+    forms = _form_xobjects(pdf) if latex.returncode == 0 else 0
+    # Assert
+    assert forms == 1, latex.stdout[-2000:]
+
+
+def test_without_a_placed_mark_no_graphic_is_embedded(compiled):
+    # Arrange
+    _latex, _text, pdf = compiled
+    # Act
+    forms = _form_xobjects(pdf)
+    # Assert
+    assert forms == 0
+
+
+@pytest.fixture
 def compiled_older_clew(tmp_path):
     """The box compiled from a Clew export that predates the attribution."""
     return _compile(tmp_path, _OLDER_CLEW_RENDERED)

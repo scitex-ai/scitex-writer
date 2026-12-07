@@ -420,14 +420,28 @@
 %% drawn and nothing is warned. Writer never provides a default for either.
 %% The negative space pulls it into the itemize's bottom margin, so the box
 %% grows by little more than the small line itself.
+%% Clew's mark leads the line when Clew placed it (\clewAttributionIcon: a
+%% vector PDF beside clew_rendered.tex, scitex-clew 0.48 and later). The file
+%% is looked up beside the include (00_shared/ from the workspace the compile
+%% runs in) and as given; when neither exists the line is drawn without it.
+\newcommand{\clewAttributionMark}{%
+  \ifdefined\clewAttributionIcon
+    \begingroup
+    \edef\clew@iconpath{00_shared/\clewAttributionIcon}%
+    \expandafter\IfFileExists\expandafter{\clew@iconpath}{}{%
+      \edef\clew@iconpath{\clewAttributionIcon}}%
+    \expandafter\IfFileExists\expandafter{\clew@iconpath}{%
+      \raisebox{-0.2em}{\includegraphics[height=1.1em]{\clew@iconpath}}\kern0.3em}{}%
+    \endgroup
+  \fi}
 \newcommand{\clewAttributionLine}{%
   \ifdefined\clewAttributionText
     \par\vspace{-0.5\baselineskip}%
     {\scriptsize\color{gray}\raggedleft
       \ifdefined\clewAttributionURL
-        \clewHref{\clewAttributionURL}{\clewAttributionText}%
+        \clewHref{\clewAttributionURL}{\clewAttributionMark\clewAttributionText}%
       \else
-        \clewAttributionText
+        \clewAttributionMark\clewAttributionText
       \fi\par}%
   \fi}
 
