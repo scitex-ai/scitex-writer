@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **develop carries the released version.** Releases bumped `pyproject.toml`
+  only on the branch merged into `main`, so develop still said 2.45.3 at
+  2.51.10 and editable installs reported that version. `main` is merged back
+  into develop after each release, and a new check
+  (`version-not-behind-tags`, `scripts/ci/check_version_not_behind_tags.py`)
+  fails when develop's version is older than the newest `vX.Y.Z` tag.
+
 ## [2.51.10] - 2026-12-07
 
 ### Fixed
