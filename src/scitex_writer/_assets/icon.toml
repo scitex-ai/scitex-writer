@@ -1,0 +1,11 @@
+# Package icon metadata, read by scitex_dev.icons (scitex-dev ecosystem icons).
+# writer.pdf beside it is a one-off navy conversion of icon.svg for the
+# compiled-PDF footer; writer.pdf.source.json records icon.svg's SHA-256.
+[icon]
+file = "icon.svg"
+licence = "CC-BY-4.0"
+attribution = "Font Awesome Free 6.7.2 by Fonticons, Inc. (https://fontawesome.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)"
+source = "font-awesome-free"
+source_version = "6.7.2"
+name = "file-pen"
+style = "solid"
