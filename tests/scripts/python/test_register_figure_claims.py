@@ -194,6 +194,92 @@ def test_figure_id_naming_another_claim_leaves_that_claim_alone(
     ]
 
 
+def _record_and_claim_as_author(root, session, author_id="01_overview"):
+    """A recorded run wrote the figure; the author registered it as *author_id*."""
+    import scitex_clew as clew
+
+    clew.start_tracking(session, script_path=str(root / "plot.py"))
+    clew.record_output(root / MEDIA / "01_accuracy.png")
+    clew.stop_tracking()
+    clew.add_claim(
+        str(root / MEDIA / "01_accuracy.tex"),
+        "figure",
+        line_number=3,
+        claim_value="\\ref{fig:01_accuracy}",
+        source_file=str(root / MEDIA / "01_accuracy.png"),
+        claim_id=author_id,
+    )
+    return author_id
+
+
+@pytest.mark.usefixtures("clew_store")
+def test_figure_the_author_already_claimed_gets_no_second_claim(
+    project, inside_project
+):
+    # Arrange: two figure claims for one image make the Live Paper bundle
+    # export refuse both, so the author's own claim must stay the only one.
+    import scitex_clew as clew
+
+    root, anchors = project
+    author_id = _record_and_claim_as_author(root, "2026Y-12M-07D-10h00m00s_fig5")
+    # Act
+    register(anchors, root)
+    # Assert
+    assert [c.claim_id for c in clew.list_claims(claim_type="figure")] == [author_id]
+
+
+@pytest.mark.usefixtures("clew_store")
+def test_author_claim_receives_the_figure_box(project, inside_project):
+    # Arrange: a reader frames a figure claim through anchors[<claim id>].
+    root, anchors = project
+    payload = json.loads(anchors.read_text())
+    box = {"page": 1, "bbox": [1, 2, 3, 4], "kind": "figure"}
+    payload["anchors"][FIGURE_ID] = box
+    anchors.write_text(json.dumps(payload))
+    author_id = _record_and_claim_as_author(root, "2026Y-12M-07D-10h00m00s_fig6")
+    # Act
+    register(anchors, root)
+    # Assert
+    written = json.loads(anchors.read_text())
+    assert (
+        written["anchors"][author_id],
+        written["figures"][FIGURE_ID]["claim_id"],
+    ) == (
+        box,
+        author_id,
+    )
+
+
+@pytest.mark.usefixtures("clew_store")
+def test_earlier_duplicate_registered_by_the_compile_is_withdrawn(
+    project, inside_project
+):
+    # Arrange: a compile before this fix registered the figure id as well.
+    import scitex_clew as clew
+
+    root, anchors = project
+    clew.start_tracking(
+        "2026Y-12M-07D-10h00m00s_fig7", script_path=str(root / "plot.py")
+    )
+    clew.record_output(root / MEDIA / "01_accuracy.png")
+    clew.stop_tracking()
+    register(anchors, root)
+    clew.add_claim(
+        str(root / MEDIA / "01_accuracy.tex"),
+        "figure",
+        line_number=3,
+        claim_value="\\ref{fig:01_accuracy}",
+        source_file=str(root / MEDIA / "01_accuracy.png"),
+        claim_id="01_overview",
+    )
+    # Act
+    register(anchors, root)
+    # Assert
+    assert [c.claim_id for c in clew.list_claims(claim_type="figure")] == [
+        "01_overview"
+    ]
+
+
 @pytest.fixture
 def inside_project(project):
     """Run inside the project (clew resolves its project from the cwd)."""

@@ -42,6 +42,8 @@ unchanged since. It does not say the analysis is correct.
    `clew claim add ...` / `scitex_clew.add_claim(...)` binds a value to its
    source file).
 2. Write `\clewval{<claim_id>}` in the manuscript where the value appears.
+   It records its position like `\vclaim`, so a Live Paper reader boxes it
+   (`<pdf>-anchors.json`).
 3. Compile as usual (`scitex-writer compile manuscript`). The pipeline runs
    `clew export-tex`, which re-verifies every claim and writes
    `00_shared/clew_rendered.tex`; Writer renders it.
