@@ -30,7 +30,7 @@ scitex-writer mcp install       # Show Claude Desktop config guide
 ### claim (7 tools)
 | Tool | Description |
 |------|-------------|
-| `writer_claim_add` | Register a claim in the scitex-clew store (statistic, value, citation, figure, table); optional source_keys/tolerance for the value-vs-source check |
+| `writer_claim_add` | Register a claim in the scitex-clew store (statistic, value, sentence, citation, figure, table); optional source_keys/tolerance for the value-vs-source check |
 | `writer_claim_format` | Render a claim as a formatted string (nature/apa/plain style) |
 | `writer_claim_get` | Get details for a single claim |
 | `writer_claim_list` | List all claims with clew status, provenance pointers and previews |

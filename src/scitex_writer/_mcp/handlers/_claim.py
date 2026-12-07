@@ -111,10 +111,12 @@ def add_claim(
         Unique identifier (e.g., "group_comparison"). Used in \\vclaim{id};
         also the clew claim_id, so clew's DAG/verify output joins on it.
     claim_type : str
-        One of: statistic, value, citation, figure, table.
+        One of: statistic, value, sentence, citation, figure, table.
     value : dict
         The claim's data. For statistic: {t, df, p, d} or {F, df1, df2, p, eta2}.
-        For value: {value, unit}. For citation: {text}. For figure/table: {label}.
+        For statistic, also {chi2, df, p}. For value: {value, unit}. For
+        sentence: {template, <numbers>} (the key sentence, its numbers filled
+        from data) or {text}. For citation: {text}. For figure/table: {label}.
     context : str, optional
         Human-readable description of what this claim represents.
     session_id : str, optional
