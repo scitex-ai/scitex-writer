@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.51.6] - 2026-12-07
+
+### Added
+
+- **The "Provenance marks" box ends with Clew's attribution line.** One small
+  grey line at the foot of the box, "Provenance marks provided by SciTeX Clew
+  vX.Y.Z", linked to Clew's project page. Clew supplies the text and the link
+  (`\clewAttributionText` / `\clewAttributionURL` in `clew_rendered.tex`,
+  scitex-clew 0.47 and later); Writer only draws them. With an older Clew no
+  line is drawn and nothing is warned. The box grows by about one small line;
+  the demo manuscript's first page keeps its footnote.
+
 ## [2.51.5] - 2026-12-07
 
 ### Fixed
