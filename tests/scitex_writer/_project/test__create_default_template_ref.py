@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# File: tests/scitex_writer/_project/test__default_template_ref.py
+# File: tests/scitex_writer/_project/test__create_default_template_ref.py
 
 """A new project's template comes from the INSTALLED release, not from develop.
 
@@ -22,7 +22,6 @@ from pathlib import Path
 
 import pytest
 
-import scitex_writer
 from scitex_writer._project._create import (
     DEFAULT_TEMPLATE_BRANCH,
     clone_writer_project,
@@ -56,14 +55,14 @@ def _template(tmp_path: Path, *, tag: str | None) -> Path:
 
 
 def _installed_tag() -> str:
-    return default_template_ref(scitex_writer.__version__)[0]
+    return default_template_ref()[0]
 
 
 def test_a_release_version_clones_its_own_tag():
     # Arrange
     version = "2.51.9"
     # Act
-    ref = default_template_ref(version)
+    ref = default_template_ref(version, editable=False)
     # Assert
     assert ref == ("v2.51.9", None)
 
@@ -72,9 +71,18 @@ def test_a_release_version_clones_its_own_tag():
 def test_a_development_version_clones_develop_and_says_so(version):
     # Arrange
     # Act
-    ref, warning = default_template_ref(version)
+    ref, warning = default_template_ref(version, editable=False)
     # Assert
     assert (ref, version in (warning or "")) == (DEFAULT_TEMPLATE_BRANCH, True)
+
+
+def test_an_editable_install_clones_develop_whatever_its_version_says():
+    # Arrange
+    version = "2.45.3"
+    # Act
+    ref = default_template_ref(version, editable=True)[0]
+    # Assert
+    assert ref == DEFAULT_TEMPLATE_BRANCH
 
 
 def test_a_new_project_gets_the_template_of_the_installed_release(tmp_path):

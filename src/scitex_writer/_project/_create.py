@@ -46,18 +46,24 @@ DEFAULT_TEMPLATE_BRANCH = "develop"
 _RELEASE_VERSION = re.compile(r"\d+\.\d+\.\d+")
 
 
-def default_template_ref(version: Optional[str] = None) -> tuple[str, Optional[str]]:
+def default_template_ref(
+    version: Optional[str] = None, editable: Optional[bool] = None
+) -> tuple[str, Optional[str]]:
     """The template ref to clone when the caller names none, and a warning.
 
     A released scitex-writer ``X.Y.Z`` clones the tag ``vX.Y.Z``: the template
-    files match the engine that will compile them. Any other version (a
-    development or pre-release install, ``0.0.0+local``) has no such tag and
-    clones :data:`DEFAULT_TEMPLATE_BRANCH`, with a warning saying so.
+    files match the engine that will compile them. A development install --
+    an editable checkout (whose version string is whatever the checkout's
+    pyproject says, not a release it matches), or a non-release version such
+    as ``2.52.0.dev3`` or ``0.0.0+local`` -- clones
+    :data:`DEFAULT_TEMPLATE_BRANCH`, with a warning saying so.
 
     Parameters
     ----------
     version : str, optional
         Defaults to the installed ``scitex_writer.__version__``.
+    editable : bool, optional
+        Defaults to whether the installed scitex-writer is an editable install.
 
     Returns
     -------
@@ -66,20 +72,37 @@ def default_template_ref(version: Optional[str] = None) -> tuple[str, Optional[s
 
     Examples
     --------
-    >>> default_template_ref("2.51.9")
+    >>> default_template_ref("2.51.9", editable=False)
     ('v2.51.9', None)
-    >>> default_template_ref("2.52.0.dev3")[0]
+    >>> default_template_ref("2.52.0.dev3", editable=False)[0]
+    'develop'
+    >>> default_template_ref("2.51.9", editable=True)[0]
     'develop'
     """
     if version is None:
         from .. import __version__ as version
-    if _RELEASE_VERSION.fullmatch(version):
+    if editable is None:
+        editable = _is_editable_install()
+    if _RELEASE_VERSION.fullmatch(version) and not editable:
         return f"v{version}", None
+    kind = "an editable install" if editable else "not a release"
     return DEFAULT_TEMPLATE_BRANCH, (
-        f"scitex-writer {version} is not a release, so the template comes from "
-        f"its '{DEFAULT_TEMPLATE_BRANCH}' branch and may not match this "
-        "engine. Pass --tag to pin it."
+        f"scitex-writer {version} is {kind}, so the template comes from its "
+        f"'{DEFAULT_TEMPLATE_BRANCH}' branch and may not match this engine. "
+        "Pass --tag to pin it."
     )
+
+
+def _is_editable_install() -> bool:
+    """True when scitex-writer is installed in editable mode (PEP 610)."""
+    import json
+    from importlib import metadata
+
+    try:
+        raw = metadata.distribution("scitex-writer").read_text("direct_url.json")
+        return bool(raw and json.loads(raw).get("dir_info", {}).get("editable"))
+    except Exception:  # not installed as a distribution, or unreadable metadata
+        return False
 
 
 #: Environment variable naming an alternate template source (any URL or path
