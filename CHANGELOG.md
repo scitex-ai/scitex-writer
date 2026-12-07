@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.51.11] - 2026-12-07
+
 ### Added
 
 - **A figure claim is marked by a bar on its left.** When Clew's markers are
