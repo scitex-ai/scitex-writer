@@ -32,6 +32,11 @@ written by Clew 0.46 and later): the same text the Live Paper Key shows, so
 the PDF and the web reader say the same thing. With an older Clew the box
 lists the four labels without meanings and the compile warns.
 
+The box ends with one small grey line saying what provided the marks
+("Provenance marks provided by SciTeX Clew vX.Y.Z", linked to Clew's project
+page). Clew writes it (`\clewAttributionText` / `\clewAttributionURL`, Clew
+0.47 and later); with an older Clew the line is simply absent.
+
 A mark records **provenance** — where a value came from and that it is
 unchanged since. It does not say the analysis is correct.
 
