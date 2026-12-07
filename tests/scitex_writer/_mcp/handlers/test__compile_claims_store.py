@@ -112,17 +112,38 @@ class TestExplicitStore:
             == hashlib.sha256((project / RENDERED).read_bytes()).hexdigest()
         )
 
-    def test_env_store_is_not_written(self, tmp_path, host_stores):
-        # Arrange
-        import scitex_clew
+    def test_env_store_is_not_written(self, tmp_path, pg_schema, host_stores):
+        # Arrange: the environment's store is the pg_schema schema. It is read
+        # directly by name, not through whatever SCITEX_STORE_DSN holds when
+        # the assertion runs: that variable is process-wide, and reading
+        # through it made this test depend on what other tests left behind.
+        import psycopg
+        from psycopg import sql
 
-        project = _with_claim(_project(tmp_path, "paper"), host_stores[0], 0.91)
-        # Act
-        env_claims = scitex_clew.list_claims(
-            file_path_prefix=str(project.resolve()), project_root=str(project)
-        )
-        # Assert
-        assert env_claims == []
+        from tests.conftest import PG_BASE_DSN
+
+        _with_claim(_project(tmp_path, "paper"), host_stores[0], 0.91)
+        # Act: every row in every table of the environment's schema.
+        with psycopg.connect(PG_BASE_DSN, connect_timeout=10, autocommit=True) as conn:
+            tables = [
+                row[0]
+                for row in conn.execute(
+                    "SELECT table_name FROM information_schema.tables "
+                    "WHERE table_schema = %s",
+                    (pg_schema,),
+                )
+            ]
+            rows = {
+                table: conn.execute(
+                    sql.SQL("SELECT count(*) FROM {}.{}").format(
+                        sql.Identifier(pg_schema),
+                        sql.Identifier(table),
+                    )
+                ).fetchone()[0]
+                for table in tables
+            }
+        # Assert: nothing landed in the environment's store.
+        assert {table: n for table, n in rows.items() if n} == {}
 
     def test_no_claims_store_parameter_keeps_env_path(self, tmp_path, clew_store):
         # Arrange
