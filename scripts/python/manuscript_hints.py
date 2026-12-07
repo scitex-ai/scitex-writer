@@ -46,6 +46,7 @@
 #   python manuscript_hints.py [project_dir]
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -186,6 +187,7 @@ def _claim_kind(claim):
         return "stat"
     return ctype or "claim"
 
+
 # scitex-writer registers its \vclaim values IN clew (one claim store); the
 # writer-only fields ride in claim_value as a JSON envelope whose `display`
 # member is the display-ready string. Show that, never the raw JSON.
@@ -282,7 +284,12 @@ def _read_log(project_path):
 
 
 def _read_claims(project_path):
+    # clew writes its export at ITS project root, which the compile names
+    # explicitly (see clew_project_root.py); the workspace copy is the fallback.
+    explicit = os.environ.get("SCITEX_SESSION_PROJECT_ROOT", "").strip()
     p = project_path / CLAIMS_JSON
+    if explicit and (Path(explicit) / CLAIMS_JSON).exists():
+        p = Path(explicit) / CLAIMS_JSON
     if not p.exists():
         return None
     try:

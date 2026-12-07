@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.51.10] - 2026-12-07
+
+### Fixed
+
+- **The Provenance marks box appears with the default git strategy.** A
+  `create-project` workspace (`<project>/.scitex/writer`) is its own git
+  repository under the default `child` strategy, so Clew, run inside it, saw
+  none of the claims registered at `<project>`: the badge counted 0 and no
+  box was drawn. The compile now resolves Clew's project from `<project>`
+  (Clew's own rule, the one the claim handlers already used) and exports it
+  as `SCITEX_SESSION_PROJECT_ROOT`, so every Clew step of a compile sees the
+  same project under `child`, `parent` and `none`.
+- **Compiling outside git works and fails loudly where git is needed.** With
+  `--git-strategy none` the compile exited 128 with no message after "Engine
+  Selection": every engine script captured `git rev-parse --show-toplevel`
+  under `set -e`. A missing repository now falls back to the project
+  directory; restoring a snapshot (git tags) says that it needs git. A test
+  rejects any engine script that captures git output without a fallback.
+- **`update-project` works from the project root.** It used to answer
+  "00_shared/ directory not found"; it now uses `<project>/.scitex/writer`.
+- **The compile uses the installed Clew.** It ran the first `clew` on PATH,
+  which could be another version than the one installed with Writer (and
+  stamped that version on the attribution line). It now runs the `clew`
+  beside Writer's own interpreter; `SCITEX_WRITER_CLEW_BIN` still overrides.
+- **New projects get the template of the installed release.**
+  `create-project` and `update-project` cloned the template's `develop`
+  branch. They now clone the tag `v{version}` of the installed Writer;
+  `develop` only for a development install, or a template without that tag,
+  with a warning. `--tag` and `--branch` still override.
+- The badge reads "1 claim", not "1 claims".
+
 ## [2.51.9] - 2026-12-07
 
 ### Fixed

@@ -337,7 +337,8 @@
   \else
     \clewHref{\clewBadgeURL}{\colorbox{clewUnverified!12!white}{%
       \textcolor{clewUnverified}{\small\faExclamationTriangle\ %
-        \clew@total\ claims, \the\numexpr\clew@total-\clew@verified\relax\ unverified}}}%
+        \clew@total\ \ifnum\clew@total=1 claim\else claims\fi, %
+        \the\numexpr\clew@total-\clew@verified\relax\ unverified}}}%
   \fi}
 
 %% --- bottom-RIGHT colophon + attestation (both carry the snake icon) ---

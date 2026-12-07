@@ -12,6 +12,7 @@ from ....workspace_layout import (
     is_pristine_engine_copy,
     prune_vendored_engine,
     vendored_engine_paths,
+    workspace_dir,
 )
 from ...utils import resolve_project_path
 from ._constants import PRESERVED_PATHS
@@ -108,6 +109,13 @@ def update_project(
 
         if not project_path.exists():
             return {"success": False, "error": f"Project not found: {project_path}"}
+
+        # Run from the PROJECT ROOT (where create-project was pointed), the
+        # template files live in its workspace, <project>/.scitex/writer.
+        if not (project_path / "00_shared").exists():
+            candidate = workspace_dir(project_path)
+            if (candidate / "00_shared").is_dir():
+                project_path = candidate
 
         if not (project_path / "00_shared").exists():
             return {

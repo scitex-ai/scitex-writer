@@ -22,7 +22,35 @@ else
 fi
 export SCITEX_WRITER_CONFIG_DIR
 
-GIT_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
+# Clew, as the INSTALLED writer sees it. Both are resolved once per compile
+# (the first source exports them; every module that sources this file again
+# inherits them) and an explicit value from the caller always wins.
+#
+# 1. The `clew` CLI beside the interpreter writer runs its Python steps with
+#    (SCITEX_WRITER_PYTHON, which engine_env sets to the installed writer's
+#    own interpreter), not whichever `clew` comes first on PATH: a system clew
+#    of another version would write the provenance marks and stamp ITS version
+#    on the attribution line.
+if [ -z "${SCITEX_WRITER_CLEW_BIN:-}" ]; then
+    _stxw_py="$(command -v "${SCITEX_WRITER_PYTHON:-python3}" 2>/dev/null || true)"
+    if [ -n "$_stxw_py" ] && [ -x "$(dirname "$_stxw_py")/clew" ]; then
+        SCITEX_WRITER_CLEW_BIN="$(dirname "$_stxw_py")/clew"
+        export SCITEX_WRITER_CLEW_BIN
+    fi
+fi
+# 2. The clew PROJECT that owns this manuscript. A `create-project` workspace
+#    (<project>/.scitex/writer) is its own git repository under the default
+#    `child` strategy, so clew started inside it would not see the claims
+#    registered at <project>. See scripts/python/clew_project_root.py.
+if [ -z "${SCITEX_SESSION_PROJECT_ROOT:-}" ] && [ -n "$_STXW_PROJECT_DIR" ] && [ -d "$_STXW_PROJECT_DIR" ]; then
+    _stxw_clew_root="$("${SCITEX_WRITER_PYTHON:-python3}" "$THIS_DIR/../scripts/python/clew_project_root.py" "$_STXW_PROJECT_DIR" 2>/dev/null | tail -n 1 || true)"
+    if [ -n "$_stxw_clew_root" ] && [ -d "$_stxw_clew_root" ]; then
+        SCITEX_SESSION_PROJECT_ROOT="$_stxw_clew_root"
+        export SCITEX_SESSION_PROJECT_ROOT
+    fi
+fi
+
+GIT_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || echo "${SCITEX_WRITER_PROJECT_ROOT:-${PROJECT_ROOT:-$PWD}}")"
 
 GRAY='\033[0;90m'
 GREEN='\033[0;32m'
