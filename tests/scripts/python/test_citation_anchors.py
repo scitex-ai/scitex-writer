@@ -67,8 +67,7 @@ def pdf(tmp_path):
         ]
     )
     path = tmp_path / "manuscript.pdf"
-    with path.open("wb") as stream:
-        writer.write(stream)
+    writer.write(str(path))
     return path
 
 
