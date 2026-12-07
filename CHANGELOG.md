@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.51.7] - 2026-12-07
+## [2.51.8] - 2026-12-07
 
 ### Added
 
@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and copied to `00_shared/` with the version stamp; nothing is converted or
   fetched at compile time. When a file is missing the line is drawn without
   its mark.
+
+## [2.51.7] - 2026-12-07
+
+### Added
 
 - **Sentence claims and chi-square statistics.** `claim_type="sentence"`
   registers a key sentence whose numbers are filled from data
