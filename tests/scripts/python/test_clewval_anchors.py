@@ -130,14 +130,31 @@ def compiled(tmp_path):
 
 
 def _text_in(pdf, rect):
-    """Text under one anchor box, read by an independent PDF library."""
+    """Text under one anchor box, read by an independent PDF library.
+
+    A character belongs to the box when its CENTRE lies inside it.
+    ``page.get_textbox`` also returns characters that merely TOUCH the box:
+    an exact box ends where the next glyph begins (the comma after a value
+    starts at the value's right edge), so the comma came back with the value
+    although the box held only the value.
+    """
     pymupdf = pytest.importorskip("pymupdf")
     with pymupdf.open(str(pdf)) as doc:
         page = doc[rect["page"] - 1]
         x0, y0, x1, y1 = rect["bbox"]
         height = page.rect.height
-        text = page.get_textbox(pymupdf.Rect(x0, height - y1, x1, height - y0))
-    return " ".join(text.split())
+        box = pymupdf.Rect(x0, height - y1, x1, height - y0)
+        chars = [
+            ch["c"]
+            for block in page.get_text("rawdict", clip=box)["blocks"]
+            for line in block.get("lines", [])
+            for span in line["spans"]
+            for ch in span["chars"]
+            if box.contains(
+                pymupdf.Rect(ch["bbox"]).tl / 2 + pymupdf.Rect(ch["bbox"]).br / 2
+            )
+        ]
+    return " ".join("".join(chars).split())
 
 
 def test_every_clewval_claim_is_anchored(compiled):
