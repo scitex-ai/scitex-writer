@@ -63,7 +63,7 @@ get_git_identifier() {
     local hash
 
     if git rev-parse --git-dir >/dev/null 2>&1; then
-        hash=$(git rev-parse --short=7 HEAD 2>/dev/null)
+        hash=$(git rev-parse --short=7 HEAD 2>/dev/null || true)
         if [ -z "$hash" ]; then
             hash="nocommit"
         fi

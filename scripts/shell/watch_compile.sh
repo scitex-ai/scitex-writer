@@ -20,7 +20,7 @@ PROJECT_ROOT="${PROJECT_ROOT:-$(cd "$THIS_DIR/../.." && pwd)}"
 
 # Colors for output
 # shellcheck disable=SC2034  # GIT_ROOT retained for symmetry with module header
-GIT_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
+GIT_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || echo "${SCITEX_WRITER_PROJECT_ROOT:-${PROJECT_ROOT:-$PWD}}")"
 
 GRAY='\033[0;90m'
 GREEN='\033[0;32m'

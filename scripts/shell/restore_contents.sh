@@ -20,6 +20,18 @@ NC='\033[0m'
 
 cd "$PROJECT_ROOT"
 
+# Snapshots are git tags, so this is the one place git is REQUIRED. A project
+# created with `--git-strategy none` has no repository: say so, rather than
+# letting `set -e` end the script on git's exit status with no message.
+_stxw_require_git() {
+    if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+        echo -e "${RED}Error: ${PROJECT_ROOT} is not in a git repository.${NC}" >&2
+        echo "Snapshots are git tags, so restoring needs git. Initialise one with" >&2
+        echo "  git -C \"${PROJECT_ROOT}\" init && git -C \"${PROJECT_ROOT}\" add -A && git -C \"${PROJECT_ROOT}\" commit -m init" >&2
+        exit 1
+    fi
+}
+
 # Help
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
     echo "Usage: $(basename "$0") [snapshot-id]"
@@ -35,6 +47,8 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
     echo "  snapshot/pre-init-all-20260209-071700"
     exit 0
 fi
+
+_stxw_require_git
 
 # Content paths to restore
 CONTENT_PATHS=(
@@ -55,7 +69,7 @@ if [ $# -eq 0 ]; then
     echo -e "${YELLOW}=== Available Snapshots ===${NC}"
     echo ""
 
-    snapshots=$(git tag -l "snapshot/pre-init-*" --sort=-version:refname 2>/dev/null)
+    snapshots=$(git tag -l "snapshot/pre-init-*" --sort=-version:refname 2>/dev/null || true)
     if [ -z "$snapshots" ]; then
         echo "No snapshots found."
         echo "Snapshots are created automatically by 'make init'."
@@ -63,9 +77,9 @@ if [ $# -eq 0 ]; then
     fi
 
     while IFS= read -r tag; do
-        commit=$(git rev-list -1 "$tag" 2>/dev/null)
-        date=$(git log -1 --format="%ci" "$commit" 2>/dev/null | cut -d' ' -f1,2)
-        short=$(git log -1 --format="%s" "$commit" 2>/dev/null)
+        commit=$(git rev-list -1 "$tag" 2>/dev/null || true)
+        date=$(git log -1 --format="%ci" "$commit" 2>/dev/null | cut -d' ' -f1,2 || true)
+        short=$(git log -1 --format="%s" "$commit" 2>/dev/null || true)
         echo -e "  ${GREEN}${tag}${NC}  (${date})  ${short}"
     done <<<"$snapshots"
 
