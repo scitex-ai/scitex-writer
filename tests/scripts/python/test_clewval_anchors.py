@@ -92,21 +92,21 @@ def _claims_tex():
     from scitex_writer._mcp.handlers._claim_render import claims_rendered_tex
 
     claims = {
-        "n_train": {"type": "value", "value": {"value": 5000}},
+        "n_train": {"type": "value", "value": {"value": 5_000}},
         "svc_accuracy": {"type": "value", "value": {"value": 0.9612}},
     }
     return claims_rendered_tex(claims, "test")
 
 
-@pytest.fixture(scope="module")
-def compiled(tmp_path_factory):
+@pytest.fixture
+def compiled(tmp_path):
     """Compile the document; return (pdf, anchors payload)."""
     clew = pytest.importorskip("scitex_clew")
     if not hasattr(clew, "export_manuscript_tex"):
         pytest.skip("scitex-clew < 0.44 has no export_manuscript_tex")
     from scitex_clew._claim._manuscript_tex import render_manuscript_tex
 
-    work = tmp_path_factory.mktemp("clewval")
+    work = tmp_path
     runner = _runner(work)
     if runner is None:
         pytest.skip("no pdflatex on PATH and no texlive SIF + apptainer")
@@ -121,7 +121,7 @@ def compiled(tmp_path_factory):
         text=True,
         timeout=180,
     )
-    assert latex.returncode == 0, latex.stdout[-2000:]
+    assert latex.returncode == 0, latex.stdout[-2_000:]
     pdf = work / "doc.pdf"
     main(["--aux", str(work / "doc.aux"), "--pdf", str(pdf)])
     import json
