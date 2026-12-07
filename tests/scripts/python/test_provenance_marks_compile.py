@@ -12,6 +12,8 @@ writer's LaTeX image:
 * the box shows Clew's explanation, not the "wording pending" marker;
 * the badge counts the unverified claim;
 * each status line carries Clew's wording (``clew@meaning@<status>``);
+* the box ends with Clew's small attribution line, linked to its project page,
+  and an older Clew that supplies none compiles without it;
 * Clew's own links (badge, claim marks) draw no link border, while a link the
   author wrote keeps the document's default border.
 
@@ -98,6 +100,30 @@ See \href{https://example.org/}{the author's own link}.
 """
 
 
+#: What a scitex-clew 0.46 export looked like: no \clewAttributionText.
+_OLDER_CLEW_RENDERED = r"""\makeatletter
+\def\clew@total{1}
+\def\clew@verified{1}
+\def\clew@allverified{1}
+\def\clew@version{0.46.0}
+\def\clewExplainerBody{Underlined values in this manuscript are claims.}
+\@namedef{clew@meaning@verified}{matches its source.}
+\@namedef{clew@meaning@suspect}{not confirmed.}
+\@namedef{clew@meaning@failed}{differs from its source.}
+\@namedef{clew@meaning@exception}{a hand-declared step.}
+\@namedef{clew@val@npatients}{15}
+\@namedef{clew@hex@npatients}{2DA44E}
+\@namedef{clew@status@npatients}{verified}
+\@namedef{clew@val@auc}{0.81}
+\@namedef{clew@hex@auc}{2DA44E}
+\@namedef{clew@status@auc}{verified}
+\@namedef{clew@val@pvalue}{$p = 0.003$}
+\@namedef{clew@hex@pvalue}{2DA44E}
+\@namedef{clew@status@pvalue}{verified}
+\makeatother
+"""
+
+
 @pytest.fixture
 def compiled(tmp_path):
     clew = pytest.importorskip("scitex_clew")
@@ -105,11 +131,31 @@ def compiled(tmp_path):
         pytest.skip("scitex-clew < 0.44 has no export_manuscript_tex")
     from scitex_clew._claim._manuscript_tex import render_manuscript_tex
 
+    return _compile(tmp_path, render_manuscript_tex(_FEED))
+
+
+@pytest.fixture
+def compiled_older_clew(tmp_path):
+    """The box compiled from a Clew export that predates the attribution."""
+    return _compile(tmp_path, _OLDER_CLEW_RENDERED)
+
+
+@pytest.fixture
+def clew_legend():
+    """Clew's legend module, when it supplies the attribution line (>= 0.47)."""
+    legend = pytest.importorskip("scitex_clew._claim._legend")
+    if not hasattr(legend, "attribution_text"):
+        pytest.skip("scitex-clew < 0.47 supplies no attribution line")
+    return legend
+
+
+def _compile(tmp_path, rendered: str):
+    """(pdflatex result, page text, pdf path) of ``_DOC`` with ``rendered``."""
     runner = _runner(tmp_path)
     if runner is None:
         pytest.skip("no pdflatex on PATH and no texlive SIF + apptainer")
     shutil.copy(_STYLE, tmp_path / "clew_presentation.tex")
-    (tmp_path / "clew_rendered.tex").write_text(render_manuscript_tex(_FEED))
+    (tmp_path / "clew_rendered.tex").write_text(rendered)
     (tmp_path / "doc.tex").write_text(_DOC)
     latex = subprocess.run(
         [*runner, "pdflatex", "-interaction=nonstopmode", "-halt-on-error", "doc.tex"],
@@ -190,6 +236,51 @@ def test_status_lines_use_clews_wording(compiled):
     missing = [m for m in legend.STATUS_MEANINGS.values() if m not in text]
     # Assert
     assert not missing
+
+
+def test_box_shows_clews_attribution_line(compiled, clew_legend):
+    # Arrange
+    _latex, text, _pdf = compiled
+    # Act
+    line = clew_legend.attribution_text(_FEED["attestation"]["version"])
+    # Assert
+    assert line in text
+
+
+def test_attribution_links_to_clews_project_page(compiled, clew_legend):
+    # Arrange
+    _latex, _text, pdf = compiled
+    # Act -- the badge and the attribution both link there, both borderless
+    links = _link_borders(pdf).get(clew_legend.PROJECT_URL) or []
+    # Assert
+    assert len(links) >= 2 and all(b[2] == 0 for b in links)
+
+
+def test_older_clew_export_still_compiles(compiled_older_clew):
+    # Arrange
+    latex, _text, _pdf = compiled_older_clew
+    # Act
+    log_tail = latex.stdout[-2000:]
+    # Assert
+    assert latex.returncode == 0, log_tail
+
+
+def test_older_clew_export_draws_no_attribution_line(compiled_older_clew):
+    # Arrange
+    _latex, text, _pdf = compiled_older_clew
+    # Act
+    has_line = "provided by" in text
+    # Assert
+    assert "Provenance marks" in text and not has_line
+
+
+def test_older_clew_export_warns_nothing_about_attribution(compiled_older_clew):
+    # Arrange
+    latex, _text, _pdf = compiled_older_clew
+    # Act
+    mentions = "ttribution" in latex.stdout
+    # Assert
+    assert not mentions
 
 
 def test_badge_link_has_no_border(compiled):
