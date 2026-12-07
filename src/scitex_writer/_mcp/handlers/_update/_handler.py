@@ -23,6 +23,7 @@ from ._git_safety import (
     has_uncommitted_changes,
     is_git_repo,
 )
+from ._pristine import refresh_pristine_contents
 from ._source import find_package_root, read_version
 from ._source_check import outdated_source_error, source_report
 
@@ -181,6 +182,15 @@ def update_project(
             backup_dir = None
             if not dry_run and (modified or added):
                 backup_dir = _apply_updates(project_path, source_files, modified, added)
+
+            # Template text in contents/ the author never edited (byte-identical
+            # to an earlier shipped default) gets the current default.
+            content_backup = backup_dir or _new_backup_dir(project_path)
+            content_refreshed = refresh_pristine_contents(
+                source_dir, project_path, content_backup, dry_run
+            )
+            if content_refreshed and not dry_run:
+                backup_dir = content_backup
         finally:
             if is_temp:
                 shutil.rmtree(str(source_dir.parent), ignore_errors=True)
@@ -212,6 +222,7 @@ def update_project(
             "modified": modified,
             "added": added,
             "unchanged": unchanged,
+            "content_refreshed": content_refreshed,
             "backup_dir": str(backup_dir) if backup_dir else None,
             # Legacy compatibility keys
             "updated_paths": modified + added,
@@ -223,8 +234,15 @@ def update_project(
             # able to see the source without inferring it.
             **source_info,
             "message": _build_message(
-                project_path, modified, added, unchanged, dry_run, backup_dir
+                project_path,
+                modified,
+                added,
+                unchanged,
+                dry_run,
+                backup_dir,
+                refreshed=len(content_refreshed),
             )
+            + _content_refreshed_message(content_refreshed, dry_run)
             + _engine_removed_message(engine_removed, engine_kept, dry_run),
         }
 
@@ -393,6 +411,25 @@ def _engine_removed_message(
     return "".join(parts)
 
 
+def _new_backup_dir(project_path: Path) -> Path:
+    """The timestamped backup directory backup_files() would use."""
+    from datetime import datetime
+
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    return project_path / ".update_backup" / timestamp
+
+
+def _content_refreshed_message(refreshed: list[str], dry_run: bool) -> str:
+    """Name the unedited template content files given the current default."""
+    if not refreshed:
+        return ""
+    verb = "Would refresh" if dry_run else "Refreshed"
+    return (
+        f"\n{verb} {len(refreshed)} unedited template file(s) in contents/ "
+        "(identical to an earlier default): " + ", ".join(refreshed)
+    )
+
+
 def _build_message(
     project_path: Path,
     modified: list[str],
@@ -400,6 +437,7 @@ def _build_message(
     unchanged: list[str],
     dry_run: bool,
     backup_dir: Optional[Path],
+    refreshed: int = 0,
 ) -> str:
     """Build a human-readable summary message."""
     parts = []
@@ -408,8 +446,8 @@ def _build_message(
         parts.append("Dry run -- no files modified.")
     else:
         total = len(modified) + len(added)
-        if total:
-            parts.append(f"Updated {total} file(s) in {project_path}.")
+        if total or refreshed:
+            parts.append(f"Updated {total + refreshed} file(s) in {project_path}.")
             if backup_dir:
                 parts.append(f"Backup: {backup_dir}")
             parts.append(f"Review changes: git -C {project_path} diff")

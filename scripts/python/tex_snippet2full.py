@@ -87,7 +87,9 @@ DOCUMENT_TEMPLATE = """\
 ENGINE_MACRO_FALLBACKS = r"""% Writer macros a section may use (placeholders; the manuscript defines them)
 \providecommand{\vclaim}[2][]{[\texttt{claim:\detokenize{#2}}]}
 \providecommand{\readwordcount}[1]{?}
-\providecommand{\scitextabletotal}{?}"""
+\providecommand{\readwordcountnoun}[3]{?~#3}
+\providecommand{\scitextabletotal}{?}
+\providecommand{\scitextabletotalnoun}[2]{?~#2}"""
 
 
 def read_preamble_files(paths) -> str:
