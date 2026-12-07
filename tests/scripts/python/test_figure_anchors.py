@@ -87,6 +87,24 @@ def test_repeated_record_keeps_the_original():
     assert [p["page"] for p in placed] == [2]
 
 
+def test_bar_record_gives_the_graphic_its_bar_x():
+    # Arrange
+    aux = _record("a.png", n=3) + f"\\v@figbar{{3}}{{{_sp(100.5)}}}\n"
+    # Act
+    placed = parse_records(aux)
+    # Assert
+    assert placed[0]["bar_x"] == 100.5
+
+
+def test_graphic_without_a_bar_record_has_no_bar_x():
+    # Arrange
+    aux = _record("a.png", n=1) + f"\\v@figbar{{2}}{{{_sp(100.5)}}}\n"
+    # Act
+    placed = parse_records(aux)
+    # Assert
+    assert "bar_x" not in placed[0]
+
+
 def test_empty_box_is_dropped():
     # Arrange
     aux = _record("a.png", wd=0.0)
@@ -247,6 +265,15 @@ def test_figure_anchor_is_added_under_the_figure_id():
     anchors = add_figures({}, figures)
     # Assert
     assert anchors == {FIGURE_ID: {"page": 2, "bbox": [1, 2, 3, 4], "kind": "figure"}}
+
+
+def test_figure_anchor_carries_the_bar_x():
+    # Arrange
+    figures = {FIGURE_ID: {"page": 2, "bbox": [1, 2, 3, 4], "bar_x": 0.5}}
+    # Act
+    anchors = add_figures({}, figures)
+    # Assert
+    assert anchors[FIGURE_ID]["bar_x"] == 0.5
 
 
 def test_claim_anchor_of_the_same_id_is_kept():

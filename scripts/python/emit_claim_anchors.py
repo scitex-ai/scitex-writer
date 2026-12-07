@@ -215,10 +215,10 @@ def add_figures(anchors: dict, figures: dict) -> dict:
     """``anchors`` plus one ``kind: "figure"`` anchor per figure id."""
     merged = dict(anchors)
     for figure_id, figure in figures.items():
-        merged.setdefault(
-            figure_id,
-            {"page": figure["page"], "bbox": figure["bbox"], "kind": "figure"},
-        )
+        anchor = {"page": figure["page"], "bbox": figure["bbox"], "kind": "figure"}
+        if "bar_x" in figure:
+            anchor["bar_x"] = figure["bar_x"]
+        merged.setdefault(figure_id, anchor)
     return merged
 
 
