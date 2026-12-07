@@ -94,6 +94,12 @@ PREAMBLE = r"""\makeatletter
 %% other case (no clew_rendered.tex, markers off, claim not in the clew feed)
 %% it is the PLAIN value, guarded by \@ifundefined so a normal compile never
 %% touches an undefined colour or toggle macro.
+%% A SENTENCE claim (clew@kind@<key> = sentence, from scitex-clew 0.50+) is
+%% linked to its evidence by the author, not by a deterministic check, so its
+%% mark starts with Clew's author mark (\clewAuthorMark, a small vector glyph)
+%% before the status-coloured underline: it may be green, yet the reader sees
+%% the author is responsible. Older clew_rendered.tex files define neither
+%% macro and the sentence is marked like a value.
 \providecommand{\v@claim@maybecolor}[2]{%
   \@ifundefined{clew@hex@#1}{#2}{%
     \@ifundefined{ifclewpresmarkers}{#2}{%
@@ -101,6 +107,8 @@ PREAMBLE = r"""\makeatletter
         \begingroup
         \edef\v@claim@clewhex{\csname clew@hex@#1\endcsname}%
         \definecolor{clewVerdict}{HTML}{\v@claim@clewhex}%
+        \@ifundefined{clew@kind@#1}{}{%
+          \@ifundefined{clewAuthorMark}{}{\clewAuthorMark}}%
         \clewDecorate{\mbox{#2}}%
         \endgroup
       \else #2\fi}}%

@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A sentence claim's mark starts with the author mark.** A sentence is
+  linked to its evidence by its author, not by a deterministic check, so it
+  may be green yet must look different from a checked value. When Clew's
+  markers are on and Clew tags a claim as a sentence (`clew@kind@<id>`,
+  scitex-clew 0.50+), `\vclaim` draws Clew's `\clewAuthorMark` (a small
+  user-pen glyph) before the status-coloured underline. The PDF anchor box
+  includes the glyph. With an older Clew the sentence is marked like a value.
 - **A figure claim is marked by a bar on its left.** When Clew's markers are
   on, a figure whose label (or image file stem) names a Clew claim gets a
   thin vertical bar in the claim's status colour, 1.5 mm left of the text
