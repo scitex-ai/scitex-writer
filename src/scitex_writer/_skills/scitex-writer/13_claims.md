@@ -106,10 +106,16 @@ to box each claim:
   produced the image. Its id is the figure's LaTeX label (else the source
   image's project-relative path), which survives a redraw; figrecipe's id
   does not. The id is written back as `figures[<figure id>].claim_id` and the
-  box copied to `anchors[<claim id>]`, so a Live Paper reader frames the
+  box copied to `anchors[<claim id>]`, so a Live Paper reader marks the
   figure and opens its evidence. Each compile withdraws the figure claims it
   registered earlier for that document that are no longer current; an id that
   already names someone else's claim is left alone.
+- In the PDF (Clew markers on), a figure claim is a thin vertical bar in its
+  status colour, 1.5 mm left of the text column and as tall as the graphic;
+  no frame. The figure carries the claim's tooltip. `bar_x` in the anchors
+  file says where the bar is, so a reader draws its own bar on it. Override
+  in the preamble: `\newdimen\clewfigbarsep \clewfigbarsep=6mm` (into the
+  line-number column), `\newdimen\clewfigbarwidth \clewfigbarwidth=1pt`.
 
 ## Citation verdicts in the PDF
 

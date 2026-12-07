@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.51.11] - 2026-12-07
+
+### Added
+
+- **A figure claim is marked by a bar on its left.** When Clew's markers are
+  on, a figure whose label (or image file stem) names a Clew claim gets a
+  thin vertical bar in the claim's status colour, 1.5 mm left of the text
+  column and as tall as the graphic, instead of no mark at all (a frame
+  around a figure reads as clumsy). It sits between the line numbers and
+  the text, in the column the figure is in; the figure itself carries the
+  claim's tooltip and its `clew-<id>` destination. A preamble can move it
+  (`\newdimen\clewfigbarsep \clewfigbarsep=6mm` puts it in the line-number
+  column) or change its weight (`\clewfigbarwidth`, default 0.8pt). The
+  figure recorder draws it from the previous pass's positions, so the
+  graphic's box and its anchor are unchanged.
+- **`bar_x` in the anchors file.** Every placed figure, and its anchor,
+  records where the bar is drawn (the x of its centre line, PDF points), so
+  a reader such as scitex-live-paper draws its own bar on the PDF's.
+
+### Changed
+
+- **develop carries the released version.** Releases bumped `pyproject.toml`
+  only on the branch merged into `main`, so develop still said 2.45.3 at
+  2.51.10 and editable installs reported that version. `main` is merged back
+  into develop after each release, and a new check
+  (`version-not-behind-tags`, `scripts/ci/check_version_not_behind_tags.py`)
+  fails when develop's version is older than the newest `vX.Y.Z` tag.
+
 ## [2.51.10] - 2026-12-07
 
 ### Fixed

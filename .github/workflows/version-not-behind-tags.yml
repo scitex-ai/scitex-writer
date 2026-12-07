@@ -1,0 +1,29 @@
+name: version-not-behind-tags
+
+# develop's pyproject.toml version must not fall behind the newest release tag.
+# Releases bump the version on the release branch that merges into main;
+# without merging main back, develop said 2.45.3 while PyPI had 2.51.9, and
+# editable installs reported (and acted on) a version six releases old.
+# See scripts/ci/check_version_not_behind_tags.py.
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+
+jobs:
+  version-not-behind-tags:
+    name: version-not-behind-tags
+    # Explicit, version-controlled pool (see .github/runner-pools.yaml).
+    runs-on: ["self-hosted", "Linux", "X64", "scitex-org-cpu"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: pyproject version >= newest vX.Y.Z tag
+        run: python scripts/ci/check_version_not_behind_tags.py .
