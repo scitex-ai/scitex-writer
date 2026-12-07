@@ -10,7 +10,11 @@ import tempfile
 from pathlib import Path
 from typing import Optional
 
+from scitex_logging import getLogger
+
 from ._constants import TEMPLATE_REPO_URL
+
+logger = getLogger(__name__)
 
 
 def find_package_root(branch: Optional[str], tag: Optional[str]) -> tuple[Path, bool]:
@@ -116,20 +120,52 @@ def _try_pth_file() -> Optional[Path]:
 
 
 def _clone_from_github(branch: Optional[str], tag: Optional[str]) -> tuple[Path, bool]:
-    """Clone scitex-writer from GitHub. Returns (path, True)."""
+    """Clone scitex-writer from GitHub. Returns (path, True).
+
+    Without a branch/tag this is the template of the INSTALLED release (tag
+    ``v{__version__}``), the same default ``create-project`` uses; a
+    development install, or a template without that tag, gets ``develop``
+    with a warning.
+    """
+    from ...._project._create import DEFAULT_TEMPLATE_BRANCH, default_template_ref
+
+    explicit = branch or tag
+    if explicit:
+        ref = explicit
+    else:
+        ref, warning = default_template_ref()
+        if warning:
+            logger.warning(warning)
     tmp_dir = tempfile.mkdtemp(prefix="scitex_writer_update_")
     tmp_path = Path(tmp_dir)
-    cmd = ["git", "clone", "--depth", "1"]
-    if branch:
-        cmd.extend(["--branch", branch])
-    elif tag:
-        cmd.extend(["--branch", tag])
-    cmd.extend([TEMPLATE_REPO_URL, str(tmp_path / "repo")])
-    result = subprocess.run(cmd, capture_output=True, text=True)
+    result = _clone(ref, tmp_path / "repo")
+    if result.returncode != 0 and not explicit and ref != DEFAULT_TEMPLATE_BRANCH:
+        logger.warning(
+            f"The template has no tag {ref}; using its '{DEFAULT_TEMPLATE_BRANCH}' "
+            "branch instead, which may not match this scitex-writer. Pass --tag "
+            "to pin it."
+        )
+        shutil.rmtree(tmp_path / "repo", ignore_errors=True)
+        result = _clone(DEFAULT_TEMPLATE_BRANCH, tmp_path / "repo")
     if result.returncode != 0:
         shutil.rmtree(tmp_dir, ignore_errors=True)
         raise RuntimeError(f"Git clone failed: {result.stderr.strip()}")
     return tmp_path / "repo", True
+
+
+def _clone(ref: str, dest: Path) -> subprocess.CompletedProcess:
+    """Shallow clone of ``ref`` of the template.
+
+    ``$SCITEX_WRITER_TEMPLATE_URL`` names a mirror, as for ``create-project``
+    (:func:`scitex_writer._project._create.resolve_template_url`).
+    """
+    import os
+
+    from ...._project._create import TEMPLATE_URL_ENV
+
+    url = os.environ.get(TEMPLATE_URL_ENV) or TEMPLATE_REPO_URL
+    cmd = ["git", "clone", "--depth", "1", "--branch", ref, url, str(dest)]
+    return subprocess.run(cmd, capture_output=True, text=True)
 
 
 # EOF

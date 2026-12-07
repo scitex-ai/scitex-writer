@@ -36,6 +36,9 @@ PY="${SCITEX_WRITER_PYTHON:-python3}"
 # compile's statuses. clew ABSENT -> skip (the layer is optional). clew present
 # but a step FAILS -> show clew's own message and continue: the marks are a
 # decorative layer, the citation/clew_verify GATES are the fail-loud path.
+# SCITEX_WRITER_CLEW_BIN defaults to the clew beside the installed writer's
+# interpreter, and SCITEX_SESSION_PROJECT_ROOT to the clew project that owns
+# this manuscript; both are resolved in config/load_config.sh.
 CLEW_BIN="${SCITEX_WRITER_CLEW_BIN:-clew}"
 CLEW_WROTE_TEX=false
 if command -v "$CLEW_BIN" >/dev/null 2>&1; then
@@ -75,7 +78,8 @@ fi
 _clew_pres="$(printf '%s' "${SCITEX_WRITER_CLEW_PRESENTATION:-}" | tr '[:upper:]' '[:lower:]')"
 case "$_clew_pres" in
 1 | true | yes | on)
-    _clew_feed="$PROJECT_ROOT/.scitex/clew/runtime/claims.json"
+    # clew writes the feed at ITS project root (load_config.sh exports it).
+    _clew_feed="${SCITEX_SESSION_PROJECT_ROOT:-$PROJECT_ROOT}/.scitex/clew/runtime/claims.json"
     if [ ! -s "$_clew_feed" ]; then
         echo "WARN: --clew-overlay requested but no clew feed found at $_clew_feed;" >&2
         echo "      run \`clew export-claims --unified\` first -- compiling without provenance marks." >&2
