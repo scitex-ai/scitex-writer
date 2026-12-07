@@ -8,26 +8,36 @@ r"""Register a Clew figure claim for each figrecipe figure Clew knows.
 WHY. A PDF reader (scitex-live-paper) frames a figure and opens its evidence
 when the bundle carries a figure claim whose ``claim_id`` has an anchor. The
 anchors file (``<pdf>-anchors.json``, see ``_figure_anchors.py``) keys each
-figure by figrecipe's figure id; registering the claim under that same id
-links the printed figure to the run that produced it.
+figure by its figure id; the claim's id is written back as
+``figures[<figure id>].claim_id`` and the figure's box is copied to
+``anchors[<claim id>]``, which links the printed figure to the run that
+produced it.
+
+THE CLAIM ID IS STABLE. figrecipe gives every save a fresh random figure id,
+so a claim keyed by it would be orphaned by each redraw. The claim id is the
+figure's LaTeX label (``fig:accuracy``), else the source image's
+project-relative path: what stays the same when the figure is redrawn
+(:func:`stable_claim_id`). Every registration also withdraws the figure
+claims THIS script registered for the same document that are no longer in
+the current set (a removed or relabelled figure, or one registered under a
+figrecipe id by an older version). Claims registered by anyone else are never
+touched: the script recognises its own by ``metadata.schema``.
 
 WHAT. For every ``figures`` entry with a source image -- one made with
 figrecipe inside a Clew session (the recipe says ``clew_tracked: true``), or
 one without a recipe, keyed by its file stem, whose image some run may have
 saved (``stx.io.save``, a composed and cropped figure) --
 ``scitex_clew.add_claim`` registers ``claim_type="figure"``,
-``claim_id=<figure id>``, ``source_file=<the source image>``, located at the
+``claim_id=<stable id>``, ``source_file=<the source image>``, located at the
 figure's ``\label`` in its caption file and stating ``\ref{<label>}``. Clew
 resolves the producing session from the image's content hash. When it knows none (the image was not written by a
 recorded run, or changed since), the claim is withdrawn again: a figure claim
 is only kept when it links to its producing session. A figure id that
 already names a claim of another type is left alone (never overwritten or
-withdrawn). An image that already has a figure claim under another id (the
-author registered it) gets no second claim: that claim's id is written back
-as the figure's ``claim_id`` and receives the figure's box in ``anchors``, and
-a claim this script registered for the image earlier is withdrawn.
-Registered ids are written back into the anchors file as
-``figures[<id>].claim_id``.
+withdrawn). An image that already has a figure claim registered by someone
+else (the author) gets no second claim: that claim's id is written back as
+the figure's ``claim_id`` and receives the figure's box in ``anchors``, and a
+claim this script registered for the image earlier is withdrawn.
 
 Skipped, with a notice, when scitex-clew is not installed or the host has no
 claim store for the project. Never fatal: the PDF and its anchors are fine
@@ -91,12 +101,48 @@ def _file_key(path) -> str | None:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def covering_figure_claims(claims, candidates: dict) -> dict:
-    """``{image sha256: claim id}`` of active figure claims registered under an
-    id that is not a candidate figure id (an author's own figure claim)."""
+def stable_claim_id(figure: dict, figure_id: str) -> str:
+    """The figure's claim id: one that survives a redraw.
+
+    The LaTeX label when the figure has one, else the source image's
+    project-relative path, else (neither known) the figure id.
+    """
+    return figure.get("label") or figure.get("source_image") or figure_id
+
+
+def document_of(anchors_file: Path) -> str:
+    """The document an anchors file belongs to (``manuscript`` for
+    ``manuscript.pdf-anchors.json``), so that one document's registration
+    never withdraws another document's figure claims."""
+    return anchors_file.name.split(".", 1)[0]
+
+
+def is_own(claim, document: str) -> bool:
+    """Whether *claim* is a figure claim this script registered for *document*.
+
+    A claim from an older version carries no ``document``: it counts as own for
+    every document, so its stale ids are withdrawn by the next registration.
+    """
+    metadata = getattr(claim, "metadata", None) or {}
+    return (
+        claim.claim_type == "figure"
+        and metadata.get("schema") == METADATA_SCHEMA
+        and metadata.get("document", document) == document
+    )
+
+
+def is_writer_figure_claim(claim) -> bool:
+    """Whether *claim* is a figure claim this script registered (any document)."""
+    metadata = getattr(claim, "metadata", None) or {}
+    return claim.claim_type == "figure" and metadata.get("schema") == METADATA_SCHEMA
+
+
+def covering_figure_claims(claims) -> dict:
+    """``{image sha256: claim id}`` of active figure claims that this script did
+    not register (an author's own figure claim)."""
     covered = {}
     for claim in claims:
-        if claim.claim_type != "figure" or claim.claim_id in candidates:
+        if claim.claim_type != "figure" or is_writer_figure_claim(claim):
             continue
         key = _file_key(claim.source_file) if claim.source_file else None
         if key:
@@ -107,12 +153,13 @@ def covering_figure_claims(claims, candidates: dict) -> dict:
 def register(
     anchors_file: Path, project_root: Path, manuscript_tex: Path | None = None
 ) -> list:
-    """Register the figure claims; return ``[(figure_id, outcome), ...]``."""
+    """Register the figure claims; return ``[(figure_id, outcome), ...]``.
+
+    A withdrawn stale claim is reported as ``(claim_id, "withdrawn: ...")``.
+    """
     payload = json.loads(anchors_file.read_text(encoding="utf-8"))
     figures = payload.get("figures") or {}
     candidates = {fid: fig for fid, fig in figures.items() if is_candidate(fig)}
-    if not candidates:
-        return []
     if claims_store_unavailable():
         return [
             (fid, "skipped: no claim store for this project on this host")
@@ -126,40 +173,39 @@ def register(
             for fid in candidates
         ]
 
+    document = document_of(anchors_file)
     outcomes = []
     active = clew.list_claims(limit=1_000_000)
-    taken = {
-        c.claim_id: c.claim_type
-        for c in active
-        if c.claim_id in candidates and c.claim_type != "figure"
-    }
-    covered = covering_figure_claims(active, candidates)
-    own = {
-        c.claim_id
-        for c in active
-        if c.claim_id in candidates
-        and c.claim_type == "figure"
-        and (getattr(c, "metadata", None) or {}).get("schema") == METADATA_SCHEMA
-    }
+    by_id = {c.claim_id: c for c in active}
+    covered = covering_figure_claims(active)
+    kept = set()
     anchors = payload.setdefault("anchors", {})
     for fid, fig in candidates.items():
-        if fid in taken:
-            outcomes.append(
-                (fid, f"skipped: claim id already names a {taken[fid]} claim")
-            )
-            continue
+        cid = stable_claim_id(fig, fid)
         owner = covered.get(_file_key(project_root / fig["source_image"]))
         if owner:
             # One figure, one claim: the author already registered this image
             # under their own id. A second claim for the same figure would make
             # the Live Paper bundle export refuse both (same figure file).
-            # Frame the author's claim instead: give it the figure's box.
+            # Frame the author's claim instead: give it the figure's box. A
+            # claim this script registered for it earlier is withdrawn below.
             fig["claim_id"] = owner
             if owner not in anchors and fid in anchors:
                 anchors[owner] = dict(anchors[fid])
-            if fid in own:  # registered by an earlier compile: withdraw it
-                clew.remove_claim(fid)
             outcomes.append((fid, f"skipped: figure claim {owner} covers this image"))
+            continue
+        holder = by_id.get(cid)
+        if holder is not None and not is_own(holder, document):
+            # The id names a claim this script does not own here (another
+            # claim type, someone else's figure claim, or this script's claim
+            # for ANOTHER document): never overwritten or withdrawn from here.
+            if holder.claim_type != "figure":
+                kind = f"a {holder.claim_type} claim"
+            elif is_writer_figure_claim(holder):
+                kind = "a figure claim of another document"
+            else:
+                kind = "a figure claim registered by someone else"
+            outcomes.append((fid, f"skipped: claim id {cid} already names {kind}"))
             continue
         caption, line = caption_location(fig, project_root)
         where = caption or manuscript_tex
@@ -181,24 +227,36 @@ def register(
                     if fig.get("label")
                     else None,
                     source_file=str(project_root / fig["source_image"]),
-                    claim_id=fid,
+                    claim_id=cid,
                     metadata={
                         "schema": METADATA_SCHEMA,
+                        "document": document,
                         "figure_id": fid,
                         "recipe": fig.get("recipe"),
                         "image": fig.get("image"),
                     },
                 )
             if claim.source_session:
-                fig["claim_id"] = fid
-                outcomes.append((fid, f"registered (session {claim.source_session})"))
-            else:
-                clew.remove_claim(fid)
+                kept.add(cid)
+                fig["claim_id"] = cid
+                if cid != fid and fid in anchors:
+                    anchors[cid] = dict(anchors[fid])
+                outcomes.append(
+                    (fid, f"registered as {cid} (session {claim.source_session})")
+                )
+            else:  # no lineage: withdrawn below with the other stale claims
                 outcomes.append(
                     (fid, "not registered: Clew knows no run that produced this image")
                 )
         except Exception as exc:  # noqa: BLE001 - reported; figure claims are optional
             outcomes.append((fid, f"not registered: {type(exc).__name__}: {exc}"))
+    # This script's own figure claims for this document that are not in the
+    # current set: the old random id of a redrawn figure, a removed or
+    # relabelled figure, a claim without lineage, one an author claim covers.
+    for claim in clew.list_claims(limit=1_000_000):
+        if claim.claim_id not in kept and is_own(claim, document):
+            clew.remove_claim(claim.claim_id)
+            outcomes.append((claim.claim_id, "withdrawn: not a current figure claim"))
     if any(fig.get("claim_id") for fig in figures.values()):
         tmp = anchors_file.with_name(anchors_file.name + ".tmp")
         tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
