@@ -472,6 +472,9 @@
   \ifdefined\clewCitationSummary
     \ifx\clewCitationSummary\@empty\else
       \par\smallskip\noindent\clewCitationSummary.\par
+      %% \clewAttributionLine pulls itself up by half a line into the space an
+      %% itemize leaves below it; give that space back after this line.
+      \vspace{0.5\baselineskip}%
     \fi
   \fi}
 
