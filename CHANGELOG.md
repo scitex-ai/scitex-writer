@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The "Provenance marks" box counts citations on one line of their own**
   under the statuses ("K citations, M checked against their source"), worded
   by Clew (`\clewCitationSummary`); nothing is drawn with an older Clew.
+- **The credit line shows Clew's short address.** After "Provenance marks
+  provided by SciTeX Clew vX" the box prints `github.com/scitex-ai/scitex-clew`
+  (`\clewAttributionAddress`, scitex-clew 0.50.1), so it reads on paper; the
+  badge and attestation links point there too (they named the old location).
 - **A figure claim is marked by a bar on its left.** When Clew's markers are
   on, a figure whose label (or image file stem) names a Clew claim gets a
   thin vertical bar in the claim's status colour, 1.5 mm left of the text

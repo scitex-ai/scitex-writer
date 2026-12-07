@@ -149,8 +149,9 @@ all = [
     # 0.46.0: clew_rendered.tex carries the status wording (\clew@meaning@<status>)
     # that the Provenance marks box prints.
     # 0.50.0: citation claims (register_citations; clew_rendered.tex carries
-    # the citation line \clewCitationSummary).
-    "scitex-clew>=0.50.0",
+    # the citation line \clewCitationSummary). 0.50.1: the project page at
+    # github.com/scitex-ai/scitex-clew and its short address (\clewAttributionAddress).
+    "scitex-clew>=0.50.1",
     # PS-221 closure: every public extra is a subset of `all`, so
     # `pip install scitex-writer[all]` pulls everything public.
     "scitex-writer[dev]",
@@ -189,8 +190,9 @@ dev = [
     # 0.46.0: clew_rendered.tex carries the status wording (\clew@meaning@<status>)
     # that the Provenance marks box prints.
     # 0.50.0: citation claims (register_citations; clew_rendered.tex carries
-    # the citation line \clewCitationSummary).
-    "scitex-clew>=0.50.0",
+    # the citation line \clewCitationSummary). 0.50.1: the project page at
+    # github.com/scitex-ai/scitex-clew and its short address (\clewAttributionAddress).
+    "scitex-clew>=0.50.1",
 ]
 docs = [
     "sphinx>=7.0",

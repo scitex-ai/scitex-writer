@@ -328,7 +328,7 @@ def test_badge_link_has_no_border(compiled):
     # Arrange
     _latex, _text, pdf = compiled
     # Act
-    badge = _link_borders(pdf).get("https://github.com/ywatanabe1989/scitex-clew")
+    badge = _link_borders(pdf).get("https://github.com/scitex-ai/scitex-clew")
     # Assert
     assert badge and all(b[2] == 0 for b in badge)
 
@@ -373,4 +373,15 @@ def test_box_without_citations_draws_no_citation_line(compiled):
     found = "checked against their source" in text
     # Assert
     assert not found
+
+def test_attribution_line_shows_the_short_address(compiled):
+    # Arrange
+    legend = pytest.importorskip("scitex_clew._claim._legend")
+    if not hasattr(legend, "PROJECT_ADDRESS"):
+        pytest.skip("this scitex-clew supplies no short address")
+    _latex, text, _pdf = compiled
+    # Act
+    found = legend.PROJECT_ADDRESS in text
+    # Assert
+    assert found, text
 
