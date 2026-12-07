@@ -30,6 +30,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`\clewval` claims are boxed in the Live Paper.** Only `\vclaim` wrote its
+  position to the `.aux`, so a manuscript written with `\clewval` (the
+  provenance-marked value) had marks in the PDF but no claim box in
+  `<pdf>-anchors.json`, and the Live Paper could not frame or open any of its
+  values. `\clewval` and `\clewmark` now record their start and end exactly
+  like `\vclaim`. The claim locator, the undefined-claim gate and the
+  completeness check read `\clewval{id}` as a use of the claim too.
+- **One figure, one figure claim.** The compile registered a figure claim
+  under figrecipe's figure id even when the author had already registered the
+  same image under their own id, and Clew's Live Paper bundle export then
+  refused both ("two figure claims share figure_id"). An image that already
+  has a figure claim now gets no second one; that claim receives the figure's
+  box in the anchors file, and a duplicate an earlier compile registered is
+  withdrawn.
 - **"1 figure", not "1 figures".** The compile's word-count line (and the
   "N figures/tables compiled" lines) take the singular for a count of
   exactly 1: "1 figure, 1 table, 1 word for abstract"; other counts keep

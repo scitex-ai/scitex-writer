@@ -69,7 +69,9 @@ PASS_COUNT = 0
 WARN_COUNT = 0
 FAIL_COUNT = 0
 
-_VCLAIM = re.compile(r"\\vclaim(?:\[[^\]]*\])?\{([^}]+)\}")
+# \clewval{id} prints the same registered value with its provenance mark
+# (clew_presentation.tex), so it cites the claim exactly like \vclaim{id}.
+_VCLAIM = re.compile(r"\\(?:vclaim(?:\[[^\]]*\])?|clewval)\{([^}]+)\}")
 
 
 def log_pass(msg):
