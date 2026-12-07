@@ -157,14 +157,13 @@ def version_stamp_tex(
     return tex
 
 
-#: Writer's official mark (the SciTeX Writer app icon) as a vector PDF in
-#: SciTeX navy, converted once from ``scitex-writer-icon.svg`` beside it (the
-#: sidecar ``.source.json`` records the SVG's SHA-256). Nothing is converted
-#: at compile time.
-WRITER_ICON_PDF = (
-    Path(__file__).resolve().parents[2] / "_assets" / "scitex-writer-icon.pdf"
-)
-WRITER_ICON_RELPATH = Path("00_shared") / WRITER_ICON_PDF.name
+#: Writer's official mark -- the SciTeX package icon set's Writer icon, Font
+#: Awesome Free "file-pen" (CC BY 4.0, ``_assets/FONT_AWESOME_FREE_LICENSE.txt``)
+#: -- as a vector PDF in SciTeX navy, converted once from ``writer.svg`` beside
+#: it (the sidecar ``.source.json`` records the SVG's SHA-256). Nothing is
+#: converted at compile time.
+WRITER_ICON_PDF = Path(__file__).resolve().parents[2] / "_assets" / "writer.pdf"
+WRITER_ICON_RELPATH = Path("00_shared") / "scitex-writer-icon.pdf"
 _SAFE_ICON = re.compile(r"[A-Za-z0-9._/-]+\.pdf")
 
 
