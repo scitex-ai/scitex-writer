@@ -383,7 +383,14 @@ def _resolve_claims_json(project_path):
     back to project_path/.scitex/clew -- the flat/common case (project IS its own
     git root) is unchanged, and a stray empty .scitex/clew under the writer
     subdir is ignored in favor of the real git-root feed. (nested-writer bug
-    surfaced by paper-neurovista, 2026-07-04.)"""
+    surfaced by paper-neurovista, 2026-07-04.)
+
+    The compile names clew's project root explicitly
+    (``$SCITEX_SESSION_PROJECT_ROOT``, see clew_project_root.py); when it is
+    set, that is where clew wrote the export, whatever the git layout."""
+    explicit = os.environ.get("SCITEX_SESSION_PROJECT_ROOT", "").strip()
+    if explicit and Path(explicit).is_dir():
+        return Path(explicit) / CLAIMS_JSON
     root = _find_git_root(project_path)
     if root is not None and (root / ".scitex" / "clew").is_dir():
         return root / ".scitex" / "clew" / "runtime" / "claims.json"
