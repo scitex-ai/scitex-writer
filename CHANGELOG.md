@@ -7,18 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.51.9] - 2026-12-07
+## [2.51.10] - 2026-12-07
 
 ### Fixed
 
-- **A redrawn figure keeps one figure claim.** figrecipe gives every save a
-  fresh random figure id, and the compile registered each figure claim under
-  it, so every redraw left the previous claim behind. Figure claims are now
-  keyed by the figure's LaTeX label (else its source image's project-relative
-  path), and each compile withdraws the figure claims it registered for that
-  document that are no longer current, including ones an older version
-  registered under a random id. Claims registered by other tools, and other
-  documents' figure claims, are never touched.
 - **The Provenance marks box appears with the default git strategy.** A
   `create-project` workspace (`<project>/.scitex/writer`) is its own git
   repository under the default `child` strategy, so Clew, run inside it, saw
@@ -45,6 +37,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `develop` only for a development install, or a template without that tag,
   with a warning. `--tag` and `--branch` still override.
 - The badge reads "1 claim", not "1 claims".
+
+## [2.51.9] - 2026-12-07
+
+### Fixed
+
+- **A redrawn figure keeps one figure claim.** figrecipe gives every save a
+  fresh random figure id, and the compile registered each figure claim under
+  it, so every redraw left the previous claim behind. Figure claims are now
+  keyed by the figure's LaTeX label (else its source image's project-relative
+  path), and each compile withdraws the figure claims it registered for that
+  document that are no longer current, including ones an older version
+  registered under a random id. Claims registered by other tools, and other
+  documents' figure claims, are never touched.
 
 ## [2.51.8] - 2026-12-07
 
