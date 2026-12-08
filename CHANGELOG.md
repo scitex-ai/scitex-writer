@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.51.12] - 2026-12-09
+
+### Fixed
+
+- Writer checks whether its standalone server is alive on Windows without stopping it. After the server exits, the next status check removes the stale state so Writer can start again.
+
 ## [2.51.11] - 2026-12-07
 
 ### Added
