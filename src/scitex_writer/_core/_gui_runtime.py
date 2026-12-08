@@ -21,6 +21,8 @@ import time
 from pathlib import Path
 from typing import Optional, Union
 
+from scitex_os import pid_alive
+
 PathLike = Union[str, Path]
 
 #: Writer's fixed slot in the fleet-wide GUI port scheme. The GUI binds
@@ -86,30 +88,6 @@ def clear_state(path: Optional[PathLike] = None) -> None:
         p.unlink()
     except OSError:
         pass
-
-
-def pid_alive(pid: int) -> bool:
-    """True when ``pid`` refers to a live process we could signal.
-
-    A zombie still answers signal 0 but is already dead — without this
-    check ``stop()`` would poll an exited-but-unreaped server for the
-    full timeout and report ``terminated=False``.
-    """
-    if not isinstance(pid, int) or pid <= 0:
-        return False
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    try:
-        stat = Path(f"/proc/{pid}/stat").read_text()
-        if stat.rpartition(")")[2].split()[0] == "Z":
-            return False
-    except (OSError, IndexError):
-        pass
-    return True
 
 
 def status(path: Optional[PathLike] = None) -> dict:

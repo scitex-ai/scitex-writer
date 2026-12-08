@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scitex-writer"
-version = "2.51.11"
+version = "2.51.12"
 description = "LaTeX manuscript compilation system for scientific documents with MCP server"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -89,6 +89,7 @@ dependencies = [
     # 0.3.x exposes no public runtime_path; migrate when one lands, card
     # writer-migrate-runtime-db-path-to-public-scitex-config-api.)
     "scitex-config>=0.3.6",
+    "scitex-os>=0.1.10",
     # The claim value-vs-source check (_mcp/handlers/_claim_source.py) reads a
     # claim's .yaml/.yml source to compare the manuscript value with it.
     "pyyaml>=6.0",
