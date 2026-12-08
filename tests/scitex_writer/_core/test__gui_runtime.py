@@ -115,6 +115,27 @@ def test_status_live_pid_reports_running_url(state_file):
     assert result["url"] == "http://127.0.0.1:31298"
 
 
+def test_status_does_not_interrupt_the_running_process(state_file):
+    # Arrange
+    with subprocess.Popen(
+        [sys.executable, "-I", "-S", "-c", "print(input())"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    ) as child:
+        try:
+            _gui_runtime.write_state(child.pid, 31298, "127.0.0.1", None, state_file)
+            # Act
+            result = _gui_runtime.status(state_file)
+            output, _ = child.communicate("still running\n", timeout=15)
+        finally:
+            if child.poll() is None:
+                child.kill()
+
+    # Assert
+    assert (result["running"], child.returncode, output) == (True, 0, "still running\n")
+
+
 def test_status_dead_pid_self_heals_state(state_file):
     # Arrange
     child = subprocess.Popen([sys.executable, "-c", ""])

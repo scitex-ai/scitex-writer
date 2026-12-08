@@ -54,6 +54,7 @@ CROSS_PACKAGE_IMPORTS = [
     "scitex_dev.store",
     "scitex_dev.system_deps",
     "scitex_logging",
+    "scitex_os",
     "scitex_scholar",
     "scitex_sdk",
     "scitex_sdk.app.api_exec",
