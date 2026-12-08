@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://scitex.ai">
-    <img src="docs/scitex-logo-banner.png" alt="SciTeX Writer" width="400">
+    <img src="docs/scitex-icon-navy-inverted.png" alt="SciTeX Writer" width="80">
   </a>
 </p>
 
