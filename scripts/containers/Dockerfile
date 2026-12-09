@@ -31,6 +31,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     texlive-lang-european \
     texlive-lang-english \
     # LaTeX utilities
+    latexmk \
+    texlive-extra-utils \
     latexdiff \
     chktex \
     # Document processing
