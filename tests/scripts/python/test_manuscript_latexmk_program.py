@@ -78,19 +78,22 @@ def compile_with_latexmk(tmp_path):
 
 @pytest.mark.parametrize(("program", "engine"), [(None, "pdfTeX"), ("xelatex", "XeTeX")])
 def test_latexmk_uses_the_configured_program(compile_with_latexmk, program, engine):
-    # Arrange / Act
+    # Arrange
+    expected_header = f"This is {engine},"
+    # Act
     result, log = compile_with_latexmk(program)
-    # Assert
     output = log.read_text(encoding="utf-8") if log.is_file() else ""
-    assert (result.returncode, f"This is {engine}," in output) == (0, True), (
+    # Assert
+    assert (result.returncode, expected_header in output) == (0, True), (
         result.stdout + result.stderr
     )
 
 
 def test_latexmk_refuses_an_unsupported_program(compile_with_latexmk):
-    # Arrange / Act
-    result, _ = compile_with_latexmk("lualatex")
-    # Assert
-    output = result.stdout + result.stderr
+    # Arrange
     diagnostic = "compilation.engines.latexmk.program must be pdflatex or xelatex"
+    # Act
+    result, _ = compile_with_latexmk("lualatex")
+    output = result.stdout + result.stderr
+    # Assert
     assert (result.returncode, diagnostic in output) == (1, True), output
