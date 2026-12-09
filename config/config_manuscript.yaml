@@ -50,6 +50,9 @@ compilation:
       verbose: false
 
     latexmk:
+      # Set to "xelatex" for OpenType fonts or fontspec. Select latexmk above
+      # to require the chosen compiler for this manuscript.
+      program: "pdflatex"
       # Use latexmk's smart recompilation
       incremental: true
       # Maximum passes before giving up

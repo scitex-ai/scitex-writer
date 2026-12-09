@@ -94,6 +94,7 @@ check_optional_command() {
 }
 
 check_optional_command "pdflatex" "LaTeX compiler"
+check_optional_command "xelatex" "XeLaTeX compiler"
 check_optional_command "bibtex" "BibTeX processor"
 check_optional_command "latexdiff" "LaTeX diff tool"
 check_optional_command "mmdc" "Mermaid diagram tool"

@@ -29,6 +29,24 @@ ENGINE=$(python -c "from scitex_writer.workspace_layout import engine_root; prin
 SCITEX_WRITER_PROJECT_ROOT=$PWD bash "$ENGINE/compile.sh" manuscript --watch
 ```
 
+## XeLaTeX for manuscripts
+
+For a manuscript that uses `fontspec`, set the engine and its program in the
+project's `config/config_manuscript.yaml`.
+
+```yaml
+compilation:
+  engine: latexmk
+  engines:
+    latexmk:
+      program: xelatex
+```
+
+Install `latexmk`, XeLaTeX and the fonts named in the manuscript on the
+compilation host or in its TeX container. The same configuration is read by
+the Writer editor and the manuscript compiler. The latexmk backend defaults
+to `pdflatex` and runs either program with shell escape disabled.
+
 ## Dark mode
 
 Three ways, highest precedence first: the engine's `-dm` / `--dark-mode` flag

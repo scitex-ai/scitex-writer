@@ -327,8 +327,14 @@ main() {
     log_stage_start "Engine Selection"
     source "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/select_compilation_engine.sh"
 
-    # Get engine from config or default to auto
-    SELECTED_ENGINE="${SCITEX_WRITER_ENGINE:-auto}"
+    # Invocation overrides the project's engine selection.
+    SELECTED_ENGINE="${SCITEX_WRITER_ENGINE:-}"
+    if [ -z "$SELECTED_ENGINE" ]; then
+        if ! SELECTED_ENGINE=$(yq -r '.compilation.engine // "auto"' "$CONFIG_FILE"); then
+            log_error "Could not read compilation.engine from $CONFIG_FILE"
+            exit 1
+        fi
+    fi
 
     if [ "$SELECTED_ENGINE" = "auto" ]; then
         # Auto-detection: try engines in order
