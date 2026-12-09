@@ -443,6 +443,7 @@ class TestMcpToolRegistration:
 
 def test_xelatex_preview_preserves_japanese_text(tmp_path):
     """Exercise the public preview API with a Unicode document and real fonts."""
+    # Arrange
     if not all(shutil.which(cmd) for cmd in ("latexmk", "xelatex", "fc-list", "pdftotext")):
         pytest.skip("XeLaTeX, fontconfig and pdftotext are needed")
     font = subprocess.check_output(
@@ -461,14 +462,16 @@ def test_xelatex_preview_preserves_japanese_text(tmp_path):
         f"{sentence}\n"
         "\\end{document}\n"
     )
+    # Act
     result = compile.content(source, project_dir=str(tmp_path), latex_program="xelatex")
     try:
-        if not result.success:
-            pytest.fail(f"{result.message}\n{result.stdout}\n{result.stderr}")
-        extracted = subprocess.check_output(
-            ["pdftotext", str(result.output_pdf), "-"], text=True
+        extracted = (
+            subprocess.check_output(["pdftotext", str(result.output_pdf), "-"], text=True)
+            if result.success
+            else ""
         )
-        assert sentence in extracted
+        # Assert
+        assert sentence in extracted, f"{result.message}\n{result.stdout}\n{result.stderr}"
     finally:
         if result.temp_dir:
             shutil.rmtree(result.temp_dir)
