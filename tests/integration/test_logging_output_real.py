@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+from importlib.metadata import distribution
 from pathlib import Path
 
 import pytest
@@ -14,12 +15,16 @@ import scitex_writer
 def _run(tmp_path, code, level="info", after_import=""):
     home = tmp_path / "home"
     home.mkdir()
+    source_root = Path(scitex_writer.__file__).resolve().parents[1]
+    # Keep the resolved runtime dependency layer when the SIF supplies a
+    # different preinstalled version of scitex-os to its base interpreter.
+    dependency_root = Path(distribution("scitex-os").locate_file("")).resolve()
     env = {
         "PATH": str(Path(sys.executable).parent) + os.pathsep + os.defpath,
         "HOME": str(home),
         "TMPDIR": str(tmp_path),
         "XDG_CACHE_HOME": str(tmp_path / "cache"),
-        "PYTHONPATH": str(Path(scitex_writer.__file__).resolve().parents[1]),
+        "PYTHONPATH": os.pathsep.join((str(source_root), str(dependency_root))),
         "PYTHONDONTWRITEBYTECODE": "1",
         "NO_COLOR": "1",
     }
