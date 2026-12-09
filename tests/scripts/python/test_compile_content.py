@@ -480,4 +480,47 @@ def test_xelatex_preview_preserves_japanese_text(tmp_path, japanese_preview_font
             shutil.rmtree(result.temp_dir)
 
 
+def test_xelatex_preview_embeds_supplied_figure(tmp_path, japanese_preview_font):
+    # Arrange
+    pymupdf = pytest.importorskip("pymupdf")
+    from scitex_writer import compile
+
+    chart = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 5, 5), False)
+    chart.clear_with(90)
+    source = (
+        r"\documentclass{article}\usepackage{graphicx}\begin{document}"
+        r"\includegraphics{figures/chart.png}\end{document}"
+    )
+    # Act
+    result = compile.content(
+        source, project_dir=str(tmp_path), latex_program="xelatex",
+        figures={"chart.png": chart.tobytes("png")},
+    )
+    try:
+        embedded = []
+        if result.success:
+            with pymupdf.open(result.output_pdf) as pdf:
+                embedded = pdf[0].get_images()
+        # Assert
+        assert len(embedded) == 1, f"{result.message}\n{result.stderr}"
+    finally:
+        if result.temp_dir:
+            shutil.rmtree(result.temp_dir)
+
+
+def test_preview_refuses_escaping_figure_filename():
+    # Arrange
+    from scitex_writer import compile
+    from scitex_writer._compile.content import EXIT_INPUT_REFUSED
+
+    # Act
+    result = compile.content("Test document", figures={"../chart.png": b""})
+    try:
+        # Assert
+        assert result.exit_code == EXIT_INPUT_REFUSED
+    finally:
+        if result.temp_dir:
+            shutil.rmtree(result.temp_dir)
+
+
 # EOF

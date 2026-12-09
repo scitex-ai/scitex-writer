@@ -12,8 +12,10 @@ Compiles raw LaTeX content to PDF using the shell scripts layer:
 
 from __future__ import annotations
 
+import re
 import subprocess
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Literal, Optional
 
@@ -70,6 +72,8 @@ def compile_content(
     timeout: int = 60,
     keep_aux: bool = False,
     latex_program: Literal["pdflatex", "xelatex"] = "pdflatex",
+    *,
+    figures: Mapping[str, bytes] | None = None,
 ) -> CompilationResult:
     """Compile raw LaTeX content to PDF.
 
@@ -97,6 +101,9 @@ def compile_content(
         Keep auxiliary files after compilation.
     latex_program : {"pdflatex", "xelatex"}
         Program selected by latexmk. Use xelatex with a Unicode preamble.
+    figures : mapping of str to bytes, optional
+        Image contents indexed by plain PNG, JPEG or PDF filenames. Use
+        ``figures/<filename>`` as the path in the LaTeX source.
 
     Returns
     -------
@@ -143,6 +150,15 @@ def compile_content(
                 texts={"content": latex_content},
                 scan_tree=False,
             )
+            if figures:
+                figure_dir = temp_dir / "figures"
+                figure_dir.mkdir()
+                for filename, data in figures.items():
+                    if not re.fullmatch(r"[A-Za-z0-9_-]+\.(?:png|jpe?g|pdf)", filename):
+                        raise InputPathRefused(
+                            [f"Invalid preview figure name: {filename!r}"]
+                        )
+                    (figure_dir / filename).write_bytes(data)
         except InputPathRefused as refusal:
             return CompilationResult(
                 success=False,
