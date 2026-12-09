@@ -439,3 +439,36 @@ class TestMcpToolRegistration:
 
 
 # EOF
+
+
+def test_xelatex_preview_preserves_japanese_text(tmp_path):
+    """Exercise the public preview API with a Unicode document and real fonts."""
+    if not all(shutil.which(cmd) for cmd in ("latexmk", "xelatex", "fc-list", "pdftotext")):
+        pytest.skip("XeLaTeX, fontconfig and pdftotext are needed")
+    font = subprocess.check_output(
+        ["fc-list", "Noto Sans CJK JP", "family"], text=True
+    )
+    if "Noto Sans CJK JP" not in font:
+        pytest.skip("Noto Sans CJK JP is not installed")
+    from scitex_writer import compile
+
+    sentence = "確認後の有効回答は10件でした。"
+    source = (
+        "\\documentclass{article}\n"
+        "\\usepackage{fontspec}\n"
+        "\\setmainfont{Noto Sans CJK JP}\n"
+        "\\begin{document}\n"
+        f"{sentence}\n"
+        "\\end{document}\n"
+    )
+    result = compile.content(source, project_dir=str(tmp_path), latex_program="xelatex")
+    try:
+        if not result.success:
+            pytest.fail(f"{result.message}\n{result.stdout}\n{result.stderr}")
+        extracted = subprocess.check_output(
+            ["pdftotext", str(result.output_pdf), "-"], text=True
+        )
+        assert sentence in extracted
+    finally:
+        if result.temp_dir:
+            shutil.rmtree(result.temp_dir)

@@ -205,6 +205,7 @@ def content(
     name: str = "content",
     timeout: int = 60,
     keep_aux: bool = False,
+    latex_program: str = "pdflatex",
 ) -> CompilationResult:
     """Compile raw LaTeX content to PDF.
 
@@ -221,6 +222,7 @@ def content(
         name: Name for the output (used in filename).
         timeout: Compilation timeout in seconds.
         keep_aux: Keep auxiliary files (.aux, .log, etc.) after compilation.
+        latex_program: LaTeX program used by latexmk, pdflatex or xelatex.
 
     Returns:
         ``CompilationResult`` dataclass. Always carries ``success`` /
@@ -251,6 +253,7 @@ def content(
         name=name,
         timeout=timeout,
         keep_aux=keep_aux,
+        latex_program=latex_program,
     )
 
 

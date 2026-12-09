@@ -69,6 +69,7 @@ def compile_content(
     name: str = "content",
     timeout: int = 60,
     keep_aux: bool = False,
+    latex_program: Literal["pdflatex", "xelatex"] = "pdflatex",
 ) -> CompilationResult:
     """Compile raw LaTeX content to PDF.
 
@@ -94,6 +95,8 @@ def compile_content(
         Compilation timeout in seconds.
     keep_aux : bool
         Keep auxiliary files after compilation.
+    latex_program : {"pdflatex", "xelatex"}
+        Program selected by latexmk. Use xelatex with a Unicode preamble.
 
     Returns
     -------
@@ -205,6 +208,8 @@ def compile_content(
             name,
             "--timeout",
             str(timeout),
+            "--latex-program",
+            latex_program,
         ]
         if keep_aux:
             compile_cmd.append("--keep-aux")
