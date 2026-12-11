@@ -98,14 +98,14 @@
 %% \clewVersionSuffix appends the clew version to the attestation line.
 \providecommand{\clewSigText}{Compiled by SciTeX Writer}
 \providecommand{\clewSigURL}{https://github.com/ywatanabe1989/scitex-writer}
-\providecommand{\clewBadgeURL}{https://github.com/ywatanabe1989/scitex-clew}
+\providecommand{\clewBadgeURL}{https://github.com/scitex-ai/scitex-clew}
 \providecommand{\clewSigIcon}{docs/scitex-icon-navy-inverted.png}
 %% Clew attestation line (clew owns the text; writer renders it). Default
 %% overridable by clew_rendered.tex / the manuscript. "audited" (honest) not
 %% "checked/verified"; no trailing period so the tool version reads cleanly
 %% after it ("... SciTeX Clew v0.8.0").
 \providecommand{\clewAttestText}{Provenance audited by SciTeX Clew}
-\providecommand{\clewAttestURL}{https://github.com/ywatanabe1989/scitex-clew}
+\providecommand{\clewAttestURL}{https://github.com/scitex-ai/scitex-clew}
 %% Clew explainer body (clew provides the CONTENT; writer provides the section
 %% layout). FAIL-LOUD default (operator incident 2026-07-07): a writer-invented
 %% prose default here once rendered into the PDF unannounced -- a No-Silent-
@@ -451,15 +451,37 @@
       \raisebox{-0.2em}{\includegraphics[height=1.1em]{\clew@iconpath}}\kern0.3em}{}%
     \endgroup
   \fi}
+%% The project page's short address after the credit (\clewAttributionAddress,
+%% scitex-clew 0.50.1 and later), so the line can be read and typed from paper
+%% where the link cannot be followed. Nothing with an older Clew.
+\newcommand{\clewAttributionAddressPart}{%
+  \ifdefined\clewAttributionAddress\quad\clewAttributionAddress\fi}
 \newcommand{\clewAttributionLine}{%
   \ifdefined\clewAttributionText
     \par\vspace{-0.5\baselineskip}%
     {\scriptsize\color{gray}\raggedleft
       \ifdefined\clewAttributionURL
-        \clewHref{\clewAttributionURL}{\clewAttributionMark\clewAttributionText}%
+        \clewHref{\clewAttributionURL}{\clewAttributionMark\clewAttributionText
+          \clewAttributionAddressPart}%
       \else
-        \clewAttributionMark\clewAttributionText
+        \clewAttributionMark\clewAttributionText\clewAttributionAddressPart
       \fi\par}%
+  \fi}
+
+%% \clewCitationLine: one short line under the statuses counting the
+%% manuscript's citations, which are their own kind of claim (the source is the
+%% cited work) and never among the claims above: "K citations, M checked against
+%% their source". Clew owns the wording (\clewCitationSummary in
+%% clew_rendered.tex, scitex-clew 0.50 and later; empty when nothing is cited);
+%% writer only renders it. With an older Clew nothing is drawn.
+\newcommand{\clewCitationLine}{%
+  \ifdefined\clewCitationSummary
+    \ifx\clewCitationSummary\@empty\else
+      \par\smallskip\noindent\clewCitationSummary.\par
+      %% \clewAttributionLine pulls itself up by half a line into the space an
+      %% itemize leaves below it; give that space back after this line.
+      \vspace{0.5\baselineskip}%
+    \fi
   \fi}
 
 %% --- clew provenance INTRO section (replaces the old bottom legend) ---
@@ -490,6 +512,7 @@
           \item \clewLabel{clewUnverified}{failed}\clewMeaning{failed}
           \item \clewLabel{clewException}{exception}\clewMeaning{exception}
         \end{itemize}%
+        \clewCitationLine
         \clewAttributionLine
       \end{minipage}}\par\medskip
   \fi\fi}

@@ -328,7 +328,7 @@ def test_badge_link_has_no_border(compiled):
     # Arrange
     _latex, _text, pdf = compiled
     # Act
-    badge = _link_borders(pdf).get("https://github.com/ywatanabe1989/scitex-clew")
+    badge = _link_borders(pdf).get("https://github.com/scitex-ai/scitex-clew")
     # Assert
     assert badge and all(b[2] == 0 for b in badge)
 
@@ -340,3 +340,48 @@ def test_authors_link_keeps_its_border(compiled):
     own = _link_borders(pdf).get("https://example.org/")
     # Assert -- the scoped setting did not leak into the rest of the document
     assert own and all(b[2] > 0 for b in own)
+
+@pytest.fixture
+def compiled_with_citations(tmp_path):
+    """The box compiled from a feed with citation claims (scitex-clew 0.50 and later)."""
+    legend = pytest.importorskip("scitex_clew._claim._legend")
+    if not hasattr(legend, "citation_summary_text"):
+        pytest.skip("this scitex-clew supplies no citation line")
+    from scitex_clew._claim._manuscript_tex import render_manuscript_tex
+
+    feed = dict(_FEED)
+    feed["attestation"] = dict(
+        _FEED["attestation"],
+        citation_counts={"total": 12, "checked": 10, "failed": 0},
+    )
+    return _compile(tmp_path, render_manuscript_tex(feed))
+
+
+def test_box_counts_citations_on_their_own_line(compiled_with_citations):
+    # Arrange
+    _latex, text, _pdf = compiled_with_citations
+    # Act
+    found = "12 citations, 10 checked against their source." in text
+    # Assert
+    assert found, text
+
+
+def test_box_without_citations_draws_no_citation_line(compiled):
+    # Arrange
+    _latex, text, _pdf = compiled
+    # Act
+    found = "checked against their source" in text
+    # Assert
+    assert not found
+
+def test_attribution_line_shows_the_short_address(compiled):
+    # Arrange
+    legend = pytest.importorskip("scitex_clew._claim._legend")
+    if not hasattr(legend, "PROJECT_ADDRESS"):
+        pytest.skip("this scitex-clew supplies no short address")
+    _latex, text, _pdf = compiled
+    # Act
+    found = legend.PROJECT_ADDRESS in text
+    # Assert
+    assert found, text
+

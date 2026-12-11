@@ -17,6 +17,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Every cited entry is a Clew citation claim.** Before `clew export-tex`,
+  the compile registers one citation claim per key the document cites
+  (`scripts/python/register_citation_claims.py`, its own sources and
+  `00_shared`, in reading order with the file and line of the first
+  citation). Clew checks each entry against the work its DOI names with an
+  offline resolver and records the entry's file and hash. A key no longer
+  cited is withdrawn. Needs scitex-clew 0.50.0; skipped with a notice without
+  it or without a claim store.
+- **The anchors file says where each citation mark is printed.**
+  `<pdf>-anchors.json` gains `citations[<bib key>]` (`kind: "citation"`,
+  `page`, `bbox`, `occurrences`), read from hyperref's `cite.<key>` link
+  annotations in the compiled PDF (new dependency: `pypdf`).
+- **The "Provenance marks" box counts citations on one line of their own**
+  under the statuses ("K citations, M checked against their source"), worded
+  by Clew (`\clewCitationSummary`); nothing is drawn with an older Clew.
+- **The credit line shows Clew's short address.** After "Provenance marks
+  provided by SciTeX Clew vX" the box prints `github.com/scitex-ai/scitex-clew`
+  (`\clewAttributionAddress`, scitex-clew 0.50.1), so it reads on paper; the
+  badge and attestation links point there too (they named the old location).
 - **A figure claim is marked by a bar on its left.** When Clew's markers are
   on, a figure whose label (or image file stem) names a Clew claim gets a
   thin vertical bar in the claim's status colour, 1.5 mm left of the text

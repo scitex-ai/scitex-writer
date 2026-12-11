@@ -42,6 +42,11 @@ PY="${SCITEX_WRITER_PYTHON:-python3}"
 CLEW_BIN="${SCITEX_WRITER_CLEW_BIN:-clew}"
 CLEW_WROTE_TEX=false
 if command -v "$CLEW_BIN" >/dev/null 2>&1; then
+    # Citation claims first (scripts/python/register_citation_claims.py): one
+    # per cited entry, checked against the work its DOI names, so the box's
+    # citation line below counts this compile's citations. Never fatal.
+    "$PY" "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/register_citation_claims.py" "$PROJECT_ROOT" ||
+        echo "WARN: citation claims were not registered (see above)." >&2
     CLEW_TEX="$PROJECT_ROOT/00_shared/clew_rendered.tex"
     if "$CLEW_BIN" export-tex --help >/dev/null 2>&1; then
         if _clew_err="$(cd "$PROJECT_ROOT" && "$CLEW_BIN" export-tex --path "$CLEW_TEX" 2>&1 >/dev/null)"; then
