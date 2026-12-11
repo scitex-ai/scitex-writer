@@ -117,6 +117,33 @@ to box each claim:
   in the preamble: `\newdimen\clewfigbarsep \clewfigbarsep=6mm` (into the
   line-number column), `\newdimen\clewfigbarwidth \clewfigbarwidth=1pt`.
 
+## Marking numbers that are not results: `\noclaim{}`
+
+A Live Paper coverage check flags numbers in the running text that no claim
+covers. Some numbers are not results and no rule can tell them apart: level
+or step names ("level 0, 1 or 2"), a postcode, a statistic quoted from the
+literature. **Mark non-result numbers with `\noclaim{}`; Clew won't flag them.**
+
+```latex
+The pruned graph has levels \noclaim{0, 1 or 2}.
+Earlier work reported \noclaim{73\%} agreement \cite{smith2020}.
+
+\begin{noclaimblock}   % whole paragraphs
+...
+\end{noclaimblock}
+```
+
+- No visual change: the text prints exactly as without the macro. It works
+  in captions and section titles too.
+- Only for text that is *not* a result. A result belongs in a `\vclaim`.
+- The writer marks its own non-result text: every count the word-count line
+  prints (`\readwordcount`, the table total), the `wordcount` environment,
+  and the elsarticle author/affiliation block.
+- The positions go to the anchors file as `"noclaim": [{"page", "bbox"}, ...]`
+  (one box per line or block, PDF points from the bottom-left corner);
+  scitex-live-paper's coverage check skips anything inside them. Defined in
+  `00_shared/latex_styles/noclaim.tex` (loaded by `formatting.tex`).
+
 ## Citation verdicts in the PDF
 
 Every compile also writes `<pdf>-citation-verification.json` (e.g.
