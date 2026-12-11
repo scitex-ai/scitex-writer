@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.51.14] - 2026-12-11
+
+### Added
+
+- Manuscripts can opt into XeLaTeX through `latexmk`.
+
+### Fixed
+
+- The shared Rich PDF preview starts in text-selection mode. Drawing a rectangle requires choosing an annotation tool.
+
 ## [2.51.13] - 2026-12-09
 
 ### Fixed
