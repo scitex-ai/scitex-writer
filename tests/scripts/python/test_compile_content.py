@@ -438,4 +438,89 @@ class TestMcpToolRegistration:
         assert "writer_compile_content" in tool_names
 
 
+@pytest.fixture
+def japanese_preview_font():
+    """Require a LaTeX and font setup that can render Japanese text."""
+    if not all(shutil.which(cmd) for cmd in ("latexmk", "xelatex", "fc-list", "pdftotext")):
+        pytest.skip("XeLaTeX, fontconfig and pdftotext are needed")
+    font = subprocess.check_output(
+        ["fc-list", "Noto Sans CJK JP", "family"], text=True
+    )
+    if "Noto Sans CJK JP" not in font:
+        pytest.skip("Noto Sans CJK JP is not installed")
+    return "Noto Sans CJK JP"
+
+
+def test_xelatex_preview_preserves_japanese_text(tmp_path, japanese_preview_font):
+    """Exercise the public preview API with a Unicode document and real fonts."""
+    # Arrange
+    from scitex_writer import compile
+
+    sentence = "確認後の有効回答は10件でした。"
+    source = (
+        "\\documentclass{article}\n"
+        "\\usepackage{fontspec}\n"
+        f"\\setmainfont{{{japanese_preview_font}}}\n"
+        "\\begin{document}\n"
+        f"{sentence}\n"
+        "\\end{document}\n"
+    )
+    # Act
+    result = compile.content(source, project_dir=str(tmp_path), latex_program="xelatex")
+    try:
+        extracted = (
+            subprocess.check_output(["pdftotext", str(result.output_pdf), "-"], text=True)
+            if result.success
+            else ""
+        )
+        # Assert
+        assert sentence in extracted, f"{result.message}\n{result.stdout}\n{result.stderr}"
+    finally:
+        if result.temp_dir:
+            shutil.rmtree(result.temp_dir)
+
+
+def test_xelatex_preview_embeds_supplied_figure(tmp_path, japanese_preview_font):
+    # Arrange
+    pymupdf = pytest.importorskip("pymupdf")
+    from scitex_writer import compile
+
+    chart = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 5, 5), False)
+    chart.clear_with(90)
+    source = (
+        r"\documentclass{article}\usepackage{graphicx}\begin{document}"
+        r"\includegraphics{figures/chart.png}\end{document}"
+    )
+    # Act
+    result = compile.content(
+        source, project_dir=str(tmp_path), latex_program="xelatex",
+        figures={"chart.png": chart.tobytes("png")},
+    )
+    try:
+        embedded = []
+        if result.success:
+            with pymupdf.open(result.output_pdf) as pdf:
+                embedded = pdf[0].get_images()
+        # Assert
+        assert len(embedded) == 1, f"{result.message}\n{result.stderr}"
+    finally:
+        if result.temp_dir:
+            shutil.rmtree(result.temp_dir)
+
+
+def test_preview_refuses_escaping_figure_filename():
+    # Arrange
+    from scitex_writer import compile
+    from scitex_writer._compile.content import EXIT_INPUT_REFUSED
+
+    # Act
+    result = compile.content("Test document", figures={"../chart.png": b""})
+    try:
+        # Assert
+        assert result.exit_code == EXIT_INPUT_REFUSED
+    finally:
+        if result.temp_dir:
+            shutil.rmtree(result.temp_dir)
+
+
 # EOF

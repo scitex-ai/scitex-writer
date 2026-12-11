@@ -174,6 +174,12 @@ def compile_revision(project, track_changes, engine, dry_run, yes, as_json):
     help="Color mode (default: light).",
 )
 @click.option("-t", "--timeout", type=int, default=60, help="Timeout in seconds.")
+@click.option(
+    "--latex-program",
+    type=click.Choice(["pdflatex", "xelatex"]),
+    default="pdflatex",
+    show_default=True,
+)
 @click.option("--keep-aux", is_flag=True, default=False, help="Keep auxiliary files.")
 @click.option(
     "--dry-run", is_flag=True, default=False, help="Print actions, don't compile."
@@ -181,7 +187,16 @@ def compile_revision(project, track_changes, engine, dry_run, yes, as_json):
 @click.option("--yes", "-y", is_flag=True, default=False, help="Skip confirmations.")
 @click.option("--json", "as_json", is_flag=True, default=False, help="Emit JSON.")
 def compile_content(
-    src_file, project, name, color_mode, timeout, keep_aux, dry_run, yes, as_json
+    src_file,
+    project,
+    name,
+    color_mode,
+    timeout,
+    keep_aux,
+    latex_program,
+    dry_run,
+    yes,
+    as_json,
 ):
     """Compile raw LaTeX content (file or stdin) to PDF with a color theme.
 
@@ -215,6 +230,7 @@ def compile_content(
         name=name,
         timeout=timeout,
         keep_aux=keep_aux,
+        latex_program=latex_program,
     )
     return _print_compile_result(result, as_json)
 

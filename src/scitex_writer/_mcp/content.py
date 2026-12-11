@@ -20,6 +20,7 @@ def compile_content(
     name: str = "content",
     timeout: int = 60,
     keep_aux: bool = False,
+    latex_program: str = "pdflatex",
 ) -> dict:
     """Compile raw LaTeX content to PDF.
 
@@ -33,6 +34,7 @@ def compile_content(
         name=name,
         timeout=timeout,
         keep_aux=keep_aux,
+        latex_program=latex_program,
     )
 
 

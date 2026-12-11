@@ -38,6 +38,7 @@ Usage::
     result = sw.compile.manuscript("./my-paper", claims_store=store)
 """
 
+from collections.abc import Mapping as _Mapping
 from typing import Literal as _Literal
 from typing import Optional as _Optional
 
@@ -205,6 +206,9 @@ def content(
     name: str = "content",
     timeout: int = 60,
     keep_aux: bool = False,
+    latex_program: str = "pdflatex",
+    *,
+    figures: _Mapping[str, bytes] | None = None,
 ) -> CompilationResult:
     """Compile raw LaTeX content to PDF.
 
@@ -221,6 +225,9 @@ def content(
         name: Name for the output (used in filename).
         timeout: Compilation timeout in seconds.
         keep_aux: Keep auxiliary files (.aux, .log, etc.) after compilation.
+        latex_program: LaTeX program used by latexmk, pdflatex or xelatex.
+        figures: Image bytes keyed by filename. Reference each as
+            ``figures/<filename>`` in the LaTeX source.
 
     Returns:
         ``CompilationResult`` dataclass. Always carries ``success`` /
@@ -251,6 +258,8 @@ def content(
         name=name,
         timeout=timeout,
         keep_aux=keep_aux,
+        latex_program=latex_program,
+        figures=figures,
     )
 
 
