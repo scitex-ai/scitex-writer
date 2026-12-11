@@ -34,7 +34,7 @@ def main() -> None:
             check=True,
         )
         observed = json.loads(receipt.read_text())
-        assert set(observed["frontend_packages"]) == {"scitex-sdk", "scitex-live-paper"}
+        assert set(observed["frontend_packages"]) == {"scitex-sdk", "scitex-rich-pdf"}
         assert observed["asset_count"] == len(observed["assets"]) > 0
         static = frontend.parent / "static/writer"
         for relative, expected in observed["assets"].items():

@@ -11,8 +11,8 @@ import {
   type PdfComment,
   type PdfOverlay,
   type PdfTarget,
-} from "@scitex/live-paper/pdf-provider";
-import "@scitex/live-paper/pdf-provider.css";
+} from "@scitex/rich-pdf/pdf-provider";
+import "@scitex/rich-pdf/pdf-provider.css";
 import { apiGet, postAnnotation } from "./api";
 
 interface StoredAnnotation {
@@ -212,7 +212,7 @@ export function createWriterPdfViewer(
     },
     getCoords: (x, y) => rich.renderer.getCoords(x, y),
     setTool: (tool) => rich.renderer.setTool(tool),
-    setInteractive: (enabled) => rich.renderer.setInteractive(enabled),
+    setInteractive: (enabled) => rich.setInteractionMode(enabled ? "markup" : "text"),
     setScale: (scale) => rich.renderer.setScale(scale),
     getScale: () => rich.renderer.getScale(),
     fitWidth: () => rich.renderer.fitWidth(),
