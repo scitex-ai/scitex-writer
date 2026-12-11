@@ -40,6 +40,18 @@ FIGURES. The same file records where each figure is printed (see
 also written to ``anchors[<figure id>]`` with ``"kind": "figure"``, so a figure
 claim whose claim_id is the figure id is framed by any reader of ``anchors``.
 A claim anchor of the same id is never replaced.
+
+NOT CLAIMS. ``\noclaim{...}`` and the ``noclaimblock`` environment
+(``00_shared/latex_styles/noclaim.tex``) mark text the author declares is not
+a result; the writer also marks its own word-count line and the elsarticle
+author/affiliation block. Their positions go to ``noclaim``, a list of
+``{"page", "bbox"}`` regions a claim-coverage reader never flags. Records::
+
+    \v@noclaimpos{<n><kind>}{<page>}{<x sp>}{<y sp>}{<indent>}{<width>}{<ht>}{<dp>}
+
+``s``/``e``/``sl``/``el`` are boxed like a claim; ``bs``/``be`` are the top
+and bottom of a block, boxed across the full line width (a block that breaks
+across pages gets one box per page; its ``ht`` field is the paper height).
 """
 
 from __future__ import annotations
@@ -69,9 +81,28 @@ _RECORD = re.compile(
     r"\{(?P<ht>-?[\d.]+)pt\}\{(?P<dp>-?[\d.]+)pt\}"
 )
 
+_NOCLAIM_RECORD = re.compile(
+    r"\\v@noclaimpos\{(?P<n>\d+)(?P<kind>sl|el|bs|be|s|e)\}"
+    r"\{(?P<page>\d+)\}\{(?P<x>-?\d+)\}\{(?P<y>-?\d+)\}"
+    r"\{(?P<indent>-?[\d.]+)pt\}\{(?P<width>-?[\d.]+)pt\}"
+    r"\{(?P<ht>-?[\d.]+)pt\}\{(?P<dp>-?[\d.]+)pt\}"
+)
+
 
 def _pt_to_bp(value: str) -> float:
     return float(value) * 72 / 72.27
+
+
+def _record(match) -> dict:
+    return {
+        "page": int(match["page"]),
+        "x": int(match["x"]) / SP_PER_BP,
+        "y": int(match["y"]) / SP_PER_BP,
+        "indent": _pt_to_bp(match["indent"]),
+        "width": _pt_to_bp(match["width"]),
+        "ht": _pt_to_bp(match["ht"]),
+        "dp": _pt_to_bp(match["dp"]),
+    }
 
 
 def parse_aux(text: str) -> dict:
@@ -82,19 +113,19 @@ def parse_aux(text: str) -> dict:
     """
     occurrences: dict = {}
     for match in _RECORD.finditer(text):
-        claim_id = match["id"].strip()
-        record = {
-            "page": int(match["page"]),
-            "x": int(match["x"]) / SP_PER_BP,
-            "y": int(match["y"]) / SP_PER_BP,
-            "indent": _pt_to_bp(match["indent"]),
-            "width": _pt_to_bp(match["width"]),
-            "ht": _pt_to_bp(match["ht"]),
-            "dp": _pt_to_bp(match["dp"]),
-        }
-        slot = occurrences.setdefault((claim_id, int(match["n"])), {})
-        slot.setdefault(match["kind"], record)
+        slot = occurrences.setdefault((match["id"].strip(), int(match["n"])), {})
+        slot.setdefault(match["kind"], _record(match))
     return occurrences
+
+
+def parse_noclaim_aux(text: str) -> dict:
+    """``\\noclaim`` and ``noclaimblock`` records: ``{n: {kind: record}}``."""
+    marked: dict = {}
+    for match in _NOCLAIM_RECORD.finditer(text):
+        marked.setdefault(int(match["n"]), {}).setdefault(
+            match["kind"], _record(match)
+        )
+    return marked
 
 
 def _round(box):
@@ -158,6 +189,42 @@ def occurrence_rects(records: dict) -> list:
             y1 = max(start["y"] + ht, end["y"] + end_ht)
             rects.append((start["page"], [x0, y0, x1, y1]))
     return rects
+
+
+def block_rects(records: dict) -> list:
+    """Boxes ``[(page, [x0, y0, x1, y1]), ...]`` of one ``noclaimblock``.
+
+    The full line width (the start mark's left edge plus list indent, then
+    the line width) from the block's top to its bottom; a block that breaks
+    across pages runs to the page's bottom, then from the next page's top.
+    Empty when the block was not shipped out whole.
+    """
+    start, end = records.get("bs"), records.get("be")
+    if start is None or end is None or end["page"] < start["page"]:
+        return []
+    left = start["x"] + start["indent"]
+    right = left + start["width"]
+    if start["page"] == end["page"]:
+        return [(start["page"], [left, end["y"], right, start["y"]])]
+    rects = [(start["page"], [left, 0.0, right, start["y"]])]
+    for page in range(start["page"] + 1, end["page"]):
+        rects.append((page, [left, 0.0, right, start["ht"]]))
+    rects.append((end["page"], [left, end["y"], right, end["ht"]]))
+    return rects
+
+
+def build_noclaim(marked: dict) -> list:
+    """``[{"page", "bbox"}, ...]``: every region marked as not a claim, in page order."""
+    regions = []
+    for _n, records in sorted(marked.items()):
+        rects = block_rects(records) if "bs" in records else occurrence_rects(records)
+        regions += [
+            (page, _round(box))
+            for page, box in rects
+            if box[0] < box[2] and box[1] < box[3]
+        ]
+    regions.sort(key=lambda item: (item[0], -item[1][3], item[1][0]))
+    return [{"page": page, "bbox": box} for page, box in regions]
 
 
 def _union(boxes):
@@ -236,6 +303,7 @@ def emit(aux: Path, pdf: Path, out: Path, project_root: Path | None = None) -> d
         "pdf_sha256": sha256_file(pdf),
         "anchors": add_figures(build_anchors(parse_aux(text)), figures),
         "figures": figures,
+        "noclaim": build_noclaim(parse_noclaim_aux(text)),
     }
     tmp = out.with_name(out.name + ".tmp")
     tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -277,7 +345,11 @@ def main(argv=None) -> int:
     claims = len(payload["anchors"]) - sum(
         1 for a in payload["anchors"].values() if a.get("kind") == "figure"
     )
-    print(f"INFO:     Claim anchors: {claims} claim(s), {figures} figure(s) -> {out}")
+    noclaim = len(payload["noclaim"])
+    print(
+        f"INFO:     Claim anchors: {claims} claim(s), {figures} figure(s), "
+        f"{noclaim} not-a-claim region(s) -> {out}"
+    )
     return 0
 
 
