@@ -99,7 +99,10 @@ def frontmatter_text(tmp_path):
 def wordcount_text(tmp_path):
     """Page text of the shipped supplementary word-count line, real formatting.tex."""
     _copy_shared(
-        tmp_path, "latex_styles/formatting.tex", "latex_styles/title_scope.tex"
+        tmp_path,
+        "latex_styles/formatting.tex",
+        "latex_styles/title_scope.tex",
+        "latex_styles/noclaim.tex",
     )
     (tmp_path / "wordcount.tex").write_text(
         (SUPP / "contents" / "wordcount.tex").read_text(encoding="utf-8"),
