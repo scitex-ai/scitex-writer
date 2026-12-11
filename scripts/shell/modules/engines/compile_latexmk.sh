@@ -37,14 +37,29 @@ compile_with_latexmk() {
     # Build latexmk options as array for proper quoting
     local -a opts=(
         -norc
-        -pdf
         -bibtex
         -synctex=1
         -interaction=nonstopmode
         -file-line-error
         "-output-directory=$LOG_DIR"
-        "-pdflatex=pdflatex -no-shell-escape %O %S"
     )
+    local latex_program
+    if ! latex_program=$(yq -r '.compilation.engines.latexmk.program // "pdflatex"' "$CONFIG_FILE"); then
+        echo_error "    Could not read the latexmk program from $CONFIG_FILE"
+        return 1
+    fi
+    case "$latex_program" in
+        pdflatex)
+            opts+=(-pdf "-pdflatex=pdflatex -no-shell-escape %O %S")
+            ;;
+        xelatex)
+            opts+=(-pdfxe "-pdfxelatex=xelatex -no-shell-escape %O %S")
+            ;;
+        *)
+            echo_error "    compilation.engines.latexmk.program must be pdflatex or xelatex"
+            return 1
+            ;;
+    esac
 
     # Quiet mode
     if [ "${SCITEX_WRITER_VERBOSE_LATEXMK:-false}" != "true" ]; then
