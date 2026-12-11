@@ -86,7 +86,7 @@ export class PDFViewer {
   private readonly onAnnotate?: (annotation: Annotation) => void;
   private activeCategory: AnnotationCategory = "highlight";
   private activeTool: AnnotationTool = "highlight";
-  private currentMode: EditorMode = "markup";
+  private currentMode: EditorMode = "read";
   private currentDocType = "manuscript";
   private currentEndpoint = "";
   private loadSequence = 0;
