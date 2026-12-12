@@ -26,6 +26,7 @@ import pytest
 
 _REPO = Path(__file__).resolve().parents[3]
 _STYLE = _REPO / "00_shared" / "latex_styles" / "clew_presentation.tex"
+_NOCLAIM = _REPO / "00_shared" / "latex_styles" / "noclaim.tex"
 sys.path.insert(0, str(_REPO / "scripts" / "python"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -47,7 +48,7 @@ _FEED = {
 
 def _table() -> str:
     rows = "\n".join(
-        f"Row {r} with a long label & "
+        f"\\noclaim{{Row {r}}} with a long label & "
         + " & ".join(f"\\clewval{{r{r}c{c}}}" for c in range(1, 5))
         + r" \\"
         for r in range(1, 4)
@@ -68,6 +69,7 @@ _DOC = (
 \usepackage{xcolor}
 \usepackage{hyperref}
 \IfFileExists{pdfcomment.sty}{\usepackage{pdfcomment}}{}
+\input{noclaim.tex}
 \input{claims_rendered.tex}
 \input{clew_presentation.tex}
 \input{clew_rendered.tex}
@@ -95,6 +97,7 @@ def compiled(tmp_path):
     if runner is None:
         pytest.skip("no pdflatex on PATH and no texlive SIF + apptainer")
     shutil.copy(_STYLE, tmp_path / "clew_presentation.tex")
+    shutil.copy(_NOCLAIM, tmp_path / "noclaim.tex")
     claims = {
         cid: {"type": "value", "value": {"value": v}} for cid, v in _VALUES.items()
     }
@@ -142,6 +145,15 @@ def test_each_table_claim_box_holds_exactly_its_cell_value(compiled):
     }
     # Assert: the wavy underline glyphs read as ':' and are dropped
     assert seen == _VALUES
+
+
+def test_each_noclaim_region_in_the_table_holds_its_row_label(compiled):
+    # Arrange: \\noclaim regions are numbered on their own counter
+    pdf, payload = compiled
+    # Act
+    seen = sorted(_text_in(pdf, region) for region in payload["noclaim"])
+    # Assert
+    assert seen == ["Row 1", "Row 2", "Row 3"]
 
 
 def test_marks_inside_a_scaled_box_are_mapped_into_it():
