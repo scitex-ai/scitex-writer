@@ -58,7 +58,7 @@ compile_revision_async = _make_async_wrapper(compile_revision)
 
 
 async def compile_all_async(
-    project_dir: Path, track_changes: bool = False, timeout: int = 300
+    project_dir: Path, track_changes: bool = False, timeout: int | None = None
 ) -> dict:
     """
     Compile all document dataclasses concurrently.

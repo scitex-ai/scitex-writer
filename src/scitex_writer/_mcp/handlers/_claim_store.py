@@ -59,8 +59,12 @@ from ._claim_fields import (
     decode_envelope,
     writer_payload,
 )
-from ._claim_locate import CLAIMS_FILE, hash_mismatch, locate_in_tex
-from ._claim_paths import portable_output_file, resolve_output_file
+from ._claim_locate import CLAIMS_FILE, hash_mismatch, index_call_sites, locate_in_tex
+from ._claim_paths import (
+    portable_output_file,
+    resolve_output_file,
+    resolved_claim_roots,
+)
 from ._claim_scope import (
     MANUSCRIPT_KEY,
     ScopedRow,
@@ -115,8 +119,12 @@ def register(
     tex_file: Optional[str] = None,
     line_number: Optional[int] = None,
     strict_hash: bool = True,
+    call_sites: Optional[Dict[str, Tuple[Path, int]]] = None,
 ) -> List[str]:
     """Register (or overwrite) one writer claim in clew. Returns warnings.
+
+    ``call_sites`` (:func:`index_call_sites`) locates the claim in the
+    manuscript without re-reading it, when many claims are registered.
 
     Raises ValueError for a claim that contradicts its own provenance (hash or
     located value), ClewUnavailableError when clew/the store is unavailable.
@@ -155,7 +163,12 @@ def register(
         tex_path = Path(tex_file)
         tex_path = tex_path if tex_path.is_absolute() else project_path / tex_path
     else:
-        tex_path, found_line = locate_in_tex(project_path, claim_id)
+        if call_sites is None:
+            tex_path, found_line = locate_in_tex(project_path, claim_id)
+        else:
+            tex_path, found_line = call_sites.get(
+                claim_id, (project_path / CLAIMS_FILE, None)
+            )
         line_number = line_number if line_number is not None else found_line
 
     with _clew_store() as clew, warnings.catch_warnings(record=True) as w:
@@ -211,14 +224,25 @@ def _scope_rows(project_path: Path) -> Tuple[Path, List[Any]]:
     return root, rows
 
 
-def _manuscript_rows(project_path: Path) -> Tuple[Path, List[ScopedRow]]:
-    """This manuscript's writer claim rows (active and retired), with roots."""
-    root, rows = _scope_rows(project_path)
+#: ``(scope root, every claim row of the scope)`` as :func:`_scope_rows` returns.
+Scope = Tuple[Path, List[Any]]
+
+
+def _manuscript_rows(
+    project_path: Path, scope: Optional[Scope] = None
+) -> Tuple[Path, List[ScopedRow]]:
+    """This manuscript's writer claim rows (active and retired), with roots.
+
+    ``scope`` reuses rows already read from the store (see :func:`sync`).
+    """
+    root, rows = scope if scope is not None else _scope_rows(project_path)
     writer_rows = [r for r in rows if writer_payload(r) is not None]
     return root, owned_rows(writer_rows, root, manuscript_rel(project_path, root))
 
 
-def adopt_moved_checkouts(project_path: Path) -> List[str]:
+def adopt_moved_checkouts(
+    project_path: Path, scope: Optional[Scope] = None
+) -> List[str]:
     """Point claims recorded in a checkout that no longer exists at this one.
 
     The idempotent migration for rows stored with absolute paths: a moved
@@ -227,7 +251,7 @@ def adopt_moved_checkouts(project_path: Path) -> List[str]:
     checkout (the main tree, seen from a linked worktree) are left alone.
     Returns notices.
     """
-    root, owned = _manuscript_rows(project_path.resolve())
+    root, owned = _manuscript_rows(project_path.resolve(), scope)
     notices: List[str] = []
     for old in moved_checkouts(owned, root):
         with _clew_store() as clew:
@@ -239,7 +263,9 @@ def adopt_moved_checkouts(project_path: Path) -> List[str]:
     return notices
 
 
-def load_store_claims(project_path: Path) -> Dict[str, Dict[str, Any]]:
+def load_store_claims(
+    project_path: Path, scope: Optional[Scope] = None
+) -> Dict[str, Dict[str, Any]]:
     """Every active writer claim of this manuscript, straight from the clew store.
 
     Looked up by clew project scope + repo-relative manuscript directory (see
@@ -248,7 +274,8 @@ def load_store_claims(project_path: Path) -> Dict[str, Dict[str, Any]]:
     (and the derived export) is the same whichever checkout reads it.
     """
     project_path = project_path.resolve()
-    root, owned = _manuscript_rows(project_path)
+    root, owned = _manuscript_rows(project_path, scope)
+    roots = resolved_claim_roots(project_path)
     claims: Dict[str, Dict[str, Any]] = {}
     for scoped in owned:
         row = scoped.row
@@ -261,11 +288,11 @@ def load_store_claims(project_path: Path) -> Dict[str, Dict[str, Any]]:
             "context": payload.get("context"),
             "session_id": row.source_session,
             "output_file": portable_output_file(
-                project_path, scoped.rebased(row.source_file, root)
+                project_path, scoped.rebased(row.source_file, root), roots
             ),
             "output_hash": row.source_hash,
             "file_path": portable_output_file(
-                project_path, scoped.rebased(row.file_path, root)
+                project_path, scoped.rebased(row.file_path, root), roots
             ),
             "line_number": row.line_number,
             "status": row.status,
@@ -281,6 +308,7 @@ def _importable(
     project_path: Path,
     file_claims: Dict[str, Any],
     store: Dict[str, Dict[str, Any]],
+    scope: Optional[Scope] = None,
 ) -> Tuple[List[str], List[str]]:
     """Ids in ``claims.json`` safe to (re-)register, and notices for the rest.
 
@@ -290,7 +318,7 @@ def _importable(
     overwritten: it is retired (re-importing would revive it) or it belongs
     to another manuscript of the project (overwriting would steal it).
     """
-    _, rows = _scope_rows(project_path)
+    _, rows = scope if scope is not None else _scope_rows(project_path)
     in_scope = {row.claim_id: row for row in rows}
     missing: List[str] = []
     held: List[str] = []
@@ -352,8 +380,13 @@ def sync(
     a migration that only shows up in a return value nobody prints is silent.
     """
     project_path = project_path.resolve()
-    notices: List[str] = adopt_moved_checkouts(project_path)
-    store = load_store_claims(project_path)
+    # The scope's rows are read ONCE and shared by every step below; they are
+    # read again only after this sync itself changed the store.
+    scope = _scope_rows(project_path)
+    notices: List[str] = adopt_moved_checkouts(project_path, scope)
+    if notices:
+        scope = _scope_rows(project_path)
+    store = load_store_claims(project_path, scope)
     path = project_path / CLAIMS_FILE
     target = claims_store_description()
 
@@ -364,7 +397,7 @@ def sync(
             raise ValueError(f"{path} is not valid JSON: {exc}") from exc
         derived = data.get("_derived_from") == DERIVED_MARKER
         file_claims = data.get("claims", {}) or {}
-        missing, held = _importable(project_path, file_claims, store)
+        missing, held = _importable(project_path, file_claims, store, scope)
         notices.extend(held)
 
         # A legacy file with no claims (the project template ships one) has
@@ -444,6 +477,7 @@ __all__ = [
     "METADATA_SCHEMA",
     "clew_fields",
     "decode_envelope",
+    "index_call_sites",
     "load_store_claims",
     "locate_in_tex",
     "register",

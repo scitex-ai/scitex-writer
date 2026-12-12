@@ -34,7 +34,7 @@ def compile(
     project_dir: Optional[Path] = None,
     async_: bool = False,
     track_changes: bool = False,
-    timeout: int = 300,
+    timeout: int | None = None,
 ) -> Union[CompilationResult, dict, asyncio.coroutine]:
     """
     Unified compilation function for LaTeX documents.

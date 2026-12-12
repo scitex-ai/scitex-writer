@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scitex-writer"
-version = "2.51.16"
+version = "2.51.17"
 description = "LaTeX manuscript compilation system for scientific documents with MCP server"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -145,7 +145,11 @@ all = [
     # and "p < 0.001" read as a bound by clew's value check.
     # 0.46.0: clew_rendered.tex carries the status wording (\clew@meaning@<status>)
     # that the Provenance marks box prints.
-    "scitex-clew>=0.46.0",
+    # 0.54.0: claims_batch() (sw.claim.add_many registers with one clew export)
+    # and an add_claim whose claims.json update no longer grows with the store.
+    # 0.54.1: re-verifying every claim (each compile) no longer re-reads the
+    # provenance-gap ledger per claim.
+    "scitex-clew>=0.54.1",
     # PS-221 closure: every public extra is a subset of `all`, so
     # `pip install scitex-writer[all]` pulls everything public.
     "scitex-writer[dev]",
@@ -183,7 +187,11 @@ dev = [
     # `[all]` (0.35.0: native claim columns, project_root=, bound-aware check).
     # 0.46.0: clew_rendered.tex carries the status wording (\clew@meaning@<status>)
     # that the Provenance marks box prints.
-    "scitex-clew>=0.46.0",
+    # 0.54.0: claims_batch() (sw.claim.add_many registers with one clew export)
+    # and an add_claim whose claims.json update no longer grows with the store.
+    # 0.54.1: re-verifying every claim (each compile) no longer re-reads the
+    # provenance-gap ledger per claim.
+    "scitex-clew>=0.54.1",
 ]
 docs = [
     "sphinx>=7.0",

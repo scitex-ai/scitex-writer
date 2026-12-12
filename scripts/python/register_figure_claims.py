@@ -264,10 +264,68 @@ def register(
     return outcomes
 
 
+def refresh() -> list:
+    """Re-register this script's figure claims against the images as they are NOW.
+
+    Run BEFORE the compile writes the provenance marks (``clew export-tex``).
+    :func:`register` runs after the PDF exists, because it needs the anchors
+    file; on the first compile after a figure was redrawn, the marks were
+    therefore computed from the claim of the OLD image (its hash no longer
+    matches: a red bar), and only the next compile showed the redrawn figure
+    green. Each claim is registered again with the fields it was registered
+    with, so Clew takes the current image's hash and producing run. A claim
+    whose image Clew now knows no producing run for is withdrawn, as
+    :func:`register` would. Returns ``[(claim_id, outcome), ...]``.
+    """
+    if claims_store_unavailable():
+        return []
+    try:
+        import scitex_clew as clew
+    except ImportError:
+        return []
+    outcomes = []
+    for claim in clew.list_claims(limit=1_000_000):
+        if not is_writer_figure_claim(claim) or not claim.source_file:
+            continue
+        if not Path(claim.source_file).is_file():
+            continue  # left to register(): it reports a missing image
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)
+                fresh = clew.add_claim(
+                    claim.file_path,
+                    "figure",
+                    line_number=claim.line_number,
+                    claim_value=claim.claim_value,
+                    source_file=claim.source_file,
+                    claim_id=claim.claim_id,
+                    metadata=claim.metadata,
+                )
+        except Exception as exc:  # noqa: BLE001 - reported; figure claims are optional
+            outcomes.append(
+                (claim.claim_id, f"not refreshed: {type(exc).__name__}: {exc}")
+            )
+            continue
+        if fresh.source_session:
+            outcomes.append(
+                (claim.claim_id, f"refreshed (session {fresh.source_session})")
+            )
+        else:
+            clew.remove_claim(claim.claim_id)
+            outcomes.append(
+                (claim.claim_id, "withdrawn: Clew knows no run that produced this image")
+            )
+    return outcomes
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--anchors", type=Path, help="<pdf>-anchors.json")
     parser.add_argument(
-        "--anchors", required=True, type=Path, help="<pdf>-anchors.json"
+        "--refresh",
+        action="store_true",
+        help="re-register the existing figure claims against the current images "
+        "(before the provenance marks are written); needs no anchors file",
     )
     parser.add_argument("--project-root", type=Path, default=Path.cwd())
     parser.add_argument(
@@ -277,6 +335,12 @@ def main(argv=None) -> int:
         help="file to locate a figure in when it has no caption file",
     )
     args = parser.parse_args(argv)
+    if args.refresh:
+        for cid, outcome in refresh():
+            print(f"INFO:     Figure claim {cid}: {outcome}")
+        return 0
+    if args.anchors is None:
+        parser.error("--anchors is required unless --refresh is given")
     if not args.anchors.is_file():
         print(
             f"WARN:     figure claims: no anchors file at {args.anchors}",

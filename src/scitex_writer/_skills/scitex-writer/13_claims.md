@@ -157,11 +157,32 @@ says `"checker": {"state": "unchecked", "reason": ...}` and every citation is
 `unknown`. scitex-clew's `export_live_paper_bundle` copies both files into the
 bundle.
 
+## Many claims at once
+
+Registering a manuscript's claims one `sw.claim.add` call at a time repeats
+the store sync, the manuscript scan and both exports for every claim. Pass
+the whole list instead:
+
+```python
+sw.claim.add_many("./my-paper", [
+    {"claim_id": "n_subjects", "claim_type": "value", "value": {"value": 36}},
+    {"claim_id": "auc", "claim_type": "value", "value": {"value": 0.91},
+     "output_file": "results/metrics.json",
+     "source_keys": {"value": {"pointer": "/test/auc"}}},
+])
+# -> {"success": True, "registered": ["n_subjects", "auc"], "failed": [], ...}
+```
+
+A refused claim (e.g. a value that disagrees with its source) is listed in
+`failed` and the rest are still registered. Progress (count, rate, ETA) is
+logged at INFO every 100 claims.
+
 ## MCP Tools
 
 | Tool | Description |
 |------|-------------|
 | `writer_claim_add` | Register a claim in the clew store (`source_keys`, `tolerance`, `tex_file`, `line_number` optional) |
+| `writer_claim_add_many` | Register many claims at once (list of `writer_claim_add` arguments); one store sync, one manuscript scan, one export |
 | `writer_claim_get` | Get claim by ID |
 | `writer_claim_list` | List all claims (with clew status + provenance pointers) |
 | `writer_claim_remove` | Retire a claim (clew supersede) |

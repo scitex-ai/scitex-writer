@@ -110,11 +110,75 @@ def parse_aux(text: str) -> dict:
 
     The first record of each (id, n, kind) wins: TeX ships a box once, so a
     repeat can only come from a copied box, and the first is the original.
+    Marks typeset inside a scaled box are mapped into it (:func:`unscale`).
     """
     occurrences: dict = {}
     for match in _RECORD.finditer(text):
         slot = occurrences.setdefault((match["id"].strip(), int(match["n"])), {})
         slot.setdefault(match["kind"], _record(match))
+    return unscale(occurrences, parse_scaled_boxes(text))
+
+
+_SCALE_RECORD = re.compile(
+    r"\\v@claimscale\{(?P<first>\d+)\}\{(?P<last>\d+)\}\{(?P<page>\d+)\}"
+    r"\{(?P<x>-?\d+)\}\{(?P<y>-?\d+)\}\{(?P<sx>-?[\d.]+)\}\{(?P<sy>-?[\d.]+)\}"
+)
+
+
+def parse_scaled_boxes(text: str) -> list:
+    """``\\v@claimscale`` records: scaled boxes (``\\resizebox``/``\\scalebox``).
+
+    Each is ``{page, x, y, sx, sy, first, last}``: the box's reference point
+    (bp), its scale factors, and the mark numbers ``first < n <= last`` that
+    were typeset inside it. Innermost (smallest range) first, so nested boxes
+    apply inner then outer.
+    """
+    boxes = []
+    for match in _SCALE_RECORD.finditer(text):
+        first, last = int(match["first"]), int(match["last"])
+        if last <= first:
+            continue
+        boxes.append(
+            {
+                "page": int(match["page"]),
+                "x": int(match["x"]) / SP_PER_BP,
+                "y": int(match["y"]) / SP_PER_BP,
+                "sx": float(match["sx"]),
+                "sy": float(match["sy"]),
+                "first": first,
+                "last": last,
+            }
+        )
+    return sorted(boxes, key=lambda box: box["last"] - box["first"])
+
+
+def unscale(occurrences: dict, boxes: list) -> dict:
+    """Map marks typeset inside a scaled box to where they were printed.
+
+    ``\\pdfsavepos`` ignores the scaling of an enclosing ``\\resizebox`` or
+    ``\\scalebox``: a mark inside reports where the UNSCALED box would have
+    put it, so a table fitted to the line width had its claim boxes shifted
+    away from their cells, partly into the margin. The scaling is about the
+    box's reference point, so the printed position is
+    ``origin + scale * (recorded - origin)``; heights and depths scale too.
+    Mirrored boxes (negative scale) are left as recorded.
+    """
+    for box in boxes:
+        sx, sy = box["sx"], box["sy"]
+        if sx <= 0 or sy <= 0 or (sx == 1 and sy == 1):
+            continue
+        for (_claim_id, n), records in occurrences.items():
+            if not box["first"] < n <= box["last"]:
+                continue
+            for record in records.values():
+                if record["page"] != box["page"]:
+                    continue
+                record["x"] = box["x"] + sx * (record["x"] - box["x"])
+                record["y"] = box["y"] + sy * (record["y"] - box["y"])
+                record["ht"] *= sy
+                record["dp"] *= sy
+                record["indent"] *= sx
+                record["width"] *= sx
     return occurrences
 
 
@@ -122,9 +186,7 @@ def parse_noclaim_aux(text: str) -> dict:
     """``\\noclaim`` and ``noclaimblock`` records: ``{n: {kind: record}}``."""
     marked: dict = {}
     for match in _NOCLAIM_RECORD.finditer(text):
-        marked.setdefault(int(match["n"]), {}).setdefault(
-            match["kind"], _record(match)
-        )
+        marked.setdefault(int(match["n"]), {}).setdefault(match["kind"], _record(match))
     return marked
 
 

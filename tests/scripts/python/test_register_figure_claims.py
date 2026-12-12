@@ -20,7 +20,7 @@ import pytest
 ROOT_DIR = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT_DIR / "scripts" / "python"))
 
-from register_figure_claims import caption_location, register  # noqa: E402
+from register_figure_claims import caption_location, refresh, register  # noqa: E402
 
 FIGURE_ID = "fig_0a1b2c3d"  # figrecipe: a fresh random id per save
 LABEL = "fig:01_accuracy"  # the stable claim id
@@ -317,6 +317,78 @@ def test_redrawn_figure_keeps_exactly_one_claim(project, inside_project):
         c.claim_id: c.source_session for c in clew.list_claims(claim_type="figure")
     }
     assert claims == {LABEL: "2026Y-12M-07D-11h00m00s_fig8"}
+
+
+@pytest.mark.usefixtures("clew_store")
+def test_refresh_before_the_compile_takes_the_redrawn_images_run(
+    project, inside_project
+):
+    # Arrange: registered by the last compile, then the figure was redrawn.
+    # Nothing has re-registered it yet: the next compile's marks come first.
+    import scitex_clew as clew
+
+    root, anchors = project
+    _record_figure(root, "2026Y-12M-07D-10h00m00s_fig8")
+    register(anchors, root)
+    _record_figure(root, "2026Y-12M-07D-11h00m00s_fig8", b"\x89PNG\r\n\x1a\n redrawn")
+    # Act
+    refresh()
+    # Assert
+    claims = {
+        c.claim_id: c.source_session for c in clew.list_claims(claim_type="figure")
+    }
+    assert claims == {LABEL: "2026Y-12M-07D-11h00m00s_fig8"}
+
+
+@pytest.mark.usefixtures("clew_store")
+def test_refreshed_figure_claim_no_longer_mismatches_its_image(project, inside_project):
+    # Arrange: the stale claim's stored hash is the OLD image's -> a red bar.
+    import scitex_clew as clew
+
+    root, anchors = project
+    _record_figure(root, "2026Y-12M-07D-10h00m00s_fig8")
+    register(anchors, root)
+    _record_figure(root, "2026Y-12M-07D-11h00m00s_fig8", b"\x89PNG\r\n\x1a\n redrawn")
+    # Act
+    refresh()
+    # Assert: what `clew export-tex` re-verifies to colour the bar
+    assert clew.verify_claim(LABEL)["source_verified"] is True
+
+
+@pytest.mark.usefixtures("clew_store")
+def test_without_refresh_the_redrawn_figure_claim_mismatches(project, inside_project):
+    # Arrange: the control for the test above -- the state the marks were
+    # computed from before refresh() ran ahead of `clew export-tex`.
+    import scitex_clew as clew
+
+    root, anchors = project
+    _record_figure(root, "2026Y-12M-07D-10h00m00s_fig8")
+    register(anchors, root)
+    _record_figure(root, "2026Y-12M-07D-11h00m00s_fig8", b"\x89PNG\r\n\x1a\n redrawn")
+    # Act
+    result = clew.verify_claim(LABEL)
+    # Assert
+    assert result["source_verified"] is False
+
+
+@pytest.mark.usefixtures("clew_store")
+def test_refresh_leaves_claims_it_did_not_register_alone(project, inside_project):
+    # Arrange: an author's own figure claim on the same image.
+    import scitex_clew as clew
+
+    root, _ = project
+    _record_figure(root, "2026Y-12M-07D-10h00m00s_fig8")
+    clew.add_claim(
+        str(root / MEDIA / "01_accuracy.tex"),
+        "figure",
+        source_file=str(root / MEDIA / "01_accuracy.png"),
+        claim_id="author_fig",
+    )
+    _record_figure(root, "2026Y-12M-07D-11h00m00s_fig8", b"\x89PNG\r\n\x1a\n redrawn")
+    # Act
+    outcomes = refresh()
+    # Assert
+    assert outcomes == []
 
 
 @pytest.mark.usefixtures("clew_store")

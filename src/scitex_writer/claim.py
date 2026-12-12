@@ -15,6 +15,12 @@ Usage::
         context="Group A vs B alpha power comparison",
     )
 
+    # Register many claims at once (one store sync and export for the list)
+    sw.claim.add_many("./my-paper", [
+        {"claim_id": "n_subjects", "claim_type": "value", "value": {"value": 36}},
+        {"claim_id": "auc", "claim_type": "value", "value": {"value": 0.91}},
+    ])
+
     # List all claims
     sw.claim.list("./my-paper")
 
@@ -46,6 +52,7 @@ In LaTeX (after render):
 """
 
 from ._mcp.handlers._claim import add_claim as _add_claim
+from ._mcp.handlers._claim_bulk import add_claims as _add_claims
 from ._mcp.handlers._claim import check_claim_values as _check_claim_values
 from ._mcp.handlers._claim import format_claim as _format_claim
 from ._mcp.handlers._claim import get_claim as _get_claim
@@ -91,6 +98,19 @@ def add(
     )
 
 
+def add_many(project_dir, claims, progress_every=100):
+    """Register (or update) many claims at once.
+
+    ``claims`` is a list of dicts with the arguments of :func:`add`
+    (``claim_id``, ``claim_type``, ``value``, ...). Much faster than calling
+    :func:`add` per claim: the store is synced, the manuscript scanned and
+    the exports written once for the whole list, and progress is logged
+    every ``progress_every`` claims. See
+    :func:`scitex_writer._mcp.handlers._claim_bulk.add_claims`.
+    """
+    return _add_claims(project_dir, claims, progress_every=progress_every)
+
+
 def list(project_dir):  # noqa: A001
     """List all claims in the project."""
     return _list_claims(project_dir)
@@ -121,6 +141,6 @@ def check_values(project_dir):
     return _check_claim_values(project_dir)
 
 
-__all__ = ["add", "list", "get", "remove", "format", "render", "check_values"]
+__all__ = ["add", "add_many", "list", "get", "remove", "format", "render", "check_values"]
 
 # EOF
