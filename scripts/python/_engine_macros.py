@@ -10,7 +10,8 @@ r"""The writer's own macros, guaranteed in every compile.
 
 A project's ``00_shared/latex_styles`` is copied from the template when the
 project is created and refreshed only by ``scitex-writer update-project``. A
-macro the engine introduced later (``\noclaim``, 2.51.15) is therefore
+macro the engine introduced later (``\noclaim``, 2.51.15; ``\sclaim``,
+2.52.0) is therefore
 undefined in an older project: its first use stops the compile with
 "Undefined control sequence", in the full compile and in a section preview
 alike, although the installed writer documents and expects it.
@@ -31,7 +32,7 @@ from typing import Optional
 #: copy of the template's ``00_shared/latex_styles/<file>`` (a test enforces
 #: it), kept under ``scripts/`` because the package ships ``scripts/`` and
 #: never the template tree.
-ENGINE_MACROS = (("noclaim", "noclaim.tex"),)
+ENGINE_MACROS = (("noclaim", "noclaim.tex"), ("sclaim", "sclaim.tex"))
 
 #: Where the engine keeps those files, relative to the engine root.
 ENGINE_STYLE_RELDIR = Path("scripts") / "tex"

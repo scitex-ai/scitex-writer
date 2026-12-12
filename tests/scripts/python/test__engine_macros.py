@@ -25,11 +25,14 @@ _REPO = Path(__file__).resolve().parents[3]
 _ENGINE = _REPO / "scripts" / "python"
 _WORKSPACE_DIRS = ("00_shared", "01_manuscript", "config")
 _NOCLAIM_INPUT = "\\input{./00_shared/latex_styles/noclaim}"
+_SCLAIM_INPUT = "\\input{./00_shared/latex_styles/sclaim}"
 
 ABSTRACT = (
     "%% -*- coding: utf-8 -*-\n"
     "\\begin{abstract}\n"
     "Sessions lasted \\noclaim{1-min} and the mean was \\clewval{n_patients}.\n"
+    "\\sclaim{stale_conclusion}{n_patients}{Hence the stale project still "
+    "compiles.}\n"
     "\\end{abstract}\n"
 )
 STALE_PREAMBLE = "\\documentclass{article}\n\\usepackage{xcolor}\n"
@@ -46,16 +49,19 @@ def engine_path():
 
 @pytest.fixture
 def stale_project(tmp_path):
-    """A project vendored before \\noclaim existed, its abstract using it."""
+    """A project vendored before \\noclaim and \\sclaim existed, its abstract using both."""
     root = tmp_path / "project"
     root.mkdir()
     for name in _WORKSPACE_DIRS:
         shutil.copytree(_REPO / name, root / name, symlinks=True)
     styles = root / "00_shared" / "latex_styles"
     (styles / "noclaim.tex").unlink()
+    (styles / "sclaim.tex").unlink()
     formatting = styles / "formatting.tex"
     formatting.write_text(
-        formatting.read_text(encoding="utf-8").replace(_NOCLAIM_INPUT, ""),
+        formatting.read_text(encoding="utf-8")
+        .replace(_NOCLAIM_INPUT, "")
+        .replace(_SCLAIM_INPUT, ""),
         encoding="utf-8",
     )
     (root / "01_manuscript" / "contents" / "abstract.tex").write_text(
@@ -74,11 +80,24 @@ def test_a_stale_preamble_gets_the_noclaim_definition(engine_path):
     assert "\\DeclareRobustCommand{\\noclaim}" in injected.split("\\begin{document}")[0]
 
 
+def test_a_stale_preamble_gets_the_sclaim_definition(engine_path):
+    # Arrange
+    from _engine_macros import inject_engine_macros
+
+    # Act
+    injected = inject_engine_macros(DOCUMENT)
+    # Assert
+    assert "\\DeclareRobustCommand{\\sclaim}" in injected.split("\\begin{document}")[0]
+
+
 def test_a_preamble_defining_noclaim_is_left_unchanged(engine_path):
     # Arrange
     from _engine_macros import inject_engine_macros
 
-    current = "\\DeclareRobustCommand{\\noclaim}[1]{#1}\n" + DOCUMENT
+    current = (
+        "\\DeclareRobustCommand{\\noclaim}[1]{#1}\n"
+        "\\DeclareRobustCommand{\\sclaim}[3]{#3}\n" + DOCUMENT
+    )
     # Act
     injected = inject_engine_macros(current)
     # Assert
@@ -127,7 +146,7 @@ def test_the_engine_ships_the_definition(engine_path):
     assert missing == []
 
 
-@pytest.mark.parametrize("filename", ["noclaim.tex"])
+@pytest.mark.parametrize("filename", ["noclaim.tex", "sclaim.tex"])
 def test_the_engine_copy_is_the_template_file(engine_path, filename):
     # Arrange: the engine injects its copy; a project vendors the template's.
     from _engine_macros import engine_style_dir
@@ -202,6 +221,18 @@ def test_a_stale_project_full_compile_prints_the_noclaim_text(fully_compiled):
         text = " ".join(" ".join(page.get_text().split()) for page in doc)
     # Assert
     assert "Sessions lasted 1-min" in text
+
+
+@_REQUIRES_FULL_COMPILE
+def test_a_stale_project_full_compile_prints_the_sclaim_sentence(fully_compiled):
+    # Arrange
+    pymupdf = pytest.importorskip("pymupdf")
+    pdf = fully_compiled["pdf"]
+    # Act
+    with pymupdf.open(str(pdf)) as doc:
+        text = " ".join(" ".join(page.get_text().split()) for page in doc)
+    # Assert
+    assert "Hence the stale project still compiles." in text
 
 
 @pytest.fixture

@@ -97,7 +97,8 @@ ENGINE_MACRO_FALLBACKS = r"""% Writer macros a section may use (placeholders; th
 \providecommand{\readwordcountnoun}[3]{?~#3}
 \providecommand{\scitextabletotal}{?}
 \providecommand{\scitextabletotalnoun}[2]{?~#2}
-\providecommand{\clewval}[1]{\texttt{[clew:\detokenize{#1}?]}}"""
+\providecommand{\clewval}[1]{\texttt{[clew:\detokenize{#1}?]}}
+\providecommand{\sclaim}[3]{#3}"""
 
 
 PROJECT_DOCUMENT_TEMPLATE = """\

@@ -53,6 +53,7 @@ CSV-to-LaTeX), and verifiable claims linked to session hashes.
 - [17_audit-paper-methods-output.md](17_audit-paper-methods-output.md) — audit: methods, structure, cross-doc, pitfalls
 - [18_mounted-editor.md](18_mounted-editor.md) — mounted GUI project context, presence, preview rail, and interaction checks
 - [19_provenance-marks.md](19_provenance-marks.md) — Clew "Provenance marks" box, badge and underlines: turn on/off, what each colour means
+- [27_sentence-claims.md](27_sentence-claims.md) — `\sclaim{id}{supports}{sentence}`: a sentence verified through the claims, citations and files it rests on (`SUPPORT_FAILED`)
 
 ## Scientific writing standards
 
