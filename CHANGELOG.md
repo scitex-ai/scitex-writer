@@ -7,9 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.52.1] - 2026-12-13
+
 ### Fixed
 
-- The 2.52.0 release's test leaf failed in `test_sclaim_supports.py` with "No module named 'scitex_clew'": the test replaced `PYTHONPATH` for the engine scripts it runs, and the release driver supplies the dependencies through `PYTHONPATH` (a `--target` install). The test now prepends the source tree to the inherited `PYTHONPATH`. No change to the package itself; 2.52.0 was never published.
+- The 2.52.0 release's test leaf failed in `test_sclaim_supports.py` with "No module named 'scitex_clew'": the test replaced `PYTHONPATH` for the engine scripts it runs, and the release driver supplies the dependencies through `PYTHONPATH` (a `--target` install). The test now prepends the source tree to the inherited `PYTHONPATH`. No change to the package itself; 2.52.0 was tagged but never published, so 2.52.1 is the first release on PyPI with the 2.52.0 changes below (`\sclaim`, claim supports).
 
 ## [2.52.0] - 2026-12-13
 
