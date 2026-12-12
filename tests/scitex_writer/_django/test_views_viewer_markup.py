@@ -16,6 +16,7 @@ A comment that renders is not a comment — the file reads as documented while t
 browser receives the documentation. ``{% comment %}`` carries multi-line prose
 (and is what the fix uses).
 """
+
 from __future__ import annotations
 
 import tempfile
@@ -55,6 +56,17 @@ def test_the_viewer_page_carries_no_raw_template_comment(project_dir):
     html = _viewer_html(project_dir)
     # Assert
     assert "{#" not in html
+
+
+def test_the_viewer_page_mounts_the_shared_app_header_first(project_dir):
+    """The viewer carries the same SDK header row as the editor, above its toolbar."""
+    # Arrange
+    # (the fixture builds the minimal project the view needs)
+    # Act
+    html = _viewer_html(project_dir)
+    header = html.find("data-stx-app-header")
+    # Assert
+    assert -1 < header < html.find('class="writer-toolbar"')
 
 
 def test_the_viewer_page_does_not_print_the_favicon_rationale(project_dir):
