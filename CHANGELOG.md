@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.52.0] - 2026-12-13
+
 ### Added
 
 - Sentence claims that rest on evidence (scitex-clew 0.56 claim supports). `\sclaim{<id>}{<id1>,<id2>,...}{<sentence>}` prints the sentence unchanged and, before every compile, registers it as a sentence claim (a Clew text claim) whose supports are the listed entries plus every `\vclaim{x}` / `\clewval{x}` and every `\cite{k}` (as `cite:k`) inside the sentence, de-duplicated; its location is the `\sclaim` call, recorded in the `.aux` like `\vclaim`'s. Clew verifies the sentence through its supports: when one fails, the sentence shows that state in the provenance marks, and its tooltip names the failing upstream (`SUPPORT_FAILED: robust -> acc (HASH_MISMATCH)`, from the generated `00_shared/sclaims_rendered.tex`). A cited key with no citation claim gets one; sentence claims whose `\sclaim` was removed are withdrawn. A new pre-compile lint (`check_sentence_claims.py`, level `sentence_claims`, default `error`) fails an `\sclaim` that rests on nothing after the automatic additions. A project whose styles predate `\sclaim` gets the engine's definition injected (`scripts/tex/sclaim.tex`, byte-identical to the template's, as for `\noclaim`).
