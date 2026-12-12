@@ -96,7 +96,8 @@ ENGINE_MACRO_FALLBACKS = r"""% Writer macros a section may use (placeholders; th
 \providecommand{\readwordcount}[1]{?}
 \providecommand{\readwordcountnoun}[3]{?~#3}
 \providecommand{\scitextabletotal}{?}
-\providecommand{\scitextabletotalnoun}[2]{?~#2}"""
+\providecommand{\scitextabletotalnoun}[2]{?~#2}
+\providecommand{\clewval}[1]{\texttt{[clew:\detokenize{#1}?]}}"""
 
 
 PROJECT_DOCUMENT_TEMPLATE = """\
@@ -271,6 +272,11 @@ def main():
             result = wrap_body_content(
                 content, args.color_mode, read_preamble_files(args.preamble_file)
             )
+        # A section uses the writer's macros as the manuscript does, whatever
+        # the template version the project's styles were vendored from.
+        from _engine_macros import inject_engine_macros
+
+        result = inject_engine_macros(result)
 
     # Write output
     output_path = Path(args.output)
