@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A figure whose bold caption title holds a braced macro (`\textbf{Title with \noclaim{1} inside.}`, `\clewval{...}`) no longer aborts the compile with "File ended while scanning use of \pdfbookmark". The Python figure pipeline cut the bookmark title at the first `}`; it now uses the brace-balanced `caption_title()` that tables and the shell pipeline already use, which drops the macro names and keeps their arguments.
 - Registering claims one by one slowed down as the manuscript grew: each `sw.claim.add` read the whole claim scope from the store six times and resolved every stored claim's paths twice. It now reads the scope once per sync and resolves the project's path roots once per read. With scitex-clew >= 0.54.0 the clew side of each add no longer grows with the store either.
 
 ## [2.51.16] - 2026-12-12
