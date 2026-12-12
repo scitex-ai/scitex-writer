@@ -44,15 +44,12 @@ def _restamp_version_tex(project_path: Path, pkg_version: str) -> None:
     not: this used to write both macros itself, which is how one PDF came to
     carry two claims that could drift apart (2026-08-18 card).
     """
-    from .._version_truth import project_stamp_tex
+    from .._version_truth import write_version_stamp
 
     try:
-        version_tex = project_path / "00_shared" / "scitex_writer_version.tex"
-        if not version_tex.parent.exists():
+        if not (project_path / "00_shared").exists():
             return
-        version_tex.write_text(
-            project_stamp_tex(project_path, pkg_version), encoding="utf-8"
-        )
+        write_version_stamp(project_path, pkg_version)
     except OSError:
         pass
 
