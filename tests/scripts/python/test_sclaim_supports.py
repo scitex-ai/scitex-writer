@@ -67,7 +67,13 @@ EMPTY = (
 def _env(project: Path) -> dict:
     env = dict(os.environ)
     env["SCITEX_CLEW_CITATION_RESOLVER"] = "off"
-    env["PYTHONPATH"] = str(_REPO_ROOT / "src")
+    # Prepend, never replace: a runner may provide the dependencies (scitex-clew
+    # among them) through PYTHONPATH, and replacing it hid them from the engine
+    # scripts this test runs (the 2.52.0 release leaf: "No module named
+    # 'scitex_clew'").
+    inherited = env.get("PYTHONPATH")
+    src = str(_REPO_ROOT / "src")
+    env["PYTHONPATH"] = src + (os.pathsep + inherited if inherited else "")
     return env
 
 
