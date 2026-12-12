@@ -1,0 +1,117 @@
+%% -*- coding: utf-8 -*-
+%% ROLE: engine-vendored — DO NOT edit here. `scitex-writer update-project`
+%% overwrites this file on every re-vendor; fix it upstream in the
+%% scitex-writer package instead (local edits are lost, and update-project
+%% may set it read-only in the consumer workspace after vendoring).
+%% File: 00_shared/latex_styles/noclaim.tex
+%%
+%% \noclaim{<text>} -- print <text> unchanged and declare that it is not a
+%% result. Use it for numbers that are not findings: level or step names, a
+%% postcode, a statistic quoted from the literature. Claim-coverage readers
+%% (scitex-live-paper) do not flag anything inside it.
+%%
+%% \begin{noclaimblock} ... \end{noclaimblock} -- the same for whole
+%% paragraphs: the full text column between the block's top and bottom.
+%% The writer itself puts the word-count line and the author/affiliation
+%% block (elsarticle) in one, so they are never flagged.
+%%
+%% Neither changes the output: they add only position marks. Where the text
+%% sits is recorded the way \vclaim records a claim (\pdfsavepos plus a
+%% deferred \write to the .aux, when the page is shipped out);
+%% scripts/python/emit_claim_anchors.py turns the records into the "noclaim"
+%% list of <pdf stem>.pdf-anchors.json. Record:
+%%   \v@noclaimpos{<n><s|e|sl|el|bs|be>}{page}{x sp}{y sp}{indent}{width}{ht}{dp}
+%% s/e: start and end of \noclaim text; sl/el: the left edge of its first and
+%% last line; bs/be: top and bottom of a noclaimblock, whose ht field is the
+%% paper height. Engines without a savepos primitive, and \nofiles runs,
+%% record nothing.
+
+\makeatletter
+\providecommand{\v@noclaimpos}[8]{}
+\ifdefined\v@noclaim@seq\else\newcount\v@noclaim@seq\fi
+\ifdefined\pdfsavepos
+  \let\v@noclaim@savepos\pdfsavepos
+  \def\v@noclaim@lastx{\the\pdflastxpos}%
+  \def\v@noclaim@lasty{\the\pdflastypos}%
+\else\ifdefined\savepos
+  \let\v@noclaim@savepos\savepos
+  \def\v@noclaim@lastx{\the\lastxpos}%
+  \def\v@noclaim@lasty{\the\lastypos}%
+\fi\fi
+\ifdefined\ReadonlyShipoutCounter
+  \def\v@noclaim@page{\the\ReadonlyShipoutCounter}%
+\else
+  \def\v@noclaim@page{\the\c@page}%
+\fi
+
+%% \v@noclaim@record{tag}{indent}{width}{ht}{dp}: savepos + deferred write.
+\def\v@noclaim@record#1#2#3#4#5{%
+  \edef\v@noclaim@rec{\write\@auxout{\string\v@noclaimpos{#1}%
+    {\noexpand\v@noclaim@page}{\noexpand\v@noclaim@lastx}{\noexpand\v@noclaim@lasty}%
+    {#2}{#3}{#4}{#5}}}%
+  \v@noclaim@savepos\v@noclaim@rec}
+
+%% \v@noclaim@mark{<n>s|<n>e}: start or end of inline \noclaim text.
+\def\v@noclaim@mark#1{%
+  \ifdefined\v@noclaim@savepos\if@filesw
+    \v@noclaim@record{#1}{\the\dimexpr\@totalleftmargin\relax}%
+      {\the\linewidth}{\the\ht\strutbox}{\the\dp\strutbox}%
+    \ifhmode\ifinner\else
+      \vadjust{\v@noclaim@record{#1l}{0pt}{0pt}{0pt}{0pt}}%
+    \fi\fi
+  \fi\fi}
+
+%% \v@noclaim@blockmark{<n>bs|<n>be}: top or bottom of a noclaimblock.
+\def\v@noclaim@blockmark#1{%
+  \ifdefined\v@noclaim@savepos\if@filesw
+    \v@noclaim@record{#1}{\the\dimexpr\@totalleftmargin\relax}%
+      {\the\linewidth}{\the\paperheight}{0pt}%
+  \fi\fi}
+
+\long\def\v@noclaim@wrap#1#2{\v@noclaim@mark{#1s}#2\v@noclaim@mark{#1e}}
+\DeclareRobustCommand{\noclaim}[1]{%
+  \ifvmode\leavevmode\fi
+  \global\advance\v@noclaim@seq\@ne
+  \expandafter\v@noclaim@wrap\expandafter{\the\v@noclaim@seq}{#1}}
+
+\newenvironment{noclaimblock}{%
+  \par
+  \global\advance\v@noclaim@seq\@ne
+  \edef\v@noclaim@blockn{\the\v@noclaim@seq}%
+  \v@noclaim@blockmark{\v@noclaim@blockn bs}%
+}{%
+  \par
+  \v@noclaim@blockmark{\v@noclaim@blockn be}%
+}
+
+%% elsarticle: the author and affiliation lines of the title block are a
+%% noclaim block (postcodes, street and institution numbers are not results).
+%% Two independent marks, one before \elsauthors and one after \elsaddress
+%% and its \par, so a class version that differs elsewhere still patches;
+%% a lone mark records an unfinished block, which the emitter drops. Left
+%% unchanged when the class is not elsarticle.
+\def\v@noclaim@titlebegin{%
+  \global\advance\v@noclaim@seq\@ne
+  \xdef\v@noclaim@titlen{\the\v@noclaim@seq}%
+  \v@noclaim@blockmark{\v@noclaim@titlen bs}}
+\def\v@noclaim@titleend{%
+  \ifdefined\v@noclaim@titlen\v@noclaim@blockmark{\v@noclaim@titlen be}\fi}
+\def\v@noclaim@patchfail#1{%
+  \PackageWarningNoLine{scitex-writer}{noclaim: could not mark the author
+    block in \string#1}}
+\ifdefined\elsaddress
+  \ifdefined\patchcmd
+    \def\v@noclaim@patchtitle#1{%
+      \ifdefined#1%
+        \patchcmd{#1}{\elsauthors}{\v@noclaim@titlebegin\elsauthors}%
+          {}{\v@noclaim@patchfail#1}%
+        \patchcmd{#1}{\elsaddress\par}{\elsaddress\par\v@noclaim@titleend}%
+          {}{\v@noclaim@patchfail#1}%
+      \fi}
+    \v@noclaim@patchtitle\pprintMaketitle
+    \v@noclaim@patchtitle\MaketitleBox
+  \fi
+\fi
+\makeatother
+
+%%%% EOF
