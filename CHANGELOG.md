@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.51.15] - 2026-12-12
+
+### Added
+
+- `\noclaim{...}` and the `noclaimblock` environment mark text the author declares is not a result (a level name, a postcode, a quoted literature statistic). They change nothing on the page. Their positions go to `<pdf>.pdf-anchors.json` as `noclaim` regions, and the Live Paper coverage check does not flag anything inside them.
+- The writer marks its own non-result text the same way: every count the word-count line prints, the `wordcount` environment, and the elsarticle author/affiliation block.
+
 ## [2.51.14] - 2026-12-11
 
 ### Added
