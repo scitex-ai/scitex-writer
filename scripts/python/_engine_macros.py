@@ -27,12 +27,14 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-#: (macro name, the engine style file that defines it). The file is the
-#: template's own copy, shipped in the package at the same relative path.
+#: (macro name, the engine file that defines it). Each file is a byte-identical
+#: copy of the template's ``00_shared/latex_styles/<file>`` (a test enforces
+#: it), kept under ``scripts/`` because the package ships ``scripts/`` and
+#: never the template tree.
 ENGINE_MACROS = (("noclaim", "noclaim.tex"),)
 
-#: The template's style directory, relative to the engine root.
-ENGINE_STYLE_RELDIR = Path("00_shared") / "latex_styles"
+#: Where the engine keeps those files, relative to the engine root.
+ENGINE_STYLE_RELDIR = Path("scripts") / "tex"
 
 _BEGIN_DOCUMENT = re.compile(r"(?m)^[ \t]*\\begin\{document\}")
 _COMMENT = re.compile(r"(?<!\\)%.*$", re.MULTILINE)
@@ -43,7 +45,7 @@ _DEFINERS = (
 
 
 def engine_style_dir() -> Path:
-    """``00_shared/latex_styles`` of the engine this script belongs to."""
+    """``scripts/tex`` of the engine this script belongs to."""
     return Path(__file__).resolve().parents[2] / ENGINE_STYLE_RELDIR
 
 

@@ -127,17 +127,16 @@ def test_the_engine_ships_the_definition(engine_path):
     assert missing == []
 
 
-def test_the_wheel_carries_the_definition():
-    # Arrange: _engine_macros resolves the file relative to the engine root,
-    # which in a wheel is the package directory.
-    text = (_REPO / "pyproject.toml").read_text(encoding="utf-8")
+@pytest.mark.parametrize("filename", ["noclaim.tex"])
+def test_the_engine_copy_is_the_template_file(engine_path, filename):
+    # Arrange: the engine injects its copy; a project vendors the template's.
+    from _engine_macros import engine_style_dir
+
+    template = _REPO / "00_shared" / "latex_styles" / filename
     # Act
-    shipped = (
-        '"00_shared/latex_styles/noclaim.tex" = '
-        '"scitex_writer/00_shared/latex_styles/noclaim.tex"'
-    )
+    engine = (engine_style_dir() / filename).read_bytes()
     # Assert
-    assert shipped in text
+    assert engine == template.read_bytes()
 
 
 def _has_tex() -> bool:
