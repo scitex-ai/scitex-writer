@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `\noclaim` regions inside a table fitted to the line width (`\resizebox`) were recorded where the unscaled table would put them, so a Live Paper coverage check saw the marked text (patient labels, for instance) outside its region and could flag it as unregistered. The scaled-box record now also carries the range of `\noclaim` regions typeset inside it (`\v@noclaimscale`; `\noclaim` numbers its regions on its own counter), and `emit_claim_anchors.py` maps those regions into the scaled box as it already does for claim marks. Test: each region in a scaled table holds exactly its label (before: `"A header\nRow 1 w"`, `"Row 2 w\nRow 3 w"`).
+
 ## [2.51.17] - 2026-12-12
 
 ### Added

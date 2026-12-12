@@ -120,21 +120,24 @@ def parse_aux(text: str) -> dict:
 
 
 _SCALE_RECORD = re.compile(
-    r"\\v@claimscale\{(?P<first>\d+)\}\{(?P<last>\d+)\}\{(?P<page>\d+)\}"
+    r"\\v@(?P<kind>no)?claimscale\{(?P<first>\d+)\}\{(?P<last>\d+)\}\{(?P<page>\d+)\}"
     r"\{(?P<x>-?\d+)\}\{(?P<y>-?\d+)\}\{(?P<sx>-?[\d.]+)\}\{(?P<sy>-?[\d.]+)\}"
 )
 
 
-def parse_scaled_boxes(text: str) -> list:
+def parse_scaled_boxes(text: str, kind: str = "claim") -> list:
     """``\\v@claimscale`` records: scaled boxes (``\\resizebox``/``\\scalebox``).
 
     Each is ``{page, x, y, sx, sy, first, last}``: the box's reference point
     (bp), its scale factors, and the mark numbers ``first < n <= last`` that
     were typeset inside it. Innermost (smallest range) first, so nested boxes
-    apply inner then outer.
+    apply inner then outer. ``kind="noclaim"`` reads the ``\\v@noclaimscale``
+    records, whose ranges count ``\\noclaim`` regions instead.
     """
     boxes = []
     for match in _SCALE_RECORD.finditer(text):
+        if (match["kind"] == "no") != (kind == "noclaim"):
+            continue
         first, last = int(match["first"]), int(match["last"])
         if last <= first:
             continue
@@ -167,11 +170,13 @@ def unscale(occurrences: dict, boxes: list) -> dict:
         sx, sy = box["sx"], box["sy"]
         if sx <= 0 or sy <= 0 or (sx == 1 and sy == 1):
             continue
-        for (_claim_id, n), records in occurrences.items():
+        for key, records in occurrences.items():
+            n = key[1] if isinstance(key, tuple) else key
             if not box["first"] < n <= box["last"]:
                 continue
-            for record in records.values():
-                if record["page"] != box["page"]:
+            for kind, record in records.items():
+                # A noclaimblock's edges span whole lines/pages: not scaled.
+                if record["page"] != box["page"] or kind in ("bs", "be"):
                     continue
                 record["x"] = box["x"] + sx * (record["x"] - box["x"])
                 record["y"] = box["y"] + sy * (record["y"] - box["y"])
@@ -187,7 +192,7 @@ def parse_noclaim_aux(text: str) -> dict:
     marked: dict = {}
     for match in _NOCLAIM_RECORD.finditer(text):
         marked.setdefault(int(match["n"]), {}).setdefault(match["kind"], _record(match))
-    return marked
+    return unscale(marked, parse_scaled_boxes(text, "noclaim"))
 
 
 def _round(box):
