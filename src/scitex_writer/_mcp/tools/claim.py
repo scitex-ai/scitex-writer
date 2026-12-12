@@ -4,12 +4,15 @@
 
 """Claim MCP tools — traceable scientific assertions in LaTeX manuscripts."""
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from fastmcp import FastMCP
 
 from ..handlers._claim import (
     add_claim as _add_claim,
+)
+from ..handlers._claim_bulk import (
+    add_claims as _add_claims,
 )
 from ..handlers._claim import (
     check_claim_values as _check_claim_values,
@@ -103,6 +106,23 @@ def register_tools(mcp: FastMCP) -> None:
             tex_file=tex_file,
             line_number=line_number,
         )
+
+    @mcp.tool()
+    def writer_claim_add_many(
+        project_dir: str,
+        claims: List[Dict[str, Any]],
+    ) -> dict:
+        """Register (or update) many claims at once.
+
+        Each item of ``claims`` takes the arguments of writer_claim_add
+        (claim_id, claim_type, value, and optionally context, session_id,
+        output_file, output_hash, test, source_keys, tolerance, tex_file,
+        line_number). Use this instead of calling writer_claim_add per claim:
+        the store is synced, the manuscript scanned and the exports written
+        once for the whole list. Returns registered ids and per-claim
+        failures (e.g. a value that disagrees with its source).
+        """
+        return _add_claims(project_dir, claims)
 
     @mcp.tool()
     def writer_claim_check_values(project_dir: str) -> dict:

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `sw.claim.add_many(project_dir, claims)` and the MCP tool `writer_claim_add_many` register a list of claims at once: one store sync before and after, one scan of the manuscript for call sites, and one clew export (`scitex_clew.claims_batch`). A claim that is refused (e.g. its value disagrees with its source) is listed under `failed`; the others are still registered. Progress (count, rate, ETA) is logged at INFO every 100 claims.
+
+### Fixed
+
+- Registering claims one by one slowed down as the manuscript grew: each `sw.claim.add` read the whole claim scope from the store six times and resolved every stored claim's paths twice. It now reads the scope once per sync and resolves the project's path roots once per read. With scitex-clew >= 0.54.0 the clew side of each add no longer grows with the store either.
+
 ## [2.51.16] - 2026-12-12
 
 ### Fixed
