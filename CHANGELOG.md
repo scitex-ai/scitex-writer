@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The hub Writer's single-section preview failed with `! Undefined control sequence` on the first writer macro a section used (for example `\noclaim{1-min}` in the abstract): it wrapped the section in a bare article preamble, and the writer's macros live in the project's `00_shared/latex_styles`, which only a full compile loaded. A section now previews in the preamble a full compile of its document uses: `<doc>/base.tex` up to `\begin{document}`, with every `\input` inlined from the project by the full compile's own flattener (`scripts/python/_project_preamble.py`), so `\noclaim`, `\clewval`, `\vclaim` and the rest are defined exactly as in the PDF. The TeX run stays confined to its private directory. A front-matter section (abstract, keywords, highlights) is placed inside `frontmatter` when the class defines one, because elsarticle prints those only at `\end{frontmatter}`. `compile.content()` takes `document=` (`01_manuscript` by default); the hub derives it from the section path, and its preview cache key now covers `base.tex` and the shared style files. A project without a `base.tex` keeps the previous minimal preamble. Test: an abstract using `\noclaim` and `\clewval` previews in a real TeX run and shows "Sessions lasted 1-min".
+
 ## [2.51.19] - 2026-12-12
 
 ### Fixed
