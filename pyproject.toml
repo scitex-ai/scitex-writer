@@ -249,11 +249,7 @@ exclude = ["/src/scitex_writer/_django/frontend/node_modules"]
 # `<pkg>/compile.sh` + `<pkg>/scripts/` + `<pkg>/config/load_config.sh` from the
 # installed wheel (`workspace_layout.engine_root`), so upgrading Writer is
 # `pip install -U scitex-writer` and nothing else.
-#
-# The writer's own macro definitions (scripts/python/_engine_macros.py) are
-# injected into a project whose vendored styles predate them, from the
-# template's copy, shipped at the same path relative to the engine root.
-force-include = { "scripts" = "scitex_writer/scripts", "compile.sh" = "scitex_writer/compile.sh", "config/load_config.sh" = "scitex_writer/config/load_config.sh", "00_shared/latex_styles/noclaim.tex" = "scitex_writer/00_shared/latex_styles/noclaim.tex" }
+force-include = { "scripts" = "scitex_writer/scripts", "compile.sh" = "scitex_writer/compile.sh", "config/load_config.sh" = "scitex_writer/config/load_config.sh" }
 
 [tool.scitex_dev]
 # §6a (env-var namespacing): the exemption for a bare `PROJECT_ROOT` is GONE,
@@ -309,11 +305,6 @@ exclude = [
     "/scripts/shell/.compile_revision.sh.log",
     "/scripts/shell/.compile_supplementary.sh.log",
 ]
-
-[tool.hatch.build.targets.sdist.force-include]
-# /00_shared is excluded above (absolute symlinks); this one engine style file
-# must reach the wheel (see the wheel force-include), so it bypasses that.
-"00_shared/latex_styles/noclaim.tex" = "00_shared/latex_styles/noclaim.tex"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
