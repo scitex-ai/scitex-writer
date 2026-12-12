@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.51.16] - 2026-12-12
+
+### Fixed
+
+- The read-only viewer page now mounts the shared SciTeX app header (title, version, project picker) as its top row, like the editor. The SDK app-header rule requires it on every app page (#663).
+
 ## [2.51.15] - 2026-12-12
 
 ### Added
