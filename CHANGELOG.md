@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.51.19] - 2026-12-12
+
+### Fixed
+
+- `make compile` stamped the PDF with a stale writer version (for example "SciTeX Writer v2.51.15" on a PDF built by 2.51.18), and the project's engine-drift check failed until `scitex-writer update-project -y` was run. The shell engine (`compile_manuscript.sh` / `compile_supplementary.sh` / `compile_revision.sh`, which `make compile` runs) never rewrote `00_shared/scitex_writer_version.tex`; only the Python/CLI/MCP path did. Every path now writes the stamp through one function, `write_version_stamp` (the shell engine via `scripts/python/stamp_version.py`, before LaTeX runs; it stops the compile if the stamp cannot be written). Test: a real shell compile of a workspace with a stale stamp leaves the stamp file and the PDF Creator naming the installed version.
+
 ## [2.51.18] - 2026-12-12
 
 ### Fixed
