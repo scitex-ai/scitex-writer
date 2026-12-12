@@ -83,6 +83,50 @@ PREAMBLE = r"""\makeatletter
     \fi\fi
   \fi\fi}
 
+%% Claims inside a SCALED box (\resizebox / \scalebox, e.g. a table fitted
+%% to the line width). \pdfsavepos ignores the scaling, so the positions of
+%% the marks inside are where the UNSCALED box would put them: shifted, and
+%% for a wide table partly in the margin. Each scaled box records its
+%% reference point (left end of the baseline), its scale factors and the
+%% range of mark numbers typeset inside it:
+%%   \v@claimscale{first n}{last n}{page}{x sp}{y sp}{x scale}{y scale}
+%% and emit_claim_anchors.py maps those marks into the scaled box.
+\providecommand{\v@claimscale}[7]{}
+\ifdefined\v@claim@scaleid\else\newcount\v@claim@scaleid\fi
+\@ifundefined{Gscale@box}{}{%
+  \@ifundefined{v@claim@orig@Gscalebox}{%
+    \let\v@claim@orig@Gscalebox\Gscale@box
+    \let\v@claim@orig@resizebox\resizebox
+    %% \resizebox typesets its content BEFORE \Gscale@box: note where the
+    %% mark numbers stood when it began.
+    \protected\def\resizebox{%
+      \xdef\v@claim@scalefrom{\the\v@claim@seq}\v@claim@orig@resizebox}%
+    \long\def\Gscale@box#1[#2]#3{%
+      \leavevmode
+      \let\v@claim@scalen\@undefined
+      \ifx\v@claim@scalefrom\@undefined
+        \edef\v@claim@from{\the\v@claim@seq}%
+      \else
+        \let\v@claim@from\v@claim@scalefrom
+        \global\let\v@claim@scalefrom\@undefined
+      \fi
+      \ifdefined\v@claim@savepos\if@filesw
+        \global\advance\v@claim@scaleid\@ne
+        \edef\v@claim@scalerec{\write\@auxout{\string\v@claimscale
+          {\v@claim@from}%
+          {\expandafter\noexpand\csname v@claim@scaleto@\the\v@claim@scaleid\endcsname}%
+          {\noexpand\v@claim@page}{\noexpand\v@claim@lastx}%
+          {\noexpand\v@claim@lasty}{#1}{#2}}}%
+        \edef\v@claim@scalen{\the\v@claim@scaleid}%
+        \v@claim@savepos\v@claim@scalerec
+      \fi\fi
+      \v@claim@orig@Gscalebox{#1}[#2]{#3}%
+      \ifdefined\v@claim@scalen
+        \expandafter\xdef\csname v@claim@scaleto@\v@claim@scalen\endcsname
+          {\the\v@claim@seq}%
+      \fi}%
+  }{}}
+
 %% \v@claim@maybecolor{key}{rendered} -- clew provenance overlay.
 %% When the clew presentation markers layer is ACTIVE (\ifclewpresmarkers,
 %% set by --clew-overlay / the master switch) AND this claim has a clew colour

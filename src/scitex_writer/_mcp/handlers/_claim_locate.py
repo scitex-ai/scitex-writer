@@ -14,7 +14,7 @@ from __future__ import annotations
 import hashlib
 import re
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import Dict, Optional, Tuple
 
 #: The derived export, relative to the manuscript directory.
 CLAIMS_FILE = "00_shared/claims.json"
@@ -57,6 +57,33 @@ def locate_in_tex(project_path: Path, claim_id: str) -> Tuple[Path, Optional[int
     return project_path / CLAIMS_FILE, None
 
 
+#: Any claim call site; group 1 is the claim id (same macros as locate_in_tex).
+_CALL_SITE = re.compile(r"\\(?:vclaim(?:\[[^\]]*\])?|clewval|clewmark)\{([^}]*)\}")
+
+
+def index_call_sites(project_path: Path) -> Dict[str, Tuple[Path, int]]:
+    r"""The first call site of EVERY claim id, from one pass over the sources.
+
+    Same search order and rules as :func:`locate_in_tex` (comments skipped),
+    for registering many claims without re-reading the manuscript per claim.
+    Ids without a call site are absent; they anchor at ``CLAIMS_FILE``.
+    """
+    sites: Dict[str, Tuple[Path, int]] = {}
+    for rel in _TEX_DIRS:
+        base = project_path / rel
+        if not base.is_dir():
+            continue
+        for tex in sorted(base.rglob("*.tex")):
+            try:
+                lines = tex.read_text(encoding="utf-8", errors="replace").splitlines()
+            except OSError:
+                continue
+            for lineno, line in enumerate(lines, start=1):
+                for match in _CALL_SITE.finditer(_TEX_COMMENT.sub("", line)):
+                    sites.setdefault(match.group(1), (tex, lineno))
+    return sites
+
+
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as fh:
@@ -79,6 +106,6 @@ def hash_mismatch(given: str, path: Path) -> Optional[str]:
     )
 
 
-__all__ = ["CLAIMS_FILE", "hash_mismatch", "locate_in_tex"]
+__all__ = ["CLAIMS_FILE", "hash_mismatch", "index_call_sites", "locate_in_tex"]
 
 # EOF

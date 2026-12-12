@@ -250,7 +250,7 @@
 <span class="nd">@_supports_return_as</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">manuscript</span><span class="p">(</span>
     <span class="n">project_dir</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-    <span class="n">timeout</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">300</span><span class="p">,</span>
+    <span class="n">timeout</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">no_figs</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">no_tables</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">no_diff</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
@@ -265,7 +265,9 @@
 
 <span class="sd">    Args:</span>
 <span class="sd">        project_dir: Path to scitex-writer project directory.</span>
-<span class="sd">        timeout: Compilation timeout in seconds.</span>
+<span class="sd">        timeout: Compilation timeout in seconds. Default: 300 s plus 0.5 s</span>
+<span class="sd">            per registered claim. A run that times out after writing its PDF</span>
+<span class="sd">            succeeds with a warning.</span>
 <span class="sd">        no_figs: Skip figure processing.</span>
 <span class="sd">        no_tables: Skip table processing.</span>
 <span class="sd">        no_diff: Skip diff generation.</span>
@@ -307,7 +309,7 @@
 <span class="nd">@_supports_return_as</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">supplementary</span><span class="p">(</span>
     <span class="n">project_dir</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-    <span class="n">timeout</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">300</span><span class="p">,</span>
+    <span class="n">timeout</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">no_figs</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">no_tables</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">no_diff</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
@@ -321,7 +323,9 @@
 
 <span class="sd">    Args:</span>
 <span class="sd">        project_dir: Path to scitex-writer project directory.</span>
-<span class="sd">        timeout: Compilation timeout in seconds.</span>
+<span class="sd">        timeout: Compilation timeout in seconds. Default: 300 s plus 0.5 s</span>
+<span class="sd">            per registered claim. A run that times out after writing its PDF</span>
+<span class="sd">            succeeds with a warning.</span>
 <span class="sd">        no_figs: Skip figure processing.</span>
 <span class="sd">        no_tables: Skip table processing.</span>
 <span class="sd">        no_diff: Skip diff generation.</span>
@@ -355,7 +359,7 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">revision</span><span class="p">(</span>
     <span class="n">project_dir</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">track_changes</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-    <span class="n">timeout</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">300</span><span class="p">,</span>
+    <span class="n">timeout</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">no_diff</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="n">draft</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">quiet</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
@@ -368,7 +372,9 @@
 <span class="sd">    Args:</span>
 <span class="sd">        project_dir: Path to scitex-writer project directory.</span>
 <span class="sd">        track_changes: Enable change tracking.</span>
-<span class="sd">        timeout: Compilation timeout in seconds.</span>
+<span class="sd">        timeout: Compilation timeout in seconds. Default: 300 s plus 0.5 s</span>
+<span class="sd">            per registered claim. A run that times out after writing its PDF</span>
+<span class="sd">            succeeds with a warning.</span>
 <span class="sd">        no_diff: Skip diff generation.</span>
 <span class="sd">        draft: Fast single-pass compilation.</span>
 <span class="sd">        quiet: Suppress output.</span>

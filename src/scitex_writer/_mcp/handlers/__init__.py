@@ -26,6 +26,7 @@ from ._claim import (
     remove_claim,
     render_claims,
 )
+from ._claim_bulk import add_claims
 from ._compile import compile_manuscript, compile_revision, compile_supplementary
 from ._diff_pipeline import process as process_diff
 from ._export import export_manuscript
@@ -37,6 +38,7 @@ from ._update import update_project  # noqa: F401 -- now a package
 
 __all__ = [
     "add_claim",
+    "add_claims",
     "check_claim_values",
     "check_caption_footnote",
     "check_citation_trust",

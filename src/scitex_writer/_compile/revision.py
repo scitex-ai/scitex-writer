@@ -21,7 +21,7 @@ from ._runner import run_compile
 def compile_revision(
     project_dir: Path,
     track_changes: bool = False,
-    timeout: int = 300,
+    timeout: int | None = None,
     log_callback: Optional[Callable[[str], None]] = None,
     progress_callback: Optional[Callable[[int, str], None]] = None,
     runner: Optional[Callable[..., CompilationResult]] = None,

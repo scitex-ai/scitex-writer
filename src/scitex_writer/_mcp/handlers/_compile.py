@@ -136,7 +136,7 @@ def _inject_version_stamp(project_path) -> None:
 
 def compile_manuscript(
     project_dir: str,
-    timeout: int = 300,
+    timeout: int | None = None,
     no_figs: bool = False,
     no_tables: bool = False,
     no_diff: bool = False,
@@ -178,7 +178,7 @@ def compile_manuscript(
 
 def compile_supplementary(
     project_dir: str,
-    timeout: int = 300,
+    timeout: int | None = None,
     no_figs: bool = False,
     no_tables: bool = False,
     no_diff: bool = False,
@@ -209,7 +209,7 @@ def compile_supplementary(
 def compile_revision(
     project_dir: str,
     track_changes: bool = False,
-    timeout: int = 300,
+    timeout: int | None = None,
     no_diff: bool = True,
     draft: bool = False,
     dark_mode: bool = False,

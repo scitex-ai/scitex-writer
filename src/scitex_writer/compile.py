@@ -61,7 +61,7 @@ except ImportError:
 @_supports_return_as
 def manuscript(
     project_dir: str,
-    timeout: int = 300,
+    timeout: int | None = None,
     no_figs: bool = False,
     no_tables: bool = False,
     no_diff: bool = False,
@@ -76,7 +76,9 @@ def manuscript(
 
     Args:
         project_dir: Path to scitex-writer project directory.
-        timeout: Compilation timeout in seconds.
+        timeout: Compilation timeout in seconds. Default: 300 s plus 0.5 s
+            per registered claim. A run that times out after writing its PDF
+            succeeds with a warning.
         no_figs: Skip figure processing.
         no_tables: Skip table processing.
         no_diff: Skip diff generation.
@@ -115,7 +117,7 @@ def manuscript(
 @_supports_return_as
 def supplementary(
     project_dir: str,
-    timeout: int = 300,
+    timeout: int | None = None,
     no_figs: bool = False,
     no_tables: bool = False,
     no_diff: bool = False,
@@ -129,7 +131,9 @@ def supplementary(
 
     Args:
         project_dir: Path to scitex-writer project directory.
-        timeout: Compilation timeout in seconds.
+        timeout: Compilation timeout in seconds. Default: 300 s plus 0.5 s
+            per registered claim. A run that times out after writing its PDF
+            succeeds with a warning.
         no_figs: Skip figure processing.
         no_tables: Skip table processing.
         no_diff: Skip diff generation.
@@ -160,7 +164,7 @@ def supplementary(
 def revision(
     project_dir: str,
     track_changes: bool = False,
-    timeout: int = 300,
+    timeout: int | None = None,
     no_diff: bool = True,
     draft: bool = False,
     quiet: bool = False,
@@ -173,7 +177,9 @@ def revision(
     Args:
         project_dir: Path to scitex-writer project directory.
         track_changes: Enable change tracking.
-        timeout: Compilation timeout in seconds.
+        timeout: Compilation timeout in seconds. Default: 300 s plus 0.5 s
+            per registered claim. A run that times out after writing its PDF
+            succeeds with a warning.
         no_diff: Skip diff generation.
         draft: Fast single-pass compilation.
         quiet: Suppress output.

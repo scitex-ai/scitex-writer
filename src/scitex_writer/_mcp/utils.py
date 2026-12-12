@@ -42,7 +42,7 @@ def engine_subprocess_env(project_dir, engine=None, extra_env=None) -> dict:
 def run_compile_script(
     project_dir: Path,
     doc_type: str,
-    timeout: int = 300,
+    timeout: int | None = None,
     no_figs: bool = False,
     no_tables: bool = False,
     no_diff: bool = False,
@@ -78,9 +78,12 @@ def run_compile_script(
         new_attempt_id,
         record_event,
     )
+    from .._compile._timeout import resolve_timeout
     from .._compile._verdict import compile_verdict
     from ..workspace_layout import EngineNotFoundError, engine_root
 
+    # None: scaled to the manuscript's claim count (_compile/_timeout.py).
+    timeout = resolve_timeout(project_dir, timeout)
     attempt_id = new_attempt_id()
     record_event(
         project_dir,
@@ -261,7 +264,25 @@ def run_compile_script(
         }
 
     except subprocess.TimeoutExpired as expired:
-        error = f"Compilation timed out after {timeout} seconds"
+        # The PDF may already be written: the claim and archive steps run
+        # after it. A PDF this run produced is a success with a warning.
+        built = _timed_out_but_built(project_dir, doc_type, started_at, timeout)
+        if built is not None:
+            record_event(
+                project_dir,
+                EVENT_SUCCESS,
+                doc_type=doc_type,
+                entry_point="mcp",
+                attempt_id=attempt_id,
+                output_pdf=Path(built["output_pdf"]),
+                pages=built["pages"],
+                detail=built["warnings"][0],
+            )
+            return built
+        error = (
+            f"Compilation timed out after {timeout} seconds before the PDF was "
+            "written. Pass a larger timeout (--timeout)."
+        )
         record_event(
             project_dir,
             EVENT_FAILURE,
@@ -303,6 +324,32 @@ def run_compile_script(
             "error": str(e),
             "diagnostics": diagnose_exception(e),
         }
+
+
+def _timed_out_but_built(
+    project_dir: Path, doc_type: str, started_at: float, timeout: int
+) -> dict | None:
+    """The success result of a run that timed out after writing its PDF, else None."""
+    from .._compile._artifacts import _doc_latex_log
+    from .._compile._timeout import fresh_pdf, timed_out_warning
+    from .._compile._verdict import timed_out_verdict
+
+    pdf = fresh_pdf(project_dir, doc_type, started_at)
+    if pdf is None:
+        return None
+    verdict = timed_out_verdict(pdf, _doc_latex_log(project_dir, doc_type))
+    if not verdict.success:
+        return None
+    warning = timed_out_warning(timeout)
+    return {
+        "success": True,
+        "output_pdf": str(pdf),
+        "pages": verdict.pages,
+        "timed_out": True,
+        "warnings": [warning],
+        "message": f"{doc_type.title()} compiled WITH WARNINGS "
+        "(timed out after the PDF was written)",
+    }
 
 
 def _as_text(output: bytes | str | None) -> str:

@@ -42,6 +42,13 @@ PY="${SCITEX_WRITER_PYTHON:-python3}"
 CLEW_BIN="${SCITEX_WRITER_CLEW_BIN:-clew}"
 CLEW_WROTE_TEX=false
 if command -v "$CLEW_BIN" >/dev/null 2>&1; then
+    # Figure claims first: they are registered after the PDF exists, so a
+    # figure redrawn since the last compile still has the OLD image's claim.
+    # Re-registering it now makes the marks written below show the redrawn
+    # figure's state on THIS compile (else its bar is red until the next one).
+    if ! (cd "$PROJECT_ROOT" && "$PY" "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/register_figure_claims.py" --refresh); then
+        echo "WARN: figure claims not refreshed; a redrawn figure's mark may be stale until the next compile" >&2
+    fi
     CLEW_TEX="$PROJECT_ROOT/00_shared/clew_rendered.tex"
     if "$CLEW_BIN" export-tex --help >/dev/null 2>&1; then
         if _clew_err="$(cd "$PROJECT_ROOT" && "$CLEW_BIN" export-tex --path "$CLEW_TEX" 2>&1 >/dev/null)"; then
