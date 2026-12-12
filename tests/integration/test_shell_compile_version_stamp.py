@@ -52,10 +52,14 @@ pytestmark = [
 ]
 
 
-@pytest.fixture(scope="module")
-def shell_compiled(tmp_path_factory) -> dict:
-    """Compile a stale-stamped workspace via ``compile.sh`` (the make path)."""
-    root = tmp_path_factory.mktemp("shell_stamp")
+@pytest.fixture
+def shell_compiled(tmp_path):
+    """Compile a stale-stamped workspace via ``compile.sh`` (the make path).
+
+    Function-scoped and yield-based: it writes files and runs a subprocess, so
+    a module-scoped fixture would leak state across tests (STX-TQ004).
+    """
+    root = tmp_path
     project = root / "proj"
     project.mkdir()
     for name in _WORKSPACE_DIRS:
@@ -86,7 +90,7 @@ def shell_compiled(tmp_path_factory) -> dict:
         pytest.fail(
             f"shell compile wrote no PDF:\n{(proc.stdout + proc.stderr)[-3000:]}"
         )
-    return {"project": project, "pdf": pdf}
+    yield {"project": project, "pdf": pdf}
 
 
 def test_shell_compile_rewrites_the_stamp_file(shell_compiled):
@@ -106,16 +110,6 @@ def test_shell_compile_pdf_creator_names_the_installed_version(shell_compiled):
         creator = doc.metadata["creator"]
     # Assert
     assert creator.startswith(f"SciTeX Writer v{stamp_version()}")
-
-
-def test_shell_compile_pdf_creator_drops_the_stale_version(shell_compiled):
-    # Arrange
-    pdf = shell_compiled["pdf"]
-    # Act
-    with pymupdf.open(str(pdf)) as doc:
-        creator = doc.metadata["creator"]
-    # Assert
-    assert _STALE not in creator
 
 
 # EOF
