@@ -101,6 +101,7 @@ _COMPARED = (
     "output_file",
     "source_keys",
     "tolerance",
+    "supports",
 )
 _NO_LIMIT = 10**9
 
@@ -297,7 +298,7 @@ def load_store_claims(
             "line_number": row.line_number,
             "status": row.status,
         }
-        for key in ("test", "source_keys", "tolerance"):
+        for key in ("test", "source_keys", "tolerance", "supports", "origin"):
             if payload.get(key):
                 entry[key] = payload[key]
         claims[row.claim_id] = entry

@@ -5,8 +5,9 @@
 """Where a claim sits in the manuscript, and whether its output hash is current.
 
 Pure file helpers of :mod:`._claim_store` (no store access): the first
-``\\vclaim`` / ``\\clewval`` / ``\\clewmark`` call site of a claim, and the
-check that a given ``output_hash`` is the SHA-256 of the file as it is now.
+``\\vclaim`` / ``\\clewval`` / ``\\clewmark`` / ``\\sclaim`` call site of a
+claim, and the check that a given ``output_hash`` is the SHA-256 of the file
+as it is now.
 """
 
 from __future__ import annotations
@@ -34,13 +35,16 @@ _TEX_COMMENT = re.compile(r"(?<!\\)%.*")
 
 def locate_in_tex(project_path: Path, claim_id: str) -> Tuple[Path, Optional[int]]:
     r"""First ``\vclaim[..]{claim_id}`` / ``\clewval{claim_id}`` /
-    ``\clewmark{claim_id}{..}`` call site, else the export file itself.
+    ``\clewmark{claim_id}{..}`` / ``\sclaim{claim_id}{..}{..}`` call site, else
+    the export file itself.
 
     A claim may be registered before it is cited; it then anchors at
     ``00_shared/claims.json`` with no line until it is re-registered.
     """
     pattern = re.compile(
-        r"\\(?:vclaim(?:\[[^\]]*\])?|clewval|clewmark)\{" + re.escape(claim_id) + r"\}"
+        r"\\(?:vclaim(?:\[[^\]]*\])?|clewval|clewmark|sclaim)\{"
+        + re.escape(claim_id)
+        + r"\}"
     )
     for rel in _TEX_DIRS:
         base = project_path / rel
@@ -58,7 +62,9 @@ def locate_in_tex(project_path: Path, claim_id: str) -> Tuple[Path, Optional[int
 
 
 #: Any claim call site; group 1 is the claim id (same macros as locate_in_tex).
-_CALL_SITE = re.compile(r"\\(?:vclaim(?:\[[^\]]*\])?|clewval|clewmark)\{([^}]*)\}")
+_CALL_SITE = re.compile(
+    r"\\(?:vclaim(?:\[[^\]]*\])?|clewval|clewmark|sclaim)\{([^}]*)\}"
+)
 
 
 def index_call_sites(project_path: Path) -> Dict[str, Tuple[Path, int]]:
