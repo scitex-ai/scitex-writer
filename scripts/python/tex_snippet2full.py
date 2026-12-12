@@ -12,6 +12,7 @@ Usage:
     python tex_snippet2full.py --body-text "\\section{Test}" --output out.tex
     python tex_snippet2full.py --body-file full.tex --output out.tex --complete-document
     python tex_snippet2full.py --body-file body.tex --output out.tex --preamble-file claims.tex
+    python tex_snippet2full.py --body-file body.tex --output out.tex --project-root PROJ --document 01_manuscript
 
 A section is written against the full manuscript's preamble, so it may use the
 writer's own macros (``\\vclaim``, ``\\readwordcount``, ...). A body-only
@@ -19,6 +20,12 @@ snippet gets those macros from ``--preamble-file`` (the project's generated
 definitions, e.g. ``00_shared/claims_rendered.tex``) and, for anything still
 undefined, from placeholder definitions, so a section preview never fails on
 "Undefined control sequence" for a macro the manuscript itself defines.
+
+With ``--project-root`` the snippet gets the preamble a full compile of its
+document uses (``<doc>/base.tex`` up to ``\\begin{document}``, inputs inlined,
+see ``_project_preamble``), so every writer macro (``\\noclaim``,
+``\\clewval``, ...) is defined exactly as in the PDF. When that preamble cannot
+be built, the minimal wrapper above is used.
 """
 
 import argparse
@@ -89,7 +96,73 @@ ENGINE_MACRO_FALLBACKS = r"""% Writer macros a section may use (placeholders; th
 \providecommand{\readwordcount}[1]{?}
 \providecommand{\readwordcountnoun}[3]{?~#3}
 \providecommand{\scitextabletotal}{?}
-\providecommand{\scitextabletotalnoun}[2]{?~#2}"""
+\providecommand{\scitextabletotalnoun}[2]{?~#2}
+\providecommand{\clewval}[1]{\texttt{[clew:\detokenize{#1}?]}}"""
+
+
+PROJECT_DOCUMENT_TEMPLATE = """\
+{preamble}
+{engine_macros}
+
+\\begin{{document}}
+{color_commands}
+{body_content}
+
+\\end{{document}}
+"""
+
+
+#: Environments a journal class may typeset only inside ``frontmatter``
+#: (elsarticle keeps them and prints them at ``\end{frontmatter}``).
+FRONTMATTER_ENVS = ("abstract", "keyword", "highlights", "graphicalabstract")
+
+_OPENS_FRONTMATTER_ENV = re.compile(
+    r"\\begin\{(?:" + "|".join(FRONTMATTER_ENVS) + r")\}"
+)
+
+#: Opens/closes ``frontmatter`` only when the document class defines it.
+FRONTMATTER_SWITCH = r"""\makeatletter
+\@ifundefined{endfrontmatter}{%
+  \let\stxwPreviewFrontOpen\relax\let\stxwPreviewFrontClose\relax}{%
+  \def\stxwPreviewFrontOpen{\begin{frontmatter}}%
+  \def\stxwPreviewFrontClose{\end{frontmatter}}}
+\makeatother"""
+
+
+def in_frontmatter(body_content: str) -> str:
+    r"""Body content placed inside ``frontmatter`` when it needs one.
+
+    A front-matter section (abstract, keywords, ...) is written to sit inside
+    the document's ``frontmatter``. Previewed alone in a class that keeps such
+    environments for ``\end{frontmatter}`` it produces no page, so the body is
+    wrapped: only when it opens one of :data:`FRONTMATTER_ENVS`, does not open
+    ``frontmatter`` itself, and (decided by TeX) the class defines it.
+    """
+    if not _OPENS_FRONTMATTER_ENV.search(body_content):
+        return body_content
+    if "\\begin{frontmatter}" in body_content:
+        return body_content
+    return (
+        f"{FRONTMATTER_SWITCH}\n\\stxwPreviewFrontOpen\n"
+        f"{body_content}\n\\stxwPreviewFrontClose\n"
+    )
+
+
+def wrap_in_project_preamble(
+    body_content: str, color_mode: str, project_root: str, document: str
+) -> str:
+    """Wrap body content in the preamble the project's full compile uses.
+
+    Raises ``_project_preamble.PreambleUnavailable`` when it cannot be built.
+    """
+    from _project_preamble import project_preamble
+
+    return PROJECT_DOCUMENT_TEMPLATE.format(
+        preamble=project_preamble(Path(project_root), document),
+        engine_macros=ENGINE_MACRO_FALLBACKS,
+        color_commands=get_color_commands(color_mode),
+        body_content=in_frontmatter(body_content),
+    )
 
 
 def read_preamble_files(paths) -> str:
@@ -160,6 +233,15 @@ def main():
         default=[],
         help="LaTeX definitions to load before the body (repeatable; body-only input)",
     )
+    parser.add_argument(
+        "--project-root",
+        help="Writer project whose document preamble wraps the body (body-only input)",
+    )
+    parser.add_argument(
+        "--document",
+        default="01_manuscript",
+        help="Document directory whose base.tex preamble is used (default: 01_manuscript)",
+    )
     args = parser.parse_args()
 
     # Read body content
@@ -176,9 +258,25 @@ def main():
     if args.complete_document:
         result = inject_color_into_document(content, args.color_mode)
     else:
-        result = wrap_body_content(
-            content, args.color_mode, read_preamble_files(args.preamble_file)
-        )
+        result = None
+        if args.project_root:
+            from _project_preamble import PreambleUnavailable
+
+            try:
+                result = wrap_in_project_preamble(
+                    content, args.color_mode, args.project_root, args.document
+                )
+            except PreambleUnavailable as exc:
+                print(f"WARN: project preamble not used: {exc}", file=sys.stderr)
+        if result is None:
+            result = wrap_body_content(
+                content, args.color_mode, read_preamble_files(args.preamble_file)
+            )
+        # A section uses the writer's macros as the manuscript does, whatever
+        # the template version the project's styles were vendored from.
+        from _engine_macros import inject_engine_macros
+
+        result = inject_engine_macros(result)
 
     # Write output
     output_path = Path(args.output)

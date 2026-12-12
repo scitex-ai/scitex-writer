@@ -211,6 +211,7 @@ def content(
     name: str = "content",
     timeout: int = 60,
     keep_aux: bool = False,
+    document: str | None = None,
 ) -> CompilationResult:
     """Compile raw LaTeX content to PDF.
 
@@ -222,11 +223,17 @@ def content(
             - A complete document (with \\documentclass)
             - Document body only (will be wrapped automatically)
         project_dir: Optional path to scitex-writer project. If provided,
-            PDF is copied to the project's .preview/ directory.
+            PDF is copied to the project's .preview/ directory, and
+            body-only content is compiled in the preamble a full compile of
+            ``document`` uses, so the writer's macros (``\\noclaim``,
+            ``\\clewval``, ...) work as in the PDF.
         color_mode: Color theme: 'light' (default) or 'dark' (Monaco #1E1E1E).
         name: Name for the output (used in filename).
         timeout: Compilation timeout in seconds.
         keep_aux: Keep auxiliary files (.aux, .log, etc.) after compilation.
+        document: Document directory whose preamble wraps body-only content
+            (``01_manuscript``, ``02_supplementary`` or ``03_revision``;
+            default ``01_manuscript``).
 
     Returns:
         ``CompilationResult`` dataclass. Always carries ``success`` /
@@ -257,6 +264,7 @@ def content(
         name=name,
         timeout=timeout,
         keep_aux=keep_aux,
+        document=document,
     )
 
 
