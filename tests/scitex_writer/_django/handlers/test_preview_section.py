@@ -300,7 +300,7 @@ def test_a_section_previewed_before_its_values_existed_is_recompiled_after(tmp_p
     first = _preview(tmp_path, body)
     (tmp_path / "00_shared").mkdir()
     (tmp_path / CLAIMS_RENDERED).write_text(
-        "\\providecommand{\\vclaim}[2][nature]{value-#2}\n"
+        "\\providecommand{\\vclaim}[2][nature]{value-\\detokenize{#2}}\n"
     )
     # Act
     second = _preview(tmp_path, body)
