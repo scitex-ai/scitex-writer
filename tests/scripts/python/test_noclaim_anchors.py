@@ -186,7 +186,7 @@ def _compile(work: Path, marked: bool) -> Path:
         pytest.skip("poppler-utils not available")
     styles = work / "00_shared" / "latex_styles"
     styles.mkdir(parents=True)
-    for name in ("formatting.tex", "title_scope.tex", "noclaim.tex"):
+    for name in ("formatting.tex", "title_scope.tex", "noclaim.tex", "sclaim.tex"):
         shutil.copy(_STYLES / name, styles / name)
     if not marked:
         # The same macros without position marks or the title-block patch.

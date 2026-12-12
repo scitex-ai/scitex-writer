@@ -176,16 +176,19 @@
 %% 00_shared/claims_rendered.tex; without it (no claims rendered, or a
 %% standalone compile of this style) nothing is recorded. All-letter names:
 %% they are called from the expl3 macros below.
+%% The mark number is kept per claim id (clew@pos@n@<id>), not in one global:
+%% a \sclaim sentence holding a \clewval would otherwise close with the inner
+%% claim's number and lose its own end mark.
 \makeatletter
 \newcommand{\clewPosStart}[1]{%
   \@ifundefined{v@claim@mark}{}{%
     \ifvmode\leavevmode\fi
     \global\advance\v@claim@seq\@ne
-    \xdef\clew@pos@n{\the\v@claim@seq}%
-    \v@claim@mark{\detokenize{#1}}{\clew@pos@n s}}}
+    \expandafter\xdef\csname clew@pos@n@\detokenize{#1}\endcsname{\the\v@claim@seq}%
+    \v@claim@mark{\detokenize{#1}}{\csname clew@pos@n@\detokenize{#1}\endcsname s}}}
 \newcommand{\clewPosEnd}[1]{%
   \@ifundefined{v@claim@mark}{}{%
-    \v@claim@mark{\detokenize{#1}}{\clew@pos@n e}}}
+    \v@claim@mark{\detokenize{#1}}{\csname clew@pos@n@\detokenize{#1}\endcsname e}}}
 \makeatother
 
 %% --- \clewval / \clewmark (expl3: robust id-sanitize + csname lookup) ---
@@ -209,9 +212,17 @@
 %% when status IS defined but clew@link@<key> is not (claim has no link) the
 %% tooltip shows status only. #1 is passed the key tl, expanded inside the :c/:x
 %% csname lookups -- the same \use:c mechanism as \clewval/\clewmark.
+%% A claim that rests on others (\sclaim) may also carry clew@why@<key>, the
+%% reason its supports fail ("SUPPORT_FAILED: conclusion -> auc (...)"),
+%% written by the writer into 00_shared/sclaims_rendered.tex; it follows the
+%% status in the tooltip.
 \cs_new_protected:Npn \__clew_tip:nn #1#2 {
   \cs_if_exist:cTF { clew@status@ #1 } {
     \tl_set:Nv \l__clew_tip_tl { clew@status@ #1 }
+    \cs_if_exist:cT { clew@why@ #1 } {
+      \tl_put_right:Nn \l__clew_tip_tl { ~---~ }
+      \exp_args:NNv \tl_put_right:Nn \l__clew_tip_tl { clew@why@ #1 }
+    }
     \cs_if_exist:cT { clew@link@ #1 } {
       \tl_put_right:Nn \l__clew_tip_tl { ~---~source:~ }
       %% Value-expansion (v, NOT x) keeps the link's \_ / \# / \% escape

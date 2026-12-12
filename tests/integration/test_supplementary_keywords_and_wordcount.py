@@ -103,6 +103,7 @@ def wordcount_text(tmp_path):
         "latex_styles/formatting.tex",
         "latex_styles/title_scope.tex",
         "latex_styles/noclaim.tex",
+        "latex_styles/sclaim.tex",
     )
     (tmp_path / "wordcount.tex").write_text(
         (SUPP / "contents" / "wordcount.tex").read_text(encoding="utf-8"),

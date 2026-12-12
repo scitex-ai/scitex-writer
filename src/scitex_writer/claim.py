@@ -27,6 +27,13 @@ Usage::
     # Format for inline display
     sw.claim.format("./my-paper", "group_comparison", style="apa")
 
+    # A sentence resting on evidence (verified through its supports)
+    sw.claim.add(
+        "./my-paper", "conclusion", "sentence",
+        {"text": "Hence the effect is robust."},
+        supports=["group_comparison", "cite:Smith2020", "file:config/train.yaml"],
+    )
+
     # Render to LaTeX (auto-called before compile)
     sw.claim.render("./my-paper")
 
@@ -49,6 +56,9 @@ In LaTeX (after render):
     \\vclaim{group_comparison}           % nature style: t(34) = 4.23, p < 0.001, d = 0.87
     \\vclaim[apa]{group_comparison}      % APA style:    t(34) = 4.23, p < .001, Cohen's d = 0.87
     \\vclaim[plain]{group_comparison}    % plain text:   t(34) = 4.23, p < 0.001, d = 0.87
+    \\sclaim{conclusion}{group_comparison}{Hence the effect is robust.}
+                                         % registered at compile time, with
+                                         % every \\vclaim / \\cite inside it
 """
 
 from ._mcp.handlers._claim import add_claim as _add_claim
@@ -75,11 +85,14 @@ def add(
     tolerance=None,
     tex_file=None,
     line_number=None,
+    supports=None,
 ):
     """Register (or update) a claim in the scitex-clew store.
 
     See :func:`scitex_writer._mcp.handlers._claim.add_claim` for parameters
-    (``source_keys`` / ``tolerance`` drive the value-vs-source check).
+    (``source_keys`` / ``tolerance`` drive the value-vs-source check;
+    ``supports`` lists what the claim rests on -- claim ids, ``cite:<key>``,
+    ``file:<path>`` -- handed to scitex-clew unchanged).
     """
     return _add_claim(
         project_dir,
@@ -95,6 +108,7 @@ def add(
         tolerance=tolerance,
         tex_file=tex_file,
         line_number=line_number,
+        supports=supports,
     )
 
 

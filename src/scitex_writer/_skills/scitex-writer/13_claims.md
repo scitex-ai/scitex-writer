@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] Claims
-  [DETAILS] Verifiable claims — registered in the scitex-clew store (one claim store), rendered as \vclaim, value-checked against their source before every compile.
+  [DETAILS] Verifiable claims — registered in the scitex-clew store (one claim store), rendered as \vclaim, value-checked against their source before every compile; \sclaim sentences verified through the claims, citations and files they rest on.
 tags: [scitex-writer-claims]
 ---
 
@@ -72,6 +72,11 @@ sw.claim.add(
   mismatch. Level `claim_values` (`--level`, `SCITEX_WRITER_CLAIM_VALUES`,
   `config.yaml`), default `error`. Claims without `source_keys` are listed as
   unchecked, never as passed.
+
+## Sentence claims
+
+A sentence resting on evidence: `\sclaim{id}{supports}{text}`, see
+[27_sentence-claims.md](27_sentence-claims.md).
 
 ## Claim positions in the PDF
 
@@ -181,7 +186,7 @@ logged at INFO every 100 claims.
 
 | Tool | Description |
 |------|-------------|
-| `writer_claim_add` | Register a claim in the clew store (`source_keys`, `tolerance`, `tex_file`, `line_number` optional) |
+| `writer_claim_add` | Register a claim in the clew store (`source_keys`, `tolerance`, `tex_file`, `line_number`, `supports` optional) |
 | `writer_claim_add_many` | Register many claims at once (list of `writer_claim_add` arguments); one store sync, one manuscript scan, one export |
 | `writer_claim_get` | Get claim by ID |
 | `writer_claim_list` | List all claims (with clew status + provenance pointers) |

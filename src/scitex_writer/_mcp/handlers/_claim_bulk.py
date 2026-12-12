@@ -15,7 +15,6 @@ logs its progress.
 from __future__ import annotations
 
 import time
-from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 
 from scitex_logging import getLogger
@@ -24,6 +23,7 @@ from ..utils import resolve_project_path
 from ._claim_clew import _clew_store
 from ._claim_format import CLAIM_TYPES, _render_claim
 from ._claim_store import ClewUnavailableError, index_call_sites, register, sync
+from ._claim_supports import normalize_supports
 
 logger = getLogger(__name__)
 
@@ -41,6 +41,10 @@ _SPEC_FIELDS = (
     "tolerance",
     "tex_file",
     "line_number",
+    "supports",
+    # Internal: what registered the claim (``sclaim`` for a claim registered
+    # from the manuscript), so its registrar can withdraw it when it is gone.
+    "origin",
 )
 
 
@@ -58,9 +62,11 @@ def _entry(spec: Dict[str, Any]) -> Dict[str, Any]:
         "output_hash": spec.get("output_hash"),
         "source_keys": spec.get("source_keys"),
         "tolerance": spec.get("tolerance"),
+        "supports": normalize_supports(spec.get("supports")),
     }
-    if spec.get("test"):
-        entry["test"] = spec["test"]
+    for key in ("test", "origin"):
+        if spec.get(key):
+            entry[key] = spec[key]
     return entry
 
 
@@ -119,7 +125,8 @@ def add_claims(
         One dict per claim with the arguments of ``add_claim``: ``claim_id``,
         ``claim_type`` and ``value`` (required), and optionally ``context``,
         ``session_id``, ``output_file``, ``output_hash``, ``test``,
-        ``source_keys``, ``tolerance``, ``tex_file``, ``line_number``.
+        ``source_keys``, ``tolerance``, ``tex_file``, ``line_number``,
+        ``supports``.
     progress_every : int
         Log an INFO progress line (count, rate, ETA) every this many claims.
 
@@ -151,8 +158,8 @@ def add_claims(
         progress = _Progress(len(valid), progress_every)
         with _clew_store() as clew, clew.claims_batch():
             for done, spec in enumerate(valid, start=1):
-                entry = _entry(spec)
                 try:
+                    entry = _entry(spec)
                     notices += register(
                         project_path,
                         spec["claim_id"],
@@ -162,7 +169,7 @@ def add_claims(
                         line_number=spec.get("line_number"),
                         call_sites=sites,
                     )
-                except ValueError as exc:
+                except (ValueError, TypeError) as exc:
                     failed.append({"claim_id": spec["claim_id"], "error": str(exc)})
                 else:
                     registered.append(spec["claim_id"])

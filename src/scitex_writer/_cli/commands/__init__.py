@@ -24,6 +24,7 @@ from . import (  # noqa: F401
     api,
     bib,
     checks,
+    claims,
     compile,
     deps,
     engines,
