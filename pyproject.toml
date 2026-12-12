@@ -147,7 +147,9 @@ all = [
     # that the Provenance marks box prints.
     # 0.54.0: claims_batch() (sw.claim.add_many registers with one clew export)
     # and an add_claim whose claims.json update no longer grows with the store.
-    "scitex-clew>=0.54.0",
+    # 0.54.1: re-verifying every claim (each compile) no longer re-reads the
+    # provenance-gap ledger per claim.
+    "scitex-clew>=0.54.1",
     # PS-221 closure: every public extra is a subset of `all`, so
     # `pip install scitex-writer[all]` pulls everything public.
     "scitex-writer[dev]",
@@ -187,7 +189,9 @@ dev = [
     # that the Provenance marks box prints.
     # 0.54.0: claims_batch() (sw.claim.add_many registers with one clew export)
     # and an add_claim whose claims.json update no longer grows with the store.
-    "scitex-clew>=0.54.0",
+    # 0.54.1: re-verifying every claim (each compile) no longer re-reads the
+    # provenance-gap ledger per claim.
+    "scitex-clew>=0.54.1",
 ]
 docs = [
     "sphinx>=7.0",

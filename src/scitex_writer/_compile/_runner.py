@@ -45,7 +45,8 @@ from ._event_log import (
 from ._execute import _execute_with_callbacks, _run_sh_command
 from ._parser import parse_output
 from ._validator import validate_before_compile
-from ._verdict import compile_verdict, engine_finished
+from ._timeout import fresh_pdf, resolve_timeout, started_now, timed_out_warning
+from ._verdict import compile_verdict, engine_finished, timed_out_verdict
 
 logger = getLogger(__name__)
 
@@ -53,7 +54,7 @@ logger = getLogger(__name__)
 def run_compile(
     doc_type: str,
     project_dir: Path,
-    timeout: int = 300,
+    timeout: int | None = None,
     track_changes: bool = False,
     no_figs: bool = False,
     ppt2tif: bool = False,
@@ -111,6 +112,9 @@ def run_compile(
 
     start_time = datetime.now()
     project_dir = Path(project_dir).absolute()
+    # None: scaled to the manuscript's claim count (_compile/_timeout.py).
+    timeout = resolve_timeout(project_dir, timeout)
+    started_at = started_now()
 
     # Helper for progress tracking
     def progress(percent: int, step: str):
@@ -319,6 +323,13 @@ def run_compile(
                     **runner_kwargs,
                 )
 
+            # Timed out AFTER the PDF was written (the claim and archive steps
+            # run after it): the run produced its artifact, so it is a
+            # promoted success with a warning, never a failure.
+            timed_out_built = bool(
+                result_dict.get("timed_out")
+                and fresh_pdf(project_dir, doc_type, started_at)
+            )
             result = type(
                 "Result",
                 (),
@@ -339,7 +350,7 @@ def run_compile(
         # (Whether that run is then a SUCCESS is `_verdict`'s call, one step
         # below: locating an artifact and accepting it are different questions,
         # and conflating them is how a zero-page husk became a success.)
-        if engine_finished(result.returncode):
+        if engine_finished(result.returncode) or timed_out_built:
             progress(90, "Compilation finished, locating output files...")
             output_pdf, diff_pdf, log_file = _find_output_files(project_dir, doc_type)
             if output_pdf:
@@ -373,14 +384,21 @@ def run_compile(
         # while this one recorded `exit-zero-no-pdf`. Two verdicts that happen to
         # agree are one local edit away from disagreeing again, and the next
         # divergence would be just as invisible.
-        verdict = compile_verdict(
-            result.returncode, output_pdf, _doc_latex_log(project_dir, doc_type)
+        verdict = (
+            timed_out_verdict(output_pdf, _doc_latex_log(project_dir, doc_type))
+            if timed_out_built
+            else compile_verdict(
+                result.returncode, output_pdf, _doc_latex_log(project_dir, doc_type)
+            )
         )
         promoted, success, pages = verdict.promoted, verdict.success, verdict.pages
         if verdict.success:
             if verdict.warning:
                 warnings.insert(0, verdict.warning)
                 log(f"[WARNING] {verdict.warning}")
+            if timed_out_built:
+                warnings.insert(0, timed_out_warning(timeout))
+                log(f"[WARNING] {warnings[0]}")
         else:
             output_pdf = None
             errors.insert(

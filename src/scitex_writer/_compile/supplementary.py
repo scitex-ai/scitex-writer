@@ -23,7 +23,7 @@ from ._runner import run_compile
 
 def compile_supplementary(
     project_dir: Path,
-    timeout: int = 300,
+    timeout: int | None = None,
     no_figs: bool = False,
     ppt2tif: bool = False,
     crop_tif: bool = False,
