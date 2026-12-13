@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Statistic claims accept a `template` / `template_<style>` like value claims, so a test the field set does not name (Brunner-Munzel, Mann-Whitney, Wilcoxon, ...) and an effect size other than `d` / `eta2` (Cliff's delta, odds ratio, ...) print as the author writes them, e.g. `{"W": 6.98, "p": 5.2e-11, "delta": 0.457, "template": "$W = {W:.2f}$, $p {p_fmt}$, $\\delta = {delta:.2f}$"}`. The template sees the claim's fields plus `p_fmt`, the p-value as the style prints it (`< 0.001`, `= 0.042`). Without a template, or when it names a missing field, the rendering is unchanged.
+
 ### Fixed
 
 - The 2.52.0 release's test leaf failed in `test_sclaim_supports.py` with "No module named 'scitex_clew'": the test replaced `PYTHONPATH` for the engine scripts it runs, and the release driver supplies the dependencies through `PYTHONPATH` (a `--target` install). The test now prepends the source tree to the inherited `PYTHONPATH`. No change to the package itself; 2.52.0 was never published.
