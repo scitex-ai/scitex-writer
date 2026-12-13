@@ -75,20 +75,7 @@ sw.claim.add(
 
 ## Statistic claims
 
-`{"t", "df", "p", "d"}`, `{"chi2", "df", "p"}`, `{"F", "df1", "df2", "p", "eta2"}`
-and `{"r", "p"}` are typeset from their fields. Any other test or effect size
-takes a `template` (or `template_<style>`), which sees the fields plus `p_fmt`
-(the p-value as the style prints it):
-
-```python
-sw.claim.add("./paper", "latency_bm", "statistic",
-    {"W": 6.98, "p": 5.2e-11, "delta": 0.457,
-     "template": "$W = {W:.2f}$, $p {p_fmt}$, Cliff's $\\delta = {delta:.2f}$"},
-    output_file="results/stats.csv",
-    source_keys={"W": {"row": 0, "column": "statistic"},
-                 "p": {"row": 0, "column": "pvalue"},
-                 "delta": {"row": 0, "column": "cliffs_delta"}})
-```
+Fields or a template: [28_statistic-claims.md](28_statistic-claims.md).
 
 ## Sentence claims
 
