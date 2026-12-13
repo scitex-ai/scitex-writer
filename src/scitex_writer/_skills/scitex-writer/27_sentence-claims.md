@@ -35,8 +35,7 @@ inference.
   from `00_shared/sclaims_rendered.tex`).
 - The sentence must read on its own (the Live Paper shows the span alone):
   no undefined abbreviations, internal labels (E1, H2) or "this/it" pointing
-  outside it. See [24_writing-proofreading-style.md](24_writing-proofreading-style.md)
-  "Highlighted claim spans".
+  outside it. See [29_writing-highlights.md](29_writing-highlights.md).
 - Never a support: another sentence (Clew refuses it, and cycles).
 - Definitions, hypotheses and speculation are plain prose: no `\sclaim`.
   `\noclaim` stays only for result-looking numbers that are not results.
