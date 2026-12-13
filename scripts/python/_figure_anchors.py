@@ -371,6 +371,16 @@ def describe_figure(ref: str, project_root: Path) -> dict:
     image = _included_image(ref, project_root)
     if image is None:
         return {"id": Path(ref).stem, "image": ref, "figrecipe": False}
+    return describe_image(image, project_root)
+
+
+def describe_image(image: Path, project_root: Path) -> dict:
+    """Identity of the graphic ``image`` names, which need not exist yet.
+
+    :func:`describe_figure` for a file graphicx included; also used before
+    the compile, for the ``jpg_for_compilation/<stem>.jpg`` a caption's
+    figure WILL include (its source image and recipe already exist).
+    """
     recipe, source, text = find_recipe(image)
     entry = {"image": _relative(image, project_root)}
     label = _caption_label(image)
@@ -416,6 +426,7 @@ __all__ = [
     "RECORDER_TEX",
     "build_figures",
     "describe_figure",
+    "describe_image",
     "find_recipe",
     "inject_recorder",
     "parse_records",

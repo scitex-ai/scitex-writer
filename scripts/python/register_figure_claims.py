@@ -61,6 +61,16 @@ from _claims_store import claims_store_unavailable  # noqa: E402
 #: Recorded in each claim's metadata, so the claim says who registered it.
 METADATA_SCHEMA = "scitex-writer-figure-claim/v1"
 
+#: Each document (its PDF's stem, see :func:`document_of`) and its directory.
+DOC_DIRS = {
+    "manuscript": "01_manuscript",
+    "supplementary": "02_supplementary",
+    "revision": "03_revision",
+}
+
+#: A main figure caption (``01.tex``, ``01_Accuracy.tex``), not a panel's.
+_MAIN_CAPTION = re.compile(r"^\d+(?:_.*)?$")
+
 
 def caption_location(figure: dict, project_root: Path) -> tuple:
     """``(file, line)`` of the figure's ``\\label`` in its caption, else ``(None, None)``."""
@@ -159,6 +169,78 @@ def register(
     """
     payload = json.loads(anchors_file.read_text(encoding="utf-8"))
     figures = payload.get("figures") or {}
+    outcomes = register_figures(
+        figures,
+        payload.setdefault("anchors", {}),
+        document_of(anchors_file),
+        project_root,
+        manuscript_tex,
+        withdraw=True,
+    )
+    if any(fig.get("claim_id") for fig in figures.values()):
+        tmp = anchors_file.with_name(anchors_file.name + ".tmp")
+        tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, anchors_file)
+    return outcomes
+
+
+def figures_from_sources(project_root: Path, doc_dir: str) -> dict:
+    """``{figure_id: entry}`` for the figures a document's captions declare.
+
+    The same entries the anchors file gives after the compile (label, image,
+    source image, recipe), read from the sources: each main caption
+    ``<doc>/contents/figures/caption_and_media/<stem>.tex`` and the
+    ``jpg_for_compilation/<stem>.jpg`` it will include. No page or box.
+    """
+    from _figure_anchors import describe_image
+
+    media = project_root / doc_dir / "contents" / "figures" / "caption_and_media"
+    figures: dict = {}
+    if not media.is_dir():
+        return figures
+    for caption in sorted(media.glob("*.tex")):
+        if not _MAIN_CAPTION.match(caption.stem):
+            continue  # a panel caption (01a_...) belongs to its figure
+        image = media / "jpg_for_compilation" / f"{caption.stem}.jpg"
+        entry = describe_image(image, project_root)
+        figures.setdefault(entry.pop("id"), entry)
+    return figures
+
+
+def register_from_sources(project_root: Path) -> list:
+    """Register every document's figure claims BEFORE the compile.
+
+    :func:`register` needs the anchors file, so it runs after the PDF
+    exists; a sentence claim registered before it (``\\sclaim`` resting on a
+    figure) then named a figure claim that did not exist yet and showed
+    SUPPORT_MISSING until the next compile. This registers the same claims
+    (same ids, same documents) from the sources first. It never withdraws:
+    the post-PDF :func:`register` still decides what is current.
+    """
+    outcomes = []
+    for document, doc_dir in DOC_DIRS.items():
+        figures = figures_from_sources(project_root, doc_dir)
+        if figures:
+            outcomes += register_figures(
+                figures, {}, document, project_root, None, withdraw=False
+            )
+    return outcomes
+
+
+def register_figures(
+    figures: dict,
+    anchors: dict,
+    document: str,
+    project_root: Path,
+    manuscript_tex: Path | None = None,
+    withdraw: bool = True,
+) -> list:
+    """Register the candidate ``figures`` of ``document``; ``[(id, outcome)]``.
+
+    Writes each registered claim id back as ``figures[<id>]["claim_id"]`` and
+    copies the figure's box in ``anchors``. With ``withdraw``, this script's
+    own claims for ``document`` that are not current are withdrawn.
+    """
     candidates = {fid: fig for fid, fig in figures.items() if is_candidate(fig)}
     if claims_store_unavailable():
         return [
@@ -173,13 +255,11 @@ def register(
             for fid in candidates
         ]
 
-    document = document_of(anchors_file)
     outcomes = []
     active = clew.list_claims(limit=1_000_000)
     by_id = {c.claim_id: c for c in active}
     covered = covering_figure_claims(active)
     kept = set()
-    anchors = payload.setdefault("anchors", {})
     for fid, fig in candidates.items():
         cid = stable_claim_id(fig, fid)
         owner = covered.get(_file_key(project_root / fig["source_image"]))
@@ -253,14 +333,12 @@ def register(
     # This script's own figure claims for this document that are not in the
     # current set: the old random id of a redrawn figure, a removed or
     # relabelled figure, a claim without lineage, one an author claim covers.
+    if not withdraw:
+        return outcomes
     for claim in clew.list_claims(limit=1_000_000):
         if claim.claim_id not in kept and is_own(claim, document):
             clew.remove_claim(claim.claim_id)
             outcomes.append((claim.claim_id, "withdrawn: not a current figure claim"))
-    if any(fig.get("claim_id") for fig in figures.values()):
-        tmp = anchors_file.with_name(anchors_file.name + ".tmp")
-        tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-        os.replace(tmp, anchors_file)
     return outcomes
 
 
@@ -322,6 +400,13 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--anchors", type=Path, help="<pdf>-anchors.json")
     parser.add_argument(
+        "--from-sources",
+        action="store_true",
+        help="register the figure claims from the caption files before the "
+        "compile (so sentence claims resting on them find them); needs no "
+        "anchors file and never withdraws",
+    )
+    parser.add_argument(
         "--refresh",
         action="store_true",
         help="re-register the existing figure claims against the current images "
@@ -335,6 +420,10 @@ def main(argv=None) -> int:
         help="file to locate a figure in when it has no caption file",
     )
     args = parser.parse_args(argv)
+    if args.from_sources:
+        for fid, outcome in register_from_sources(args.project_root.resolve()):
+            print(f"INFO:     Figure claim {fid}: {outcome}")
+        return 0
     if args.refresh:
         for cid, outcome in refresh():
             print(f"INFO:     Figure claim {cid}: {outcome}")

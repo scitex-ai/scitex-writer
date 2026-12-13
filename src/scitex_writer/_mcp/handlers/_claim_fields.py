@@ -57,6 +57,27 @@ def checked_value(value: Any, source_keys: Optional[Dict[str, Any]]) -> Any:
     return {field: value[field] for field in source_keys if field in value}
 
 
+#: clew ``metadata`` key saying ``claim_value`` is reader text, not LaTeX
+#: (scitex-clew escapes it when it writes TeX).
+PLAIN_VALUE_KEY = "claim_value_format"
+
+
+def plain_sentence(entry: Dict[str, Any]) -> Optional[str]:
+    """The reader text of a plain sentence claim (``{"text": ...}``), else None.
+
+    A templated sentence (``template`` fields) is a formatted value and keeps
+    its LaTeX display.
+    """
+    value = entry.get("value")
+    if entry.get("type") != "sentence" or not isinstance(value, dict):
+        return None
+    if "text" not in value or any(
+        isinstance(k, str) and k.startswith("template") for k in value
+    ):
+        return None
+    return str(value.get("text") or "")
+
+
 def clew_fields(entry: Dict[str, Any], display: str) -> Dict[str, Any]:
     """The ``scitex_clew.add_claim`` keyword arguments carrying a claim's data."""
     source_keys = entry.get("source_keys") or None
@@ -66,6 +87,12 @@ def clew_fields(entry: Dict[str, Any], display: str) -> Dict[str, Any]:
         "value": entry["value"],
     }
     metadata.update({k: entry[k] for k in _METADATA_FIELDS if entry.get(k)})
+    plain = plain_sentence(entry)
+    if plain is not None:
+        # A sentence is shown to readers, never typeset from claim_value:
+        # store the reader text and let the TeX writer escape it.
+        display = plain
+        metadata[PLAIN_VALUE_KEY] = "plain"
     fields = {
         "claim_value": display,
         "value": checked_value(entry["value"], source_keys),

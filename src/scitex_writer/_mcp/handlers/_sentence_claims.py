@@ -203,12 +203,23 @@ def problems(claims: Iterable[SentenceClaim]) -> List[str]:
     return out
 
 
-def sentence_claim_specs(claims: Iterable[SentenceClaim]) -> List[Dict]:
+def sentence_claim_specs(
+    claims: Iterable[SentenceClaim],
+    values: Optional[Dict[str, str]] = None,
+    refs: Optional[Dict[str, str]] = None,
+    cites: Optional[Dict[str, str]] = None,
+) -> List[Dict]:
     r"""``add_claims`` specs for the registrable ``\sclaim`` calls.
 
     One spec per id (its first call); calls without supports or an id are
-    left out (:func:`problems` reports them).
+    left out (:func:`problems` reports them). The stored text is the
+    sentence as a reader sees it (:func:`._reader_text.reader_text`:
+    ``\vclaim`` -> its value from ``values``, ``\ref`` / ``\cite`` -> their
+    printed labels from ``refs`` / ``cites``); its LaTeX is kept as
+    ``value["latex"]``.
     """
+    from ._reader_text import reader_text
+
     specs: Dict[str, Dict] = {}
     for claim in claims:
         if not claim.claim_id or not claim.supports or claim.claim_id in specs:
@@ -216,7 +227,10 @@ def sentence_claim_specs(claims: Iterable[SentenceClaim]) -> List[Dict]:
         specs[claim.claim_id] = {
             "claim_id": claim.claim_id,
             "claim_type": "sentence",
-            "value": {"text": claim.text},
+            "value": {
+                "text": reader_text(claim.text, values, refs, cites),
+                "latex": claim.text,
+            },
             "supports": claim.supports,
             "tex_file": str(claim.file),
             "line_number": claim.line,
