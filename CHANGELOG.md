@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.52.2] - 2026-12-13
+
 ### Added
 
 - Statistic claims accept a `template` / `template_<style>` like value claims, so a test the field set does not name (Brunner-Munzel, Mann-Whitney, Wilcoxon, ...) and an effect size other than `d` / `eta2` (Cliff's delta, odds ratio, ...) print as the author writes them, e.g. `{"W": 6.98, "p": 5.2e-11, "delta": 0.457, "template": "$W = {W:.2f}$, $p {p_fmt}$, $\\delta = {delta:.2f}$"}`. The template sees the claim's fields plus `p_fmt`, the p-value as the style prints it (`< 0.001`, `= 0.042`). Without a template, or when it names a missing field, the rendering is unchanged.
