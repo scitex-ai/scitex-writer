@@ -67,6 +67,7 @@ CSV-to-LaTeX), and verifiable claims linked to session hashes.
 
 ## Section templates
 
+- [29_writing-highlights.md](29_writing-highlights.md) — Highlights and highlighted claim spans that read on their own
 - [30_writing-abstract.md](30_writing-abstract.md) — 7-section abstract
 - [31_writing-introduction.md](31_writing-introduction.md) — 8-section introduction template
 - [32_writing-methods.md](32_writing-methods.md) — reproducibility-focused methods
