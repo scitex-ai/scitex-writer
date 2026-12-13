@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Citation claims were registered for keys that are not citations: the scan read the style files under `<doc>/contents/latex_styles/` (where `\NewDocumentCommand \clewcite { m } { ... \cite {#1} ... }` defines the citation macro) and registered `m` and `#1` as cited keys, which a reader's Citations tab then listed as missing references. Style files are no longer searched, and a macro parameter (`#1`) is never a cite key.
+
 ## [2.52.2] - 2026-12-13
 
 ### Added

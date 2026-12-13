@@ -248,11 +248,17 @@ class Citation:
     line: int
 
 
+#: Directory of LaTeX style files inside a document's contents.
+_STYLE_DIR = "latex_styles"
+
+
 def scan_citations(project_path: Path) -> List[Citation]:
     r"""Every key a ``\cite`` (``\citep``, ``\citet``, ...) names, at its first place.
 
     Searched where :func:`scan_project` searches; TeX comments are ignored.
-    Each key once, in file order.
+    Each key once, in file order. Style files (any ``latex_styles``
+    directory) define citation macros rather than cite anything, so they are
+    not searched, and a macro parameter (``#1``) is never a key.
     """
     found: Dict[str, Citation] = {}
     for rel in _TEX_DIRS:
@@ -260,6 +266,8 @@ def scan_citations(project_path: Path) -> List[Citation]:
         if not base.is_dir():
             continue
         for tex in sorted(base.rglob("*.tex")):
+            if _STYLE_DIR in tex.relative_to(base).parts[:-1]:
+                continue
             try:
                 text = tex.read_text(encoding="utf-8", errors="replace")
             except OSError:
@@ -270,6 +278,8 @@ def scan_citations(project_path: Path) -> List[Citation]:
             for match in _CITE.finditer(clean):
                 line = clean.count("\n", 0, match.start()) + 1
                 for key in split_entries(match.group(1)):
+                    if "#" in key:
+                        continue  # a macro parameter, not a cite key
                     found.setdefault(key, Citation(key=key, file=tex, line=line))
     return list(found.values())
 
