@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A statistic claim can carry its effect size as an odds ratio: `odds_ratio` in the claim value is typeset after the p-value as `$\mathrm{OR} = x.xx$` (`OR = x.xx` in the plain style), like Cohen's d and eta squared. This is the effect size scitex-stats reports for McNemar's test (`test_mcnemar(...)["odds_ratio"]`), so a paired comparison of two classifiers is printed as χ²(df), p and OR from one located claim.
+- Every key the manuscript cites is a Clew citation claim, not only the keys cited inside an `\sclaim`. Before each compile, `register_sentence_claims.py` registers a citation claim (bib entry + DOI resolution record, checked against the record the DOI resolves to) for each `\cite` / `\citep` / `\citet` key in the contents that has none, located at its first citation; commented-out citations are ignored. A reader's Citations tab then lists every reference with its state, as scitex-clew's citation-claims documentation describes.
+
+### Fixed
+
+- The bibliography merge dropped a cite key: a `references.bib` entry with the same DOI (or title and year) as an entry under another key in `bibliography.bib` was merged into that entry, so `\cite{<its key>}` was undefined and the reference vanished from the PDF (citation verdict `not_in_bib`). Found with a project citing `wilkinson2016fair` while the writer's example `bibliography.bib` holds `Wilkinson2016FAIR`. The same work under another key now keeps its key, with the merged metadata (`cite_keys_kept` in the merge statistics); a repeated key still collapses to one entry.
 
 ## [2.52.1] - 2026-12-13
 

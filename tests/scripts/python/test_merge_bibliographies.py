@@ -301,12 +301,13 @@ class TestDeduplicateEntries:
         # Act
         unique, stats = deduplicate_entries(entries)
 
-        # Assert
+        # Assert: one work, found as a duplicate, but BOTH cite keys still
+        # resolve (dropping entry2 would leave \\cite{entry2} undefined)
         assert (
-            (len(unique) == 1)
+            ([e["ID"] for e in unique] == ["entry1", "entry2"])
             and (stats["total_input"] == 2)
-            and (stats["unique_output"] == 1)
             and (stats["duplicates_found"] == 1)
+            and (stats["cite_keys_kept"] == 1)
         )
 
     def test_deduplicate_by_cite_key(self):
@@ -376,7 +377,10 @@ class TestDeduplicateEntries:
         unique, stats = deduplicate_entries(entries)
 
         # Assert
-        assert (len(unique) == 1) and (stats["duplicates_found"] == 1)
+        assert ([e["ID"] for e in unique], stats["duplicates_found"]) == (
+            ["entry1", "entry2"],
+            1,
+        )
 
     def test_deduplicate_different_years_not_duplicates(self):
         """Should not deduplicate same title with different years."""
@@ -407,9 +411,10 @@ class TestDeduplicateEntries:
         # Assert
         assert (
             (stats["total_input"] == 3)
-            and (stats["unique_output"] == 2)
+            and (stats["unique_output"] == 3)
             and (stats["duplicates_found"] == 1)
             and (stats["duplicates_merged"] == 1)
+            and (stats["cite_keys_kept"] == 1)
         )
 
     def test_deduplicate_empty_list(self):
@@ -449,11 +454,28 @@ class TestDeduplicateEntries:
         unique, stats = deduplicate_entries(entries)
 
         # Assert
-        assert (
-            (len(unique) == 1)
-            and (unique[0]["author"] == "Alice")
-            and (unique[0]["abstract"] == "Abstract")
+        assert all(
+            (e["author"], e["abstract"]) == ("Alice", "Abstract") for e in unique
         )
+
+    def test_same_work_under_another_key_keeps_the_cited_key(self):
+        """A DOI match under another cite key must not leave that key undefined.
+
+        A writer project's bibliography.bib ships example entries (e.g.
+        Wilkinson2016FAIR); a references.bib citing the same DOI under its own
+        key (wilkinson2016fair) lost that key, so its citation was undefined.
+        """
+        # Arrange
+        entries = [
+            {"ID": "Wilkinson2016FAIR", "doi": "10.1038/sdata.2016.18", "title": "FAIR"},
+            {"ID": "wilkinson2016fair", "doi": "10.1038/sdata.2016.18", "title": "FAIR"},
+        ]
+
+        # Act
+        unique, _ = deduplicate_entries(entries)
+
+        # Assert
+        assert {e["ID"] for e in unique} == {"Wilkinson2016FAIR", "wilkinson2016fair"}
 
     def test_deduplicate_doi_takes_precedence(self):
         """DOI matching should take precedence over title matching."""
@@ -466,9 +488,9 @@ class TestDeduplicateEntries:
         # Act
         unique, stats = deduplicate_entries(entries)
 
-        # Should be deduplicated by DOI even though titles differ
+        # Matched by DOI even though titles differ: one work, both keys kept
         # Assert
-        assert len(unique) == 1
+        assert (stats["duplicates_found"], len(unique)) == (1, 2)
 
     def test_deduplicate_no_doi_or_title(self):
         """Should handle entries without DOI or title."""
@@ -498,7 +520,7 @@ class TestDeduplicateEntries:
 
         # Should be considered duplicates after normalization
         # Assert
-        assert len(unique) == 1
+        assert (stats["duplicates_found"], len(unique)) == (1, 2)  # both keys kept
 
     def test_deduplicate_preserves_order(self):
         """Should preserve entry order (first occurrence wins)."""
@@ -528,7 +550,7 @@ class TestDeduplicateEntries:
         unique, stats = deduplicate_entries(entries)
 
         # Assert
-        assert len(unique) == 1
+        assert (stats["duplicates_found"], len(unique)) == (1, 2)  # both keys kept
 
 
 class TestMergeBibtexFilesOutputPath:

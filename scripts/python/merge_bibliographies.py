@@ -162,6 +162,7 @@ def deduplicate_entries(entries: List[dict]) -> tuple[List[dict], dict]:
     title_index = {}  # (normalized_title, year) -> index in unique list
     duplicates_found = 0
     duplicates_merged = 0
+    keys_kept = 0  # same work under another cite key, kept (see below)
 
     for entry in entries:
         doi = get_doi(entry)
@@ -201,6 +202,7 @@ def deduplicate_entries(entries: List[dict]) -> tuple[List[dict], dict]:
             # Merge metadata with existing entry (real beats stub)
             merge_with = unique[merge_with_idx]
             merged = merge_duplicate_pair(merge_with, entry)
+            merged_key = str(merged.get("ID", "")).strip()
 
             # Update in unique list
             unique[merge_with_idx] = merged
@@ -209,6 +211,17 @@ def deduplicate_entries(entries: List[dict]) -> tuple[List[dict], dict]:
             # No need to update doi_index or title_index
 
             duplicates_merged += 1
+
+            # The same work under ANOTHER cite key (a DOI or title match):
+            # merging dropped that key, and a manuscript citing it would get
+            # an undefined citation and lose the reference. Keep the key, with
+            # the merged metadata, so every key any .bib defined still resolves.
+            if cite_key and merged_key and cite_key != merged_key:
+                alias = dict(merged)
+                alias["ID"] = cite_key
+                id_index[cite_key] = len(unique)
+                unique.append(alias)
+                keys_kept += 1
         else:
             # New unique entry
             new_idx = len(unique)
@@ -227,6 +240,7 @@ def deduplicate_entries(entries: List[dict]) -> tuple[List[dict], dict]:
         "unique_output": len(unique),
         "duplicates_found": duplicates_found,
         "duplicates_merged": duplicates_merged,
+        "cite_keys_kept": keys_kept,
     }
 
     return unique, stats
