@@ -33,7 +33,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
-from ._claim_locate import _TEX_DIRS
+from ._claim_locate import content_tex_files
 
 #: Prefix of a citation support (scitex-clew ``supports`` contract).
 CITE_PREFIX = "cite:"
@@ -155,20 +155,17 @@ def scan_project(project_path: Path) -> List[SentenceClaim]:
     r"""Every ``\sclaim`` in the project's contents, in file order.
 
     Searched where claim call sites are (``01_manuscript/contents``,
-    ``02_supplementary/contents``, ``03_revision/contents``).
+    ``02_supplementary/contents``, ``03_revision/contents``), style files
+    (which define ``\sclaim``) left out: :func:`._claim_locate.content_tex_files`.
     """
     claims: List[SentenceClaim] = []
-    for rel in _TEX_DIRS:
-        base = Path(project_path) / rel
-        if not base.is_dir():
+    for tex in content_tex_files(project_path):
+        try:
+            text = tex.read_text(encoding="utf-8", errors="replace")
+        except OSError:
             continue
-        for tex in sorted(base.rglob("*.tex")):
-            try:
-                text = tex.read_text(encoding="utf-8", errors="replace")
-            except OSError:
-                continue
-            if "\\sclaim" in text:
-                claims.extend(scan_text(text, tex))
+        if "\\sclaim" in text:
+            claims.extend(scan_text(text, tex))
     return claims
 
 
@@ -252,25 +249,25 @@ def scan_citations(project_path: Path) -> List[Citation]:
     r"""Every key a ``\cite`` (``\citep``, ``\citet``, ...) names, at its first place.
 
     Searched where :func:`scan_project` searches; TeX comments are ignored.
-    Each key once, in file order.
+    Each key once, in file order. Style files (any ``latex_styles``
+    directory) define citation macros rather than cite anything, so they are
+    not searched, and a macro parameter (``#1``) is never a key.
     """
     found: Dict[str, Citation] = {}
-    for rel in _TEX_DIRS:
-        base = Path(project_path) / rel
-        if not base.is_dir():
+    for tex in content_tex_files(project_path):
+        try:
+            text = tex.read_text(encoding="utf-8", errors="replace")
+        except OSError:
             continue
-        for tex in sorted(base.rglob("*.tex")):
-            try:
-                text = tex.read_text(encoding="utf-8", errors="replace")
-            except OSError:
-                continue
-            if "\\cite" not in text and "\\clewcite" not in text:
-                continue
-            clean = strip_comments(text)
-            for match in _CITE.finditer(clean):
-                line = clean.count("\n", 0, match.start()) + 1
-                for key in split_entries(match.group(1)):
-                    found.setdefault(key, Citation(key=key, file=tex, line=line))
+        if "\\cite" not in text and "\\clewcite" not in text:
+            continue
+        clean = strip_comments(text)
+        for match in _CITE.finditer(clean):
+            line = clean.count("\n", 0, match.start()) + 1
+            for key in split_entries(match.group(1)):
+                if "#" in key:
+                    continue  # a macro parameter, not a cite key
+                found.setdefault(key, Citation(key=key, file=tex, line=line))
     return list(found.values())
 
 
