@@ -93,8 +93,8 @@ def _format_statistic(value: Dict, style: str) -> str:
     """Format a statistic claim.
 
     Tests the field set below does not name (Brunner-Munzel, Mann-Whitney,
-    Wilcoxon, ...) and effect sizes other than d / eta2 (Cliff's delta, odds
-    ratio, ...) are typeset with a ``template_<style>`` or ``template``, as
+    Wilcoxon, ...) and effect sizes other than d / eta2 / odds_ratio (Cliff's
+    delta, ...) are typeset with a ``template_<style>`` or ``template``, as
     for value claims, e.g. ``{"W": 6.98, "p": 5.2e-11, "delta": 0.457,
     "template": "$W = {W:.2f}$, $p {p_fmt}$, $\\delta = {delta:.2f}$"}``.
     The template sees the claim's fields plus ``p_fmt``, the p-value as this
@@ -115,6 +115,7 @@ def _format_statistic(value: Dict, style: str) -> str:
     p = value.get("p")
     d = value.get("d")
     eta2 = value.get("eta2")
+    odds_ratio = value.get("odds_ratio")
     r = value.get("r")
 
     parts = []
@@ -162,6 +163,13 @@ def _format_statistic(value: Dict, style: str) -> str:
         else:
             label = "$\\eta^2$" if style == "nature" else "$\\eta^2_p$"
             parts.append(f"{label} = {eta2:.3f}")
+    elif odds_ratio is not None:
+        # The effect size of McNemar's test, a 2x2 chi-square test or a
+        # logistic model: "OR", upright in every style.
+        if style == "plain":
+            parts.append(f"OR = {odds_ratio:.2f}")
+        else:
+            parts.append(f"$\\mathrm{{OR}} = {odds_ratio:.2f}$")
 
     return ", ".join(parts) if parts else str(value)
 
