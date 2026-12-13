@@ -77,6 +77,30 @@ def test_chi2_statistic_plain():
     assert rendered == "chi2(2) = 3.20, p = 0.200"
 
 
+def test_chi2_statistic_with_odds_ratio_nature():
+    # Arrange: McNemar's test with its effect size (scitex-stats odds_ratio)
+    claim = {
+        "type": "statistic",
+        "value": {"chi2": 72.33, "df": 1, "p": 0.0, "odds_ratio": 3.456},
+    }
+    # Act
+    rendered = _render_claim(claim, "nature")
+    # Assert
+    assert rendered == "$\\chi^2(1) = 72.33$, $p < 0.001$, $\\mathrm{OR} = 3.46$"
+
+
+def test_chi2_statistic_with_odds_ratio_plain():
+    # Arrange
+    claim = {
+        "type": "statistic",
+        "value": {"chi2": 3.2, "df": 1, "p": 0.07, "odds_ratio": 0.5},
+    }
+    # Act
+    rendered = _render_claim(claim, "plain")
+    # Assert
+    assert rendered == "chi2(1) = 3.20, p = 0.070, OR = 0.50"
+
+
 @pytest.mark.usefixtures("clew_store")
 def test_sentence_claim_is_stored_as_a_clew_text_claim(tmp_path):
     # Arrange

@@ -86,7 +86,8 @@ def register_tools(mcp: FastMCP) -> None:
 
         claim_type options:
           - statistic: value={t, df, p, d} or {F, df1, df2, p, eta2} or {r, p}
-          - statistic: value={chi2, df, p} (chi-square tests)
+          - statistic: value={chi2, df, p} (chi-square tests), optionally
+            odds_ratio (effect size, e.g. McNemar's test) -> OR = x.xx
           - value: value={value, unit}
           - sentence: value={template, <numbers>} -- a key sentence whose
             numbers are filled from data (template.format(**value)); give
