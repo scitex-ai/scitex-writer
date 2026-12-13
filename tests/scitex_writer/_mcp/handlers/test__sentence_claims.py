@@ -11,6 +11,7 @@ from scitex_writer._mcp.handlers._claim_supports import normalize_supports
 from scitex_writer._mcp.handlers._sentence_claims import (
     automatic_supports,
     problems,
+    scan_citations,
     scan_project,
     scan_text,
     sentence_claim_specs,
@@ -142,6 +143,35 @@ def test_a_non_string_support_is_refused():
         raised = True
     # Assert
     assert raised
+
+
+def test_a_style_file_defining_a_cite_macro_cites_nothing(tmp_path):
+    # Arrange: a revision's style file defines \clewcite around \cite{#1}.
+    contents = tmp_path / "03_revision" / "contents"
+    (contents / "latex_styles").mkdir(parents=True)
+    (contents / "latex_styles" / "marks.tex").write_text(
+        "\\NewDocumentCommand \\clewcite { m } {\n  \\cite {#1}\n}\n",
+        encoding="utf-8",
+    )
+    (contents / "intro.tex").write_text("As shown~\\cite{Doe2020}.\n", encoding="utf-8")
+    # Act
+    keys = [c.key for c in scan_citations(tmp_path)]
+    # Assert
+    assert keys == ["Doe2020"]
+
+
+def test_a_macro_parameter_is_never_a_cite_key(tmp_path):
+    # Arrange
+    contents = tmp_path / "01_manuscript" / "contents"
+    contents.mkdir(parents=True)
+    (contents / "macros.tex").write_text(
+        "\\newcommand{\\mycite}[1]{\\citep{#1}}\nSee~\\citep{Roe2021}.\n",
+        encoding="utf-8",
+    )
+    # Act
+    keys = [c.key for c in scan_citations(tmp_path)]
+    # Assert
+    assert keys == ["Roe2021"]
 
 
 # EOF
