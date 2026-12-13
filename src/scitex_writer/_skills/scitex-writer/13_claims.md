@@ -73,6 +73,10 @@ sw.claim.add(
   `config.yaml`), default `error`. Claims without `source_keys` are listed as
   unchecked, never as passed.
 
+## Statistic claims
+
+Fields or a template: [28_statistic-claims.md](28_statistic-claims.md).
+
 ## Sentence claims
 
 A sentence resting on evidence: `\sclaim{id}{supports}{text}`, see
