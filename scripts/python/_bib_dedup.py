@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
+# File: ./scripts/python/_bib_dedup.py
+"""Matching and merging BibTeX entries (used by merge_bibliographies.py).
+
+An entry is the same as another by cite key (compared as BibTeX does, ignoring
+case), DOI, or normalized title and year. Duplicates are merged with
+real-beats-stub precedence; see merge_bibliographies.py for the rationale.
+"""
+
+import re
+import sys
+from pathlib import Path
+from typing import Iterable, List, Optional
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+# The SSoT for "what is a scholar stub" (check_citations.py gates on it).
+from check_citations import STUB_JOURNAL_MARKERS, STUB_NOTE_MARKERS  # noqa: E402
+
+
+def normalize_title(title: str) -> str:
+    """Normalize title for comparison (lowercase, no punctuation)."""
+    if not title:
+        return ""
+    # Remove LaTeX commands
+    title = re.sub(r"\\[a-zA-Z]+\{([^}]*)\}", r"\1", title)
+    # Remove special characters and extra whitespace
+    title = re.sub(r"[^\w\s]", "", title.lower())
+    title = re.sub(r"\s+", " ", title).strip()
+    return title
+
+
+def get_doi(entry: dict) -> str:
+    """Extract DOI from entry."""
+    doi = entry.get("doi", "").strip()
+    if doi:
+        # Normalize DOI (remove URL prefix if present)
+        doi = re.sub(r"https?://doi.org/", "", doi, flags=re.IGNORECASE)
+        doi = re.sub(r"https?://dx.doi.org/", "", doi, flags=re.IGNORECASE)
+    return doi
+
+
+def is_stub(entry: dict) -> bool:
+    """True when the entry carries one of scholar's auto-generated stub stamps."""
+    note = str(entry.get("note", "")).lower()
+    journal = str(entry.get("journal", "")).lower()
+    return any(marker in note for marker in STUB_NOTE_MARKERS) or any(
+        marker in journal for marker in STUB_JOURNAL_MARKERS
+    )
+
+
+def strip_stub_stamps(entry: dict) -> dict:
+    """Drop the fields whose VALUE is a stub stamp (they are placeholders).
+
+    Used when gap-filling a real entry from a stub: the stub may contribute a
+    field the real entry lacks, but never its own "this is unresolved" stamps --
+    copying those onto a resolved reference would make check_citations.py report
+    the real entry as a stub.
+    """
+    cleaned = {}
+    for key, value in entry.items():
+        lowered = str(value).lower()
+        if key == "note" and any(m in lowered for m in STUB_NOTE_MARKERS):
+            continue
+        if key == "journal" and any(m in lowered for m in STUB_JOURNAL_MARKERS):
+            continue
+        cleaned[key] = value
+    return cleaned
+
+
+def merge_entries(existing: dict, duplicate: dict, gap_fill_only: bool = False) -> dict:
+    """Merge metadata from duplicate entries, preferring more complete info.
+
+    ``gap_fill_only`` restricts ``duplicate`` to fields ``existing`` does not
+    have. It is what makes a real entry immune to a stub's placeholder values:
+    without it the "longer value wins" rule below lets a stub's long
+    "Pending ..." journal overwrite a real journal name.
+    """
+    merged = existing.copy()
+
+    # Prefer entries with more fields
+    for key, value in duplicate.items():
+        if key not in merged or not merged[key]:
+            merged[key] = value
+        elif gap_fill_only:
+            continue
+        elif value and len(str(value)) > len(str(merged[key])):
+            # Prefer longer/more detailed field
+            merged[key] = value
+
+    return merged
+
+
+def merge_duplicate_pair(existing: dict, duplicate: dict) -> dict:
+    """Merge two entries that share an identity, applying real-beats-stub.
+
+    Exactly one stub -> the REAL entry is the base and the stub only gap-fills
+    (never overwrites, never donates its stamps). Otherwise (real+real or
+    stub+stub) the normal completeness merge applies, so a stub+stub merge stays
+    stamped and the citation gate still sees it.
+    """
+    existing_is_stub = is_stub(existing)
+    duplicate_is_stub = is_stub(duplicate)
+
+    if existing_is_stub and not duplicate_is_stub:
+        return merge_entries(duplicate, strip_stub_stamps(existing), gap_fill_only=True)
+    if duplicate_is_stub and not existing_is_stub:
+        return merge_entries(existing, strip_stub_stamps(duplicate), gap_fill_only=True)
+    return merge_entries(existing, duplicate)
+
+
+def deduplicate_entries(
+    entries: List[dict], cited: Optional[Iterable[str]] = None
+) -> tuple[List[dict], dict]:
+    """
+    Deduplicate BibTeX entries by cite key, DOI, and title.
+
+    Cite keys are compared the way BibTeX compares them: ignoring case
+    (``Smith2020`` and ``smith2020`` are one key to BibTeX, which reports the
+    second as a "Repeated entry" and drops it). When two spellings of one key
+    meet, the spelling the manuscript cites (``cited``) is kept.
+
+    The same work (DOI, or title and year) under a DIFFERENT key keeps that
+    key too, with the merged metadata: dropping it would leave a citation of
+    it undefined and the reference missing from the PDF.
+
+    Returns:
+        (unique_entries, stats)
+    """
+    cited_keys = {str(k).strip() for k in (cited or ())}
+    unique = []
+    id_index = {}  # cite key, lower-cased (BibTeX identity) -> index in unique
+    doi_index = {}  # DOI -> index in unique list
+    title_index = {}  # (normalized_title, year) -> index in unique list
+    duplicates_found = 0
+    duplicates_merged = 0
+    keys_kept = 0  # same work under another cite key, kept
+
+    for entry in entries:
+        doi = get_doi(entry)
+        title = entry.get("title", "")
+        year = entry.get("year", "")
+        title_norm = normalize_title(title)
+        cite_key = str(entry.get("ID", "")).strip()
+        key_id = cite_key.lower()
+
+        merge_with_idx = None
+        same_key = False
+
+        # Check by cite key (entry ID) FIRST. A repeated cite key is exactly
+        # what makes bibtex emit "repeated entry" / "I'm skipping whatever
+        # remains of this entry" and drop a whole reference -- so it must never
+        # reach the merged output, regardless of DOI/title. Common with
+        # auto-generated stub entries duplicated across input .bib files.
+        if cite_key and key_id in id_index:
+            merge_with_idx = id_index[key_id]
+            same_key = True
+        # Check by DOI (most reliable content match)
+        elif doi and doi in doi_index:
+            merge_with_idx = doi_index[doi]
+        # Check by title + year
+        elif title_norm and year and (title_norm, year) in title_index:
+            merge_with_idx = title_index[(title_norm, year)]
+
+        if merge_with_idx is None:
+            # New unique entry, indexed by position
+            new_idx = len(unique)
+            unique.append(entry)
+            if cite_key:
+                id_index[key_id] = new_idx
+            if doi:
+                doi_index[doi] = new_idx
+            if title_norm and year:
+                title_index[(title_norm, year)] = new_idx
+            continue
+
+        duplicates_found += 1
+        duplicates_merged += 1
+        # Merge metadata with existing entry (real beats stub)
+        merged = merge_duplicate_pair(unique[merge_with_idx], entry)
+        merged_key = str(merged.get("ID", "")).strip()
+        unique[merge_with_idx] = merged
+
+        if same_key:
+            # One key in two spellings: keep the one the manuscript cites.
+            if cite_key in cited_keys and merged_key not in cited_keys:
+                merged["ID"] = cite_key
+        elif cite_key and cite_key.lower() != merged_key.lower():
+            # The same work under ANOTHER key: keep that key as well.
+            alias = dict(merged)
+            alias["ID"] = cite_key
+            id_index[key_id] = len(unique)
+            unique.append(alias)
+            keys_kept += 1
+
+    stats = {
+        "total_input": len(entries),
+        "unique_output": len(unique),
+        "duplicates_found": duplicates_found,
+        "duplicates_merged": duplicates_merged,
+        "cite_keys_kept": keys_kept,
+    }
+
+    return unique, stats
+
+
+# EOF

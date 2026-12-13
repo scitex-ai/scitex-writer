@@ -110,20 +110,32 @@ def _bib_files(project_dir: Path) -> list:
 
 
 def register_missing_citations(clew, project_dir: Path, claims) -> list:
-    """Register a citation claim for each cited key that has none; notices."""
-    from scitex_writer._mcp.handlers._sentence_claims import CITE_PREFIX
+    r"""Register a citation claim for each cited key that has none; notices.
 
-    first = {}
+    Every key the manuscript cites (any ``\cite`` in its contents, not only
+    the ones inside an ``\sclaim``) is a claim of its own, checked against
+    the record its DOI resolves to, so a reader sees every reference's state.
+    A key cited only through an ``\sclaim``'s listed ``cite:`` supports is
+    included too, at that sentence.
+    """
+    from scitex_writer._mcp.handlers._sentence_claims import (
+        CITE_PREFIX,
+        scan_citations,
+    )
+
+    first = {c.key: (str(c.file), c.line) for c in scan_citations(project_dir)}
     for claim in claims:
         for entry in claim.supports:
             if entry.startswith(CITE_PREFIX):
-                first.setdefault(entry[len(CITE_PREFIX) :], claim)
+                first.setdefault(
+                    entry[len(CITE_PREFIX) :], (str(claim.file), claim.line)
+                )
     if not first:
         return []
     known = {c.cite_key for c in clew.list_citations(limit=1_000_000)}
     missing = [
-        {"key": key, "file": str(claim.file), "line_number": claim.line}
-        for key, claim in first.items()
+        {"key": key, "file": file, "line_number": line}
+        for key, (file, line) in first.items()
         if key not in known
     ]
     if not missing:
@@ -164,6 +176,24 @@ def verify_reasons(clew, ids: list) -> dict:
     return whys
 
 
+def _register_citations(clew, project_dir: Path, claims):
+    """Citation claims for every cited key (see register_missing_citations).
+
+    Returns the Clew project root used. A failure is reported, not raised:
+    a sentence resting on an unregistered key then shows SUPPORT_MISSING.
+    """
+    from scitex_writer._mcp.handlers._claim_clew import _clew_root
+
+    root = _clew_root(clew, project_dir)
+    with clew.project_root(root):
+        try:
+            for notice in register_missing_citations(clew, project_dir, claims):
+                print(f"INFO:     Citation claims: {notice}")
+        except Exception as exc:  # noqa: BLE001 - reported; the gates still run
+            print(f"WARN:     Citation claims not registered: {exc}")
+    return root
+
+
 def run(project_dir: Path) -> int:
     from scitex_writer._mcp.handlers._sentence_claims import (
         scan_project,
@@ -185,10 +215,7 @@ def run(project_dir: Path) -> int:
             print(f"WARN:     Sentence claims not registered: no scitex-clew ({exc})")
         return 0
     from scitex_writer._mcp.handlers._claim_bulk import add_claims
-    from scitex_writer._mcp.handlers._claim_clew import (
-        _clew_root,
-        claims_store_configured,
-    )
+    from scitex_writer._mcp.handlers._claim_clew import claims_store_configured
 
     if not specs:
         # Nothing to register; still withdraw sentences whose \sclaim was
@@ -204,6 +231,7 @@ def run(project_dir: Path) -> int:
             return 0
         for cid in withdrawn:
             print(f"INFO:     Sentence claim {cid}: withdrawn (its \\sclaim is gone)")
+        _register_citations(clew, project_dir, claims)
         return 0
 
     result = add_claims(str(project_dir), specs)
@@ -228,13 +256,7 @@ def run(project_dir: Path) -> int:
 
     # A support may be registered after the claim naming it (Clew), so the
     # citations come after the sentences; verification below sees both.
-    root = _clew_root(clew, project_dir)
-    with clew.project_root(root):
-        try:
-            for notice in register_missing_citations(clew, project_dir, claims):
-                print(f"INFO:     Sentence claims: {notice}")
-        except Exception as exc:  # noqa: BLE001 - the sentence then shows SUPPORT_MISSING
-            print(f"WARN:     Citation claims for \\sclaim not registered: {exc}")
+    root = _register_citations(clew, project_dir, claims)
     with clew.project_root(root):
         whys = verify_reasons(clew, result.get("registered", []))
     for cid, why in sorted(whys.items()):
