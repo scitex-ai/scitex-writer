@@ -186,6 +186,27 @@ def test_sclaim_reaches_clew_with_the_same_supports(project, registered):
     )
 
 
+def test_every_cited_key_becomes_a_citation_claim(project):
+    # Arrange: a citation outside any \sclaim (and one commented out)
+    contents = project / "01_manuscript" / "contents"
+    (contents / "introduction.tex").write_text(
+        "\\section{Introduction}\nSciPy~\\citep{Virtanen2020SciPy} is used.\n"
+        "% \\cite{commented_out}\n",
+        encoding="utf-8",
+    )
+    import scitex_clew
+
+    # Act
+    proc = _run(_REGISTER, project)
+    with scitex_clew.project_root(_clew_root(project)):
+        keys = {c.cite_key for c in scitex_clew.list_citations(limit=100)}
+    # Assert: the plain citation and the \sclaim's citation; not the comment
+    assert (proc.returncode, keys) == (
+        0,
+        {"Virtanen2020SciPy", "Wilkinson2016FAIR"},
+    ), proc.stdout + proc.stderr
+
+
 def test_sclaim_verifies_through_its_supports(project, registered):
     # Arrange
     import scitex_clew

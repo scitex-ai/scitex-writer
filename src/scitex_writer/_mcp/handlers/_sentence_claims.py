@@ -225,6 +225,41 @@ def sentence_claim_specs(claims: Iterable[SentenceClaim]) -> List[Dict]:
     return list(specs.values())
 
 
+@dataclass(frozen=True)
+class Citation:
+    r"""The first ``\cite`` of one key in the project's contents."""
+
+    key: str
+    file: Path
+    line: int
+
+
+def scan_citations(project_path: Path) -> List[Citation]:
+    r"""Every key a ``\cite`` (``\citep``, ``\citet``, ...) names, at its first place.
+
+    Searched where :func:`scan_project` searches; TeX comments are ignored.
+    Each key once, in file order.
+    """
+    found: Dict[str, Citation] = {}
+    for rel in _TEX_DIRS:
+        base = Path(project_path) / rel
+        if not base.is_dir():
+            continue
+        for tex in sorted(base.rglob("*.tex")):
+            try:
+                text = tex.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if "\\cite" not in text and "\\clewcite" not in text:
+                continue
+            clean = strip_comments(text)
+            for match in _CITE.finditer(clean):
+                line = clean.count("\n", 0, match.start()) + 1
+                for key in split_entries(match.group(1)):
+                    found.setdefault(key, Citation(key=key, file=tex, line=line))
+    return list(found.values())
+
+
 def cited_keys(claims: Iterable[SentenceClaim]) -> List[str]:
     """Every ``cite:`` key the sentence claims rest on, each once."""
     keys = [

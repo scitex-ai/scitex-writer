@@ -71,8 +71,41 @@ def _format_p(p: float, style: str) -> str:
     return f"= {fmt}" if style != "apa" else f"= {fmt.lstrip('0')}"
 
 
+def _format_template(value: Dict, style: str, extra: Dict = None):
+    """Render ``template_<style>`` (else ``template``) with the value's fields.
+
+    ``extra`` adds derived fields the template may use (never stored). Returns
+    None when there is no template or it does not fit the fields, so the
+    caller falls back to its own rendering.
+    """
+    fields = {**value, **(extra or {})}
+    for key in (f"template_{style}", "template"):
+        template = value.get(key)
+        if isinstance(template, str):
+            try:
+                return template.format(**fields)
+            except (KeyError, IndexError, ValueError):
+                pass
+    return None
+
+
 def _format_statistic(value: Dict, style: str) -> str:
-    """Format a statistic claim."""
+    """Format a statistic claim.
+
+    Tests the field set below does not name (Brunner-Munzel, Mann-Whitney,
+    Wilcoxon, ...) and effect sizes other than d / eta2 / odds_ratio (Cliff's
+    delta, ...) are typeset with a ``template_<style>`` or ``template``, as
+    for value claims, e.g. ``{"W": 6.98, "p": 5.2e-11, "delta": 0.457,
+    "template": "$W = {W:.2f}$, $p {p_fmt}$, $\\delta = {delta:.2f}$"}``.
+    The template sees the claim's fields plus ``p_fmt``, the p-value as this
+    style prints it (``< 0.001``, ``= 0.042``).
+    """
+    p_value = value.get("p")
+    extra = {"p_fmt": _format_p(p_value, style)} if p_value is not None else {}
+    templated = _format_template(value, style, extra)
+    if templated is not None:
+        return templated
+
     t = value.get("t")
     chi2 = value.get("chi2")
     f = value.get("F")
@@ -82,6 +115,7 @@ def _format_statistic(value: Dict, style: str) -> str:
     p = value.get("p")
     d = value.get("d")
     eta2 = value.get("eta2")
+    odds_ratio = value.get("odds_ratio")
     r = value.get("r")
 
     parts = []
@@ -129,6 +163,13 @@ def _format_statistic(value: Dict, style: str) -> str:
         else:
             label = "$\\eta^2$" if style == "nature" else "$\\eta^2_p$"
             parts.append(f"{label} = {eta2:.3f}")
+    elif odds_ratio is not None:
+        # The effect size of McNemar's test, a 2x2 chi-square test or a
+        # logistic model: "OR", upright in every style.
+        if style == "plain":
+            parts.append(f"OR = {odds_ratio:.2f}")
+        else:
+            parts.append(f"$\\mathrm{{OR}} = {odds_ratio:.2f}$")
 
     return ", ".join(parts) if parts else str(value)
 
@@ -168,21 +209,10 @@ def _format_value(value: Dict, style: str) -> str:
     if not isinstance(value, dict):
         return str(value)
 
-    # (1) per-style template
-    per_style = value.get(f"template_{style}")
-    if isinstance(per_style, str):
-        try:
-            return per_style.format(**value)
-        except (KeyError, IndexError, ValueError):
-            pass
-
-    # (2) single shared template
-    template = value.get("template")
-    if isinstance(template, str):
-        try:
-            return template.format(**value)
-        except (KeyError, IndexError, ValueError):
-            pass
+    # (1) per-style template, (2) single shared template
+    templated = _format_template(value, style)
+    if templated is not None:
+        return templated
 
     # (3) legacy single-value shape
     if "value" in value:
@@ -279,6 +309,7 @@ __all__ = [
     "find_sanitize_collisions",
     "describe_sanitize_collisions",
     "_format_p",
+    "_format_template",
     "_format_statistic",
     "_format_value",
     "_format_citation",

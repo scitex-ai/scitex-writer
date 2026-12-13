@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.52.2] - 2026-12-13
+
+### Added
+
+- Statistic claims accept a `template` / `template_<style>` like value claims, so a test the field set does not name (Brunner-Munzel, Mann-Whitney, Wilcoxon, ...) and an effect size other than `d` / `eta2` (Cliff's delta, odds ratio, ...) print as the author writes them, e.g. `{"W": 6.98, "p": 5.2e-11, "delta": 0.457, "template": "$W = {W:.2f}$, $p {p_fmt}$, $\\delta = {delta:.2f}$"}`. The template sees the claim's fields plus `p_fmt`, the p-value as the style prints it (`< 0.001`, `= 0.042`). Without a template, or when it names a missing field, the rendering is unchanged.
+- A statistic claim can carry its effect size as an odds ratio: `odds_ratio` in the claim value is typeset after the p-value as `$\mathrm{OR} = x.xx$` (`OR = x.xx` in the plain style), like Cohen's d and eta squared. This is the effect size scitex-stats reports for McNemar's test (`test_mcnemar(...)["odds_ratio"]`), so a paired comparison of two classifiers is printed as χ²(df), p and OR from one located claim.
+- Every key the manuscript cites is a Clew citation claim, not only the keys cited inside an `\sclaim`. Before each compile, `register_sentence_claims.py` registers a citation claim (bib entry + DOI resolution record, checked against the record the DOI resolves to) for each `\cite` / `\citep` / `\citet` key in the contents that has none, located at its first citation; commented-out citations are ignored. A reader's Citations tab then lists every reference with its state, as scitex-clew's citation-claims documentation describes.
+
+### Fixed
+
+- A `\clewval` inside an `\sclaim` (or `\clewmark`) sentence printed the WRONG NUMBER when the provenance marks were on: the sentence's wavy underline (ulem) typesets its text word by word, and the nested `\clewval` inside it printed the value of the last `\clewval` typeset before the sentence (or `[clew: id ?]`), with no error. `\clewmark` now replaces each nested `\clewval{id}` by that claim's registered value before the sentence is underlined; the value carries the sentence's underline. Found in a technical report whose Discussion sentences quote their numbers: every quoted value printed as the same number.
+
+- The bibliography merge dropped a cited key. A project citing `wilkinson2016fair` (its `references.bib`) next to the writer's example `bibliography.bib`, which holds `Wilkinson2016FAIR`, got the example's spelling only, so `\cite{wilkinson2016fair}` was undefined and the reference vanished from the PDF (citation verdict `not_in_bib`). Cite keys are now compared as BibTeX compares them (ignoring case; BibTeX drops a second spelling as a "Repeated entry"), and when two spellings of one key meet, the spelling the manuscript cites is kept. The same work (DOI, or title and year) under a genuinely different key keeps that key too, with the merged metadata (`cite_keys_kept` in the merge statistics), instead of being folded into the first key. The entry-matching code moved to `scripts/python/_bib_dedup.py` (re-exported by `merge_bibliographies.py`).
+
 ## [2.52.1] - 2026-12-13
 
 ### Fixed
