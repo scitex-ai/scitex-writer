@@ -8,13 +8,19 @@ r"""Register every ``\sclaim`` sentence in Clew, then say why any fails.
 Runs before the provenance checks of every compile, so the verify gate and
 the provenance marks of THIS compile include the sentences as written now.
 
+0. The claims a sentence rests on are registered FIRST, so one compile is
+   enough: figure claims from the caption files
+   (``register_figure_claims.register_from_sources``) and citation claims.
+   Value and statistic claims are registered by the author's runs.
 1. Each ``\sclaim{id}{supports}{text}`` is registered as a writer
    ``sentence`` claim (a Clew text claim) with its supports: the listed
    entries, then every ``\vclaim``/``\clewval`` id and every ``\cite`` key
    (``cite:<key>``) in the text, each once. Its location is the ``\sclaim``
    call. A cited key with no citation claim yet is registered with
    ``scitex_clew.register_citations`` (never withdrawing anyone's others), so
-   a ``cite:`` support names something.
+   a ``cite:`` support names something. The stored text is the sentence a
+   reader sees (values, figure numbers and citation labels resolved; see
+   ``scitex_writer._mcp.handlers._reader_text``).
 2. Sentence claims this script registered earlier whose ``\sclaim`` is gone
    are withdrawn (retired; kept for audit). Nobody else's claims are touched:
    the script knows its own by ``metadata.origin == "sclaim"``.
@@ -194,7 +200,56 @@ def _register_citations(clew, project_dir: Path, claims):
     return root
 
 
+#: Where each document's last compile left its ``.aux`` (``paths.doc_log_dir``).
+_AUX_GLOBS = ("01_manuscript/logs/*.aux", "02_supplementary/logs/*.aux",
+              "03_revision/logs/*.aux")  # fmt: skip
+
+
+def _aux_files(project_dir: Path) -> list:
+    return [p for pattern in _AUX_GLOBS for p in sorted(project_dir.glob(pattern))]
+
+
+def _claim_values(project_dir: Path) -> dict:
+    """``{claim id: printed value}`` of the manuscript's claims; {} if unreadable."""
+    from scitex_writer._mcp.handlers._claim_format import _render_claim
+    from scitex_writer._mcp.handlers._claim_store import load_store_claims
+
+    try:
+        stored = load_store_claims(project_dir)
+    except Exception as exc:  # noqa: BLE001 - the text then names the ids
+        print(f"WARN:     Claim values not read for sentence text: {exc}")
+        return {}
+    values = {}
+    for cid, entry in stored.items():
+        if entry.get("type") == "sentence":
+            continue
+        try:
+            values[cid] = _render_claim(entry, "nature")
+        except Exception:  # noqa: BLE001 - one unrenderable value: id shown
+            continue
+    return values
+
+
+def register_evidence_first(project_dir: Path) -> None:
+    """Figure claims from the caption files, before any sentence names them.
+
+    Figure claims are otherwise registered after the PDF exists (they need
+    its anchors file), i.e. after the sentences. Never fatal: a figure that
+    cannot be registered leaves its sentence SUPPORT_MISSING, as before.
+    """
+    from register_figure_claims import register_from_sources
+
+    try:
+        outcomes = register_from_sources(project_dir)
+    except Exception as exc:  # noqa: BLE001 - reported; the gates still run
+        print(f"WARN:     Figure claims not registered before the sentences: {exc}")
+        return
+    for fid, outcome in outcomes:
+        print(f"INFO:     Figure claim {fid}: {outcome}")
+
+
 def run(project_dir: Path) -> int:
+    from scitex_writer._mcp.handlers._reader_text import aux_labels
     from scitex_writer._mcp.handlers._sentence_claims import (
         scan_project,
         sentence_claim_specs,
@@ -234,6 +289,16 @@ def run(project_dir: Path) -> int:
         _register_citations(clew, project_dir, claims)
         return 0
 
+    # The claims a sentence rests on first (figures from their captions,
+    # citations), so a single compile registers each sentence with its
+    # supports already present: never SUPPORT_MISSING until a second compile.
+    root = _register_citations(clew, project_dir, claims)
+    with clew.project_root(root):
+        register_evidence_first(project_dir)
+    # The text stored with each sentence is what a reader sees: its values,
+    # figure numbers and citation labels resolved (the last compile's).
+    refs, cites = aux_labels(_aux_files(project_dir))
+    specs = sentence_claim_specs(claims, _claim_values(project_dir), refs, cites)
     result = add_claims(str(project_dir), specs)
     if result.get("error_kind") == "clew_unavailable" and not (
         claims_store_configured()
@@ -254,9 +319,6 @@ def run(project_dir: Path) -> int:
     for cid in withdraw_removed(project_dir, {s["claim_id"] for s in specs}):
         print(f"INFO:     Sentence claim {cid}: withdrawn (its \\sclaim is gone)")
 
-    # A support may be registered after the claim naming it (Clew), so the
-    # citations come after the sentences; verification below sees both.
-    root = _register_citations(clew, project_dir, claims)
     with clew.project_root(root):
         whys = verify_reasons(clew, result.get("registered", []))
     for cid, why in sorted(whys.items()):
