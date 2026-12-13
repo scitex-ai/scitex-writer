@@ -11,9 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A statistic claim can carry its effect size as an odds ratio: `odds_ratio` in the claim value is typeset after the p-value as `$\mathrm{OR} = x.xx$` (`OR = x.xx` in the plain style), like Cohen's d and eta squared. This is the effect size scitex-stats reports for McNemar's test (`test_mcnemar(...)["odds_ratio"]`), so a paired comparison of two classifiers is printed as χ²(df), p and OR from one located claim.
 
+## [2.52.1] - 2026-12-13
+
 ### Fixed
 
-- The 2.52.0 release's test leaf failed in `test_sclaim_supports.py` with "No module named 'scitex_clew'": the test replaced `PYTHONPATH` for the engine scripts it runs, and the release driver supplies the dependencies through `PYTHONPATH` (a `--target` install). The test now prepends the source tree to the inherited `PYTHONPATH`. No change to the package itself; 2.52.0 was never published.
+- The 2.52.0 release's test leaf failed in `test_sclaim_supports.py` with "No module named 'scitex_clew'": the test replaced `PYTHONPATH` for the engine scripts it runs, and the release driver supplies the dependencies through `PYTHONPATH` (a `--target` install). The test now prepends the source tree to the inherited `PYTHONPATH`. No change to the package itself; 2.52.0 was tagged but never published, so 2.52.1 is the first release on PyPI with the 2.52.0 changes below (`\sclaim`, claim supports).
 
 ## [2.52.0] - 2026-12-13
 
