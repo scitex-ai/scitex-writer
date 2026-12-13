@@ -146,7 +146,9 @@ def test_the_engine_ships_the_definition(engine_path):
     assert missing == []
 
 
-@pytest.mark.parametrize("filename", ["noclaim.tex", "sclaim.tex"])
+@pytest.mark.parametrize(
+    "filename", ["noclaim.tex", "sclaim.tex", "clew_presentation.tex"]
+)
 def test_the_engine_copy_is_the_template_file(engine_path, filename):
     # Arrange: the engine injects its copy; a project vendors the template's.
     from _engine_macros import engine_style_dir
