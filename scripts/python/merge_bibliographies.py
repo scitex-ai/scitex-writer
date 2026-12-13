@@ -36,15 +36,11 @@ them. What a stub *is* is defined by scholar's stamps -- imported from
 import argparse
 import hashlib
 import json
-import re
 import sys
 from pathlib import Path
 from typing import List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-# The SSoT for "what is a scholar stub". Do not re-declare these markers here:
-# check_citations.py gates the compile on them, and a second copy would drift.
-from check_citations import STUB_JOURNAL_MARKERS, STUB_NOTE_MARKERS  # noqa: E402
 
 try:
     from _bibtex_compat import format_entries, parse_entries
@@ -58,192 +54,15 @@ except ImportError as exc:
     sys.exit(1)
 
 
-def normalize_title(title: str) -> str:
-    """Normalize title for comparison (lowercase, no punctuation)."""
-    if not title:
-        return ""
-    # Remove LaTeX commands
-    title = re.sub(r"\\[a-zA-Z]+\{([^}]*)\}", r"\1", title)
-    # Remove special characters and extra whitespace
-    title = re.sub(r"[^\w\s]", "", title.lower())
-    title = re.sub(r"\s+", " ", title).strip()
-    return title
-
-
-def get_doi(entry: dict) -> str:
-    """Extract DOI from entry."""
-    doi = entry.get("doi", "").strip()
-    if doi:
-        # Normalize DOI (remove URL prefix if present)
-        doi = re.sub(r"https?://doi.org/", "", doi, flags=re.IGNORECASE)
-        doi = re.sub(r"https?://dx.doi.org/", "", doi, flags=re.IGNORECASE)
-    return doi
-
-
-def is_stub(entry: dict) -> bool:
-    """True when the entry carries one of scholar's auto-generated stub stamps."""
-    note = str(entry.get("note", "")).lower()
-    journal = str(entry.get("journal", "")).lower()
-    return any(marker in note for marker in STUB_NOTE_MARKERS) or any(
-        marker in journal for marker in STUB_JOURNAL_MARKERS
-    )
-
-
-def strip_stub_stamps(entry: dict) -> dict:
-    """Drop the fields whose VALUE is a stub stamp (they are placeholders).
-
-    Used when gap-filling a real entry from a stub: the stub may contribute a
-    field the real entry lacks, but never its own "this is unresolved" stamps --
-    copying those onto a resolved reference would make check_citations.py report
-    the real entry as a stub.
-    """
-    cleaned = {}
-    for key, value in entry.items():
-        lowered = str(value).lower()
-        if key == "note" and any(m in lowered for m in STUB_NOTE_MARKERS):
-            continue
-        if key == "journal" and any(m in lowered for m in STUB_JOURNAL_MARKERS):
-            continue
-        cleaned[key] = value
-    return cleaned
-
-
-def merge_entries(existing: dict, duplicate: dict, gap_fill_only: bool = False) -> dict:
-    """Merge metadata from duplicate entries, preferring more complete info.
-
-    ``gap_fill_only`` restricts ``duplicate`` to fields ``existing`` does not
-    have. It is what makes a real entry immune to a stub's placeholder values:
-    without it the "longer value wins" rule below lets a stub's long
-    "Pending ..." journal overwrite a real journal name.
-    """
-    merged = existing.copy()
-
-    # Prefer entries with more fields
-    for key, value in duplicate.items():
-        if key not in merged or not merged[key]:
-            merged[key] = value
-        elif gap_fill_only:
-            continue
-        elif value and len(str(value)) > len(str(merged[key])):
-            # Prefer longer/more detailed field
-            merged[key] = value
-
-    return merged
-
-
-def merge_duplicate_pair(existing: dict, duplicate: dict) -> dict:
-    """Merge two entries that share an identity, applying real-beats-stub.
-
-    Exactly one stub -> the REAL entry is the base and the stub only gap-fills
-    (never overwrites, never donates its stamps). Otherwise (real+real or
-    stub+stub) the normal completeness merge applies, so a stub+stub merge stays
-    stamped and the citation gate still sees it.
-    """
-    existing_is_stub = is_stub(existing)
-    duplicate_is_stub = is_stub(duplicate)
-
-    if existing_is_stub and not duplicate_is_stub:
-        return merge_entries(duplicate, strip_stub_stamps(existing), gap_fill_only=True)
-    if duplicate_is_stub and not existing_is_stub:
-        return merge_entries(existing, strip_stub_stamps(duplicate), gap_fill_only=True)
-    return merge_entries(existing, duplicate)
-
-
-def deduplicate_entries(entries: List[dict]) -> tuple[List[dict], dict]:
-    """
-    Deduplicate BibTeX entries by cite key, DOI, and title.
-
-    Returns:
-        (unique_entries, stats)
-    """
-    unique = []
-    id_index = {}  # cite key (entry ID) -> index in unique list
-    doi_index = {}  # DOI -> index in unique list
-    title_index = {}  # (normalized_title, year) -> index in unique list
-    duplicates_found = 0
-    duplicates_merged = 0
-    keys_kept = 0  # same work under another cite key, kept (see below)
-
-    for entry in entries:
-        doi = get_doi(entry)
-        title = entry.get("title", "")
-        year = entry.get("year", "")
-        title_norm = normalize_title(title)
-        cite_key = str(entry.get("ID", "")).strip()
-
-        is_duplicate = False
-        merge_with_idx = None
-
-        # Check by cite key (entry ID) FIRST. A repeated cite key is exactly
-        # what makes bibtex emit "repeated entry" / "I'm skipping whatever
-        # remains of this entry" and drop a whole reference -- so it must never
-        # reach the merged output, regardless of DOI/title. Common with
-        # auto-generated stub entries duplicated across input .bib files.
-        if cite_key and cite_key in id_index:
-            is_duplicate = True
-            merge_with_idx = id_index[cite_key]
-            duplicates_found += 1
-
-        # Check by DOI (most reliable content match)
-        elif doi and doi in doi_index:
-            is_duplicate = True
-            merge_with_idx = doi_index[doi]
-            duplicates_found += 1
-
-        # Check by title + year
-        elif title_norm and year:
-            key = (title_norm, year)
-            if key in title_index:
-                is_duplicate = True
-                merge_with_idx = title_index[key]
-                duplicates_found += 1
-
-        if is_duplicate and merge_with_idx is not None:
-            # Merge metadata with existing entry (real beats stub)
-            merge_with = unique[merge_with_idx]
-            merged = merge_duplicate_pair(merge_with, entry)
-            merged_key = str(merged.get("ID", "")).strip()
-
-            # Update in unique list
-            unique[merge_with_idx] = merged
-
-            # Indices remain the same (still pointing to same position)
-            # No need to update doi_index or title_index
-
-            duplicates_merged += 1
-
-            # The same work under ANOTHER cite key (a DOI or title match):
-            # merging dropped that key, and a manuscript citing it would get
-            # an undefined citation and lose the reference. Keep the key, with
-            # the merged metadata, so every key any .bib defined still resolves.
-            if cite_key and merged_key and cite_key != merged_key:
-                alias = dict(merged)
-                alias["ID"] = cite_key
-                id_index[cite_key] = len(unique)
-                unique.append(alias)
-                keys_kept += 1
-        else:
-            # New unique entry
-            new_idx = len(unique)
-            unique.append(entry)
-
-            # Index it by position
-            if cite_key:
-                id_index[cite_key] = new_idx
-            if doi:
-                doi_index[doi] = new_idx
-            if title_norm and year:
-                title_index[(title_norm, year)] = new_idx
-
-    stats = {
-        "total_input": len(entries),
-        "unique_output": len(unique),
-        "duplicates_found": duplicates_found,
-        "duplicates_merged": duplicates_merged,
-        "cite_keys_kept": keys_kept,
-    }
-
-    return unique, stats
+from _bib_dedup import (  # noqa: E402,F401 - re-exported (public API of this script)
+    deduplicate_entries,
+    get_doi,
+    is_stub,
+    merge_duplicate_pair,
+    merge_entries,
+    normalize_title,
+    strip_stub_stamps,
+)
 
 
 def calculate_files_hash(bib_files: List[Path]) -> str:
@@ -342,6 +161,21 @@ def input_sort_key(bib_file: Path, output_name: str) -> tuple:
     return (rank, bib_file.name)
 
 
+def cited_keys(bib_dir: Path) -> set:
+    r"""Keys the project's contents cite (``\cite`` and its variants).
+
+    ``bib_dir`` is ``<project>/00_shared/bib_files``. Empty when the project
+    layout or the scanner is not there: the merge then keeps first spellings.
+    """
+    try:
+        from scitex_writer._mcp.handlers._sentence_claims import scan_citations
+
+        project = Path(bib_dir).resolve().parent.parent
+        return {c.key for c in scan_citations(project)}
+    except Exception:  # noqa: BLE001 - a merge never fails for want of a scan
+        return set()
+
+
 def merge_bibtex_files(
     bib_dir: Path,
     output_file: str = "bibliography.bib",
@@ -428,8 +262,8 @@ def merge_bibtex_files(
         )
         return False
 
-    # Deduplicate
-    unique_entries, stats = deduplicate_entries(all_entries)
+    # Deduplicate (keeping the key spellings the manuscript cites)
+    unique_entries, stats = deduplicate_entries(all_entries, cited_keys(bib_dir))
 
     # Write output (2-space indentation, sorted by citation key)
     with open(output_path, "w", encoding="utf-8") as f:

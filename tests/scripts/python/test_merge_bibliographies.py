@@ -458,24 +458,42 @@ class TestDeduplicateEntries:
             (e["author"], e["abstract"]) == ("Alice", "Abstract") for e in unique
         )
 
-    def test_same_work_under_another_key_keeps_the_cited_key(self):
-        """A DOI match under another cite key must not leave that key undefined.
+    def test_one_key_in_two_spellings_keeps_the_cited_spelling(self):
+        """BibTeX keys ignore case: two spellings are ONE entry, cited one wins.
 
         A writer project's bibliography.bib ships example entries (e.g.
-        Wilkinson2016FAIR); a references.bib citing the same DOI under its own
-        key (wilkinson2016fair) lost that key, so its citation was undefined.
+        Wilkinson2016FAIR); a references.bib citing the same work as
+        wilkinson2016fair lost that spelling, so its citation was undefined.
+        Keeping both is no fix: BibTeX reports the second as a "Repeated
+        entry" and drops it.
         """
         # Arrange
         entries = [
-            {"ID": "Wilkinson2016FAIR", "doi": "10.1038/sdata.2016.18", "title": "FAIR"},
-            {"ID": "wilkinson2016fair", "doi": "10.1038/sdata.2016.18", "title": "FAIR"},
+            {
+                "ID": "Wilkinson2016FAIR",
+                "doi": "10.1038/sdata.2016.18",
+                "title": "FAIR",
+            },
+            {
+                "ID": "wilkinson2016fair",
+                "doi": "10.1038/sdata.2016.18",
+                "title": "FAIR",
+            },
         ]
 
         # Act
-        unique, _ = deduplicate_entries(entries)
+        unique, _ = deduplicate_entries(entries, cited={"wilkinson2016fair"})
 
         # Assert
-        assert {e["ID"] for e in unique} == {"Wilkinson2016FAIR", "wilkinson2016fair"}
+        assert [e["ID"] for e in unique] == ["wilkinson2016fair"]
+
+    def test_one_key_in_two_spellings_uncited_keeps_the_first(self):
+        # Arrange
+        entries = [{"ID": "Smith2020"}, {"ID": "smith2020", "doi": "10.1/x"}]
+        # Act
+        unique, _ = deduplicate_entries(entries)
+        # Assert
+        assert [(e["ID"], e.get("doi")) for e in unique] == [("Smith2020", "10.1/x")]
 
     def test_deduplicate_doi_takes_precedence(self):
         """DOI matching should take precedence over title matching."""
