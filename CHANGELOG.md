@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.52.7] - 2026-12-15
+
 ### Fixed
 
 - The compile's bibliography merge (`merge_bibliographies.py --include-output`, where `bibliography.bib` is both input and output) never settled when a work was present under two cite keys, e.g. a preprint (`10_31234_osf_io_jks2u`) and its published version (`10_3758_s13428-020-01436-x`): one merge added the preprint key, the next dropped it, so every compile rewrote a committed `bibliography.bib`. A duplicate's metadata merge applied "longer value wins" to the cite key too, silently renaming the stored entry while the key index still named the old key. A merge now never changes a stored entry's cite key (only the cited-spelling rule for one key in two spellings does), so both keys survive and `merge(merge(x)) == merge(x)`. When a real entry replaces a stub under a different key, the stub's key is kept as well instead of being lost.
