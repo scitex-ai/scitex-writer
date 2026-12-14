@@ -116,6 +116,19 @@ def to_contract(verdict: dict, fields: dict | None, offline: bool = False) -> di
     resolve) is reported as not checked: no source was asked.
     """
     status = verdict.get("status")
+    manual = ((fields or {}).get("manually_verified") or "").strip()
+    if manual:
+        # The author checked this reference by hand (a reference no metadata
+        # source lists, e.g. proceedings without a DOI) and says how in the
+        # bib entry's ``manually_verified`` field: report that, not "stub".
+        doi = verdict.get("doi") or (fields or {}).get("doi") or None
+        return {
+            "status": "verified",
+            "match": "manual",
+            **_doi_link(doi),
+            "reason": f"Verified by hand: {manual}",
+            "provenance": f"bib entry manually_verified; checker said {status!r}",
+        }
     if offline and not verdict.get("cached") and status not in _OFFLINE_VERDICTS:
         return _unchecked("verification ran offline, so no source was queried")
     doi = verdict.get("doi") or (fields or {}).get("doi") or None

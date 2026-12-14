@@ -256,6 +256,41 @@ def test_offline_placeholder_is_still_a_verdict():
     assert (entry["status"], entry["match"]) == ("stub", "placeholder")
 
 
+def test_hand_verified_reference_is_verified_not_stub():
+    """A reference no metadata source lists (proceedings without a DOI) that
+    the author checked by hand, as its bib entry's ``manually_verified`` says,
+    was reported as "stub", so the reader counted it as unverified (50/51)."""
+    # Arrange
+    verdict = {"status": "hallucinated"}
+    fields = {"title": "Appropriate statistics", "manually_verified": "proceedings, checked against the PDF"}
+    # Act
+    entry = to_contract(verdict, fields)
+    # Assert
+    assert (entry["status"], entry["match"], entry["reason"]) == (
+        "verified",
+        "manual",
+        "Verified by hand: proceedings, checked against the PDF",
+    )
+
+
+def test_hand_verified_reference_is_verified_offline_too():
+    # Arrange
+    verdict = {"status": "hallucinated"}
+    # Act
+    entry = to_contract(verdict, {"manually_verified": "checked"}, offline=True)
+    # Assert
+    assert (entry["status"], entry["match"]) == ("verified", "manual")
+
+
+def test_empty_manually_verified_field_changes_nothing():
+    # Arrange
+    verdict = {"status": "hallucinated"}
+    # Act
+    entry = to_contract(verdict, {"manually_verified": "  "})
+    # Assert
+    assert (entry["status"], entry["match"]) == ("stub", "not_found")
+
+
 # ---------------------------------------------------------------- mapping
 
 
