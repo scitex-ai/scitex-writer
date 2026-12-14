@@ -117,16 +117,17 @@ def to_contract(verdict: dict, fields: dict | None, offline: bool = False) -> di
     """
     status = verdict.get("status")
     manual = ((fields or {}).get("manually_verified") or "").strip()
-    if manual:
-        # The author checked this reference by hand (a reference no metadata
-        # source lists, e.g. proceedings without a DOI) and says how in the
-        # bib entry's ``manually_verified`` field: report that, not "stub".
-        doi = verdict.get("doi") or (fields or {}).get("doi") or None
+    has_identifier = any((fields or {}).get(name) for name in _IDENTIFIER_FIELDS)
+    if manual and not has_identifier:
+        # An author vouches by hand for a reference no lookup can find (no
+        # DOI or other identifier): a declared EXCEPTION with its reason, the
+        # same as a hand-declared analysis step in scitex-clew -- never
+        # "verified" (only a lookup verifies). An entry with an identifier is
+        # always looked up; the note is ignored there.
         return {
-            "status": "verified",
+            "status": "exception",
             "match": "manual",
-            **_doi_link(doi),
-            "reason": f"Verified by hand: {manual}",
+            "reason": f"Declared exception, verified by hand: {manual}",
             "provenance": f"bib entry manually_verified; checker said {status!r}",
         }
     if offline and not verdict.get("cached") and status not in _OFFLINE_VERDICTS:
