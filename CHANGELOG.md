@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.52.3] - 2026-12-14
+
 ### Fixed
 
 - An outdated project copy of a writer-managed style file printed wrong numbers without any error. A project's `00_shared/latex_styles/` is copied from the template when the project is created, and `pip install -U scitex-writer` does not refresh it. A project vendored before the 2.52.2 fix of `\clewval` inside `\sclaim` therefore kept the old `clew_presentation.tex` and printed, for example, "AUC rose from 0.74 to 0.74" for 0.68 -> 0.77. The writer-managed files (`clew_presentation.tex`, `noclaim.tex`, `sclaim.tex`) now ship with the engine. When the project's copy differs from the installed one, the compile uses the installed version and warns, naming the file and `scitex-writer update-project --yes`. The project copy is not edited, and author style files (fonts, columns, bibliography) still compile as written. `10_compilation.md` said compiles ignore project copies, which was true only for the engine; it now says which style files are the project's and which are writer-managed.
