@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.52.8] - 2026-12-15
+
+### Fixed
+
+- The citation-trust check (and the `citation-verification.json` it feeds)
+  reported a real, DOI-resolved citation as a "weak title match" whenever
+  its bib title had a braced group: `title = {... intracranial {EEG}, ...}`
+  scored 0.715 against the registry's title (threshold 0.8). The check's
+  bib reader took a field value with a non-greedy `{(.*?)}` and so stopped
+  at the first inner `}` (`... intracranial {EEG`); accented authors
+  (`Carre{\~n}o`) were cut the same way, and bare values (`year = 2020`)
+  and `#` concatenations were dropped. Values are now read by brace
+  balancing, whole, in every form.
+- The trust check scores titles with scitex-clew's `title_similarity`, the
+  normaliser clew's own citation check uses (LaTeX commands, accents, math
+  mode, HTML, NFKC, diacritics, dashes, omitted subtitles), so the two
+  checks can no longer disagree on the same title. Requires scitex-clew
+  0.59.0 and scitex-scholar 1.30.0 or newer (`[all]`).
+
 ## [2.52.7] - 2026-12-15
 
 ### Fixed
