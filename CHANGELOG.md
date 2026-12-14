@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.52.5] - 2026-12-14
+
 ### Fixed
 
 - A reference the author verified by hand (bib field `manually_verified`, e.g. proceedings without a DOI) was written to `<pdf>-citation-verification.json` as `stub` when no metadata source listed it, so Live Paper counted it as unverified. It is now `"status": "verified"`, `"match": "manual"`, with the author's note as the reason (requires scitex-live-paper with the `manual` match).
