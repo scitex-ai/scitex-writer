@@ -70,6 +70,11 @@ def strip_stub_stamps(entry: dict) -> dict:
     return cleaned
 
 
+# Fields that identify an entry rather than describe the work: a duplicate
+# never overwrites them (the key changes only by the cited-spelling rule).
+IDENTITY_FIELDS = ("ID",)
+
+
 def merge_entries(existing: dict, duplicate: dict, gap_fill_only: bool = False) -> dict:
     """Merge metadata from duplicate entries, preferring more complete info.
 
@@ -82,6 +87,11 @@ def merge_entries(existing: dict, duplicate: dict, gap_fill_only: bool = False) 
 
     # Prefer entries with more fields
     for key, value in duplicate.items():
+        if key in IDENTITY_FIELDS and merged.get(key):
+            # The cite key names the entry; it is not metadata. Letting the
+            # longer key win renamed a stored entry behind the cite-key index,
+            # so a merge of a merge differed (the output never settled).
+            continue
         if key not in merged or not merged[key]:
             merged[key] = value
         elif gap_fill_only:
@@ -178,8 +188,13 @@ def deduplicate_entries(
 
         duplicates_found += 1
         duplicates_merged += 1
-        # Merge metadata with existing entry (real beats stub)
+        # Merge metadata with existing entry (real beats stub). The stored
+        # entry keeps its key whichever side was the merge base, so the key
+        # in id_index always names the entry it points to.
+        stored_key = unique[merge_with_idx].get("ID")
         merged = merge_duplicate_pair(unique[merge_with_idx], entry)
+        if stored_key:
+            merged["ID"] = stored_key
         merged_key = str(merged.get("ID", "")).strip()
         unique[merge_with_idx] = merged
 
