@@ -159,7 +159,7 @@ def version_stamp_tex(
 
 #: Writer's official mark -- the SciTeX package icon set's Writer icon, Font
 #: Awesome Free "file-pen" (CC BY 4.0, ``_assets/FONT_AWESOME_FREE_LICENSE.txt``)
-#: -- as a vector PDF in SciTeX navy, converted once from ``writer.svg`` beside
+#: -- as a vector PDF in SciTeX navy, converted once from ``icon.svg`` beside
 #: it (the sidecar ``.source.json`` records the SVG's SHA-256). Nothing is
 #: converted at compile time.
 WRITER_ICON_PDF = Path(__file__).resolve().parents[2] / "_assets" / "writer.pdf"
