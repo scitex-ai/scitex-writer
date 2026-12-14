@@ -256,10 +256,10 @@ def test_offline_placeholder_is_still_a_verdict():
     assert (entry["status"], entry["match"]) == ("stub", "placeholder")
 
 
-def test_hand_verified_reference_is_verified_not_stub():
+def test_hand_verified_reference_is_a_declared_exception():
     """A reference no metadata source lists (proceedings without a DOI) that
-    the author checked by hand, as its bib entry's ``manually_verified`` says,
-    was reported as "stub", so the reader counted it as unverified (50/51)."""
+    the author vouches for in ``manually_verified`` is a declared exception
+    with its reason -- never "verified": only a lookup verifies."""
     # Arrange
     verdict = {"status": "hallucinated"}
     fields = {"title": "Appropriate statistics", "manually_verified": "proceedings, checked against the PDF"}
@@ -267,19 +267,31 @@ def test_hand_verified_reference_is_verified_not_stub():
     entry = to_contract(verdict, fields)
     # Assert
     assert (entry["status"], entry["match"], entry["reason"]) == (
-        "verified",
+        "exception",
         "manual",
-        "Verified by hand: proceedings, checked against the PDF",
+        "Declared exception, verified by hand: proceedings, checked against the PDF",
     )
 
 
-def test_hand_verified_reference_is_verified_offline_too():
+def test_hand_verified_reference_is_an_exception_offline_too():
     # Arrange
     verdict = {"status": "hallucinated"}
     # Act
     entry = to_contract(verdict, {"manually_verified": "checked"}, offline=True)
     # Assert
-    assert (entry["status"], entry["match"]) == ("verified", "manual")
+    assert (entry["status"], entry["match"]) == ("exception", "manual")
+
+
+def test_entry_with_a_doi_is_looked_up_not_excepted():
+    """The note never overrides a lookup: an entry with an identifier keeps
+    the checker's verdict."""
+    # Arrange
+    verdict = {"status": "unverified"}
+    fields = {"doi": "10.1000/x", "manually_verified": "trust me"}
+    # Act
+    entry = to_contract(verdict, fields)
+    # Assert
+    assert (entry["status"], entry["match"]) == ("unverified", "unresolved")
 
 
 def test_empty_manually_verified_field_changes_nothing():
