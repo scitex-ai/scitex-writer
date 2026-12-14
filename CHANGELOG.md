@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.52.6] - 2026-12-15
+
 ### Changed
 
 - A reference verified by hand (bib field `manually_verified`, no DOI or other identifier) is written to `<pdf>-citation-verification.json` as a declared exception (`"status": "exception"`, `"match": "manual"`, the author's note as the reason), not as verified: only a lookup verifies, and a hand-written note uses the same exception mechanism as scitex-clew. An entry with an identifier is always looked up; the note is ignored there. Requires scitex-live-paper with the `exception` citation status.
