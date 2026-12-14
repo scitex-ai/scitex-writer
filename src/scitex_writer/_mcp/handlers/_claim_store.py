@@ -59,6 +59,7 @@ from ._claim_fields import (
     decode_envelope,
     writer_payload,
 )
+from ._claim_import import importable, split_rederived
 from ._claim_locate import CLAIMS_FILE, hash_mismatch, index_call_sites, locate_in_tex
 from ._claim_paths import (
     portable_output_file,
@@ -305,45 +306,6 @@ def load_store_claims(
     return dict(sorted(claims.items()))
 
 
-def _importable(
-    project_path: Path,
-    file_claims: Dict[str, Any],
-    store: Dict[str, Dict[str, Any]],
-    scope: Optional[Scope] = None,
-) -> Tuple[List[str], List[str]]:
-    """Ids in ``claims.json`` safe to (re-)register, and notices for the rest.
-
-    An import REGISTERS, and registering resets a claim to ``registered``. So
-    only an id the clew SCOPE has never seen is imported. An id the scope
-    holds but this manuscript does not list as active is HELD, never
-    overwritten: it is retired (re-importing would revive it) or it belongs
-    to another manuscript of the project (overwriting would steal it).
-    """
-    _, rows = scope if scope is not None else _scope_rows(project_path)
-    in_scope = {row.claim_id: row for row in rows}
-    missing: List[str] = []
-    held: List[str] = []
-    for cid in file_claims:
-        if cid in store:
-            continue
-        row = in_scope.get(cid)
-        if row is None:
-            missing.append(cid)
-        elif row.status == "superseded":
-            held.append(
-                f"claim {cid!r} is in {CLAIMS_FILE} but RETIRED in the clew "
-                "store; not re-imported. Re-add it with writer_claim_add to "
-                "revive it."
-            )
-        else:
-            held.append(
-                f"claim {cid!r} is in {CLAIMS_FILE} but the clew store holds it "
-                f"for another location ({row.file_path}, status {row.status}); "
-                "not imported, so that row keeps its status and path."
-            )
-    return missing, held
-
-
 def _comparable(entry: Dict[str, Any]) -> Dict[str, Any]:
     return {k: (entry.get(k) or None) for k in _COMPARED}
 
@@ -398,8 +360,11 @@ def sync(
             raise ValueError(f"{path} is not valid JSON: {exc}") from exc
         derived = data.get("_derived_from") == DERIVED_MARKER
         file_claims = data.get("claims", {}) or {}
-        missing, held = _importable(project_path, file_claims, store, scope)
+        missing, held = importable(file_claims, store, scope[1])
         notices.extend(held)
+        if derived:
+            missing, skipped = split_rederived(missing, file_claims, target)
+            notices.extend(skipped)
 
         # A legacy file with no claims (the project template ships one) has
         # nothing to migrate: it just becomes the derived export, silently.

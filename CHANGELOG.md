@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.52.4] - 2026-12-14
+
+### Fixed
+
+- A fresh claim store (new clone, emptied store) imported figure, table, citation and sentence claims from the derived `00_shared/claims.json`, with the hashes of the last build. A figure that had changed since kept its old hash and showed as suspect even after the compile re-registered it, until the generated file was deleted by hand. These re-derived types are no longer imported from a derived export (the compile re-registers them from the current sources), and the sync says so. Value and statistic claims are imported as before. The import rules moved to `_claim_import.py`.
+
 ## [2.52.3] - 2026-12-14
 
 ### Fixed
