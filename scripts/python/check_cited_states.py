@@ -116,10 +116,12 @@ def extract_citations_from_tex(tex_path: Path) -> Set[str]:
     matches = re.findall(pattern, content)
 
     # Split multiple citations and clean whitespace
+    # A macro parameter (\cite{#1} in a style file's macro definition) is not
+    # a key: `#` is never part of a BibTeX key.
     citations = set()
     for match in matches:
         keys = [k.strip() for k in match.split(",")]
-        citations.update(keys)
+        citations.update(k for k in keys if k and "#" not in k)
 
     return citations
 

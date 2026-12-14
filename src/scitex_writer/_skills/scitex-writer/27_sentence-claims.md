@@ -33,6 +33,9 @@ inference.
   provenance marks on it is underlined in that colour, and its tooltip names
   the failing upstream (`SUPPORT_FAILED: robust -> acc (HASH_MISMATCH)`,
   from `00_shared/sclaims_rendered.tex`).
+- The sentence must read on its own (the Live Paper shows the span alone):
+  no undefined abbreviations, internal labels (E1, H2) or "this/it" pointing
+  outside it. See [29_writing-highlights.md](29_writing-highlights.md).
 - Never a support: another sentence (Clew refuses it, and cycles).
 - Definitions, hypotheses and speculation are plain prose: no `\sclaim`.
   `\noclaim` stays only for result-looking numbers that are not results.

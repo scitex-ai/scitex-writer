@@ -13,10 +13,10 @@ import re
 from pathlib import Path
 from typing import Optional, Set, Tuple
 
-from _input_sites import brace_depth, collapse_guarded_inputs
-from _shown_path import shown_path as _shown
-
 from _confine_rule import load as _load_confine_rule
+from _input_sites import brace_depth, collapse_guarded_inputs
+from _managed_styles import managed_content
+from _shown_path import shown_path as _shown
 
 _rule = _load_confine_rule()
 confinement_root = _rule.confinement_root
@@ -77,9 +77,7 @@ def _resolve_input(input_file: str, file_path: Path) -> Tuple[str, Path]:
     return input_file, input_path
 
 
-def _runtime_input(
-    line: str, match: "re.Match", file_path: Path, root: Path
-) -> str:
+def _runtime_input(line: str, match: "re.Match", file_path: Path, root: Path) -> str:
     r"""``line`` with its ``\input`` kept, its path made compile-dir relative.
 
     Used for an ``\input`` inside an open brace group, which the flattener
@@ -153,6 +151,10 @@ def expand_inputs(
             content = f.read()
     except Exception as e:
         return f"% ERROR: Could not read {_shown(file_path)}: {e}\n"
+
+    # A writer-managed style file (its macros print claim values) is compiled
+    # as the installed writer ships it, never from a stale project copy.
+    content = managed_content(file_path, content)
 
     # A legacy \IfFileExists{F}{\input{F}}{} guard (old vendored packages.tex)
     # is a plain \input: inlining F inside that argument broke its catcodes.

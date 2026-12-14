@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scitex-writer"
-version = "2.52.2"
+version = "2.52.3"
 description = "LaTeX manuscript compilation system for scientific documents with MCP server"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -151,7 +151,8 @@ all = [
     # provenance-gap ledger per claim.
     # 0.56.0: claim supports (add_claim(supports=...), SUPPORT_FAILED), which
     # \sclaim sentence claims and writer_claim_add(supports=...) rely on.
-    "scitex-clew>=0.56.0",
+    # 0.56.2: escapes a plain-text claim value (sentence claims) in TeX.
+    "scitex-clew>=0.56.2",
     # PS-221 closure: every public extra is a subset of `all`, so
     # `pip install scitex-writer[all]` pulls everything public.
     "scitex-writer[dev]",
@@ -195,7 +196,8 @@ dev = [
     # provenance-gap ledger per claim.
     # 0.56.0: claim supports (add_claim(supports=...), SUPPORT_FAILED), which
     # \sclaim sentence claims and writer_claim_add(supports=...) rely on.
-    "scitex-clew>=0.56.0",
+    # 0.56.2: escapes a plain-text claim value (sentence claims) in TeX.
+    "scitex-clew>=0.56.2",
 ]
 docs = [
     "sphinx>=7.0",
