@@ -107,6 +107,20 @@ test("PDF, DAG and downloads retain the declared custom prefix and canonical pro
 });
 
 
+test("a site-absolute path is refused instead of being stacked onto the mount", () => {
+  // A server that echoes its own mounted path (/apps/writer/api/...) would
+  // otherwise be resolved to /apps/writer/apps/writer/api/... and 404.
+  for (const mode of ["hub", "standalone"]) {
+    const { api } = client(mode, "rendered-session-token", "alice/alpha", "/apps/writer/");
+    assert.throws(() => api.resourceUrl("/apps/writer/api/thumbnail?kind=figures&path=a.png"), /app-relative/);
+    assert.equal(
+      new URL(api.resourceUrl("api/thumbnail?kind=figures&path=a.png"), "http://localhost").pathname,
+      "/apps/writer/api/thumbnail",
+    );
+  }
+});
+
+
 // Real DOM events and actual transitive TypeScript modules preserve the mounted
 // media contract without a fake InsertPanel, presence client or HTML parser.
 const { JSDOM } = require("jsdom");
@@ -130,7 +144,7 @@ function insertClient(mode, kind, scenario = {}) {
     path: `01_manuscript/contents/${kind}/caption_and_media/01 result & proof.tex`,
     label, insert: `\\ref{${label}}`, media_path: mediaPath,
     media_ext: kind === "figures" ? ".png" : ".csv",
-    thumbnail_url: `/api/thumbnail?kind=${kind}&path=${encodedPath}`,
+    thumbnail_url: `api/thumbnail?kind=${kind}&path=${encodedPath}`,
     ...scenario.entry,
   };
   const globals = {
@@ -268,7 +282,7 @@ test("a failed thumbnail explains the unavailable preview without inserting text
 const projectFigure = {
   path: "new_figure_001.png", name: "new_figure_001", ext: ".png",
   recipe: "new_figure_001.yaml", mtime: 1, label: null, figure: null,
-  thumbnail_url: "/api/thumbnail?kind=figures&scope=project&path=new_figure_001.png",
+  thumbnail_url: "api/thumbnail?kind=figures&scope=project&path=new_figure_001.png",
 };
 
 test("a project figure is inserted with one click: copied server-side, reference at the cursor", async (t) => {

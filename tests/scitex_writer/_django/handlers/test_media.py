@@ -1,4 +1,4 @@
-"""Real media lists retain mount and authorized project on thumbnail requests."""
+"""Media lists give thumbnails as app-relative endpoints the client resolves."""
 
 from __future__ import annotations
 
@@ -31,38 +31,27 @@ def media_project(tmp_path):
 @pytest.mark.parametrize(
     "kind,handler", [("figures", handle_figures), ("tables", handle_tables)]
 )
-def test_mounted_thumbnail_uses_authorized_project(media_project, kind, handler):
-    # Arrange
-    request = RequestFactory().get(f"/custom/writer/api/{kind}?project=untrusted")
+@pytest.mark.parametrize("list_path", ["/apps/writer/api/{kind}", "/api/{kind}"])
+def test_thumbnail_url_is_an_app_relative_endpoint(
+    media_project, kind, handler, list_path
+):
+    # Arrange: the browser resolves endpoints against its own app base, so a
+    # server-side mount prefix here would be doubled (/apps/writer/apps/writer/).
+    request = RequestFactory().get(list_path.format(kind=kind) + "?project=untrusted")
     request.writer_project_access = ProjectAccess(
         id="owner/mnist", name="mnist", root=media_project.project_dir
     )
     # Act
     response = handler(request, media_project)
     url = urlsplit(json.loads(response.content)[kind][0]["thumbnail_url"])
-    query = parse_qs(url.query)
-    # Assert
-    assert (url.path, query["project"], query["kind"], query["path"]) == (
-        "/custom/writer/api/thumbnail",
-        ["owner/mnist"],
-        [kind],
-        [f"01_manuscript/contents/{kind}/caption_and_media/mnist_demo.png"],
+    # Assert: no mount and no selector; the client adds both, like every call.
+    assert (url.path, parse_qs(url.query)) == (
+        "api/thumbnail",
+        {
+            "kind": [kind],
+            "path": [f"01_manuscript/contents/{kind}/caption_and_media/mnist_demo.png"],
+        },
     )
-
-
-@pytest.mark.parametrize(
-    "kind,handler", [("figures", handle_figures), ("tables", handle_tables)]
-)
-def test_standalone_thumbnail_retains_working_directory(media_project, kind, handler):
-    # Arrange
-    request = RequestFactory().get(f"/api/{kind}")
-    # Act
-    response = handler(request, media_project)
-    query = parse_qs(
-        urlsplit(json.loads(response.content)[kind][0]["thumbnail_url"]).query
-    )
-    # Assert
-    assert query["working_dir"] == [str(media_project.project_dir)]
 
 
 def test_listed_thumbnail_serves_real_png(media_project):
@@ -73,8 +62,10 @@ def test_listed_thumbnail_serves_real_png(media_project):
     )
     # Act
     listed = handle_figures(request, media_project)
-    url = json.loads(listed.content)["figures"][0]["thumbnail_url"]
-    response = handle_thumbnail(RequestFactory().get(url), media_project)
+    endpoint = json.loads(listed.content)["figures"][0]["thumbnail_url"]
+    response = handle_thumbnail(
+        RequestFactory().get("/custom/writer/" + endpoint), media_project
+    )
     try:
         payload = b"".join(response.streaming_content)
     finally:
