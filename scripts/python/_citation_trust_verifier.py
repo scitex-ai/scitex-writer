@@ -37,6 +37,29 @@ def scholar_entries(bib):
     return {key: {"ID": key, **fields} for key, fields in iter_bib_entries(text)}
 
 
+def shared_title_similarity():
+    """scitex-clew's title scorer: the ONE citation-title normaliser.
+
+    The writer's trust check and clew's citation check used to normalise
+    titles differently (scholar's own regex vs clew's LaTeX-aware one), so a
+    DOI could be verified by one and a "weak title match" in the other.
+    Both now score titles with :func:`scitex_clew.title_similarity` (LaTeX
+    braces, commands, accents, math mode, HTML, NFKC, diacritics, dashes,
+    subtitles). clew ships in the same ``[all]`` extra as scholar; without
+    it the check cannot run the shared rule, so it says so instead of
+    silently scoring with another one.
+    """
+    try:
+        from scitex_clew import title_similarity
+    except Exception as exc:  # not installed or too old
+        raise VerificationUnavailable(
+            "scitex_clew.title_similarity is unavailable "
+            f"({type(exc).__name__}: {exc}), so citation titles could NOT be "
+            "compared -- install the extra: uv pip install 'scitex-writer[all]'"
+        ) from exc
+    return title_similarity
+
+
 def default_verifier(
     project_dir, bib=None, offline=False, min_confidence=0.8, cited_keys=None
 ):
@@ -62,6 +85,7 @@ def default_verifier(
             f"({type(exc).__name__}: {exc}), so citations could NOT be verified "
             "-- install the extra: uv pip install 'scitex-writer[all]'"
         ) from exc
+    similarity = shared_title_similarity()
     try:
         report = verify_cites(
             str(project_dir),
@@ -71,6 +95,7 @@ def default_verifier(
             cited_keys=None if cited_keys is None else sorted(cited_keys),
             entries=scholar_entries(bib) if bib else None,
             write=False,
+            title_similarity=similarity,
         )
     except Exception as exc:  # resolver / network / bib failure -- never swallow
         raise VerificationUnavailable(
