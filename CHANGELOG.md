@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The compile-worker image (`scripts/containers/Dockerfile.compile-worker`)
+  now holds `_compile/_confine.py` beside `_rest/_pool.py`, in the package
+  layout. It copied `_pool.py` alone, so a worker started from the image's
+  own entrypoint exited at import (`FileNotFoundError:
+  /opt/_compile/_confine.py`); only hosts that mounted a full checkout worked.
+
 ## [2.52.8] - 2026-12-15
 
 ### Fixed
