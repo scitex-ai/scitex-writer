@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.52.8] - 2026-12-15
+
 ### Fixed
 
 - The citation-trust check (and the `citation-verification.json` it feeds)
