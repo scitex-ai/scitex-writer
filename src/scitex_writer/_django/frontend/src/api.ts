@@ -13,7 +13,16 @@ export const PROJECT_DIR: string =
 // not redirect this page's in-flight resources to its newly selected project.
 export const PROJECT_ID: string = root?.dataset.projectId || "";
 
+/**
+ * Resolve an app-relative endpoint ("api/...") against this page's mount and
+ * add its project selector. The one place the client builds Writer URLs.
+ */
 export function resourceUrl(endpoint: string): string {
+  // A site-absolute path already carries a mount; stacking API_BASE on it
+  // yields /apps/writer/apps/writer/... (404). Refuse rather than guess.
+  if (endpoint.startsWith("/")) {
+    throw new Error(`Writer endpoint must be app-relative, got ${endpoint}`);
+  }
   const url = API_BASE + endpoint;
   const sep = url.includes("?") ? "&" : "?";
   if (root?.dataset.appMode === "standalone") {
@@ -222,6 +231,7 @@ export interface MediaEntry {
   insert: string;
   media_path?: string | null;
   media_ext?: string | null;
+  /** App-relative endpoint ("api/thumbnail?..."); resolve with resourceUrl. */
   thumbnail_url?: string | null;
 }
 export interface FiguresResponse {
