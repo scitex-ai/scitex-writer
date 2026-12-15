@@ -5,8 +5,9 @@
 """Where a claim sits in the manuscript, and whether its output hash is current.
 
 Pure file helpers of :mod:`._claim_store` (no store access): the first
-``\\vclaim`` / ``\\clewval`` / ``\\clewmark`` call site of a claim, and the
-check that a given ``output_hash`` is the SHA-256 of the file as it is now.
+``\\vclaim`` / ``\\clewval`` / ``\\clewmark`` / ``\\sclaim`` call site of a
+claim, and the check that a given ``output_hash`` is the SHA-256 of the file
+as it is now.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from __future__ import annotations
 import hashlib
 import re
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import Dict, Iterator, Optional, Tuple
 
 #: The derived export, relative to the manuscript directory.
 CLAIMS_FILE = "00_shared/claims.json"
@@ -25,6 +26,27 @@ _TEX_DIRS = (
     "03_revision/contents",
 )
 _TEX_COMMENT = re.compile(r"(?<!\\)%.*")
+#: A document's style files (``<doc>/contents/latex_styles/``, often a copy of
+#: ``00_shared/latex_styles/``) DEFINE the claim and citation macros
+#: (``\clewval``, ``\clewcite``, ``\sclaim``): their ``{#1}`` and ``{ m }``
+#: are macro parameters, never claim ids or cite keys.
+_STYLE_DIR = "latex_styles"
+
+
+def content_tex_files(project_path: Path) -> Iterator[Path]:
+    """The ``.tex`` files of every document's contents, in search order.
+
+    Manuscript, supplementary and revision (:data:`_TEX_DIRS`). Style files
+    under any ``latex_styles`` directory are left out, whether a copy or a
+    symbolic link. Every claim and citation scan walks the sources here.
+    """
+    for rel in _TEX_DIRS:
+        base = Path(project_path) / rel
+        if not base.is_dir():
+            continue
+        for tex in sorted(base.rglob("*.tex")):
+            if _STYLE_DIR not in tex.relative_to(base).parts[:-1]:
+                yield tex
 
 
 # ---------------------------------------------------------------------------
@@ -34,27 +56,51 @@ _TEX_COMMENT = re.compile(r"(?<!\\)%.*")
 
 def locate_in_tex(project_path: Path, claim_id: str) -> Tuple[Path, Optional[int]]:
     r"""First ``\vclaim[..]{claim_id}`` / ``\clewval{claim_id}`` /
-    ``\clewmark{claim_id}{..}`` call site, else the export file itself.
+    ``\clewmark{claim_id}{..}`` / ``\sclaim{claim_id}{..}{..}`` call site, else
+    the export file itself.
 
     A claim may be registered before it is cited; it then anchors at
     ``00_shared/claims.json`` with no line until it is re-registered.
     """
     pattern = re.compile(
-        r"\\(?:vclaim(?:\[[^\]]*\])?|clewval|clewmark)\{" + re.escape(claim_id) + r"\}"
+        r"\\(?:vclaim(?:\[[^\]]*\])?|clewval|clewmark|sclaim)\{"
+        + re.escape(claim_id)
+        + r"\}"
     )
-    for rel in _TEX_DIRS:
-        base = project_path / rel
-        if not base.is_dir():
+    for tex in content_tex_files(project_path):
+        try:
+            lines = tex.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
             continue
-        for tex in sorted(base.rglob("*.tex")):
-            try:
-                lines = tex.read_text(encoding="utf-8", errors="replace").splitlines()
-            except OSError:
-                continue
-            for lineno, line in enumerate(lines, start=1):
-                if pattern.search(_TEX_COMMENT.sub("", line)):
-                    return tex, lineno
+        for lineno, line in enumerate(lines, start=1):
+            if pattern.search(_TEX_COMMENT.sub("", line)):
+                return tex, lineno
     return project_path / CLAIMS_FILE, None
+
+
+#: Any claim call site; group 1 is the claim id (same macros as locate_in_tex).
+_CALL_SITE = re.compile(
+    r"\\(?:vclaim(?:\[[^\]]*\])?|clewval|clewmark|sclaim)\{([^}]*)\}"
+)
+
+
+def index_call_sites(project_path: Path) -> Dict[str, Tuple[Path, int]]:
+    r"""The first call site of EVERY claim id, from one pass over the sources.
+
+    Same search order and rules as :func:`locate_in_tex` (comments skipped),
+    for registering many claims without re-reading the manuscript per claim.
+    Ids without a call site are absent; they anchor at ``CLAIMS_FILE``.
+    """
+    sites: Dict[str, Tuple[Path, int]] = {}
+    for tex in content_tex_files(project_path):
+        try:
+            lines = tex.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for lineno, line in enumerate(lines, start=1):
+            for match in _CALL_SITE.finditer(_TEX_COMMENT.sub("", line)):
+                sites.setdefault(match.group(1), (tex, lineno))
+    return sites
 
 
 def _sha256(path: Path) -> str:
@@ -79,6 +125,12 @@ def hash_mismatch(given: str, path: Path) -> Optional[str]:
     )
 
 
-__all__ = ["CLAIMS_FILE", "hash_mismatch", "locate_in_tex"]
+__all__ = [
+    "CLAIMS_FILE",
+    "content_tex_files",
+    "hash_mismatch",
+    "index_call_sites",
+    "locate_in_tex",
+]
 
 # EOF

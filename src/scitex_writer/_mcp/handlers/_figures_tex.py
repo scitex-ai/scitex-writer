@@ -31,6 +31,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import List, Optional, Tuple, Union
 
+from ..._utils._caption_title import caption_title
 from ..._utils._caption_footnote import split_caption_footnote
 from ..._utils._tex_paths import tex_path
 from ._figures_media import figure_number, mains, numbered
@@ -117,14 +118,11 @@ def read_caption(caption_file: Path, number: str) -> Tuple[str, Optional[str], s
         return fallback, None, ""
 
     caption, footnote = split_caption_footnote(caption)
-    title = ""
-    marker = "\\textbf{"
-    start = caption.find(marker)
-    if start != -1:
-        end = caption.find("}", start + len(marker))
-        if end != -1:
-            title = caption[start + len(marker) : end].strip().rstrip(".")
-    return caption, footnote, title
+    # Brace-balanced and markup-free, as for tables: cutting at the first "}"
+    # truncated a title holding a braced macro (\noclaim{..}, \clewval{..})
+    # and left \pdfbookmark unbalanced ("File ended while scanning use of
+    # \pdfbookmark"), so no PDF was produced.
+    return caption, footnote, caption_title(caption)
 
 
 def figure_float(

@@ -8,6 +8,7 @@
     no per-environment variant).{% endcomment %}
     <link rel="stylesheet" href="{% app_static 'writer/assets/index.css' %}">
     <link rel="stylesheet" href="{% static 'writer/css/editor.css' %}">
+    <link rel="stylesheet" href="{% app_static 'writer/css/app-header.css' %}">
 {% endblock %}
 {% block worktree_title_full %}Project files{% endblock %}
 {% block worktree_data_attrs %}data-working-dir="{{ project_dir|default:'' }}"{% endblock %}
@@ -18,9 +19,16 @@
          data-project-id="{{ project_id|default:'' }}"
          data-project-dir="{{ project_dir|default:'' }}"
          data-mode="viewer">
+        {% if not app_header_rendered %}
+            {% comment %}
+               The same leaf header the editor renders (title, version, project
+               picker), first on the page. The SDK owns the row; the toolbar
+               below keeps only viewer controls, so it no longer names the app.
+            {% endcomment %}
+            {% include "writer/_app_header.html" %}
+        {% endif %}
         <header class="writer-toolbar">
             <div class="writer-toolbar-left">
-                <span class="writer-logo"><i class="fas fa-file-alt"></i> Writer — Viewer</span>
                 <select id="doc-type-select" class="writer-select" title="Document type">
                     <option value="manuscript">Manuscript</option>
                     <option value="supplementary">Supplementary</option>

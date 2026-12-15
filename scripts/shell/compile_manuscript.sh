@@ -217,6 +217,17 @@ main() {
     fi
     log_stage_end "Provenance Checks"
 
+    # Refresh the provenance stamp (00_shared/scitex_writer_version.tex) so
+    # the PDF names the engine that built it, whichever entry point started
+    # the compile (make compile runs this script directly). One writer of the
+    # stamp: scitex_writer._mcp.handlers._version_truth.write_version_stamp.
+    log_stage_start "Version Stamp"
+    if ! "${SCITEX_WRITER_PYTHON:-python3}" "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/stamp_version.py" "$PROJECT_ROOT"; then
+        log_error "Version stamp failed -- compiling now would ship a PDF naming a version that did not build it"
+        exit 1
+    fi
+    log_stage_end "Version Stamp"
+
     # Regenerate claims_rendered.tex from claims.json (\vclaim SSoT) so a stale
     # file can never ship outdated values; fails loud if rendering errors.
     log_stage_start "Claims Render"

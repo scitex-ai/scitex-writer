@@ -49,12 +49,19 @@ def compile_group(ctx):
 @click.option("--no-diff", is_flag=True, default=False, help="Skip diff generation.")
 @click.option("--engine", type=_ENGINE_CHOICES, default=None, help="LaTeX engine.")
 @click.option(
+    "-t",
+    "--timeout",
+    type=int,
+    default=None,
+    help="Timeout in seconds (default: 300 + 0.5 per registered claim).",
+)
+@click.option(
     "--dry-run", is_flag=True, default=False, help="Print actions, don't compile."
 )
 @click.option("--yes", "-y", is_flag=True, default=False, help="Skip confirmations.")
 @click.option("--json", "as_json", is_flag=True, default=False, help="Emit JSON.")
 def compile_manuscript(
-    project, draft, no_figs, no_tables, no_diff, engine, dry_run, yes, as_json
+    project, draft, no_figs, no_tables, no_diff, engine, timeout, dry_run, yes, as_json
 ):
     """Compile the main manuscript to PDF.
 
@@ -88,6 +95,7 @@ def compile_manuscript(
         no_tables=no_tables,
         no_diff=no_diff,
         engine=engine,
+        timeout=timeout,
     )
     return _print_compile_result(result, as_json)
 
@@ -97,11 +105,18 @@ def compile_manuscript(
 @click.option("--draft", is_flag=True, default=False, help="Fast single-pass mode.")
 @click.option("--engine", type=_ENGINE_CHOICES, default=None, help="LaTeX engine.")
 @click.option(
+    "-t",
+    "--timeout",
+    type=int,
+    default=None,
+    help="Timeout in seconds (default: 300 + 0.5 per registered claim).",
+)
+@click.option(
     "--dry-run", is_flag=True, default=False, help="Print actions, don't compile."
 )
 @click.option("--yes", "-y", is_flag=True, default=False, help="Skip confirmations.")
 @click.option("--json", "as_json", is_flag=True, default=False, help="Emit JSON.")
-def compile_supplementary(project, draft, engine, dry_run, yes, as_json):
+def compile_supplementary(project, draft, engine, timeout, dry_run, yes, as_json):
     """Compile supplementary materials to PDF.
 
     \b
@@ -121,7 +136,9 @@ def compile_supplementary(project, draft, engine, dry_run, yes, as_json):
         else:
             click.echo(f"Would compile supplementary at {project_path}.")
         return 0
-    result = compile_mod.supplementary(str(project_path), draft=draft, engine=engine)
+    result = compile_mod.supplementary(
+        str(project_path), draft=draft, engine=engine, timeout=timeout
+    )
     return _print_compile_result(result, as_json)
 
 
@@ -132,11 +149,18 @@ def compile_supplementary(project, draft, engine, dry_run, yes, as_json):
 )
 @click.option("--engine", type=_ENGINE_CHOICES, default=None, help="LaTeX engine.")
 @click.option(
+    "-t",
+    "--timeout",
+    type=int,
+    default=None,
+    help="Timeout in seconds (default: 300 + 0.5 per registered claim).",
+)
+@click.option(
     "--dry-run", is_flag=True, default=False, help="Print actions, don't compile."
 )
 @click.option("--yes", "-y", is_flag=True, default=False, help="Skip confirmations.")
 @click.option("--json", "as_json", is_flag=True, default=False, help="Emit JSON.")
-def compile_revision(project, track_changes, engine, dry_run, yes, as_json):
+def compile_revision(project, track_changes, engine, timeout, dry_run, yes, as_json):
     """Compile a revision letter (response to reviewers) to PDF.
 
     \b
@@ -157,7 +181,7 @@ def compile_revision(project, track_changes, engine, dry_run, yes, as_json):
             click.echo(f"Would compile revision at {project_path}.")
         return 0
     result = compile_mod.revision(
-        str(project_path), track_changes=track_changes, engine=engine
+        str(project_path), track_changes=track_changes, engine=engine, timeout=timeout
     )
     return _print_compile_result(result, as_json)
 

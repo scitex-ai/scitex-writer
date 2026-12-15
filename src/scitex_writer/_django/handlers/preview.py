@@ -20,19 +20,27 @@ def _artifact(project, preview_id):
     return _resolve_safe(project.project_dir, f".preview/section-{preview_id}.pdf")
 
 
-def _preamble_fingerprint(project):
+def _preamble_fingerprint(project, document="01_manuscript"):
     """Digest of the project files the section compile reads besides its text.
 
-    The section preview stages ``PROJECT_PREAMBLE_FILES`` (the generated
-    ``\\vclaim`` values) into its compile, so they are part of what the PDF
-    shows. A preview cached on the section text alone kept showing
-    ``[claim:<id>]`` after the values were recorded, for as long as the text
-    was unchanged.
+    The section preview compiles in its document's preamble (``base.tex`` and
+    the shared styles and generated macros it inputs, such as the
+    ``\\vclaim`` values), so those files are part of what the PDF shows. A
+    preview cached on the section text alone kept showing ``[claim:<id>]``
+    after the values were recorded, for as long as the text was unchanged.
     """
-    from scitex_writer._compile.content import PROJECT_PREAMBLE_FILES
+    from scitex_writer._compile.content import (
+        PROJECT_PREAMBLE_FILES,
+        preamble_source_files,
+    )
 
+    root = Path(project.project_dir)
+    relatives = list(PROJECT_PREAMBLE_FILES) + [
+        path.relative_to(root).as_posix()
+        for path in preamble_source_files(str(root), document)
+    ]
     digest = hashlib.sha256()
-    for relative in PROJECT_PREAMBLE_FILES:
+    for relative in relatives:
         source = _resolve_safe(project.project_dir, relative)
         digest.update(relative.encode() + b"\0")
         if source is not None and source.is_file():
@@ -114,6 +122,7 @@ def handle_section_preview(request, project):
     """Compile the current buffer without saving or overwriting manuscript PDF."""
     from scitex_writer import __version__
     from scitex_writer import compile as writer_compile
+    from scitex_writer._compile.content import section_document
 
     try:
         data = json.loads(request.body)
@@ -135,9 +144,16 @@ def handle_section_preview(request, project):
     if len(content.encode("utf-8")) > 1_000_000:
         return JsonResponse({"error": "Section preview is too large"}, status=413)
     color = "dark" if data.get("dark_mode") else "light"
+    document = section_document(path)
     preview_id = hashlib.sha256(
         json.dumps(
-            [path, content, color, __version__, _preamble_fingerprint(project)],
+            [
+                path,
+                content,
+                color,
+                __version__,
+                _preamble_fingerprint(project, document),
+            ],
             ensure_ascii=False,
         ).encode()
     ).hexdigest()[:32]
@@ -159,6 +175,7 @@ def handle_section_preview(request, project):
         color_mode=color,
         name=f"section-{preview_id}",
         timeout=60,
+        document=document,
     )
     try:
         if not result.success or not artifact.is_file():

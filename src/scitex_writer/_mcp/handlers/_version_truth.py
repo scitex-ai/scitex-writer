@@ -333,3 +333,29 @@ def stamp_version(name: str = "scitex-writer") -> str:
     return (
         _source_tree_version(scitex_writer.__file__, name) or scitex_writer.__version__
     )
+
+
+#: The stamp every compile writes, relative to the writer workspace.
+VERSION_STAMP_FILE = Path("00_shared") / "scitex_writer_version.tex"
+
+
+def write_version_stamp(workspace: Path, version: Optional[str] = None) -> str:
+    """Write the workspace's provenance stamp: THE one writer of that file.
+
+    Every compile path calls this before LaTeX runs -- the Python API, CLI and
+    MCP (``_compile._inject_version_stamp``) and the shell engine
+    (``compile_*.sh`` via ``scripts/python/stamp_version.py``, which
+    ``make compile`` runs). The shell path used not to, so a PDF built by
+    2.51.18 still said "v2.51.15" until someone ran ``update-project``.
+
+    ``version`` defaults to :func:`stamp_version` (what is running); the
+    re-vendor path passes what it vendored. Fails loud: a stamp naming a
+    version that did not build the PDF is worse than no PDF. Returns the
+    version stamped.
+    """
+    workspace = Path(workspace)
+    version = version or stamp_version()
+    target = workspace / VERSION_STAMP_FILE
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(project_stamp_tex(workspace, version), encoding="utf-8")
+    return version

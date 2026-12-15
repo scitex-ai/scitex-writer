@@ -78,23 +78,36 @@ def resolve_output_file(
     return (project_path / candidate).resolve()
 
 
-def portable_output_file(project_path: Path, absolute: Optional[str]) -> Optional[str]:
+def portable_output_file(
+    project_path: Path,
+    absolute: Optional[str],
+    roots: Optional[List[Path]] = None,
+) -> Optional[str]:
     """Inverse of :func:`resolve_output_file` for display + the derived export.
 
     Relative to the first claim root that contains it (so a committed export
     stays valid on another host / clone); absolute only when no root does.
+    ``roots`` (:func:`resolved_claim_roots`) saves resolving them again when
+    many paths are made portable at once.
     """
     if not absolute:
         return None
     path = Path(absolute)
     if not path.is_absolute():
         return absolute
-    for root in _claim_path_roots(project_path.resolve()):
+    if roots is None:
+        roots = resolved_claim_roots(project_path)
+    for root in roots:
         try:
-            return str(path.relative_to(root.resolve()))
+            return str(path.relative_to(root))
         except ValueError:
             continue
     return str(path)
+
+
+def resolved_claim_roots(project_path: Path) -> List[Path]:
+    """:func:`_claim_path_roots` of the resolved project, each resolved."""
+    return [root.resolve() for root in _claim_path_roots(project_path.resolve())]
 
 
 def _dangling_output_error(

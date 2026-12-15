@@ -53,6 +53,8 @@ CSV-to-LaTeX), and verifiable claims linked to session hashes.
 - [17_audit-paper-methods-output.md](17_audit-paper-methods-output.md) — audit: methods, structure, cross-doc, pitfalls
 - [18_mounted-editor.md](18_mounted-editor.md) — mounted GUI project context, presence, preview rail, and interaction checks
 - [19_provenance-marks.md](19_provenance-marks.md) — Clew "Provenance marks" box, badge and underlines: turn on/off, what each colour means
+- [27_sentence-claims.md](27_sentence-claims.md) — `\sclaim{id}{supports}{sentence}`: a sentence verified through the claims, citations and files it rests on (`SUPPORT_FAILED`)
+- [28_statistic-claims.md](28_statistic-claims.md) — statistic claims: fields or a `template` (any test, any effect size; `p_fmt`)
 
 ## Scientific writing standards
 
@@ -65,6 +67,7 @@ CSV-to-LaTeX), and verifiable claims linked to session hashes.
 
 ## Section templates
 
+- [29_writing-highlights.md](29_writing-highlights.md) — Highlights and highlighted claim spans that read on their own
 - [30_writing-abstract.md](30_writing-abstract.md) — 7-section abstract
 - [31_writing-introduction.md](31_writing-introduction.md) — 8-section introduction template
 - [32_writing-methods.md](32_writing-methods.md) — reproducibility-focused methods

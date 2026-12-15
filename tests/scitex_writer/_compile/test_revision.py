@@ -67,12 +67,12 @@ class TestCompileRevisionSignature:
         # Assert
         assert sig.parameters["track_changes"].default is False
 
-    def test_default_timeout_is_300(self):
+    def test_default_timeout_scales_with_the_project(self):
         # Arrange
         # Act
         sig = inspect.signature(compile_revision)
         # Assert
-        assert sig.parameters["timeout"].default == 300
+        assert sig.parameters["timeout"].default is None
 
     def test_default_callbacks_are_none(self):
         # Arrange

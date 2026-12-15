@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] Scientific Writing Proofreading — Style, Tone, and Anti-Patterns
-  [DETAILS] Scientific writing proofreading style — respectful tone, hedging, evidence-based claims, transitional words, terminology conventions, statistical symbols in italic/math ($p$, $n$, $R^2$), highlights (past-tense + standalone), citation tense by source count, header/title form consistency, anti-patterns (AP1-AP9, AP12), placeholder command, and usage..
+  [DETAILS] Scientific writing proofreading style — respectful tone, hedging, evidence-based claims, transitional words, terminology conventions, statistical symbols in italic/math ($p$, $n$, $R^2$), highlights (pointer to 29), citation tense by source count, header/title form consistency, anti-patterns (AP1-AP9, AP12), placeholder command, and usage..
 tags: [scitex-writer-writing-proofreading-style]
 ---
 
@@ -66,19 +66,9 @@ On first use of any abbreviation or acronym, spell it out in full followed by th
 - The abstract is self-contained: spell out abbreviations even if they appear in the main text
 - Define acronyms and name origins at first appearance, not later
 
-## Highlights (Elsevier-Style Bulleted List)
+## Highlights and Highlighted Claim Spans
 
-Journal highlights (a short bulleted list, typically 3–5 bullets) MUST be:
-
-- **Past tense** — report what was done/found, not a present-tense capability: "A GPU-accelerated PAC implementation was developed" (not "GPU PAC makes analysis tractable").
-- **Standalone-understandable** — a reader grasps each bullet without the paper: avoid undefined jargon, name the cohort/disease ("in patients with epilepsy"), keep one idea per bullet.
-- **Real numbers only**, no unsupported claims.
-- **Within the character cap** — Elsevier ≈ 85 characters per bullet.
-
-| DO NOT | DO |
-|--------|-----|
-| "GPU PAC makes multi-year analysis tractable" (present, tool-y) | "A GPU-accelerated PAC implementation was developed" (past) |
-| "Pathological channels are focal and stable" (present) | "Pathological channels were spatially focal and stable for months" (past, standalone) |
+Past tense, read on their own, no internal labels: see [29_writing-highlights.md](29_writing-highlights.md).
 
 ## Citation Tense by Source Count
 
@@ -182,4 +172,5 @@ YOUR REVISED TEXT
 
 ## Related
 
+- [29_writing-highlights.md](29_writing-highlights.md) — Highlights and highlighted claim spans read on their own
 - [21_writing-proofreading.md](21_writing-proofreading.md) — role, general rules, formatting, language rules, common corrections, section-specific guidelines
