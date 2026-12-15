@@ -21,6 +21,7 @@ COLOR_MODE="light"
 PREVIEW_DIR=""
 TIMEOUT=60
 KEEP_AUX=false
+LATEX_PROGRAM="pdflatex"
 QUIET=false
 
 # Colors
@@ -48,6 +49,7 @@ OPTIONS:
     --color-mode MODE     light|dark (default: light)
     --preview-dir PATH    Copy PDF to this directory after compilation
     --timeout SECS        Compilation timeout (default: 60)
+    --latex-program NAME  pdflatex or xelatex (default: pdflatex)
     --keep-aux            Keep auxiliary files (.aux, .log, etc.)
     -q, --quiet           Suppress output
     -h, --help            Show this help
@@ -110,6 +112,14 @@ while [ $# -gt 0 ]; do
         TIMEOUT="${1#*=}"
         shift
         ;;
+    --latex-program)
+        LATEX_PROGRAM="$2"
+        shift 2
+        ;;
+    --latex-program=*)
+        LATEX_PROGRAM="${1#*=}"
+        shift
+        ;;
     --keep-aux | --keep_aux)
         KEEP_AUX=true
         shift
@@ -129,6 +139,15 @@ while [ $# -gt 0 ]; do
         ;;
     esac
 done
+
+case "$LATEX_PROGRAM" in
+    pdflatex) LATEXMK_PDF_MODE=-pdf ;;
+    xelatex) LATEXMK_PDF_MODE=-pdfxe ;;
+    *)
+        log_error "--latex-program must be pdflatex or xelatex"
+        exit 1
+        ;;
+esac
 
 # Validate required arguments
 if [ -z "$TEX_FILE" ]; then
@@ -206,7 +225,7 @@ export TEXMFOUTPUT="$OUTPUT_DIR"
     cd "$TEX_DIR" &&
         timeout "$TIMEOUT" latexmk \
             $STXW_LATEXMK_CONFINED \
-            -pdf \
+            "$LATEXMK_PDF_MODE" \
             -synctex=1 \
             -interaction=nonstopmode \
             -halt-on-error \
