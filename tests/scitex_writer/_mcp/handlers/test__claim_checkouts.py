@@ -10,8 +10,12 @@ paper compiled from a linked ``git worktree`` therefore saw none of them,
 re-registration reset all of them from ``verified`` to ``registered`` —
 silently, in the main checkout's scope too. These tests pin:
 
-* main checkout + linked worktree: one scope; a compile (``sync``) from the
-  worktree keeps every claim verified and leaves the main rows' paths alone;
+* main checkout + linked worktree: since scitex-clew 0.58 every checkout,
+  a linked worktree included, mints its own scope, and sharing is explicit
+  (the main checkout's ``.scitex/clew/project-id`` copied into the
+  worktree). A compile (``sync``) from a worktree never touches the main
+  checkout's claims; one that SHARES the main scope keeps every claim
+  verified, imports nothing and leaves the main rows' paths alone;
 * a separate clone: its own scope; importing there leaves the original alone;
 * a moved checkout: the stored paths follow the move (clew.relocate_claims),
   status is kept, nothing is imported, the export is unchanged, the move is
@@ -148,11 +152,30 @@ class TestLinkedWorktree:
         _git(repo, "worktree", "add", "-q", "-b", "wt", str(path))
         return path / "paper"
 
-    def test_main_and_worktree_share_one_scope(self, study, worktree):
+    @pytest.fixture
+    def shared(self, study, worktree):
+        """The worktree sharing the main scope, explicitly (clew >= 0.58)."""
+        id_file = Path(".scitex") / "clew" / "project-id"
+        _scope(study)  # mint the main checkout's id
+        source = Path(_clew_root(study)) / id_file
+        target = worktree.parent / id_file
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+        return worktree
+
+    def test_a_worktree_gets_its_own_scope(self, study, worktree):
         # Arrange
         main_scope = _scope(study)
         # Act
         worktree_scope = _scope(worktree)
+        # Assert
+        assert worktree_scope != main_scope
+
+    def test_a_worktree_shares_the_main_scope_only_explicitly(self, study, shared):
+        # Arrange
+        main_scope = _scope(study)
+        # Act
+        worktree_scope = _scope(shared)
         # Assert
         assert worktree_scope == main_scope
 
@@ -163,10 +186,10 @@ class TestLinkedWorktree:
         # Assert
         assert _clew_row(study, "acc").status == "verified"
 
-    def test_compile_from_worktree_reports_it_verified(self, study, worktree):
+    def test_compile_from_shared_worktree_reports_it_verified(self, study, shared):
         # Arrange
         # Act
-        listed = _compile_from(worktree)
+        listed = _compile_from(shared)
         # Assert
         assert [(c["claim_id"], c["status"]) for c in listed["claims"]] == [
             ("acc", "verified")
@@ -180,10 +203,10 @@ class TestLinkedWorktree:
         # Assert
         assert _clew_row(study, "acc").file_path == before
 
-    def test_compile_from_worktree_imports_nothing(self, study, worktree):
+    def test_compile_from_shared_worktree_imports_nothing(self, study, shared):
         # Arrange
         # Act
-        listed = _compile_from(worktree)
+        listed = _compile_from(shared)
         # Assert
         assert not [n for n in listed["notices"] if "IMPORTING" in n]
 

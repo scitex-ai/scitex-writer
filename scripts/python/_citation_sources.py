@@ -124,15 +124,75 @@ def iter_bib_entries(bib_text):
         yield cite_key, _parse_fields(body)
 
 
+_FIELD_NAME_RE = re.compile(r"\s*,?\s*([A-Za-z][\w\-:.]*)\s*=\s*")
+
+
+def _read_value(body, i):
+    """One field value starting at ``body[i]``: ``(text, next_index)``.
+
+    ``{...}`` and ``"..."`` are read by BRACE BALANCING, so a value with
+    nested groups -- case protection (``{EEG}``), accents
+    (``Carre{\\~n}o``) -- is read whole. A non-greedy ``\\{(.*?)\\}`` stops at
+    the first inner ``}``: it read ``title = {... intracranial {EEG}, ...}``
+    as ``... intracranial {EEG`` and the title check then scored the
+    truncated title against the real one (0.715 < 0.8, a false "weak
+    title match"). As in BibTeX, every brace counts. A bare value (``2020``, an ``@string`` macro) runs to the
+    next comma.
+    """
+    n = len(body)
+    while i < n and body[i].isspace():
+        i += 1
+    if i >= n:
+        return "", i
+    if body[i] in '{"':
+        closer = "}" if body[i] == "{" else '"'
+        depth, j = 0, i + 1
+        while j < n:
+            ch = body[j]
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                if depth == 0 and closer == "}":
+                    return body[i + 1 : j], j + 1
+                depth -= 1
+            elif ch == '"' and closer == '"' and depth == 0:
+                return body[i + 1 : j], j + 1
+            j += 1
+        return body[i + 1 :], n
+    j = i
+    while j < n and body[j] not in ",\n":
+        j += 1
+    return body[i:j].strip(), j
+
+
 def _parse_fields(body):
-    """Parse ``name = {value}`` / ``name = "value"`` pairs from an entry body."""
+    """Parse ``name = value`` pairs from an entry body (after the key).
+
+    Values may be braced, quoted or bare and may be ``#``-concatenated; the
+    parts are joined unexpanded. Field names are lowercased.
+    """
     fields = {}
-    field_re = re.compile(
-        r"(\w+)\s*=\s*(?:\{(.*?)\}|\"(.*?)\")", re.IGNORECASE | re.DOTALL
-    )
-    for fm in field_re.finditer(body):
-        name = fm.group(1).lower()
-        value = fm.group(2) if fm.group(2) is not None else (fm.group(3) or "")
+    i, n = 0, len(body)
+    while i < n:
+        m = _FIELD_NAME_RE.match(body, i)
+        if not m:
+            # Not at a field: skip to the next comma (stray text, trailing ws).
+            nxt = body.find(",", i)
+            if nxt < 0:
+                break
+            i = nxt + 1
+            continue
+        name = m.group(1).lower()
+        value, i = _read_value(body, m.end())
+        while True:
+            k = i
+            while k < n and body[k].isspace():
+                k += 1
+            if k < n and body[k] == "#":
+                more, i = _read_value(body, k + 1)
+                value += more
+            else:
+                break
         fields[name] = value.strip()
     return fields
 
@@ -266,5 +326,6 @@ def resolve_bib_paths(project_dir, tex_paths, bib_arg):
         for fb in _FALLBACK_BIBS:
             _add(_resolve_one_bib(fb, [project_dir]))
     return resolved
+
 
 # EOF

@@ -137,7 +137,9 @@ all = [
     # (doi / arXiv id / corpus id); a title-only match caps at UNVERIFIED with a
     # reason. Live-verified across all four forms (doi, bare eprint, title-only,
     # fabricated).
-    "scitex-scholar>=1.5.2",
+    # 1.30.0: verify_cites(title_similarity=) -- the trust check scores titles
+    # with scitex-clew's shared normaliser instead of scholar's own.
+    "scitex-scholar>=1.30.0",
     # Claims (sw.claim / writer_claim_*) are STORED in scitex-clew -- the one
     # claim store, so every \vclaim back-traces through clew's DAG. No local
     # fallback exists: without clew, claim calls fail loudly. 0.35.0: native
@@ -152,7 +154,9 @@ all = [
     # 0.56.0: claim supports (add_claim(supports=...), SUPPORT_FAILED), which
     # \sclaim sentence claims and writer_claim_add(supports=...) rely on.
     # 0.56.2: escapes a plain-text claim value (sentence claims) in TeX.
-    "scitex-clew>=0.56.2",
+    # 0.59.0: title_similarity(), the one citation-title normaliser the trust
+    # check shares with clew's citation check.
+    "scitex-clew>=0.59.0",
     # PS-221 closure: every public extra is a subset of `all`, so
     # `pip install scitex-writer[all]` pulls everything public.
     "scitex-writer[dev]",
@@ -179,7 +183,9 @@ dev = [
     #
     # Same >=1.5.2 floor as `[all]`: a fresh `pip install -e .[dev]` in CI must
     # get a scholar whose verify_cites can actually return VERIFIED.
-    "scitex-scholar>=1.5.2",
+    # 1.30.0: verify_cites(title_similarity=) -- the trust check scores titles
+    # with scitex-clew's shared normaliser instead of scholar's own.
+    "scitex-scholar>=1.30.0",
     "openpyxl",           # writes the .xlsx fixture for the tables xlsx stage
     # scitex-sdk's assert_contract validates the generated OpenAPI document
     # (API-O002) for the /api/v1/writer plugin test.
@@ -197,7 +203,9 @@ dev = [
     # 0.56.0: claim supports (add_claim(supports=...), SUPPORT_FAILED), which
     # \sclaim sentence claims and writer_claim_add(supports=...) rely on.
     # 0.56.2: escapes a plain-text claim value (sentence claims) in TeX.
-    "scitex-clew>=0.56.2",
+    # 0.59.0: title_similarity(), the one citation-title normaliser the trust
+    # check shares with clew's citation check.
+    "scitex-clew>=0.59.0",
 ]
 docs = [
     "sphinx>=7.0",
