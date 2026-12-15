@@ -98,8 +98,11 @@ that pool and are claimed first.
 
 **Image.** Build `scripts/containers/Dockerfile.compile-worker`: Ubuntu 24.04,
 the Debian TeX Live packages, `latexmk`, `biber` and a bare `python3`.
-Nothing is installed with pip, and the worker file is copied to
-`/opt/scitex-writer/_pool.py`. Build it from the repository root:
+Nothing is installed with pip. The worker file and the one module it loads
+from beside it are copied in the package layout, to
+`/opt/scitex-writer/_rest/_pool.py` and `/opt/scitex-writer/_compile/_confine.py`,
+and the image runs `python3 -I /opt/scitex-writer/_rest/_pool.py`. Build it
+from the repository root:
 
 ```
 docker build -f scripts/containers/Dockerfile.compile-worker -t scitex-writer-compile-worker .
