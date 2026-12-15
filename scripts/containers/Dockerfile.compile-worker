@@ -37,9 +37,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 \
     && rm -rf /var/lib/apt/lists/*
 
-# The worker file is copied in, read-only, owned by root. A host may instead
-# bind-mount a checkout at /scitex-writer and run that file directly.
-COPY src/scitex_writer/_rest/_pool.py /opt/scitex-writer/_pool.py
+# The worker file is copied in, read-only, owned by root, together with the
+# one module it loads from beside it (_rest/_pool.py loads
+# ../_compile/_confine.py when run as a file), in the package's own layout.
+# Copying _pool.py alone made every worker exit at import with
+# FileNotFoundError: /opt/_compile/_confine.py.
+# tests/scripts/containers/test_Dockerfile_compile_worker.py rebuilds this
+# layout from the COPY lines below and starts the worker from it.
+# A host may instead bind-mount a checkout at /scitex-writer and run
+# src/scitex_writer/_rest/_pool.py directly.
+COPY src/scitex_writer/_rest/_pool.py /opt/scitex-writer/_rest/_pool.py
+COPY src/scitex_writer/_compile/_confine.py /opt/scitex-writer/_compile/_confine.py
 
 # The spool mount point, owned by the worker uid: a fresh named volume mounted
 # here copies this ownership, so the worker can create its pool tree. The web
@@ -48,5 +56,5 @@ RUN mkdir -p /spool && chown 1000:1000 /spool
 
 USER 1000:1000
 WORKDIR /tmp
-ENTRYPOINT ["python3", "/opt/scitex-writer/_pool.py"]
+ENTRYPOINT ["python3", "-I", "/opt/scitex-writer/_rest/_pool.py"]
 CMD ["--spool", "/spool", "--pool", "public"]

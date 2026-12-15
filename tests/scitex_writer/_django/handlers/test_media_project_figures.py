@@ -73,7 +73,7 @@ def test_lists_figrecipe_output_from_the_authorized_project_root(hub_project):
     ]
 
 
-def test_project_thumbnail_url_carries_scope_and_project(hub_project):
+def test_project_thumbnail_url_is_an_app_relative_endpoint_with_scope(hub_project):
     # Arrange
     access, project = hub_project
     # Act
@@ -83,12 +83,11 @@ def test_project_thumbnail_url_carries_scope_and_project(hub_project):
     url = urlsplit(json.loads(response.content)["figures"][0]["thumbnail_url"])
     # Assert
     assert (url.path, parse_qs(url.query)) == (
-        "/apps/writer/api/thumbnail",
+        "api/thumbnail",
         {
             "kind": ["figures"],
             "scope": ["project"],
             "path": ["new_figure_001.png"],
-            "project": ["owner/first-study"],
         },
     )
 
@@ -99,9 +98,9 @@ def test_project_thumbnail_serves_a_real_png(hub_project):
     listed = handle_project_figures(
         _get("/apps/writer/api/project-figures", access), project
     )
-    url = json.loads(listed.content)["figures"][0]["thumbnail_url"]
+    endpoint = json.loads(listed.content)["figures"][0]["thumbnail_url"]
     # Act
-    response = handle_thumbnail(_get(url, access), project)
+    response = handle_thumbnail(_get("/apps/writer/" + endpoint, access), project)
     try:
         payload = b"".join(response.streaming_content)
     finally:
@@ -172,7 +171,9 @@ def test_inserted_figure_thumbnail_follows_its_link_inside_the_project(hub_proje
     listed = handle_figures(_get("/apps/writer/api/figures", access), project)
     entry = {f["name"]: f for f in json.loads(listed.content)["figures"]}["02_new_figure_001"]
     # Act
-    response = handle_thumbnail(_get(entry["thumbnail_url"], access), project)
+    response = handle_thumbnail(
+        _get("/apps/writer/" + entry["thumbnail_url"], access), project
+    )
     try:
         payload = b"".join(response.streaming_content)
     finally:

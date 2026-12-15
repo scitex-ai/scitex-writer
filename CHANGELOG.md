@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.52.9] - 2026-12-15
+
+### Fixed
+
+- The compile-worker image (`scripts/containers/Dockerfile.compile-worker`)
+  now holds `_compile/_confine.py` beside `_rest/_pool.py`, in the package
+  layout. It copied `_pool.py` alone, so a worker started from the image's
+  own entrypoint exited at import (`FileNotFoundError:
+  /opt/_compile/_confine.py`); only hosts that mounted a full checkout worked.
+
+- Every figure and table thumbnail in the Fig/Table pane was a 404 when the
+  Writer was mounted under a prefix (e.g. `/apps/writer/` in the Hub): the
+  list handlers returned the server's own mounted path
+  (`/apps/writer/api/thumbnail?...`) and the client prepended its API base
+  again (`/apps/writer/apps/writer/api/thumbnail`). `thumbnail_url` is now an
+  app-relative endpoint (`api/thumbnail?kind=...&path=...`) that the client
+  resolves with `resourceUrl`, the same helper every other Writer call uses
+  (it adds the mount and the project selector). `resourceUrl` now refuses a
+  site-absolute path instead of stacking the mount onto it. Standalone at `/`
+  is unchanged.
+
 ## [2.52.8] - 2026-12-15
 
 ### Fixed
