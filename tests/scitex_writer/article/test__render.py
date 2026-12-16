@@ -187,4 +187,18 @@ def test_default_paper_profile_renders_to_pdf(sample_copy, tmp_path):
     assert Path(result["pdf"]).read_bytes()[:4] == b"%PDF"
 
 
+@needs_engine
+def test_claim_id_with_underscore_renders_to_pdf(sample_copy, tmp_path):
+    # Arrange: the schema allows `_` in ids; TeX reads a bare `_` as math.
+    text = sample_copy.read_text(encoding="utf-8")
+    for old in ('"F01"', "{{claim:F01}}", "[F01]"):
+        text = text.replace(old, old.replace("F01", "jobs_ratio"))
+    sample_copy.write_text(text, encoding="utf-8")
+    out = tmp_path / "pdf" / "underscore.pdf"
+    # Act
+    result = _render.render(sample_copy, out, profile="magazine")
+    # Assert
+    assert result["success"], result.get("message")
+
+
 # EOF

@@ -151,9 +151,9 @@
 \def\stx@superscript{superscript}\def\stx@bracket{bracket}
 \newcommand\stx@marker[1]{%
   \ifx\stx@marks\stx@superscript
-    \textsuperscript{\hyperlink{claim.#1}{\sffamily\color{stxaccent}#1}}%
+    \textsuperscript{\hyperlink{claim.#1}{\sffamily\color{stxaccent}\detokenize{#1}}}%
   \else\ifx\stx@marks\stx@bracket
-    \hyperlink{claim.#1}{{\sffamily\footnotesize\color{stxaccent}[#1]}}%
+    \hyperlink{claim.#1}{{\sffamily\footnotesize\color{stxaccent}[\detokenize{#1}]}}%
   \fi\fi}
 \newcommand\stxclaim[2]{%
   \ifvmode\leavevmode\fi
@@ -203,6 +203,6 @@
   \begin{description}[font=\normalfont\bfseries\color{stxaccent},
     leftmargin=2.8em,labelwidth=2.4em,labelsep=0.4em,itemsep=1pt,parsep=0pt]}
   {\end{description}}
-\newcommand\stxarticleclaim[2]{\item[\hypertarget{claim.#1}{#1}]#2}
+\newcommand\stxarticleclaim[2]{\item[\hypertarget{claim.#1}{\detokenize{#1}}]#2}
 
 \endinput
