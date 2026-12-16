@@ -50,13 +50,14 @@ function csv2tex() {
             # Note: csv2latex doesn't support captions or labels directly
             {
                 local _tbl_title=""
-                local _tbl_num="${base_name%%_*}"
                 if [ -f "$caption_file" ] || [ -L "$caption_file" ]; then
                     _tbl_title=$("${SCITEX_WRITER_PYTHON:-python3}" "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/caption_title.py" "$caption_file")
                 fi
                 _tbl_title="${_tbl_title%.}"
-                local _tbl_bookmark="Table ${_tbl_num}"
-                [ -n "$_tbl_title" ] && _tbl_bookmark="Table ${_tbl_num} --- ${_tbl_title}"
+                local _tbl_bookmark="Table \\scitexbookmarknum{}"
+                [ -n "$_tbl_title" ] && _tbl_bookmark="Table \\scitexbookmarknum{} --- ${_tbl_title}"
+                # Printed number (\thetable after the next step), not the file prefix.
+                echo "{\\addtocounter{table}{1}\\xdef\\scitexbookmarknum{\\thetable}\\addtocounter{table}{-1}}%"
                 echo "\\pdfbookmark[2]{${_tbl_bookmark}}{table_${base_name}}"
                 echo "\\begin{table}[htbp]"
                 echo "\\centering"
@@ -159,8 +160,10 @@ function csv2tex_single_fallback() {
             _tbl_title=$("${SCITEX_WRITER_PYTHON:-python3}" "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/caption_title.py" "$caption_file")
         fi
         _tbl_title="${_tbl_title%.}"
-        local _tbl_bookmark="Table ${table_number}"
-        [ -n "$_tbl_title" ] && _tbl_bookmark="Table ${table_number} --- ${_tbl_title}"
+        local _tbl_bookmark="Table \\scitexbookmarknum{}"
+        [ -n "$_tbl_title" ] && _tbl_bookmark="Table \\scitexbookmarknum{} --- ${_tbl_title}"
+        # Printed number (\thetable after the next step), not the file prefix.
+        echo "{\\addtocounter{table}{1}\\xdef\\scitexbookmarknum{\\thetable}\\addtocounter{table}{-1}}%"
         echo "\\pdfbookmark[2]{${_tbl_bookmark}}{table_${base_name}}"
         echo "\\begin{table}[htbp]"
         echo "\\centering"

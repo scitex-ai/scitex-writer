@@ -119,7 +119,7 @@ class TestBookmarkAndLabel:
         # Act
         latex = render_csv_table(csv_file, caption=_CAPTION_NO_LABEL)
         # Assert
-        assert "\\pdfbookmark[2]{Table 1 --- Seizure counts}" in latex
+        assert "\\pdfbookmark[2]{Table \\scitexbookmarknum{} --- Seizure counts}" in latex
 
     def test_bookmark_bare_number_without_caption(self, tmp_path):
         # Arrange
@@ -127,7 +127,7 @@ class TestBookmarkAndLabel:
         # Act
         latex = render_csv_table(csv_file)
         # Assert
-        assert "\\pdfbookmark[2]{Table 1}{table_01_seizure_count}" in latex
+        assert "\\pdfbookmark[2]{Table \\scitexbookmarknum{}}{table_01_seizure_count}" in latex
 
     def test_label_omitted_when_caption_has_label(self, tmp_path):
         # Arrange
