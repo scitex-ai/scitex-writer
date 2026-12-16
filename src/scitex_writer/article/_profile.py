@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -52,6 +53,8 @@ DEFAULT_PROFILE = "paper"
 CONFIG_KEY = "article_profile"
 ENV_PREFIX = "SCITEX_WRITER_"
 PKG_SHORT = "writer"
+#: A profile name: a file stem in a profiles directory, never a path.
+PROFILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)*")
 
 
 class ProfileError(ValueError):
@@ -147,7 +150,24 @@ def deep_merge(base: dict, over: dict) -> dict:
     return merged
 
 
+def check_name(name) -> str:
+    """``name`` if it is a plain profile name, else :class:`ProfileError`.
+
+    A name becomes ``<profiles dir>/<name>.yaml``, so it must not carry a
+    path: it comes from a bundle, a config file, the environment, an
+    ``extends`` or the web API, none of which may reach a file outside the
+    profile directories. (A YAML path is passed as the ``profile`` argument.)
+    """
+    if not isinstance(name, str) or not PROFILE_NAME.fullmatch(name):
+        raise ProfileError(
+            f"invalid layout profile name {name!r}: use letters, digits, '_', "
+            "'-' or '.' (no path; pass a YAML path as the profile argument)"
+        )
+    return name
+
+
 def _find(name: str, search: list[tuple[str, Path]]) -> tuple[int, Path]:
+    check_name(name)
     for index, (_, directory) in enumerate(search):
         candidate = directory / f"{name}.yaml"
         if candidate.is_file():

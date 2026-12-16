@@ -9,7 +9,7 @@
     "schema": {"const": "scitex-writer.layout-profile/v1"},
     "name": {"type": "string"},
     "description": {"type": "string"},
-    "extends": {"type": "string", "minLength": 1},
+    "extends": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$"},
     "page": {
       "type": "object",
       "additionalProperties": false,

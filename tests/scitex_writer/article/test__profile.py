@@ -245,6 +245,54 @@ def test_extends_loop_is_refused(user, project):
     assert "loops" in message
 
 
+@pytest.fixture()
+def outside(tmp_path):
+    """A valid profile file OUTSIDE every profiles directory."""
+    path = _write(tmp_path / "outside.yaml", "page: {columns: 2}\n")
+    return path.with_suffix("")
+
+
+def _climb_to(target, start) -> str:
+    """``target`` as a relative path from ``start`` (``../..`` traversal)."""
+    import os
+
+    return os.path.relpath(target, start)
+
+
+@pytest.mark.parametrize("route", ["web_name", "bundle", "config", "extends"])
+def test_profile_name_cannot_traverse_out_of_the_profile_dirs(
+    route, user, project, outside
+):
+    # Arrange
+    climb = _climb_to(outside, _profile.BUILTIN_DIR)
+    calls = {
+        "web_name": lambda: _profile.resolve_profile(climb, builtin_only=True),
+        "bundle": lambda: _profile.resolve_profile(
+            bundle={"profile": climb}, project_root=project["root"]
+        ),
+        "config": lambda: _profile.resolve_profile(project_root=project["root"]),
+        "extends": lambda: _profile.resolve_profile(
+            {"extends": climb}, builtin_only=True
+        ),
+    }
+    _write(project["scope"] / "config.yaml", f"article_profile: '{climb}'\n")
+    # Act
+    message = _error(calls[route])
+    # Assert
+    assert message and (
+        "invalid layout profile name" in message or "extends" in message
+    )
+
+
+def test_dotted_profile_names_still_resolve(user, project):
+    # Arrange
+    _write(project["scope"] / "profiles" / "seri.v2.yaml", "extends: magazine\n")
+    # Act
+    resolved = _profile.resolve_profile("seri.v2", project_root=project["root"])
+    # Assert
+    assert resolved["page"]["columns"] == 2
+
+
 def test_listing_shows_each_name_once_from_the_winning_scope(user, project):
     # Arrange
     _write(project["scope"] / "profiles" / "magazine.yaml", "description: ours\n")
