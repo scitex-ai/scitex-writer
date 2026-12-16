@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 # File: src/scitex_writer/_cli/commands/article.py
 
-"""render-article / validate-article: magazine article bundles -> PDF."""
+"""render-article / list-article-profiles: article bundles -> PDF."""
 
 from __future__ import annotations
 
@@ -14,6 +14,13 @@ import click
 from .._core import main_group
 from .._helpers import _emit_json
 
+_PROFILE_HELP = (
+    "Layout profile: a name (project > user > built-in: paper, magazine) or a "
+    "YAML path. Default: the bundle's `profile`, else `article_profile` in "
+    ".scitex/writer/config.yaml (project, then user), else "
+    "$SCITEX_WRITER_ARTICLE_PROFILE, else paper."
+)
+
 
 @main_group.command("render-article")
 @click.argument("bundle", type=click.Path(exists=True, dir_okay=False, path_type=Path))
@@ -24,21 +31,19 @@ from .._helpers import _emit_json
     default=None,
     help="PDF path (default: <bundle dir>/<bundle stem>.pdf).",
 )
+@click.option("--profile", "-p", default=None, help=_PROFILE_HELP)
+@click.option(
+    "--project-root",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    default=None,
+    help="Project whose .scitex/writer/ profiles and config win (default: the "
+    "git repository holding the bundle).",
+)
 @click.option(
     "--source-root",
     type=click.Path(exists=True, file_okay=False, path_type=Path),
     default=None,
     help="Re-hash every claim's source file under this directory; refuse stale ones.",
-)
-@click.option(
-    "--serif-font",
-    default=None,
-    help="CJK body font family (default: Noto Serif CJK JP).",
-)
-@click.option(
-    "--sans-font",
-    default=None,
-    help="CJK heading font family (default: Noto Sans CJK JP).",
 )
 @click.option(
     "--tex-only", is_flag=True, default=False, help="Write the .tex without compiling."
@@ -53,9 +58,9 @@ from .._helpers import _emit_json
 def render_article(
     bundle,
     output,
+    profile,
+    project_root,
     source_root,
-    serif_font,
-    sans_font,
     tex_only,
     timeout,
     dry_run,
@@ -64,16 +69,16 @@ def render_article(
     """Typeset an article bundle (scitex-writer.article-bundle/v1) to PDF.
 
     Writes <stem>.pdf, <stem>.tex, <stem>.pdf-anchors.json and
-    <stem>.claims.json. Needs latexmk + XeLaTeX and the Noto CJK JP fonts.
+    <stem>.claims.json. Needs latexmk + XeLaTeX and the profile's fonts.
 
     \b
     Example:
         $ scitex-writer render-article article.json
+        $ scitex-writer render-article article.json --profile magazine
         $ scitex-writer render-article article.json -o out/2027-01.pdf --source-root ~/proj/seri
         $ scitex-writer render-article article.json --tex-only
     """
-    from ...magazine import render_article as _render
-    from ...magazine import validate_bundle
+    from ...article import render, validate_bundle
 
     if dry_run:
         problems = validate_bundle(
@@ -85,12 +90,12 @@ def render_article(
         else:
             click.echo("Bundle is valid." if not problems else "\n".join(problems))
         raise SystemExit(0 if not problems else 1)
-    fonts = {k: v for k, v in (("serif", serif_font), ("sans", sans_font)) if v}
-    result = _render(
+    result = render(
         bundle,
         output,
+        profile=profile,
+        project_root=project_root,
         source_root=source_root,
-        fonts=fonts or None,
         tex_only=tex_only,
         timeout=timeout,
     )
@@ -101,6 +106,38 @@ def render_article(
     else:
         click.echo(f"Error ({result.get('error_kind')}): {result['message']}", err=True)
     raise SystemExit(0 if result["success"] else 1)
+
+
+@main_group.command("list-article-profiles")
+@click.option(
+    "--project-root",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    default=None,
+    help="Project whose .scitex/writer/profiles are listed first (default: the "
+    "git repository holding the working directory).",
+)
+@click.option("--json", "as_json", is_flag=True, default=False, help="Emit JSON.")
+def list_article_profiles(project_root, as_json):
+    """List the layout profiles render-article can use, and which one is default.
+
+    \b
+    Example:
+        $ scitex-writer list-article-profiles
+        $ scitex-writer list-article-profiles --project-root ~/proj/seri --json
+    """
+    from ...article import list_profiles
+    from ...article._profile import selected_profile_name
+
+    profiles = list_profiles(project_root, start=Path.cwd())
+    default = selected_profile_name(project_root=project_root, start=Path.cwd())
+    if as_json:
+        _emit_json({"default": default, "profiles": profiles})
+        return
+    for item in profiles:
+        mark = "*" if item["name"] == default else " "
+        click.echo(
+            f"{mark} {item['name']:<16} {item['scope']:<8} {item['description']}"
+        )
 
 
 # EOF

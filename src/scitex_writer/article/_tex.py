@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# File: src/scitex_writer/magazine/_tex.py
+# File: src/scitex_writer/article/_tex.py
 
-"""Article bundle -> one self-contained XeLaTeX document for scitex-magazine.cls.
+"""Article bundle + layout profile -> one self-contained XeLaTeX document.
 
-The class is embedded with ``filecontents*`` so the ``.tex`` written beside
-the PDF rebuilds on its own (``latexmk -pdfxe article.tex`` next to its
-``figures/``). Pure: no file is read except the shipped class.
+The bundle gives the content, the resolved layout profile (``_profile``) the
+class options and settings of ``templates/scitex-article.cls``. The class is
+embedded with ``filecontents*`` so the ``.tex`` written beside the PDF
+rebuilds on its own (``latexmk -pdfxe article.tex`` next to ``figures/``).
+Pure: no file is read except the shipped class.
 """
 
 from __future__ import annotations
@@ -17,14 +19,10 @@ from pathlib import Path
 
 from ._bundle import CLAIM_VALUE, FLOAT_LINE
 
-CLASS_PATH = Path(__file__).parent / "templates" / "scitex-magazine.cls"
+CLASS_NAME = "scitex-article"
+CLASS_PATH = Path(__file__).parent / "templates" / f"{CLASS_NAME}.cls"
 
-DEFAULT_FONTS = {"serif": "Noto Serif CJK JP", "sans": "Noto Sans CJK JP"}
-
-_LABELS = {
-    "ja": {"source": "出典：", "note": "注：", "claims": "根拠一覧", "sep": "・"},
-    "en": {"source": "Source: ", "note": "Note: ", "claims": "Evidence", "sep": ", "},
-}
+_SEPARATOR = {"ja": "・", "en": ", "}
 
 _SPECIALS = {
     "\\": r"\textbackslash{}",
@@ -57,6 +55,7 @@ class _Context:
     tables: dict
     figures: dict
     lang: str
+    full_width: bool = True
     figure_files: dict = field(default_factory=dict)  # figure id -> staged name
 
 
@@ -85,9 +84,9 @@ def inline(text: str, ctx: _Context) -> str:
         out.append(escape(text[pos : match.start()]))
         if match["value"]:
             claim = ctx.claims[match["vid"]]
-            out.append(rf"\magclaim{{{match['vid']}}}{{{escape(claim_text(claim))}}}")
+            out.append(rf"\stxclaim{{{match['vid']}}}{{{escape(claim_text(claim))}}}")
         elif match["ref"]:
-            out.append(rf"\magclaimref{{{match['rid']}}}")
+            out.append(rf"\stxclaimref{{{match['rid']}}}")
         else:
             out.append(rf"\textbf{{{inline(match['btext'], ctx)}}}")
         pos = match.end()
@@ -168,20 +167,19 @@ def blocks(markdown: str, ctx: _Context) -> str:
 # Floats
 # -------------------------------------------------------------------------
 
-
 #: Full-width floats: bottom of the page they are called on when they fit
 #: (stfloats), else the bottom of a later page -- standard LaTeX would always
 #: defer them to the next page, leaving a short article's first page bare.
 SPAN_PLACEMENT = "!b"
-COLUMN_PLACEMENT = "tbp"
+COLUMN_PLACEMENT = "htbp"
 
 
 def _source_lines(item: dict, ctx: _Context) -> str:
     lines = ""
     if item.get("source"):
-        lines += rf"\magazinesource{{{inline(item['source'], ctx)}}}" + "\n"
+        lines += rf"\stxarticlesource{{{inline(item['source'], ctx)}}}" + "\n"
     if item.get("note"):
-        lines += rf"\magazinenote{{{inline(item['note'], ctx)}}}" + "\n"
+        lines += rf"\stxarticlenote{{{inline(item['note'], ctx)}}}" + "\n"
     return lines
 
 
@@ -192,15 +190,20 @@ def _cell(cell, ctx: _Context) -> str:
         if "claim" in cell:
             claim = ctx.claims[cell["claim"]]
             text = cell.get("text", claim_text(claim, with_unit=False))
-            return rf"\magclaim{{{cell['claim']}}}{{{escape(text)}}}"
+            return rf"\stxclaim{{{cell['claim']}}}{{{escape(text)}}}"
         return inline(cell["text"], ctx)
     if isinstance(cell, float) and cell.is_integer():
         cell = int(cell)
     return inline(str(cell), ctx)
 
 
+def _spans(item: dict, default: str, ctx: _Context) -> bool:
+    """Does the float span the page? Only if asked and the profile allows it."""
+    return item.get("span", default) == "full" and ctx.full_width
+
+
 def table_tex(table: dict, ctx: _Context) -> str:
-    full = table.get("span", "full") == "full"
+    full = _spans(table, "full", ctx)
     env = "table*" if full else "table"
     width = r"\textwidth" if full else r"\columnwidth"
     placement = SPAN_PLACEMENT if full else COLUMN_PLACEMENT
@@ -233,7 +236,7 @@ def table_tex(table: dict, ctx: _Context) -> str:
 
 
 def figure_tex(figure: dict, ctx: _Context) -> str:
-    full = figure.get("span", "column") == "full"
+    full = _spans(figure, "column", ctx)
     env = "figure*" if full else "figure"
     width = r"\textwidth" if full else r"\columnwidth"
     placement = SPAN_PLACEMENT if full else COLUMN_PLACEMENT
@@ -254,6 +257,21 @@ def figure_tex(figure: dict, ctx: _Context) -> str:
 # Document
 # -------------------------------------------------------------------------
 
+_MONTHS = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
+
 
 def format_date(date: str, lang: str) -> str:
     parts = [int(p) for p in date.split("-")]
@@ -261,26 +279,12 @@ def format_date(date: str, lang: str) -> str:
         return f"{parts[0]}年{parts[1]}月" + (
             f"{parts[2]}日" if len(parts) == 3 else ""
         )
-    months = [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-    ]
     return (
         f"{parts[2]} " if len(parts) == 3 else ""
-    ) + f"{months[parts[1] - 1]} {parts[0]}"
+    ) + f"{_MONTHS[parts[1] - 1]} {parts[0]}"
 
 
-def _authors(bundle: dict, lang: str) -> str:
+def _authors(bundle: dict) -> str:
     names = []
     for author in bundle.get("authors", []):
         bits = [escape(author[k]) for k in ("org", "role", "name") if author.get(k)]
@@ -294,28 +298,24 @@ def _location_part(key: str, value) -> str:
     return f"{key} {value}"
 
 
-def _claims_list(bundle: dict, ctx: _Context) -> str:
-    labels = _LABELS[ctx.lang]
-    lines = [rf"\begin{{magazineclaims}}{{{labels['claims']}}}"]
+def _claims_list(bundle: dict, ctx: _Context, title: str) -> str:
+    sep = _SEPARATOR[ctx.lang]
+    lines = [rf"\begin{{stxarticleclaims}}{{{escape(title)}}}"]
     for claim in bundle.get("claims", []):
         source = claim["source"]
-        where = labels["sep"].join(
-            _location_part(k, v) for k, v in source["location"].items()
-        )
+        where = sep.join(_location_part(k, v) for k, v in source["location"].items())
         described = " ".join(
             bit for bit in (claim.get("label", ""), claim_text(claim)) if bit
         )
         origin = "".join(
-            f"{escape(source[k])}{labels['sep']}"
-            for k in ("publisher", "title")
-            if source.get(k)
+            f"{escape(source[k])}{sep}" for k in ("publisher", "title") if source.get(k)
         )
         lines.append(
-            rf"\magazineclaim{{{claim['id']}}}{{{escape(described)}"
+            rf"\stxarticleclaim{{{claim['id']}}}{{{escape(described)}"
             rf"\newline {origin}\texttt{{{escape_path(source['file'])}}}"
-            rf"{escape(labels['sep'] + where)}{labels['sep']}SHA-256 \texttt{{{source['sha256'][:12]}}}}}"
+            rf"{escape(sep + where)}{sep}SHA-256 \texttt{{{source['sha256'][:12]}}}}}"
         )
-    lines.append(r"\end{magazineclaims}")
+    lines.append(r"\end{stxarticleclaims}")
     return "\n".join(lines) + "\n"
 
 
@@ -327,53 +327,88 @@ def figure_file_names(bundle: dict) -> dict:
     }
 
 
-def build_tex(bundle: dict, *, fonts: dict | None = None) -> str:
-    """The complete XeLaTeX document for a validated bundle."""
+def _header_text(template: str, fields: dict) -> str:
+    """A running-header template: ``{publication}`` etc. filled, text escaped."""
+    out, pos = [], 0
+    for match in re.finditer(r"\{(publication|issue|date|title|page)\}", template):
+        out.append(escape(template[pos : match.start()]))
+        out.append(fields[match.group(1)])
+        pos = match.end()
+    out.append(escape(template[pos:]))
+    return "".join(out)
+
+
+def preamble(bundle: dict, profile: dict, ctx: _Context) -> list[str]:
+    """Class options + the profile's settings + the bundle's metadata."""
+    lang = ctx.lang
+    page = profile["page"]
+    margins = page["margins"]
+    columns = "twocolumn" if page["columns"] == 2 else "onecolumn"
+    labels = profile["labels"][lang]
+    header = profile["running_header"]
+    issue = bundle["issue"]
+    fields = {
+        "publication": escape(issue["publication"]),
+        "issue": escape(issue["number"]),
+        "date": escape(format_date(issue["date"], lang)),
+        "title": inline(bundle["title"], ctx),
+        "page": r"\thepage",
+    }
+    lines = [
+        rf"\documentclass[{page['paper']},{page['font_size']},{columns}]{{{CLASS_NAME}}}",
+        rf"\geometry{{top={margins['top']},bottom={margins['bottom']},left={margins['left']},"
+        rf"right={margins['right']},columnsep={page['column_sep']},headheight=14pt,"
+        r"headsep=6mm,footskip=10mm}",
+        rf"\stxarticlefonts{{{profile['fonts']['serif']}}}{{{profile['fonts']['sans']}}}",
+        rf"\stxarticleaccent{{{profile['accent_color']}}}",
+        rf"\stxarticleheadings{{{str(profile['headings']['numbered']).lower()}}}"
+        rf"{{{str(profile['headings']['rule']).lower()}}}",
+        rf"\stxarticlelabels{{{escape(labels['figure'])}}}{{{escape(labels['table'])}}}"
+        rf"{{{escape(labels['source'])}}}{{{escape(labels['note'])}}}",
+        rf"\stxarticleclaimmarks{{{profile['citations']['marks']}}}",
+        (
+            rf"\stxarticleheader{{{_header_text(header['left'], fields)}}}"
+            rf"{{{_header_text(header['right'], fields)}}}{{{_header_text(header['footer'], fields)}}}"
+            if header["enabled"]
+            else r"\stxarticlenoheader"
+        ),
+        rf"\stxarticletitle{{{fields['title']}}}",
+    ]
+    for key in ("subtitle", "category"):
+        if bundle.get(key):
+            lines.append(rf"\stxarticle{key}{{{inline(bundle[key], ctx)}}}")
+    if bundle.get("authors"):
+        lines.append(rf"\stxarticleauthors{{{_authors(bundle)}}}")
+    return lines
+
+
+def build_tex(bundle: dict, profile: dict) -> str:
+    """The complete XeLaTeX document for a validated bundle and a resolved profile."""
     lang = bundle.get("lang", "ja")
-    labels = _LABELS[lang]
-    style = bundle.get("style", {})
-    chosen = {**DEFAULT_FONTS, **style.get("fonts", {}), **(fonts or {})}
     ctx = _Context(
         claims={c["id"]: c for c in bundle.get("claims", [])},
         tables={t["id"]: t for t in bundle.get("tables", [])},
         figures={f["id"]: f for f in bundle.get("figures", [])},
         lang=lang,
+        full_width=profile["floats"]["full_width"] and profile["page"]["columns"] == 2,
         figure_files=figure_file_names(bundle),
     )
-    issue = bundle["issue"]
     cls = CLASS_PATH.read_text(encoding="utf-8")
-
     parts = [
         "% Generated by scitex-writer render-article from an article bundle\n"
-        f"% ({bundle['schema']}). Rebuild: latexmk -pdfxe <this file>.\n",
-        "\\begin{filecontents*}[overwrite]{scitex-magazine.cls}\n"
+        f"% ({bundle['schema']}) with layout profile {profile.get('name', '?')!s}.\n"
+        "% Rebuild: latexmk -pdfxe <this file>.\n",
+        f"\\begin{{filecontents*}}[overwrite]{{{CLASS_NAME}.cls}}\n"
         + cls
         + "\\end{filecontents*}\n",
-        r"\documentclass{scitex-magazine}" + "\n",
-        rf"\magazinecjkfonts{{{chosen['serif']}}}{{{chosen['sans']}}}" + "\n",
-        rf"\magazinepublication{{{escape(issue['publication'])}}}" + "\n",
-        rf"\magazineissue{{{escape(issue['number'])}}}" + "\n",
-        rf"\magazinedate{{{escape(format_date(issue['date'], lang))}}}" + "\n",
-        rf"\magazinetitle{{{inline(bundle['title'], ctx)}}}" + "\n",
-        rf"\magazinesourcelabel{{{labels['source']}}}\magazinenotelabel{{{labels['note']}}}"
-        + "\n",
-        rf"\magazineclaimmarks{{{style.get('claim_marks', 'superscript')}}}" + "\n",
+        "\n".join(preamble(bundle, profile, ctx)) + "\n",
     ]
-    for key in ("subtitle", "category"):
-        if bundle.get(key):
-            parts.append(rf"\magazine{key}{{{inline(bundle[key], ctx)}}}" + "\n")
-    if bundle.get("authors"):
-        parts.append(rf"\magazineauthors{{{_authors(bundle, lang)}}}" + "\n")
-    if lang == "en":
-        parts.append(
-            r"\renewcommand\figurename{Figure}\renewcommand\tablename{Table}" + "\n"
-        )
     lead = " ".join(
         inline(line.strip(), ctx)
         for line in bundle.get("lead", "").splitlines()
         if line.strip()
     )
-    parts.append("\\begin{document}\n" + rf"\magazinemaketitle{{{lead}}}" + "\n\n")
+    parts.append("\\begin{document}\n" + rf"\stxarticlemaketitle{{{lead}}}" + "\n\n")
 
     placed = set()
     for section in bundle["sections"]:
@@ -390,8 +425,8 @@ def build_tex(bundle: dict, *, fonts: dict | None = None) -> str:
     for figure in bundle.get("figures", []):
         if figure["id"] not in placed:
             parts.append(figure_tex(figure, ctx))
-    if bundle.get("claims") and style.get("claims_list", True):
-        parts.append(_claims_list(bundle, ctx))
+    if bundle.get("claims") and profile["citations"]["list"]:
+        parts.append(_claims_list(bundle, ctx, profile["labels"][lang]["claims"]))
     parts.append("\\end{document}\n")
     return "".join(parts)
 

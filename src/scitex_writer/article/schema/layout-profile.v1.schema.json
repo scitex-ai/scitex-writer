@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scitex.ai/schemas/scitex-writer.layout-profile/v1",
+  "title": "SciTeX Writer layout profile (v1)",
+  "description": "How an article is typeset (docs/06_SPEC_ARTICLE_BUNDLE.md). A profile file may set any subset and `extends` another; the RESOLVED profile (after extends) must be complete. Reference with every key: article/profiles/paper.yaml.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "scitex-writer.layout-profile/v1"},
+    "name": {"type": "string"},
+    "description": {"type": "string"},
+    "extends": {"type": "string", "minLength": 1},
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "paper": {"enum": ["a4paper", "a5paper", "b5paper", "letterpaper"]},
+        "columns": {"enum": [1, 2]},
+        "font_size": {"enum": ["10pt", "11pt", "12pt"]},
+        "margins": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "top": {"$ref": "#/$defs/length"},
+            "bottom": {"$ref": "#/$defs/length"},
+            "left": {"$ref": "#/$defs/length"},
+            "right": {"$ref": "#/$defs/length"}
+          }
+        },
+        "column_sep": {"$ref": "#/$defs/length"}
+      }
+    },
+    "fonts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "serif": {"$ref": "#/$defs/font"},
+        "sans": {"$ref": "#/$defs/font"}
+      }
+    },
+    "accent_color": {"type": "string", "pattern": "^[0-9A-Fa-f]{6}$"},
+    "headings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "numbered": {"type": "boolean"},
+        "rule": {"type": "boolean"}
+      }
+    },
+    "running_header": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "left": {"type": "string"},
+        "right": {"type": "string"},
+        "footer": {"type": "string"}
+      }
+    },
+    "floats": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"full_width": {"type": "boolean"}}
+    },
+    "labels": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ja": {"$ref": "#/$defs/labels"},
+        "en": {"$ref": "#/$defs/labels"}
+      }
+    },
+    "citations": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "marks": {"enum": ["superscript", "bracket", "none"]},
+        "list": {"type": "boolean"}
+      }
+    }
+  },
+  "$defs": {
+    "length": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?(mm|cm|pt|in|em)$"},
+    "font": {"type": "string", "pattern": "^[^{}\\\\%#$&^_~\\[\\]]+$", "minLength": 1},
+    "labels": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "figure": {"type": "string"},
+        "table": {"type": "string"},
+        "source": {"type": "string"},
+        "note": {"type": "string"},
+        "claims": {"type": "string"}
+      }
+    }
+  }
+}

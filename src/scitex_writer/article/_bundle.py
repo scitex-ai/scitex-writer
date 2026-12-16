@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# File: src/scitex_writer/magazine/_bundle.py
+# File: src/scitex_writer/article/_bundle.py
 
 """Article bundle: load and validate (schema + cross references).
 

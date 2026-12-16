@@ -1,6 +1,7 @@
 {
   "schema": "scitex-writer.article-bundle/v1",
   "lang": "ja",
+  "profile": "magazine",
   "category": "静岡県の経済指標",
   "title": "県内景気は持ち直しの動き　生産は2か月ぶり上昇",
   "subtitle": "2026年11月の主要指標から",

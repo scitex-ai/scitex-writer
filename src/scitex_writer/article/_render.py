@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# File: src/scitex_writer/magazine/_render.py
+# File: src/scitex_writer/article/_render.py
 
-"""Render an article bundle to PDF with the scitex-magazine class.
+"""Render an article bundle to PDF in a layout profile (scitex-article class).
 
 Writes, beside the PDF (default ``<bundle dir>/<bundle stem>.pdf``):
 
@@ -28,13 +28,17 @@ import sys
 from pathlib import Path
 
 from ._bundle import BundleError, check_bundle, load_bundle, resolve_inside, sha256_file
-from ._tex import DEFAULT_FONTS, build_tex, claim_text, figure_file_names
+from ._profile import ProfileError, resolve_profile
+from ._tex import build_tex, claim_text, figure_file_names
 
 CLAIMS_SCHEMA = "scitex-clew.claims/v1"
 
 
 def engine_status(fonts: dict | None = None) -> dict:
     """What a PDF render needs and whether this machine has it.
+
+    ``fonts``: ``{"serif": ..., "sans": ...}`` font families to look for
+    (default: those of the default layout profile).
 
     ``{"available": bool, "missing": [...]}``; ``missing`` names each absent
     binary, TeX package or font so the message can say what to install.
@@ -56,7 +60,8 @@ def engine_status(fonts: dict | None = None) -> dict:
                 missing.append(f"TeX package {package}")
     fc_list = shutil.which("fc-list")
     if fc_list:
-        for family in {**DEFAULT_FONTS, **(fonts or {})}.values():
+        families = (fonts or resolve_profile()["fonts"]).values()
+        for family in sorted(set(families)):
             found = subprocess.run(
                 [fc_list, family], capture_output=True, text=True, timeout=30
             )
@@ -137,13 +142,14 @@ def _check_sources(bundle: dict, source_root: Path) -> list[str]:
     return stale
 
 
-def render_article(
+def render(
     bundle: str | Path | dict,
     output: str | Path | None = None,
     *,
     base_dir: str | Path | None = None,
     source_root: str | Path | None = None,
-    fonts: dict | None = None,
+    profile: str | Path | dict | None = None,
+    project_root: str | Path | None = None,
     tex_only: bool = False,
     timeout: int = 180,
 ) -> dict:
@@ -157,15 +163,21 @@ def render_article(
             file's directory).
         source_root: If given, every claim's source file is re-hashed under
             it, and a missing or changed source refuses the render.
-        fonts: ``{"serif": ..., "sans": ...}`` CJK font families, overriding
-            the bundle's ``style.fonts`` and the Noto CJK JP defaults.
+        profile: Layout profile: a name, a YAML path or a dict. Default:
+            the bundle's ``profile``, else ``article_profile`` in the
+            project's then the user's ``.scitex/writer/config.yaml``, else
+            ``SCITEX_WRITER_ARTICLE_PROFILE``, else ``paper``.
+        project_root: Project whose ``.scitex/writer/{profiles,config.yaml}``
+            win over the user's (default: the git repository holding the
+            bundle, if any).
         tex_only: Write the ``.tex`` (and stage figures) without compiling.
         timeout: Compile timeout, seconds.
 
     Returns:
-        ``{"success", "pdf", "tex", "anchors", "claims", "message"}``; on
-        failure also ``error_kind`` (``invalid_bundle`` / ``stale_source`` /
-        ``engine_unavailable`` / ``compile_failed``) and ``problems``.
+        ``{"success", "pdf", "tex", "anchors", "claims", "profile",
+        "message"}``; on failure also ``error_kind`` (``invalid_bundle`` /
+        ``invalid_profile`` / ``stale_source`` / ``engine_unavailable`` /
+        ``compile_failed``) and ``problems``.
     """
     if isinstance(bundle, dict):
         if output is None or base_dir is None:
@@ -185,6 +197,7 @@ def render_article(
         "tex": str(tex),
         "anchors": None,
         "claims": None,
+        "profile": None,
     }
 
     try:
@@ -208,8 +221,22 @@ def render_article(
                 "message": "; ".join(stale),
             }
 
+    try:
+        layout = resolve_profile(
+            profile, bundle=data, project_root=project_root, start=base
+        )
+    except ProfileError as error:
+        return {
+            **result,
+            "tex": None,
+            "error_kind": "invalid_profile",
+            "problems": [str(error)],
+            "message": str(error),
+        }
+    result["profile"] = {"name": layout.get("name"), "source": layout["_source"]}
+
     pdf.parent.mkdir(parents=True, exist_ok=True)
-    latex = build_tex(data, fonts=fonts)
+    latex = build_tex(data, layout)
     tex.write_text(latex, encoding="utf-8")
     staged = figure_file_names(data)
     figures = {
@@ -224,7 +251,7 @@ def render_article(
     if tex_only:
         return {**result, "success": True, "message": f"Wrote {tex} (not compiled)."}
 
-    engine = engine_status({**data.get("style", {}).get("fonts", {}), **(fonts or {})})
+    engine = engine_status(layout["fonts"])
     if not engine["available"]:
         return {
             **result,
@@ -292,6 +319,6 @@ def render_article(
     }
 
 
-__all__ = ["claims_rows", "engine_status", "render_article"]
+__all__ = ["claims_rows", "engine_status", "render"]
 
 # EOF

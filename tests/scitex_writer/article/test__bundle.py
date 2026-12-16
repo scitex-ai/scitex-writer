@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# File: tests/scitex_writer/magazine/test__bundle.py
+# File: tests/scitex_writer/article/test__bundle.py
 
 """Article bundle validation: schema, cross references, figure files."""
 
@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import copy
 
-from scitex_writer.magazine import _bundle
+from scitex_writer.article import _bundle
 
 
 def test_sample_bundle_is_valid(bundle, sample_dir):

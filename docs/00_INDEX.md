@@ -22,10 +22,10 @@ Design contracts and cross-repo agreements (ratified or draft):
 - **04_DESIGN_PDF_ANNOTATION_FEEDBACK_LOOP.md** - Writer-owned slice of the PDF annotation → agent feedback loop: annotation persist model + emit bridge + Django shell that mounts live-paper's viewer (draft, for cross-repo sign-off)
 
 ### Specs (06_SPEC_*)
-- **06_SPEC_ARTICLE_BUNDLE.md** - Article bundle format (`scitex-writer.article-bundle/v1`) + the scitex-magazine template (JA, A4, two columns) behind `render-article`; sample render: `magazine-sample-ja.png`
+- **06_SPEC_ARTICLE_BUNDLE.md** - Article bundle (content, `scitex-writer.article-bundle/v1`) + layout profiles (format, `scitex-writer.layout-profile/v1`; default `paper`, built-in `magazine`, project/user YAML by config) behind `render-article`; sample render: `magazine-sample-ja.png`
 
 ### MCP Tools
-- **MCP_TOOLS.md** - Reference for all 46 MCP tools for AI agent integration
+- **MCP_TOOLS.md** - Reference for all 47 MCP tools for AI agent integration
 
 ## Subdirectories
 

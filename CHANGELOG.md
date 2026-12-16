@@ -9,15 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Magazine articles: a shared **article bundle** format
-  (`scitex-writer.article-bundle/v1`, JSON Schema in
-  `magazine/schema/`) and the **scitex-magazine** XeLaTeX class (Japanese,
-  A4, two columns, full-width `table*`/`figure*`, running header with issue
-  and date, 出典 lines, per-number claim markers recorded like `\vclaim` for
-  Live Paper anchors). Python `scitex_writer.magazine.render_article`, CLI
-  `scitex-writer render-article <bundle>`, MCP `writer_magazine_render_article` /
-  `writer_magazine_validate_bundle`. Writes the PDF, a self-contained `.tex`,
-  `<stem>.pdf-anchors.json` and `<stem>.claims.json`. Spec:
+- Articles in configurable layouts. An app hands Writer an **article bundle**
+  (content: `scitex-writer.article-bundle/v1`) and Writer typesets it in a
+  **layout profile** (format: `scitex-writer.layout-profile/v1` YAML --
+  columns, paper, fonts, heading style, running header, full-width floats,
+  caption/出典 labels, citation style). Default `paper` (Writer's normal
+  format); `magazine` (Japanese A4 two columns) ships as a built-in example; a
+  customer's format is a small YAML in `<project>/.scitex/writer/profiles/`
+  selected by `article_profile` in that project's `.scitex/writer/config.yaml`
+  (project > user `$SCITEX_DIR/writer` > package; argument > bundle > config >
+  `SCITEX_WRITER_ARTICLE_PROFILE` > `paper`). Every interface takes the
+  profile: Python `sw.article.render(..., profile=)`, CLI `render-article
+  --profile` (+ `list-article-profiles`), MCP `writer_article_render(profile=)`
+  (+ `writer_article_validate_bundle`, `writer_article_list_profiles`), web
+  `POST /api/v1/writer/articles` (`profile` / `profile_spec`; queued on the
+  compile pool, which now runs a job's `program: xelatex`). Outputs: PDF,
+  self-contained `.tex`, `<stem>.pdf-anchors.json`, `<stem>.claims.json`
+  (per-number claim markers recorded like `\vclaim`). Spec:
   `docs/06_SPEC_ARTICLE_BUNDLE.md`. New dependency: `jsonschema`.
 
 ## [2.52.9] - 2026-12-15
