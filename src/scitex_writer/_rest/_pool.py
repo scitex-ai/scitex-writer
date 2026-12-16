@@ -233,11 +233,15 @@ def tex_env(workdir: Path) -> dict:
     return _confine.tex_env(workdir)
 
 
-def latexmk_command(main: str) -> list:
+#: latexmk mode per TeX program a job may ask for (default pdflatex).
+PROGRAM_MODES = {"pdflatex": "-pdf", "xelatex": "-pdfxe"}
+
+
+def latexmk_command(main: str, program: str = "pdflatex") -> list:
     return [
         "latexmk",
         *_confine.LATEXMK_CONFINED_FLAGS,
-        "-pdf",
+        PROGRAM_MODES[program],
         "-interaction=nonstopmode",
         "-halt-on-error",
         "-file-line-error",
@@ -271,7 +275,7 @@ def _run_tex(job: dict, workdir: Path, heartbeat: Path) -> tuple:
     wall = float(job["wall_seconds"])
     with open(workdir / "latexmk.out", "wb") as out:
         proc = subprocess.Popen(
-            latexmk_command(job["main"]),
+            latexmk_command(job["main"], job.get("program", "pdflatex")),
             cwd=workdir / "src",
             env=tex_env(workdir),
             stdin=subprocess.DEVNULL,

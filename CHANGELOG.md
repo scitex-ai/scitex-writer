@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Articles in configurable layouts. An app hands Writer an **article bundle**
+  (content: `scitex-writer.article-bundle/v1`) and Writer typesets it in a
+  **layout profile** (format: `scitex-writer.layout-profile/v1` YAML --
+  columns, paper, fonts, heading style, running header, full-width floats,
+  caption/出典 labels, citation style). Default `paper` (Writer's normal
+  format); `magazine` (Japanese A4 two columns) ships as a built-in example; a
+  customer's format is a small YAML in `<project>/.scitex/writer/profiles/`
+  selected by `article_profile` in that project's `.scitex/writer/config.yaml`
+  (project > user `$SCITEX_DIR/writer` > package; argument > bundle > config >
+  `SCITEX_WRITER_ARTICLE_PROFILE` > `paper`). Every interface takes the
+  profile: Python `sw.article.render(..., profile=)`, CLI `render-article
+  --profile` (+ `list-article-profiles`), MCP `writer_article_render(profile=)`
+  (+ `writer_article_validate_bundle`, `writer_article_list_profiles`), web
+  `POST /api/v1/writer/articles` (`profile` / `profile_spec`; queued on the
+  compile pool, which now runs a job's `program: xelatex`). Outputs: PDF,
+  self-contained `.tex`, `<stem>.pdf-anchors.json`, `<stem>.claims.json`
+  (per-number claim markers recorded like `\vclaim`). Spec:
+  `docs/06_SPEC_ARTICLE_BUNDLE.md`. New dependency: `jsonschema`.
+
 - The compile-worker image (`scripts/containers/Dockerfile.compile-worker`)
   compiles Japanese, with both TeX programs a job may run:
   - pdfLaTeX (the default): `latex-cjk-common` (CJKutf8) and

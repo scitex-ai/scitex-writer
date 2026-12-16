@@ -33,6 +33,9 @@ tags: [scitex-writer-mcp-tools]
 | `writer_claim_format` | Format claim |
 | `writer_claim_check_values` | Compare claim values with their source files |
 | `writer_export_manuscript` | Export for submission |
+| `writer_article_render` | Article bundle → PDF in a layout profile (default `paper`; `magazine`; project-local) |
+| `writer_article_validate_bundle` | Validate an article bundle |
+| `writer_article_list_profiles` | Layout profiles visible from a project |
 | `writer_migration_to_overleaf` | Export to Overleaf |
 | `writer_migration_from_overleaf` | Import from Overleaf |
 | `writer_project_get_pdf` | Get compiled PDF |

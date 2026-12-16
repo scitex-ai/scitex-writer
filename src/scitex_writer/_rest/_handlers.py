@@ -116,6 +116,11 @@ def _job_caps(call, pool: str) -> dict:
 def create_compile(call):
     """``writer.compiles.create``: validate, enqueue, answer the queued Job."""
     files = validate_bundle(call.params["files"], call.params["main"], call.limits)
+    return enqueue(call, files, call.params["main"])
+
+
+def enqueue(call, files: list, main: str, program: str = "pdflatex"):
+    """Spool validated ``files`` as a compile job of ``main``; the queued Job."""
     spool_dir = spool()
     pool = pool_of(call)
     if not _pool.fresh_worker(spool_dir, pool):
@@ -155,7 +160,8 @@ def create_compile(call):
         "state": "queued",
         "percent": 0,
         "message": "waiting for a compile slot",
-        "main": call.params["main"],
+        "main": main,
+        "program": program,
         "created_at": now,
         "updated_at": now,
         "result": None,

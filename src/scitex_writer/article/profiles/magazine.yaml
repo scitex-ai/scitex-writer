@@ -1,0 +1,18 @@
+# Built-in layout profile "magazine": Japanese A4 two-column magazine page
+# (full-width tables/figures, accent-coloured heads, running header with issue
+# and date). An example of a customer format; a project can ship its own in
+# <project>/.scitex/writer/profiles/<name>.yaml with `extends: magazine`.
+schema: scitex-writer.layout-profile/v1
+name: magazine
+description: Japanese A4 two-column magazine article.
+extends: paper
+
+page:
+  columns: 2
+  font_size: 10pt
+  margins: {top: 24mm, bottom: 20mm, left: 17mm, right: 17mm}
+
+accent_color: "1F3A5F"
+
+headings:
+  rule: true

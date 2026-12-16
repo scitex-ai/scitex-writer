@@ -15,6 +15,7 @@ Modules:
     - claim: Traceable scientific assertions (stats, figures, citations)
     - compile: Compile manuscripts to PDF
     - export: Export manuscript for arXiv submission
+    - article: Render article bundles to PDF in a configurable layout profile
     - migration: Import from / export to external platforms (Overleaf)
     - project: Clone, info, get_pdf
     - tables: List, add, remove, csv_to_latex
@@ -71,6 +72,7 @@ _LAZY_SUBMODULES = {
     "export": ".export",
     "figures": ".figures",
     "guidelines": ".guidelines",
+    "article": ".article",
     "migration": ".migration",
     "project": ".project",
     "prompts": ".prompts",
@@ -250,6 +252,7 @@ __all__ = [
     "figures",
     "bib",
     "guidelines",
+    "article",
     "prompts",
     "migration",
     "update",
