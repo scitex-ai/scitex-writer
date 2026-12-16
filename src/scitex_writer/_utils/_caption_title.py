@@ -89,6 +89,35 @@ def caption_title(caption: Optional[str]) -> str:
     return plain_bookmark_text(raw).rstrip(".").strip()
 
 
-__all__ = ["balanced_group", "caption_title", "plain_bookmark_text"]
+_FLOAT_NAMES = {"figure": "Figure", "table": "Table"}
+
+
+def float_bookmark(counter: str, title: str, anchor: str) -> list[str]:
+    r"""``\pdfbookmark`` lines for the next ``figure``/``table`` float.
+
+    The number in the bookmark is the one LaTeX will PRINT, read from the
+    float counter at typeset time (``\thefigure`` after the next step: ``3``,
+    or ``S1`` in a supplement). It used to be the file-name prefix
+    (``05_throughput.tex`` -> "Figure 05"), which disagrees with the caption
+    whenever files are numbered sparsely or split between manuscript and
+    supplement: the outline said "Figure 05" over the caption "Figure 3".
+
+    The counter is stepped and stepped back inside a group, so the float's own
+    ``\caption`` still numbers it; only the expanded ``\the<counter>`` is kept.
+    Must be emitted before the float's ``\caption`` (or before ``\begin``).
+    """
+    name = _FLOAT_NAMES[counter]
+    text = f"{name} \\scitexbookmarknum{{}}"
+    if title:
+        text += f" --- {title}"
+    return [
+        f"{{\\addtocounter{{{counter}}}{{1}}"
+        f"\\xdef\\scitexbookmarknum{{\\the{counter}}}"
+        f"\\addtocounter{{{counter}}}{{-1}}}}%",
+        f"\\pdfbookmark[2]{{{text}}}{{{anchor}}}",
+    ]
+
+
+__all__ = ["balanced_group", "caption_title", "float_bookmark", "plain_bookmark_text"]
 
 # EOF

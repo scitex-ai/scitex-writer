@@ -193,7 +193,15 @@ def csv_to_latex(csv_file, output_file, caption=None, label=None, max_rows=30):
     lines = []
 
     # Table environment
-    lines.append(f"\\pdfbookmark[2]{{Table {table_number}}}{{table_{base_name}}}")
+    # The bookmark number is the printed one (\thetable after the next step),
+    # not the file-name prefix -- see _caption_title.float_bookmark.
+    lines.append(
+        "{\\addtocounter{table}{1}\\xdef\\scitexbookmarknum{\\thetable}"
+        "\\addtocounter{table}{-1}}%"
+    )
+    lines.append(
+        f"\\pdfbookmark[2]{{Table \\scitexbookmarknum{{}}}}{{table_{base_name}}}"
+    )
     lines.append("\\begin{table}[htbp]")
     lines.append("\\centering")
 
@@ -301,9 +309,7 @@ def csv_to_latex(csv_file, output_file, caption=None, label=None, max_rows=30):
         # CSV-derived casing so acronyms survive (ROC-AUC, PR-AUC), matching the
         # header handling.
         if table_number:
-            lines.append(
-                f"\\caption{{\\textbf{{Table {table_number}: {table_name}}}"
-            )
+            lines.append(f"\\caption{{\\textbf{{Table {table_number}: {table_name}}}")
         else:
             lines.append(f"\\caption{{\\textbf{{{table_name}}}")
         lines.append("\\\\")

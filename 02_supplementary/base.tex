@@ -92,6 +92,9 @@
 %% ----------------------------------------
 %% REFERENCE STYLES
 %% ----------------------------------------
+%% Flush the deferred figure floats first: otherwise figures land after the
+%% reference list and their outline entries nest under "References".
+\clearpage
 \pdfbookmark[1]{References}{references}
 \bibliography{./02_supplementary/contents/bibliography}
 \input{./02_supplementary/contents/latex_styles/bibliography}

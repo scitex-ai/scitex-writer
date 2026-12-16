@@ -1,0 +1,210 @@
+# Articles: bundle (content) + layout profile (format)
+
+An application that publishes articles (SERI 調査月報 pages such as
+「静岡県の経済指標」, the SERI Magazine app, ...) does not typeset them itself.
+It hands Writer two things, kept apart on purpose:
+
+- the **article bundle**: WHAT is printed, as one JSON file plus the files it
+  names (`scitex-writer.article-bundle/v1`);
+- a **layout profile**: HOW it is printed, as a small YAML file
+  (`scitex-writer.layout-profile/v1`). Writer's default is `paper`, its
+  normal one-column format. A customer's own format, such as SERI's magazine
+  layout, is a profile the customer's project declares through
+  configuration. Writer's code stays the same and the app stays thin.
+
+```
+scitex-writer render-article article.json                     # profile from config (default: paper)
+scitex-writer render-article article.json --profile magazine  # built-in example
+scitex-writer list-article-profiles                           # what is visible here, and the default
+```
+
+| Piece | Where |
+|---|---|
+| Bundle JSON Schema | `src/scitex_writer/article/schema/article-bundle.v1.schema.json` |
+| Profile JSON Schema | `src/scitex_writer/article/schema/layout-profile.v1.schema.json` |
+| Built-in profiles | `src/scitex_writer/article/profiles/paper.yaml` (default; lists every key), `magazine.yaml` |
+| LaTeX class | `src/scitex_writer/article/templates/scitex-article.cls` (XeLaTeX) |
+| Sample bundle (JA: 2 sections, full-width table, figure, 4 claims) | `src/scitex_writer/article/examples/sample-ja/` |
+| Python API | `scitex_writer.article`: `render`, `validate_bundle`, `load_bundle`, `build_tex`, `resolve_profile`, `list_profiles`, `engine_status` |
+| CLI | `scitex-writer render-article <bundle> [--profile NAME\|PATH] [--project-root DIR] [-o PDF] [--source-root DIR] [--tex-only] [--dry-run] [--json]`; `scitex-writer list-article-profiles [--project-root DIR] [--json]` |
+| MCP | `writer_article_render(…, profile=, project_root=)`, `writer_article_validate_bundle`, `writer_article_list_profiles` |
+| Web API | `POST /api/v1/writer/articles` (`writer.articles.create`): `bundle`, `files`, `profile` (built-in name) or `profile_spec` (inline profile) |
+
+## Choosing the layout: configuration
+
+### Where profile files are found (project overrides user, user overrides package)
+
+1. `<project>/.scitex/writer/profiles/<name>.yaml`
+2. `$SCITEX_DIR/writer/profiles/<name>.yaml` (default `~/.scitex/writer/`)
+3. the package's built-ins (`paper`, `magazine`)
+
+`<project>` is `--project-root` / `project_root=`. Without it, Writer uses the
+git repository that holds the bundle (scitex-config's project-scope walk).
+
+### Which profile is used (scitex-config `PriorityConfig`: direct > config > env > default)
+
+1. **direct**: the `profile` argument (Python `profile=`, CLI `--profile`, MCP
+   `profile`, web `profile`/`profile_spec`). Without one, the bundle's
+   optional `"profile"` field is used.
+2. **config**: `article_profile:` in `<project>/.scitex/writer/config.yaml`,
+   else in `$SCITEX_DIR/writer/config.yaml`.
+3. **env**: `SCITEX_WRITER_ARTICLE_PROFILE`.
+4. **default**: `paper`.
+
+A profile can also be a path to a YAML file (`--profile ./house.yaml`) or an
+inline object (Python dict, web `profile_spec`).
+
+### Profiles are small: they inherit
+
+Every profile is laid over the built-in `paper`, which lists every key, so a
+profile names only what differs from it. `extends: <name>` lays it over
+another profile first. A profile that extends its own name continues the
+search one scope down, so a project can tweak the user's or the package's
+`magazine`.
+
+SERI's whole format is two small files in SERI's project:
+
+```yaml
+# <seri>/.scitex/writer/profiles/seri.yaml
+extends: magazine
+description: SERI 調査月報
+accent_color: "8B1A1A"
+running_header: {left: "静岡経済研究所 {publication}　{issue}"}
+citations: {marks: bracket}
+```
+
+```yaml
+# <seri>/.scitex/writer/config.yaml
+article_profile: seri
+```
+
+### Profile keys (`paper.yaml` is the reference)
+
+| Key | Meaning |
+|---|---|
+| `page.paper` | `a4paper` / `a5paper` / `b5paper` / `letterpaper` |
+| `page.columns` | `1` / `2` |
+| `page.font_size` | `10pt` / `11pt` / `12pt` |
+| `page.margins.{top,bottom,left,right}`, `page.column_sep` | lengths (`mm`, `cm`, `pt`, `in`, `em`) |
+| `fonts.serif`, `fonts.sans` | OpenType families: body, and headings/captions/tables/header. Japanese families carry Latin glyphs too. |
+| `accent_color` | hex RGB used for heads, rules, header and claim markers |
+| `headings.numbered`, `headings.rule` | `1.` before section heads; a rule under them |
+| `running_header.enabled`, `.left`, `.right`, `.footer` | templates with `{publication}` `{issue}` `{date}` `{title}` `{page}` |
+| `floats.full_width` | honour `span: full` (`table*`/`figure*`) in two columns; `false` keeps every float in its column |
+| `labels.{ja,en}.{figure,table,source,note,claims}` | 図/表/出典：/注：/根拠一覧 (per bundle language) |
+| `citations.marks` | `superscript` (1.10倍^F01) / `bracket` (1.10倍[F01]) / `none` |
+| `citations.list` | print the evidence list (claim, source, location, SHA-256) at the end |
+
+The profile schema restricts every value that reaches LaTeX: enums, length
+and colour patterns, and font names with no TeX specials. Label text is
+escaped.
+
+## The bundle
+
+```
+article.json          the bundle
+figures/*.png|jpg|pdf figures (paths relative to the bundle directory)
+```
+
+```jsonc
+{
+  "schema": "scitex-writer.article-bundle/v1",   // required, constant
+  "lang": "ja",                                  // "ja" (default) | "en": picks the profile's labels
+  "profile": "magazine",                         // optional: preferred layout profile (see precedence)
+  "category": "静岡県の経済指標",
+  "title": "県内景気は持ち直しの動き",              // required
+  "subtitle": "2026年11月の主要指標から",
+  "lead": "…{{claim:F01}}…",
+  "issue": {"publication": "調査月報", "number": "2027年1月号", "date": "2027-01"},  // required; date YYYY-MM[-DD]
+  "authors": [{"org": "一般財団法人 静岡経済研究所", "role": "調査部", "name": "…"}],
+  "sections": [{"heading": "雇用", "body": "<markdown subset>"}],          // required, >= 1
+  "tables":  [{ "id": "T1", "caption": "…", "span": "full",               // full (default) | column
+                "columns": [{"label": "指標", "align": "l"}, {"label": "最新値", "align": "r"},
+                            {"label": "備考", "width": "40mm"}],
+                "rows": [["有効求人倍率", {"claim": "F01"}, "…"]],        // cell: text | number | null | {"text"?, "claim"?}
+                "source": "静岡労働局 …", "note": "…" }],
+  "figures": [{ "id": "G1", "file": "figures/production.png", "sha256": "<64 hex>",
+                "caption": "…", "span": "column", "width": 0.95, "source": "…", "note": "…" }],
+  "claims":  [{ "id": "F01", "label": "有効求人倍率 2026年11月",
+                "value": "1.10", "display": "1.10", "unit": "倍",
+                "source": { "file": "data/indicators.csv", "sha256": "<64 hex>",
+                            "location": {"row": {"id": "jobs_ratio"}, "column": "value"},
+                            "publisher": "静岡労働局", "title": "…" } }]
+}
+```
+
+Ids (`claims`, `tables`, `figures`) share one namespace:
+`^[A-Za-z][A-Za-z0-9_-]{0,63}$`.
+
+**Value precision.** A claim prints as `display` (default `str(value)`)
+followed by `unit`. JSON numbers lose trailing zeros (`1.10` becomes `1.1`),
+so when the printed precision matters, give `value` as a string or set
+`display`.
+
+**`location`** says where the claim's value sits in its source. It uses
+scitex-clew's `source_keys` syntax: `{"sheet", "cell"}`, `{"page", ...}`,
+`{"pointer": "/a/b"}` or `{"row": <int | {col: value}>, "column": "<name>"}`.
+
+### Markdown subset (`lead`, section `body`, captions, cells, source/note)
+
+| Syntax | Result |
+|---|---|
+| blank line | new paragraph |
+| `### Heading` (`#`–`####`) | unnumbered sub-heading |
+| `- item` / `1. item` | itemize / enumerate |
+| `**bold**` | bold |
+| `{{claim:F01}}` | the claim's value + unit, with its marker |
+| `97.8[F03]` | a marker after a number the text already prints. Only ids that are claims count; any other `[word]` stays text. |
+| `{{table:T1}}` / `{{figure:G1}}` on a line of its own | the float goes here; a float the text never names goes after the last section |
+
+Everything else is text. LaTeX special characters are escaped, so a bundle
+cannot inject TeX.
+
+## Outputs (Python / CLI / MCP)
+
+`render(bundle, output=None, *, base_dir=None, source_root=None, profile=None, project_root=None, tex_only=False, timeout=180)`
+writes these files next to the PDF (default `<bundle dir>/<bundle stem>.pdf`):
+
+| File | Content |
+|---|---|
+| `<stem>.pdf` | the article |
+| `<stem>.tex` | a self-contained source with the class embedded (`filecontents*`); `latexmk -pdfxe <stem>.tex` next to `figures/` rebuilds it |
+| `figures/fig-NN.*` | the staged figures |
+| `<stem>.pdf-anchors.json` | `scitex-writer.pdf-anchors/v1`: where each claim is printed (Live Paper) |
+| `<stem>.claims.json` | `scitex-clew.claims/v1` rows, with `source_keys: {".": location}` and `anchor` |
+
+It returns `{"success", "pdf", "tex", "anchors", "claims", "profile":
+{"name", "source"}, "message"}`. On failure it also returns `error_kind`
+(`invalid_bundle`, `invalid_profile`, `stale_source`, `engine_unavailable`,
+`compile_failed`) and `problems`. With `source_root`, Writer re-hashes every
+claim source under that directory first and refuses a render whose sources
+changed.
+
+## Web API
+
+`POST /api/v1/writer/articles` (`writer.articles.create`, 202 + Job). The
+request takes `bundle` (object), `files` (`[{path, content_base64}]`, one per
+figure; each must match its `sha256`), and either `profile` (a **built-in**
+name) or `profile_spec` (an inline profile, which may `extends` a built-in).
+The server has no project or user scope for a remote caller, so it searches
+neither.
+
+The source is built in the web process, with no TeX run. It is then queued on
+the same sandboxed pool as `writer.compiles.create`, with
+`program: xelatex`. Poll `writer.jobs.get` and fetch the PDF with
+`writer.compiles.get`. The worker image needs `xelatex` and the profile's
+fonts.
+
+## Requirements
+
+Rendering locally uses Writer's confined content compile
+(`scitex_writer.compile.content`: latexmk + XeLaTeX, no shell escape). It
+needs:
+
+- `latexmk`
+- `xelatex` (texlive-xetex)
+- texlive-latex-extra (titlesec, fancyhdr, enumitem, stfloats, caption)
+- the profile's fonts (default `fonts-noto-cjk`)
+
+`engine_status()` lists anything that is missing. Without an engine, Writer
+still writes the `.tex` and returns `engine_unavailable`.

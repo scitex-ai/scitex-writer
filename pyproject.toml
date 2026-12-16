@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scitex-writer"
-version = "2.52.9"
+version = "2.53.0"
 description = "LaTeX manuscript compilation system for scientific documents with MCP server"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -93,6 +93,9 @@ dependencies = [
     # The claim value-vs-source check (_mcp/handlers/_claim_source.py) reads a
     # claim's .yaml/.yml source to compare the manuscript value with it.
     "pyyaml>=6.0",
+    # The article bundle (magazine/) is validated against its JSON Schema
+    # (magazine/schema/article-bundle.v1.schema.json, draft 2020-12).
+    "jsonschema>=4.18",
 ]
 
 [project.optional-dependencies]

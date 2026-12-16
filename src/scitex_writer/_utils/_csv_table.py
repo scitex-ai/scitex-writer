@@ -30,7 +30,7 @@ import re
 from pathlib import Path
 from typing import Optional, Union
 
-from ._caption_title import caption_title  # noqa: F401 -- re-exported
+from ._caption_title import caption_title, float_bookmark  # noqa: F401 -- caption_title re-exported
 
 MAX_ROWS = 30
 """Data rows shown before the table is truncated with an omitted-rows marker."""
@@ -263,13 +263,8 @@ def render_csv_table(
         except (ValueError, TypeError):
             alignments.append("l")
 
-    title = caption_title(caption)
-    bookmark = f"Table {table_number}"
-    if title:
-        bookmark = f"Table {table_number} --- {title}"
-
     lines = [
-        f"\\pdfbookmark[2]{{{bookmark}}}{{table_{base_name}}}",
+        *float_bookmark("table", caption_title(caption), f"table_{base_name}"),
         "\\begin{table}[htbp]",
         "\\centering",
         "\\footnotesize",
