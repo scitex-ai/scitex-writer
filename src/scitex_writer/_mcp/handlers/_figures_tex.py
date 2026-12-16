@@ -31,8 +31,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import List, Optional, Tuple, Union
 
-from ..._utils._caption_title import caption_title
 from ..._utils._caption_footnote import split_caption_footnote
+from ..._utils._caption_title import caption_title, float_bookmark
 from ..._utils._tex_paths import tex_path
 from ._figures_media import figure_number, mains, numbered
 
@@ -139,11 +139,10 @@ def figure_float(
     ``[htbp]`` lets LaTeX place it at a nearby page top/bottom. The height is
     capped at ``max_height`` so a tall figure cannot push its caption off the page.
     """
-    bookmark = f"Figure {number} --- {title}" if title else f"Figure {number}"
     lines = [
         f"% Figure {number}",
         "\\begin{figure*}[htbp]",
-        f"    \\pdfbookmark[2]{{{bookmark}}}{{.{number}}}",
+        *(f"    {line}" for line in float_bookmark("figure", title, f".{number}")),
         "    \\centering",
         f"    \\includegraphics[width={FIGURE_WIDTH},totalheight={max_height},"
         f"keepaspectratio]{{{image_path}}}",

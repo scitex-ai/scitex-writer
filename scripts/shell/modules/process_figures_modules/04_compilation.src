@@ -123,8 +123,10 @@ compile_figure_tex_files() {
             image_path="$figure_path_base/${figure_number}.jpg"
         fi
 
-        local _fig_bookmark="Figure $figure_number"
-        [ -n "$figure_title" ] && _fig_bookmark="Figure $figure_number --- ${figure_title%.}"
+        # Printed number (\thefigure after the next step), not the file prefix:
+        # "05_x.tex" printed as "Figure 3" was bookmarked "Figure 05".
+        local _fig_bookmark="Figure \\scitexbookmarknum{}"
+        [ -n "$figure_title" ] && _fig_bookmark="Figure \\scitexbookmarknum{} --- ${figure_title%.}"
 
         local _label_line=""
         # Only add label if caption doesn't already contain one
@@ -144,6 +146,7 @@ compile_figure_tex_files() {
         {
             echo "% Figure $figure_number"
             echo "\\begin{figure*}[htbp]"
+            echo "    {\\addtocounter{figure}{1}\\xdef\\scitexbookmarknum{\\thefigure}\\addtocounter{figure}{-1}}%"
             echo "    \\pdfbookmark[2]{$_fig_bookmark}{.$figure_number}"
             echo "    \\centering"
             echo "    \\includegraphics[width=$width,totalheight=$max_height,keepaspectratio]{$image_path}"

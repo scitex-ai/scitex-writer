@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- PDF outline entries of figures and tables carry the number LaTeX prints
+  (`Figure 3`, `Figure S1`, `Table 1`), read from the float counter at typeset
+  time. They used the file-name prefix, so `05_throughput` printed as
+  "Figure 3" was bookmarked "Figure 05", and supplementary floats lost their
+  `S` prefix.
+- Supplementary template: `\clearpage` before the reference list, so deferred
+  figure floats are not typeset after the references and their outline entries
+  no longer nest under "References".
+
 ### Added
 
 - Articles in configurable layouts. An app hands Writer an **article bundle**
