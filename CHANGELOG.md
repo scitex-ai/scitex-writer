@@ -7,7 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.53.1] - 2026-12-17
+
+### Fixed
+
+- The wheel carries the article example's data and figure
+  (`article/examples/sample-ja/data/indicators.csv`, `figures/production.png`).
+  `.gitignore` ignores `*.csv` and `*.png` everywhere and the build leaves out
+  ignored files even when git tracks them, so 2.53.0's wheel lacked both; the
+  release identity check stopped that publish. A test now fails when any
+  tracked file under `src/scitex_writer` is ignored.
+
 ## [2.53.0] - 2026-12-17
+
+Tagged (`v2.53.0`) but not published to PyPI: its wheel lacked the article
+example files (see 2.53.1). Install 2.53.1, which carries every change below.
 
 ### Fixed
 
