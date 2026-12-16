@@ -1,0 +1,186 @@
+{
+  "schema": "scitex-writer.article-bundle/v1",
+  "lang": "ja",
+  "category": "静岡県の経済指標",
+  "title": "県内景気は持ち直しの動き　生産は2か月ぶり上昇",
+  "subtitle": "2026年11月の主要指標から",
+  "lead": "県内の主要経済指標をみると、有効求人倍率は{{claim:F01}}と高い水準を保ち、鉱工業生産指数は{{claim:F03}}に上昇した。",
+  "issue": {
+    "publication": "調査月報",
+    "number": "2027年1月号（サンプル）",
+    "date": "2027-01"
+  },
+  "authors": [
+    {
+      "org": "一般財団法人 静岡経済研究所",
+      "role": "調査部",
+      "name": "研究員 サンプル"
+    }
+  ],
+  "sections": [
+    {
+      "heading": "雇用",
+      "body": "有効求人倍率（季節調整値）は{{claim:F01}}で、前月から0.01ポイント低下した。完全失業率は{{claim:F02}}と低い水準にある。\n\n求人の動きを業種別にみると、次の特徴がある。\n\n- 製造業の新規求人は**減少**が続いた\n- 医療・福祉の新規求人は増加した\n\n{{table:T1}}"
+    },
+    {
+      "heading": "生産と住宅",
+      "body": "鉱工業生産指数は97.8[F03]と2か月ぶりに上昇した。新設住宅着工戸数は{{claim:F04}}で、前年同月を下回った。\n\n{{figure:G1}}\n\n### 先行き\n物価上昇の影響に注意が必要である。"
+    }
+  ],
+  "tables": [
+    {
+      "id": "T1",
+      "caption": "静岡県の主要経済指標",
+      "span": "full",
+      "columns": [
+        {
+          "label": "指標",
+          "align": "l"
+        },
+        {
+          "label": "対象期間",
+          "align": "l"
+        },
+        {
+          "label": "最新値",
+          "align": "r"
+        },
+        {
+          "label": "単位",
+          "align": "l"
+        },
+        {
+          "label": "前期",
+          "align": "r"
+        }
+      ],
+      "rows": [
+        [
+          "有効求人倍率",
+          "2026年11月",
+          {
+            "claim": "F01"
+          },
+          "倍",
+          "1.11"
+        ],
+        [
+          "完全失業率",
+          "2026年7〜9月",
+          {
+            "claim": "F02"
+          },
+          "％",
+          "2.5"
+        ],
+        [
+          "鉱工業生産指数",
+          "2026年10月",
+          {
+            "claim": "F03"
+          },
+          "2020年=100",
+          "96.9"
+        ],
+        [
+          "新設住宅着工戸数",
+          "2026年11月",
+          {
+            "claim": "F04",
+            "text": "1,834"
+          },
+          "戸",
+          "1,902"
+        ]
+      ],
+      "source": "静岡労働局、総務省「労働力調査」、静岡県「鉱工業指数」、国土交通省「建築着工統計」（いずれもサンプル値）",
+      "note": "前期は前月（完全失業率は前四半期）の値。"
+    }
+  ],
+  "figures": [
+    {
+      "id": "G1",
+      "file": "figures/production.png",
+      "sha256": "5e4d97a68b15d79735effb7f64610b6328d27ef11a3d8e1fd060c20512ff5106",
+      "caption": "鉱工業生産指数の推移（2026年7〜10月）",
+      "span": "column",
+      "width": 0.95,
+      "source": "静岡県「鉱工業指数」（サンプル）"
+    }
+  ],
+  "claims": [
+    {
+      "id": "F01",
+      "label": "有効求人倍率 2026年11月",
+      "value": "1.10",
+      "unit": "倍",
+      "source": {
+        "file": "data/indicators.csv",
+        "sha256": "ad303125443f60be0a879e746f3df76bf772f26e9809915d16bbc23e5a60bd9b",
+        "location": {
+          "row": {
+            "id": "jobs_ratio"
+          },
+          "column": "value"
+        },
+        "publisher": "静岡県（サンプル）",
+        "title": "経済指標サンプル"
+      }
+    },
+    {
+      "id": "F02",
+      "label": "完全失業率 2026年7〜9月",
+      "value": "2.4",
+      "unit": "％",
+      "source": {
+        "file": "data/indicators.csv",
+        "sha256": "ad303125443f60be0a879e746f3df76bf772f26e9809915d16bbc23e5a60bd9b",
+        "location": {
+          "row": {
+            "id": "unemployment"
+          },
+          "column": "value"
+        },
+        "publisher": "静岡県（サンプル）",
+        "title": "経済指標サンプル"
+      }
+    },
+    {
+      "id": "F03",
+      "label": "鉱工業生産指数 2026年10月",
+      "value": "97.8",
+      "unit": "",
+      "source": {
+        "file": "data/indicators.csv",
+        "sha256": "ad303125443f60be0a879e746f3df76bf772f26e9809915d16bbc23e5a60bd9b",
+        "location": {
+          "row": {
+            "id": "ip_index"
+          },
+          "column": "value"
+        },
+        "publisher": "静岡県（サンプル）",
+        "title": "経済指標サンプル"
+      }
+    },
+    {
+      "id": "F04",
+      "label": "新設住宅着工戸数 2026年11月",
+      "value": "1834",
+      "unit": "戸",
+      "source": {
+        "file": "data/indicators.csv",
+        "sha256": "ad303125443f60be0a879e746f3df76bf772f26e9809915d16bbc23e5a60bd9b",
+        "location": {
+          "row": {
+            "id": "housing_starts"
+          },
+          "column": "value"
+        },
+        "publisher": "静岡県（サンプル）",
+        "title": "経済指標サンプル"
+      },
+      "display": "1,834"
+    }
+  ]
+}

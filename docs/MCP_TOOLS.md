@@ -1,4 +1,4 @@
-# SciTeX Writer MCP Tools (44 total)
+# SciTeX Writer MCP Tools (46 total)
 
 Model Context Protocol tools for AI agent integration.
 
@@ -45,6 +45,12 @@ scitex-writer mcp install       # Show Claude Desktop config guide
 | `writer_compile_manuscript` | Compile manuscript LaTeX document to PDF |
 | `writer_compile_revision` | Compile revision document to PDF with change tracking |
 | `writer_compile_supplementary` | Compile supplementary materials to PDF |
+
+### article (2 tools)
+| Tool | Description |
+|------|-------------|
+| `writer_render_article` | Typeset a magazine article bundle (`scitex-writer.article-bundle/v1`) to PDF — see 06_SPEC_ARTICLE_BUNDLE.md |
+| `writer_validate_article` | Validate an article bundle (schema + cross references) |
 
 ### export (1 tool)
 | Tool | Description |

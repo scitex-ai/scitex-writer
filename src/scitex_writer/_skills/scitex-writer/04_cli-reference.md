@@ -42,6 +42,7 @@ tags: [scitex-writer-cli-reference]
 | `update-project`   | Sync template files; remove pre-2.49 engine copies     |
 | `migration`        | Import / export to external platforms (Overleaf)       |
 | `export-manuscript`| Export the manuscript as an arXiv-ready tarball        |
+| `render-article`   | Article bundle JSON → magazine PDF (see 36_magazine-articles.md) |
 | `gui open`         | Open the browser-based editor (auto-starts the server) |
 | `gui serve`        | Run the editor server in the foreground                |
 | `gui status`       | Report whether the editor server is running            |

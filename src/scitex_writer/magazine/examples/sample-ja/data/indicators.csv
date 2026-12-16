@@ -1,0 +1,5 @@
+id,indicator,period,value,unit,previous
+jobs_ratio,有効求人倍率,2026-11,1.10,倍,1.11
+unemployment,完全失業率,2026-07/09,2.4,％,2.5
+ip_index,鉱工業生産指数,2026-10,97.8,,96.9
+housing_starts,新設住宅着工戸数,2026-11,1834,戸,1902

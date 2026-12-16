@@ -12,6 +12,7 @@ def register_all_tools(mcp: FastMCP) -> None:
     """Register all MCP tools with the server."""
     from . import (
         archive,
+        article,
         bib,
         checks,
         citation_style,
@@ -35,6 +36,7 @@ def register_all_tools(mcp: FastMCP) -> None:
     project.register_tools(mcp)
     compile.register_tools(mcp)
     export.register_tools(mcp)
+    article.register_tools(mcp)
     tables.register_tools(mcp)
     figures.register_tools(mcp)
     diff.register_tools(mcp)

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Magazine articles: a shared **article bundle** format
+  (`scitex-writer.article-bundle/v1`, JSON Schema in
+  `magazine/schema/`) and the **scitex-magazine** XeLaTeX class (Japanese,
+  A4, two columns, full-width `table*`/`figure*`, running header with issue
+  and date, 出典 lines, per-number claim markers recorded like `\vclaim` for
+  Live Paper anchors). Python `scitex_writer.magazine.render_article`, CLI
+  `scitex-writer render-article <bundle>`, MCP `writer_render_article` /
+  `writer_validate_article`. Writes the PDF, a self-contained `.tex`,
+  `<stem>.pdf-anchors.json` and `<stem>.claims.json`. Spec:
+  `docs/06_SPEC_ARTICLE_BUNDLE.md`. New dependency: `jsonschema`.
+
 ## [2.52.9] - 2026-12-15
 
 ### Fixed

@@ -48,6 +48,7 @@ CSV-to-LaTeX), and verifiable claims linked to session hashes.
 - [12_figures-and-tables.md](12_figures-and-tables.md) — figure/table lifecycle
 - [13_claims.md](13_claims.md) — verifiable `\vclaim{}` with session hash
 - [14_manuscript-workflow.md](14_manuscript-workflow.md) — end-to-end workflow
+- [36_magazine-articles.md](36_magazine-articles.md) — article bundle JSON → JA two-column magazine PDF (`render-article`)
 - [15_audit-paper.md](15_audit-paper.md) — pre-submission audit: cross-refs + tables
 - [16_audit-paper-figures-data.md](16_audit-paper-figures-data.md) — audit: figures, variables, data
 - [17_audit-paper-methods-output.md](17_audit-paper-methods-output.md) — audit: methods, structure, cross-doc, pitfalls
