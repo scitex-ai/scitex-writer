@@ -24,7 +24,14 @@ ENV DEBIAN_FRONTEND=noninteractive \
     LC_ALL=C.UTF-8 \
     PYTHONDONTWRITEBYTECODE=1
 
+# Japanese manuscripts (operator decision, 2026-12-17): the worker runs pdfLaTeX
+# only (latexmk -pdf), so Japanese compiles with CJKutf8 (latex-cjk-common)
+# and a Japanese Type 1 font, the Wadalab min/goth families
+# (latex-cjk-japanese-wadalab). The smoke step below fails the build if a
+# Japanese document does not compile through the worker.
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    latex-cjk-common \
+    latex-cjk-japanese-wadalab \
     texlive-latex-base \
     texlive-latex-recommended \
     texlive-latex-extra \
@@ -56,5 +63,11 @@ RUN mkdir -p /spool && chown 1000:1000 /spool
 
 USER 1000:1000
 WORKDIR /tmp
+
+# Build-time smoke test: the worker compiles a tiny Japanese document (its own
+# submit + run_worker, command line, environment and limits), or the build fails.
+COPY scripts/containers/compile_worker_smoke_japanese.py /opt/scitex-writer-smoke/compile_worker_smoke_japanese.py
+RUN python3 -I /opt/scitex-writer-smoke/compile_worker_smoke_japanese.py /opt/scitex-writer/_rest/_pool.py
+
 ENTRYPOINT ["python3", "-I", "/opt/scitex-writer/_rest/_pool.py"]
 CMD ["--spool", "/spool", "--pool", "public"]

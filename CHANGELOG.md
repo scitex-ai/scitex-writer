@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The compile-worker image (`scripts/containers/Dockerfile.compile-worker`)
+  compiles Japanese manuscripts. The worker runs pdfLaTeX only, so the image
+  adds `latex-cjk-common` (CJKutf8) and `latex-cjk-japanese-wadalab` (the
+  `min`/`goth` fonts): write `\usepackage{CJKutf8}` and
+  `\begin{CJK}{UTF8}{min}...\end{CJK}`. A build step compiles a Japanese
+  document through the worker's own submit and run loop
+  (`scripts/containers/compile_worker_smoke_japanese.py`) and fails the build
+  if it does not compile.
+
 ## [2.52.9] - 2026-12-15
 
 ### Fixed

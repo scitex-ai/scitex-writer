@@ -11,8 +11,10 @@ machine with neither a TeX installation nor the writer TeX Live SIF.
 
 from __future__ import annotations
 
+import importlib.util
 import subprocess
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 
@@ -21,6 +23,55 @@ from scitex_writer._rest import _pool
 from ._support import HELLO, NO_TEX, worker_command
 
 TEX = pytest.mark.skipif(worker_command("/nonexistent") is None, reason=NO_TEX)
+
+#: Dockerfile.compile-worker's build-time smoke script; its SOURCE is the
+#: Japanese document both it and the test below compile.
+JA_SMOKE = (
+    Path(__file__).resolve().parents[3]
+    / "scripts"
+    / "containers"
+    / "compile_worker_smoke_japanese.py"
+)
+#: What that source needs: CJKutf8 (latex-cjk-common) and the Wadalab ``min``
+#: font (latex-cjk-japanese-wadalab).
+JA_FILES = ("CJKutf8.sty", "c70min.fd")
+
+
+def _japanese_tex_missing() -> str | None:
+    """Why the worker's TeX cannot compile Japanese here, or None if it can."""
+    command = worker_command("/nonexistent")
+    if command is None:
+        return NO_TEX
+    prefix = (
+        command[: command.index("/usr/bin/python3")]
+        if command[0] == "apptainer"
+        else []
+    )
+    try:
+        found = subprocess.run(
+            [*prefix, "kpsewhich", *JA_FILES],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        ).stdout.split()
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return f"kpsewhich could not run: {exc}"
+    if len(found) < len(JA_FILES):
+        return (
+            f"the TeX installation lacks {' / '.join(JA_FILES)} "
+            "(apt: latex-cjk-common latex-cjk-japanese-wadalab)"
+        )
+    return None
+
+
+JA_MISSING = _japanese_tex_missing()
+
+
+def _japanese_source() -> bytes:
+    spec = importlib.util.spec_from_file_location("_ja_smoke", JA_SMOKE)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.SOURCE
 
 
 def _record(job_id, klass, created, **extra):
@@ -132,6 +183,19 @@ def test_the_worker_compiles_hello_world(tmp_path):
     done = _run_once(tmp_path, record, HELLO)
     # Assert
     assert (done["state"], done["result"]["pages"]) == ("succeeded", 1)
+
+
+@pytest.mark.skipif(JA_MISSING is not None, reason=str(JA_MISSING))
+def test_the_worker_compiles_a_japanese_document(tmp_path):
+    # Arrange: the document Dockerfile.compile-worker's build smoke compiles.
+    record = _record("j" * 22, "public", _pool.iso(_pool.utcnow()), pool="public")
+    # Act
+    done = _run_once(tmp_path, record, _japanese_source())
+    # Assert
+    assert (done["state"], (done.get("result") or {}).get("pages")) == (
+        "succeeded",
+        1,
+    ), done
 
 
 @TEX
