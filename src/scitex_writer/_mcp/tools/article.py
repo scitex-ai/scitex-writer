@@ -52,10 +52,20 @@ def register_tools(mcp: FastMCP) -> None:
 
     @mcp.tool()
     def writer_article_list_profiles(project_root: str | None = None) -> dict:
-        """Layout profiles visible from ``project_root`` (project > user > built-in)."""
-        from ...article import list_profiles
+        """Layout profiles visible from ``project_root`` (project > user > built-in).
 
-        return {"success": True, "profiles": list_profiles(project_root)}
+        ``default`` is the profile a render without ``profile`` would use
+        (project/user ``article_profile``, ``SCITEX_WRITER_ARTICLE_PROFILE``,
+        else ``paper``), as ``list-article-profiles`` marks it.
+        """
+        from ...article import list_profiles
+        from ...article._profile import selected_profile_name
+
+        return {
+            "success": True,
+            "default": selected_profile_name(project_root=project_root),
+            "profiles": list_profiles(project_root),
+        }
 
 
 # EOF
