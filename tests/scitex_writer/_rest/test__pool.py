@@ -12,6 +12,7 @@ machine with neither a TeX installation nor the writer TeX Live SIF.
 from __future__ import annotations
 
 import importlib.util
+import shutil
 import subprocess
 from datetime import timedelta
 from pathlib import Path
@@ -65,13 +66,36 @@ def _japanese_tex_missing() -> str | None:
 
 
 JA_MISSING = _japanese_tex_missing()
+#: The families the article layout profiles name (fonts-noto-cjk).
+NOTO_CJK_JP = ("Noto Serif CJK JP", "Noto Sans CJK JP")
 
 
-def _japanese_source() -> bytes:
+def _japanese_xetex_missing() -> str | None:
+    """Why this host cannot run the XeLaTeX Japanese document, or None."""
+    for tool in ("latexmk", "xelatex", "fc-list"):
+        if shutil.which(tool) is None:
+            return f"{tool} is not on PATH (apt: texlive-xetex latexmk fontconfig)"
+    families = subprocess.run(
+        ["fc-list", ":", "family"], capture_output=True, text=True, timeout=60
+    ).stdout
+    missing = [f for f in NOTO_CJK_JP if f not in families]
+    if missing:
+        return f"fonts {missing} are not installed (apt: fonts-noto-cjk)"
+    return None
+
+
+JA_XETEX_MISSING = _japanese_xetex_missing()
+
+
+def _smoke():
     spec = importlib.util.spec_from_file_location("_ja_smoke", JA_SMOKE)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.SOURCE
+    return module
+
+
+def _japanese_source() -> bytes:
+    return _smoke().SOURCES["pdflatex"]
 
 
 def _record(job_id, klass, created, **extra):
@@ -196,6 +220,18 @@ def test_the_worker_compiles_a_japanese_document(tmp_path):
         "succeeded",
         1,
     ), done
+
+
+@pytest.mark.skipif(JA_XETEX_MISSING is not None, reason=str(JA_XETEX_MISSING))
+def test_the_worker_compiles_a_japanese_document_with_xelatex_and_noto_cjk():
+    # Arrange: the XeLaTeX + Noto CJK JP document of the image's build smoke,
+    # run as the worker runs it (through the worker when it honours a job's
+    # program, else with its confined flags and environment in -pdfxe mode).
+    smoke = _smoke()
+    # Act
+    job = smoke.compile_japanese(Path(_pool.__file__), "xelatex")
+    # Assert
+    assert smoke.failure(job) is None, job.get("log_tail")
 
 
 @TEX

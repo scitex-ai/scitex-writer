@@ -24,14 +24,21 @@ ENV DEBIAN_FRONTEND=noninteractive \
     LC_ALL=C.UTF-8 \
     PYTHONDONTWRITEBYTECODE=1
 
-# Japanese manuscripts (operator decision, 2026-12-17): the worker runs pdfLaTeX
-# only (latexmk -pdf), so Japanese compiles with CJKutf8 (latex-cjk-common)
-# and a Japanese Type 1 font, the Wadalab min/goth families
-# (latex-cjk-japanese-wadalab). The smoke step below fails the build if a
-# Japanese document does not compile through the worker.
+# Japanese manuscripts (operator decision, 2026-12-17), for both programs a
+# job may run:
+#   pdfLaTeX (latexmk -pdf, the default): CJKutf8 (latex-cjk-common) and the
+#     Wadalab min/goth Type 1 fonts (latex-cjk-japanese-wadalab).
+#   XeLaTeX (latexmk -pdfxe, a job's `program: xelatex`; the article layouts,
+#     scitex-article.cls): texlive-xetex and the Noto CJK fonts the layout
+#     profiles name, "Noto Serif CJK JP" / "Noto Sans CJK JP"
+#     (fonts-noto-cjk). Japanese line breaking is XeTeX's own
+#     (\XeTeXlinebreaklocale "ja"), so no xeCJK/ctex is needed.
+# The smoke step below fails the build unless both compile.
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    fonts-noto-cjk \
     latex-cjk-common \
     latex-cjk-japanese-wadalab \
+    texlive-xetex \
     texlive-latex-base \
     texlive-latex-recommended \
     texlive-latex-extra \
@@ -64,8 +71,9 @@ RUN mkdir -p /spool && chown 1000:1000 /spool
 USER 1000:1000
 WORKDIR /tmp
 
-# Build-time smoke test: the worker compiles a tiny Japanese document (its own
-# submit + run_worker, command line, environment and limits), or the build fails.
+# Build-time smoke test: the worker compiles a tiny Japanese document with
+# pdfLaTeX and with XeLaTeX + Noto CJK JP (its own submit + run_worker, command
+# line, environment and limits), or the build fails.
 COPY scripts/containers/compile_worker_smoke_japanese.py /opt/scitex-writer-smoke/compile_worker_smoke_japanese.py
 RUN python3 -I /opt/scitex-writer-smoke/compile_worker_smoke_japanese.py /opt/scitex-writer/_rest/_pool.py
 
