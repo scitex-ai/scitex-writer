@@ -16,7 +16,7 @@ scitex-writer render-article article.json            # -> article.pdf
 | Sample bundle (JA: 2 sections, full-width table, figure, 4 claims) | `src/scitex_writer/magazine/examples/sample-ja/` |
 | Python API | `scitex_writer.magazine` (`render_article`, `validate_bundle`, `build_tex`, `load_bundle`, `engine_status`) |
 | CLI | `scitex-writer render-article <bundle> [-o PDF] [--source-root DIR] [--tex-only] [--dry-run] [--json]` |
-| MCP | `writer_render_article`, `writer_validate_article` |
+| MCP | `writer_magazine_render_article`, `writer_magazine_validate_bundle` |
 
 ## Bundle layout
 

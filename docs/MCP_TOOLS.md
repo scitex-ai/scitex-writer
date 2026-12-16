@@ -49,8 +49,8 @@ scitex-writer mcp install       # Show Claude Desktop config guide
 ### article (2 tools)
 | Tool | Description |
 |------|-------------|
-| `writer_render_article` | Typeset a magazine article bundle (`scitex-writer.article-bundle/v1`) to PDF — see 06_SPEC_ARTICLE_BUNDLE.md |
-| `writer_validate_article` | Validate an article bundle (schema + cross references) |
+| `writer_magazine_render_article` | Typeset a magazine article bundle (`scitex-writer.article-bundle/v1`) to PDF — see 06_SPEC_ARTICLE_BUNDLE.md |
+| `writer_magazine_validate_bundle` | Validate an article bundle (schema + cross references) |
 
 ### export (1 tool)
 | Tool | Description |

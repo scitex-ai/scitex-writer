@@ -2,7 +2,7 @@
 description: |
   [TOPIC] Magazine articles
   [DETAILS] Render an article bundle (scitex-writer.article-bundle/v1 JSON — title, issue, authors, markdown sections, claim-cited tables, hashed figures, claims with value/unit/source file/location/SHA-256) to a Japanese A4 two-column magazine PDF with the scitex-magazine class; writes .tex, pdf-anchors.json and clew claims.json beside it.
-tags: [scitex-writer-magazine]
+tags: [scitex-writer-magazine-articles]
 ---
 
 # Magazine articles (`render-article`)
@@ -24,8 +24,8 @@ sw.magazine.validate_bundle(sw.magazine.load_bundle("article.json"), "bundle_dir
 sw.magazine.render_article("article.json", "out/2027-01.pdf", source_root="PROJ")
 ```
 
-MCP: `writer_render_article(bundle_path, output_pdf=None, source_root=None, tex_only=False)`,
-`writer_validate_article(bundle_path)`.
+MCP: `writer_magazine_render_article(bundle_path, output_pdf=None, source_root=None, tex_only=False)`,
+`writer_magazine_validate_bundle(bundle_path)`.
 
 ## Writing the bundle
 

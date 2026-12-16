@@ -33,8 +33,8 @@ tags: [scitex-writer-mcp-tools]
 | `writer_claim_format` | Format claim |
 | `writer_claim_check_values` | Compare claim values with their source files |
 | `writer_export_manuscript` | Export for submission |
-| `writer_render_article` | Article bundle → magazine PDF (JA two-column template) |
-| `writer_validate_article` | Validate an article bundle |
+| `writer_magazine_render_article` | Article bundle → magazine PDF (JA two-column template) |
+| `writer_magazine_validate_bundle` | Validate an article bundle |
 | `writer_migration_to_overleaf` | Export to Overleaf |
 | `writer_migration_from_overleaf` | Import from Overleaf |
 | `writer_project_get_pdf` | Get compiled PDF |

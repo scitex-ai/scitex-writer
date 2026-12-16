@@ -11,7 +11,7 @@ def register_tools(mcp: FastMCP) -> None:
     """Register article tools."""
 
     @mcp.tool()
-    def writer_render_article(
+    def writer_magazine_render_article(
         bundle_path: str,
         output_pdf: str | None = None,
         source_root: str | None = None,
@@ -36,7 +36,7 @@ def register_tools(mcp: FastMCP) -> None:
         )
 
     @mcp.tool()
-    def writer_validate_article(bundle_path: str) -> dict:
+    def writer_magazine_validate_bundle(bundle_path: str) -> dict:
         """Validate a magazine article bundle against its schema and cross references."""
         from pathlib import Path
 
