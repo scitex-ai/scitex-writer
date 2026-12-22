@@ -169,6 +169,62 @@ _PLAIN_SENTENCES = (
 )
 
 
+#: Old and new value in one cell make a table taller than in the document. A
+#: float cannot break, so the last rows fell off the page. ``\scitexdifffit``
+#: prints the boxed table, scaled down when it is taller than most of the page
+#: (the starred form scales height plus depth: a table hangs half below its line).
+_FIT_TABLES = r"""\newsavebox{\scitexdiffbox}
+\newcommand{\scitexdifffit}{%
+  \ifdim\dimexpr\ht\scitexdiffbox+\dp\scitexdiffbox\relax>0.7\textheight
+    \resizebox*{!}{0.7\textheight}{\usebox{\scitexdiffbox}}%
+  \else\usebox{\scitexdiffbox}\fi}
+"""
+
+
+def _outer_tables(body: str) -> list:
+    r"""``(start, end)`` of every outermost ``tabular``/``tabularx`` in ``body``.
+
+    Pairs begins with ends by depth: latexdiff writes marks in front of either,
+    so neither has to start a line, and a cell may hold a table of its own.
+    """
+    spans, depth, start = [], 0, 0
+    for token in re.finditer(r"\\(begin|end)\{tabularx?\}", body):
+        line = body[body.rfind("\n", 0, token.start()) + 1 : token.start()]
+        if _comment_start(line) < len(line):
+            continue
+        if token.group(1) == "begin":
+            if depth == 0:
+                start = token.start()
+            depth += 1
+        elif depth:
+            depth -= 1
+            if depth == 0:
+                spans.append((start, token.end()))
+    return spans
+
+
+def _fit_tables(diff: str) -> str:
+    r"""Box every ``tabular``/``tabularx`` of the body so that it fits a page.
+
+    Needs ``\resizebox``; a document without graphicx is left alone.
+    """
+    head, begin, body = diff.partition(BEGIN_DOCUMENT)
+    if not re.search(r"^[^%\n]*\{graphicx\}", head, re.M):
+        return diff
+    spans = _outer_tables(body)
+    if not spans:
+        return diff
+    for start, end in reversed(spans):
+        body = (
+            body[:start]
+            + "\\begin{lrbox}{\\scitexdiffbox}%\n"
+            + body[start:end]
+            + "%\n\\end{lrbox}\\scitexdifffit"
+            + body[end:]
+        )
+    return head + _FIT_TABLES + begin + body
+
+
 def _searchable_bibliography(diff: str) -> str:
     r"""Drop the leading ``./`` of every file named in ``\bibliography{...}``.
 
@@ -245,6 +301,7 @@ def run_latexdiff(
     diff = _searchable_bibliography(_unmark_csnames(proc.stdout))
     if "\\sclaim" in diff:
         diff = diff.replace(BEGIN_DOCUMENT, _PLAIN_SENTENCES + BEGIN_DOCUMENT, 1)
+    diff = _fit_tables(diff)
     out_tex.write_text(diff, encoding="utf-8")
     return out_tex
 
