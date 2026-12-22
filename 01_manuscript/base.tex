@@ -85,21 +85,29 @@
 %% ----------------------------------------
 %% TABLES
 %% ----------------------------------------
+%% The pipeline writes 00_Tables_Header.tex only when there are no tables;
+%% the heading would then stand alone on an empty page.
+\IfFileExists{./01_manuscript/contents/tables/compiled/00_Tables_Header.tex}{}{%
 \clearpage
 \section*{Tables}
 \label{tables}
 \pdfbookmark[1]{Tables}{tables}
 \vspace{1cm}
+}
 \input{./01_manuscript/contents/tables/compiled/FINAL}
 
 %% ----------------------------------------
 %% FIGURES
 %% ----------------------------------------
+%% The pipeline writes 00_Figures_Header.tex only when there are no figures;
+%% the heading would then stand alone on an empty page.
+\IfFileExists{./01_manuscript/contents/figures/compiled/00_Figures_Header.tex}{}{%
 \clearpage
 \section*{Figures}
 \label{figures}
 \pdfbookmark[1]{Figures}{figures}
 \vspace{1cm}
+}
 \input{./01_manuscript/contents/figures/compiled/FINAL}
 
 %% ----------------------------------------

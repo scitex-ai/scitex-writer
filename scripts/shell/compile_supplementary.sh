@@ -210,6 +210,16 @@ main() {
     fi
     log_stage_end "Claims Render"
 
+    # Refresh the claim states (clew_rendered.tex) here too: 'all' compiles the
+    # supplement FIRST, so without this step it showed the states of the
+    # previous build -- a claim that failed since then still looked verified.
+    log_stage_start "Clew Render"
+    if ! "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/render_clew.sh; then
+        echo_error "Clew render failed (clew claims.json present but rendering errored) -- fix .scitex/clew/runtime/claims.json; compiling would ship a stale clew_rendered.tex"
+        exit 1
+    fi
+    log_stage_end "Clew Render"
+
     # Merge bibliography files if multiple exist
     log_stage_start "Bibliography Merge"
     if ! "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/merge_bibliographies.sh; then
