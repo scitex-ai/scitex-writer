@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.54.2] - 2026-12-23
+
 ### Fixed
 
 - Provenance diagrams use Mermaid's strict mode, and error messages in the claims
