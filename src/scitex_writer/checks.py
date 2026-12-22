@@ -34,6 +34,7 @@ from ._mcp.handlers import check_citation_trust as _check_citation_trust
 from ._mcp.handlers import check_float_order as _check_float_order
 from ._mcp.handlers import check_limits as _check_limits
 from ._mcp.handlers import check_media_provenance as _check_media_provenance
+from ._mcp.handlers import check_number_literals as _check_number_literals
 from ._mcp.handlers import check_overflow as _check_overflow
 from ._mcp.handlers import check_paper_symlink as _check_paper_symlink
 from ._mcp.handlers import check_ref_integrity as _check_ref_integrity
@@ -435,6 +436,36 @@ def citation_trust(
     return handler(project_dir, level, offline, min_confidence, no_cache)
 
 
+def number_literals(
+    project_dir: str,
+    doc_type: _Literal["manuscript", "supplementary", "revision", "all"] = "all",
+    level: _Optional[_Literal["off", "warn", "error"]] = None,
+    handler: _Optional[_Callable[..., dict]] = None,
+) -> dict:
+    """Report numbers typed by hand into the text instead of cited as claims.
+
+    A result belongs in the text as ``\\vclaim{<id>}``: it then comes from the
+    file that produced it and is re-checked at every compile. Scans the ``.tex``
+    sources. A number that is no result goes into ``\\noclaim{...}``, or its kind
+    is listed under ``number_literals.allow`` in ``./config.yaml``. Numbers
+    written as words, CSV tables and pictures are not seen.
+
+    Severity precedence (highest -> lowest): ``level`` arg, env
+    ``SCITEX_WRITER_NUMBER_LITERALS``, project ``./config.yaml``
+    (``number_literals.level``), user ``~/.scitex/writer/config.yaml``, default
+    ``off`` (opt-in).
+
+    Returns a dict with ``success``, ``exit_code``, ``stdout``, ``stderr``,
+    and ``summary={passed, warnings, errors}``.
+
+    ``handler`` is the underlying check implementation; it defaults to
+    :func:`scitex_writer._mcp.handlers.check_number_literals`. Exposed so callers
+    can supply an alternate implementation without patching internals.
+    """
+    handler = handler or _check_number_literals
+    return handler(project_dir, doc_type, level)
+
+
 __all__ = [
     "references",
     "float_order",
@@ -446,6 +477,7 @@ __all__ = [
     "ref_integrity",
     "table_decimals",
     "citation_trust",
+    "number_literals",
 ]
 
 # EOF

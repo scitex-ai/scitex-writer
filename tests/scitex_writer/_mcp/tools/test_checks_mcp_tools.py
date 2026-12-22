@@ -46,7 +46,7 @@ def registered_tools():
     return _get_tools(server)
 
 
-def test_all_eight_check_tools_are_registered(registered_tools):
+def test_all_check_tools_are_registered(registered_tools):
     # Arrange
     # Act
     names = set(registered_tools)
@@ -60,6 +60,7 @@ def test_all_eight_check_tools_are_registered(registered_tools):
         "writer_checks_media_provenance",
         "writer_checks_caption_footnote",
         "writer_checks_ref_integrity",
+        "writer_checks_number_literals",
     }
 
 
