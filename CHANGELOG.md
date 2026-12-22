@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A reference added since the last build is no longer reported as missing. The
+  checks read the merged bibliography but ran before the merge.
 - The change-tracking PDF of the supplement compiles again, with its references.
   latexdiff took a `\begin{document}` inside a preamble comment for the start of
   the document, and marked up the name inside `\ifcsname`, which guards figures

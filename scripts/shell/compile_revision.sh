@@ -179,6 +179,15 @@ parse_arguments() {
     fi
     log_stage_end "Dependency Check"
 
+    # Merge the .bib files BEFORE the checks: they read the merged file, so a
+    # reference added since the last build was reported as missing.
+    log_stage_start "Bibliography Merge"
+    if ! "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/merge_bibliographies.sh; then
+        echo_error "Bibliography merge failed -- compiling now would leave every \\cite undefined"
+        exit 1
+    fi
+    log_stage_end "Bibliography Merge"
+
     # Provenance / symlink checks at their configured severity (error blocks).
     log_stage_start "Provenance Checks"
     if ! "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_provenance_checks.sh; then
@@ -206,14 +215,6 @@ parse_arguments() {
         exit 1
     fi
     log_stage_end "Claims Render"
-
-    # 2. Merge bibliography files if multiple exist
-    log_stage_start "Bibliography Merge"
-    if ! "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/merge_bibliographies.sh; then
-        echo_error "Bibliography merge failed -- compiling now would leave every \\cite undefined"
-        exit 1
-    fi
-    log_stage_end "Bibliography Merge"
 
     # 3. Apply citation style from config
     log_stage_start "Citation Style"
