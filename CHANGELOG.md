@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The change-tracking PDF of the supplement compiles again, with its references.
+  latexdiff took a `\begin{document}` inside a preamble comment for the start of
+  the document, and marked up the name inside `\ifcsname`, which guards figures
+  and tables placed in the text; and BibTeX did not find a bibliography named
+  with a leading `./`.
+- The change-tracking PDF marks edits inside registered sentences (`\sclaim`) and
+  numbers whose claim changed its value. Both were shown as if nothing had
+  changed, and the old text was missing.
+
 ## [2.54.2] - 2026-12-23
 
 ### Fixed

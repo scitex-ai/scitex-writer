@@ -122,6 +122,108 @@ class TestRunLatexdiff:
         assert _latexdiff.BEGIN_DOCUMENT not in diff.read_text(encoding="utf-8")
 
 
+def _diff_text(tmp_path, old, new):
+    (tmp_path / "old.tex").write_text(old, encoding="utf-8")
+    (tmp_path / "new.tex").write_text(new, encoding="utf-8")
+    diff = _latexdiff.run_latexdiff(
+        tmp_path / "old.tex", tmp_path / "new.tex", tmp_path / "diff.tex"
+    )
+    return diff.read_text(encoding="utf-8")
+
+
+@needs_latexdiff
+def test_a_begin_document_in_a_comment_does_not_end_the_preamble(tmp_path):
+    # Arrange: SciTeX's own preamble says "overridable before \begin{document}"
+    commented = "{article}\n%% set this before \\begin{document} (see docs)\n\\newcommand{\\x}{1}\n"
+    old, new = (t.replace("{article}\n", commented) for t in (_OLD, _NEW))
+    # Act
+    text = _diff_text(tmp_path, old, new)
+    # Assert
+    assert text.index("\\newcommand{\\x}") < text.index(_latexdiff.BEGIN_DOCUMENT)
+
+
+def test_an_escaped_percent_is_not_a_comment():
+    # Arrange
+    line = "\\newcommand{\\p}{5\\%}\\begin{document}"
+    # Act
+    kept = _latexdiff._hide_commented_begin(line)
+    # Assert
+    assert kept == line
+
+
+@needs_latexdiff
+def test_the_name_of_an_added_float_guard_is_not_marked_up(tmp_path):
+    # Arrange: the guard around an end-block figure appears in the new version
+    guard = "\\ifcsname scitexfigplaced@01\\endcsname\\else\nA figure.\n\\fi\n\\end{document}"
+    new = _NEW.replace("\\end{document}", guard)
+    # Act
+    text = _diff_text(tmp_path, _OLD, new)
+    # Assert
+    assert "\\ifcsname scitexfigplaced@01\\endcsname" in text
+
+
+def _with_claim(value, sentence):
+    """A document that defines claim ``n_runs`` as ``value`` and holds ``sentence``."""
+    return (
+        "\\documentclass{article}\n\\makeatletter\n"
+        "\\@namedef{v@claim@id@n_runs}{nruns}\n"
+        "\\@namedef{v@claim@nruns@nature}{\\ifx\\a\\b\\hypertarget{x}{%s}\\else %s\\fi}\n"
+        "\\makeatother\n\\begin{document}\n%s\n\\end{document}\n"
+    ) % (value, value, sentence)
+
+
+@needs_latexdiff
+def test_an_edit_inside_a_registered_sentence_is_marked(tmp_path):
+    # Arrange
+    old = _with_claim("12", "\\sclaim{s}{n_runs}{Recall was high in every run.}")
+    new = old.replace("every run", "most runs")
+    # Act
+    text = _diff_text(tmp_path, old, new)
+    # Assert
+    assert "\\DIFdel{every run}" in text
+
+
+@needs_latexdiff
+def test_registered_sentences_carry_no_underline_of_their_own(tmp_path):
+    # Arrange: a long addition in an underlined sentence could not be broken
+    doc = _with_claim("12", "\\sclaim{s}{n_runs}{Recall was high.}")
+    # Act
+    preamble = _diff_text(tmp_path, doc, doc).split(_latexdiff.BEGIN_DOCUMENT)[0]
+    # Assert
+    assert "\\renewcommand{\\sclaim}[3]{#3}" in preamble
+
+
+@needs_latexdiff
+def test_a_changed_value_of_the_same_claim_is_marked(tmp_path):
+    # Arrange: the sentence is identical; only the claim's value moved
+    sentence = "We made \\vclaim{n_runs} runs."
+    # Act
+    text = _diff_text(tmp_path, _with_claim("12", sentence), _with_claim("15", sentence))
+    # Assert
+    assert "\\DIFdel{12" in text and "\\DIFadd{\\vclaim{n_runs}" in text
+
+
+@needs_latexdiff
+def test_an_unchanged_value_is_not_marked(tmp_path):
+    # Arrange
+    doc = _with_claim("12", "We made \\vclaim{n_runs} runs.")
+    # Act
+    body = _diff_text(tmp_path, doc, doc).split(_latexdiff.BEGIN_DOCUMENT)[1]
+    # Assert
+    assert "\\DIF" not in body
+
+
+@needs_latexdiff
+def test_the_bibliography_can_be_found_from_the_output_directory(tmp_path):
+    # Arrange: the supplement names its bibliography with a leading "./"
+    bib = "\\bibliography{./02_supplementary/contents/bibliography}\n\\end{document}"
+    old, new = (t.replace("\\end{document}", bib) for t in (_OLD, _NEW))
+    # Act
+    text = _diff_text(tmp_path, old, new)
+    # Assert
+    assert "\\bibliography{02_supplementary/contents/bibliography}" in text
+
+
 @needs_latexdiff
 class TestAddSignature:
     def test_signature_records_the_compared_versions(self, diffed):
