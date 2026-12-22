@@ -33,6 +33,8 @@ inference.
   provenance marks on it is underlined in that colour, and its tooltip names
   the failing upstream (`SUPPORT_FAILED: robust -> acc (HASH_MISMATCH)`,
   from `00_shared/sclaims_rendered.tex`).
+- When every support verifies, the mark is a neutral grey, not green: Clew
+  checks the evidence; what the sentence concludes is up to the authors.
 - The sentence must read on its own (the Live Paper shows the span alone):
   no undefined abbreviations, internal labels (E1, H2) or "this/it" pointing
   outside it. See [29_writing-highlights.md](29_writing-highlights.md).
