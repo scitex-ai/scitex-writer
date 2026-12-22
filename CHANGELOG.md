@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.54.1] - 2026-12-23
+
+### Fixed
+
+- The supplement shows the claim states of this build. `compile all` builds the
+  supplement first, but only the manuscript refreshed the states, so the
+  supplement showed those of the previous build: a claim that had failed since
+  then still looked verified, and a new claim had no mark.
+- A document without tables or figures no longer ends with a page that holds
+  only the heading "Tables" or "Figures".
+
 ## [2.54.0] - 2026-12-22
 
 ### Changed
