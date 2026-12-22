@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The editor no longer waits for Mermaid from a CDN. Mermaid is part of the
+  editor's own bundle and is loaded when the first claim graph is opened. When
+  the CDN did not answer, the editor did not start.
+
 ## [2.55.0] - 2026-12-23
 
 ### Added

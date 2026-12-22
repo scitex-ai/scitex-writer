@@ -10,6 +10,7 @@
     "test": "node --test tests/*.test.cjs"
   },
   "dependencies": {
+    "mermaid": "^11.16.1",
     "monaco-editor": "^0.45.0",
     "pdfjs-dist": "^4.10.38",
     "@scitex/sdk": "file:../../../../../scitex-sdk/src/scitex_sdk",

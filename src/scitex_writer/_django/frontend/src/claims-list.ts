@@ -6,6 +6,7 @@
  * views visually and behaviourally consistent.
  */
 import { resourceUrl, apiGet } from "./api";
+import { loadMermaid } from "./mermaid-loader";
 
 export interface ClaimRow {
   claim_id: string;
@@ -111,7 +112,7 @@ export function renderClaimsList(
  * Load a mermaid DAG for a claim and render it into `container`.
  *
  * Falls back to `<pre>`-formatted mermaid source when the mermaid library
- * isn't loaded (keeps the viewer usable without the CDN dependency).
+ * cannot be loaded.
  */
 export async function renderDagFor(
   claim: ClaimRow,
@@ -127,17 +128,10 @@ export async function renderDagFor(
       container.innerHTML = `<p class="insert-panel-error">${escapeHtml(data.error || "No DAG available.")}</p>`;
       return;
     }
-    const mermaid = (
-      window as Window & {
-        mermaid?: {
-          render: (
-            id: string,
-            code: string,
-          ) => Promise<{ svg: string; bindFunctions?: (el: Element) => void }>;
-        };
-      }
-    ).mermaid;
-    if (!mermaid) {
+    let mermaid: Awaited<ReturnType<typeof loadMermaid>>;
+    try {
+      mermaid = await loadMermaid();
+    } catch {
       container.innerHTML = `<pre class="claim-dag-raw">${escapeHtml(data.mermaid)}</pre>`;
       return;
     }
