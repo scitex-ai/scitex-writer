@@ -18,19 +18,23 @@
 %%
 %% Definitions, hypotheses and speculation are plain prose, not \sclaim.
 %%
-%% The sentence is marked like \clewmark (clew_presentation.tex): with the
-%% provenance marks on, a wavy underline in its verdict colour; its position
+%% The sentence is marked by \clewsentence (clew_presentation.tex): with the
+%% provenance marks on, a wavy underline, neutral when its evidence is verified
+%% (Clew checks the evidence, not the conclusion) and in the verdict colour
+%% otherwise; its position
 %% is recorded in the .aux like \vclaim's, for PDF readers. The second
 %% argument only feeds the registration and prints nothing. Without the clew
 %% presentation layer the sentence is printed plain.
 
 \makeatletter
 \DeclareRobustCommand{\sclaim}[3]{%
-  \ifdefined\clewmark
+  \ifdefined\clewsentence
+    \clewsentence{#1}{#3}%
+  \else\ifdefined\clewmark
     \clewmark{#1}{#3}%
   \else
     #3%
-  \fi}
+  \fi\fi}
 \makeatother
 
 %%%% EOF

@@ -90,6 +90,13 @@
 %% exception is conveyed by its own wavy-underline COLOR (no badge glyph).
 %% clew provides the real color (overrides this placeholder).
 \providecolor{clewException}{HTML}{8250DF}
+%% A sentence (\sclaim) whose evidence is verified is NOT itself verified: Clew
+%% checks the values it rests on, the authors answer for what it concludes. It
+%% therefore gets a neutral mark, never the "verified" color. A sentence whose
+%% evidence is not verified keeps the color of that state.
+\providecolor{clewSentence}{HTML}{6E7781}
+\providecommand{\clewSentenceMeaning}{its evidence is verified; what the
+  sentence concludes is up to the authors.}
 
 %% --- signature config (overridable before \begin{document}) ---
 %% No trailing period so the tool version reads cleanly after it ("... SciTeX
@@ -199,6 +206,7 @@
 \tl_new:N \l__clew_hex_tl
 \tl_new:N \l__clew_val_tl
 \tl_new:N \l__clew_tip_tl
+\bool_new:N \l__clew_neutral_bool
 %% \__clew_inline_values:N <tl>: replace every \clewval{<id>} inside a
 %% \clewmark / \sclaim sentence by <id>'s registered value, BEFORE the
 %% sentence is handed to ulem. ulem typesets its argument word by word, so a
@@ -247,6 +255,9 @@
 \cs_new_protected:Npn \__clew_tip:nn #1#2 {
   \cs_if_exist:cTF { clew@status@ #1 } {
     \tl_set:Nv \l__clew_tip_tl { clew@status@ #1 }
+    \bool_if:NT \l__clew_neutral_bool {
+      \tl_set:Nx \l__clew_tip_tl { sentence~---~ \clewSentenceMeaning }
+    }
     \cs_if_exist:cT { clew@why@ #1 } {
       \tl_put_right:Nn \l__clew_tip_tl { ~---~ }
       \exp_args:NNv \tl_put_right:Nn \l__clew_tip_tl { clew@why@ #1 }
@@ -311,6 +322,18 @@
     \texttt { [clew: \tl_to_str:n {#1} ?] }
   }
 }
+%% \clewsentence{id}{text}: \clewmark for a sentence claim (\sclaim). Its mark is
+%% neutral (clewSentence) when the claim's status is "verified".
+\NewDocumentCommand \clewsentence { m m } {
+  \group_begin:
+  \__clew_key:n {#1}
+  \cs_if_exist:cT { clew@status@ \l__clew_key_tl } {
+    \str_if_eq:eeT { \use:c { clew@status@ \l__clew_key_tl } } { verified }
+      { \bool_set_true:N \l__clew_neutral_bool }
+  }
+  \clewmark {#1} {#2}
+  \group_end:
+}
 %% \clewmark{id}{text}: mark author-supplied text/prose (decoration only).
 \NewDocumentCommand \clewmark { m m } {
   \__clew_key:n {#1}
@@ -320,6 +343,7 @@
     \cs_if_exist:cTF { clew@hex@ \l__clew_key_tl } {
       \tl_set:Nx \l__clew_hex_tl { \use:c { clew@hex@ \l__clew_key_tl } }
       \definecolor { clewVerdict } { HTML } { \l__clew_hex_tl }
+      \bool_if:NT \l__clew_neutral_bool { \colorlet { clewVerdict } { clewSentence } }
       \tl_set:Nn \l__clew_mark_tl {#2}
       \__clew_inline_values:N \l__clew_mark_tl
       \__clew_key:n {#1}   % the inlining reused the key variable
@@ -532,6 +556,8 @@
           \item \clewLabel{clewSuspect}{suspect}\clewMeaning{suspect}
           \item \clewLabel{clewUnverified}{failed}\clewMeaning{failed}
           \item \clewLabel{clewException}{exception}\clewMeaning{exception}
+          \@ifundefined{clew@hassentences}{}{%
+            \item \clewLabel{clewSentence}{sentence}\ -- \clewSentenceMeaning}
         \end{itemize}%
         \clewAttributionLine
       \end{minipage}}\par\medskip
