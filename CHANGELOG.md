@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `check-overflow` reports a figure or table that is taller than its page. Its
+  last lines run into the footer or off the page, and nothing said so.
 - A reference added since the last build is no longer reported as missing. The
   checks read the merged bibliography but ran before the merge.
 - The change-tracking PDF of the supplement compiles again, with its references.
