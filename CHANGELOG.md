@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Provenance diagrams use Mermaid's strict mode, and error messages in the claims
+  panel are always shown as text.
 - A reference corrected after its check is checked again at the next compile.
   Only keys without any check were looked up, so an edited bibliography entry
   stayed marked as failed ("compile again to re-check it" did nothing).
