@@ -121,14 +121,38 @@ def _bib_files(project_dir: Path) -> list:
     return sorted(str(p) for p in base.glob("*.bib")) if base.is_dir() else []
 
 
+def changed_entries(clew, known: dict, bib_files: list) -> set:
+    """The keys whose bibliography entry is not the one that was checked.
+
+    ``known`` is ``{key: stored check}``. The entry's text or its file may
+    differ. A key without a stored entry hash (registered by hand) is left
+    alone. No lookup is made here.
+    """
+    stored = {
+        key: (check["bib_file"], check["bib_entry_sha256"])
+        for key, check in known.items()
+        if check and check.get("bib_file") and check.get("bib_entry_sha256")
+    }
+    if not stored:
+        return set()
+    now = clew.check_citations(list(stored), bib_files, resolver=None)
+    return {
+        c.cite_key
+        for c in now
+        if c.bib_entry_sha256 and (c.bib_file, c.bib_entry_sha256) != stored[c.cite_key]
+    }
+
+
 def register_missing_citations(clew, project_dir: Path, claims) -> list:
-    r"""Register a citation claim for each cited key that has none; notices.
+    r"""Check and register each cited key that is new or whose entry changed; notices.
 
     Every key the manuscript cites (any ``\cite`` in its contents, not only
     the ones inside an ``\sclaim``) is a claim of its own, checked against
     the record its DOI resolves to, so a reader sees every reference's state.
     A key cited only through an ``\sclaim``'s listed ``cite:`` supports is
-    included too, at that sentence.
+    included too, at that sentence. An entry edited after its check is checked
+    again: Clew shows it as failed until then, so a corrected reference would
+    stay red.
     """
     from scitex_writer._mcp.handlers._sentence_claims import (
         CITE_PREFIX,
@@ -144,18 +168,20 @@ def register_missing_citations(clew, project_dir: Path, claims) -> list:
                 )
     if not first:
         return []
-    known = {c.cite_key for c in clew.list_citations(limit=1_000_000)}
-    missing = [
+    known = {c.cite_key: c.check for c in clew.list_citations(limit=1_000_000)}
+    bibs = _bib_files(project_dir)
+    changed = changed_entries(clew, {k: known[k] for k in first if k in known}, bibs)
+    due = [
         {"key": key, "file": file, "line_number": line}
         for key, (file, line) in first.items()
-        if key not in known
+        if key not in known or key in changed
     ]
-    if not missing:
+    if not due:
         return []
     checks = clew.register_citations(
-        missing,
-        _bib_files(project_dir),
-        manuscript_file=missing[0]["file"],
+        due,
+        bibs,
+        manuscript_file=due[0]["file"],
         withdraw_absent=False,
     )
     return [f"citation {c.cite_key}: registered ({c.outcome})" for c in checks]

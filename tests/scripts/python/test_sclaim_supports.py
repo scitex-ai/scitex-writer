@@ -207,6 +207,38 @@ def test_every_cited_key_becomes_a_citation_claim(project):
     ), proc.stdout + proc.stderr
 
 
+def _stored_entry_hash(project: Path) -> str:
+    import scitex_clew
+
+    with scitex_clew.project_root(_clew_root(project)):
+        cited = {c.cite_key: c for c in scitex_clew.list_citations(limit=100)}
+    return cited["Wilkinson2016FAIR"].check["bib_entry_sha256"]
+
+
+def test_a_reference_corrected_after_its_check_is_checked_again(project, registered):
+    # Arrange: the author corrects the entry between two compiles
+    before = _stored_entry_hash(project)
+    bib = project / "00_shared" / "bib_files" / "bibliography.bib"
+    text = bib.read_text(encoding="utf-8")
+    head = text.index("{Wilkinson2016FAIR,") + len("{Wilkinson2016FAIR,")
+    bib.write_text(text[:head] + "\n  abstract = {Added}," + text[head:], "utf-8")
+    # Act
+    proc = _run(_REGISTER, project)
+    # Assert: the stored check is of the corrected entry
+    assert (proc.returncode, _stored_entry_hash(project) != before) == (
+        0,
+        True,
+    ), proc.stdout + proc.stderr
+
+
+def test_an_unchanged_reference_is_not_looked_up_again(project, registered):
+    # Arrange: everything is registered
+    # Act
+    proc = _run(_REGISTER, project)
+    # Assert
+    assert "Citation claims:" not in proc.stdout, proc.stdout
+
+
 def test_sclaim_verifies_through_its_supports(project, registered):
     # Arrange
     import scitex_clew
