@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.55.0] - 2026-12-23
+
 ### Added
 
 - `check-number-literals` reports numbers typed by hand into the text instead of
