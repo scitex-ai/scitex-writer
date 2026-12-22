@@ -603,7 +603,7 @@ function initMermaid() {
             startOnLoad: false,
             theme: document.documentElement.getAttribute('data-theme') === 'dark'
                     ? 'dark' : 'default',
-            securityLevel: 'loose'
+            securityLevel: 'strict'
         });
         mermaidReady = true;
     }
@@ -627,7 +627,7 @@ async function renderMermaidDiagram(code, container) {
             svg.style.height = 'auto';
         }
     } catch (e) {
-        container.innerHTML = '<span class="ct-muted">Diagram error: ' + e.message + '</span>';
+        container.innerHTML = '<span class="ct-muted">Diagram error: ' + escapeHtml(e.message) + '</span>';
     }
 }
 
@@ -643,7 +643,7 @@ function loadClaims() {
         .then(function(r) { return r.json(); })
         .then(function(data) {
             if (!data.success) {
-                list.innerHTML = '<div class="claims-empty">Error: ' + (data.error || 'unknown') + '</div>';
+                list.innerHTML = '<div class="claims-empty">Error: ' + escapeHtml(data.error || 'unknown') + '</div>';
                 return;
             }
             if (data.count === 0) {
@@ -662,7 +662,7 @@ function loadClaims() {
             });
         })
         .catch(function(e) {
-            list.innerHTML = '<div class="claims-empty">Failed to load claims: ' + e + '</div>';
+            list.innerHTML = '<div class="claims-empty">Failed to load claims: ' + escapeHtml(String(e)) + '</div>';
         });
 }
 
@@ -730,7 +730,7 @@ function showInspectPanel(claimId, card) {
         .then(function(r) { return r.json(); })
         .then(function(data) {
             if (!data.success) {
-                panel.innerHTML = '<div class="ct-muted">Error: ' + data.error + '</div>';
+                panel.innerHTML = '<div class="ct-muted">Error: ' + escapeHtml(data.error) + '</div>';
                 return;
             }
             var html = buildInspectPanelHTML(data);
@@ -745,7 +745,7 @@ function showInspectPanel(claimId, card) {
             }
         })
         .catch(function(e) {
-            panel.innerHTML = '<div class="ct-muted">Failed: ' + e + '</div>';
+            panel.innerHTML = '<div class="ct-muted">Failed: ' + escapeHtml(String(e)) + '</div>';
         });
 }
 

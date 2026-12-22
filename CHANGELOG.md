@@ -7,10 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.54.3] - 2026-12-23
+
+### Fixed
+
+- The change-tracking PDF of the supplement compiles again, with its references.
+  latexdiff took a `\begin{document}` inside a preamble comment for the start of
+  the document, and marked up the name inside `\ifcsname`, which guards figures
+  and tables placed in the text; and BibTeX did not find a bibliography named
+  with a leading `./`.
+- The change-tracking PDF marks edits inside registered sentences (`\sclaim`) and
+  numbers whose claim changed its value. Both were shown as if nothing had
+  changed, and the old text was missing.
+- A table that became too tall for its page in the change-tracking PDF, because
+  old and new values stand side by side, is scaled to fit. Its last rows were cut
+  off.
+
 ## [2.54.2] - 2026-12-23
 
 ### Fixed
 
+- Provenance diagrams use Mermaid's strict mode, and error messages in the claims
+  panel are always shown as text.
 - A reference corrected after its check is checked again at the next compile.
   Only keys without any check were looked up, so an edited bibliography entry
   stayed marked as failed ("compile again to re-check it" did nothing).
