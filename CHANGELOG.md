@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.54.3] - 2026-12-23
+
 ### Fixed
 
 - `check-overflow` reports a figure or table that is taller than its page. Its
