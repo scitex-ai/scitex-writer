@@ -224,6 +224,70 @@ def test_the_bibliography_can_be_found_from_the_output_directory(tmp_path):
     assert "\\bibliography{02_supplementary/contents/bibliography}" in text
 
 
+def _tall_table(rows):
+    lines = "".join(f"row {i} & {i} \\\\\n" for i in range(rows))
+    return (
+        "\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n"
+        "\\begin{table}\n\\caption{T}\n\\begin{tabular}{ll}\n"
+        + lines
+        + "\\end{tabular}\n\\end{table}\n\\end{document}\n"
+    )
+
+
+@needs_latexdiff
+@pytest.mark.skipif(shutil.which("pdflatex") is None, reason="pdflatex not installed")
+def test_a_table_taller_than_the_page_is_scaled_to_fit(tmp_path):
+    # Arrange: 80 rows do not fit one page, and a float cannot break
+    _diff_text(tmp_path, _tall_table(79), _tall_table(80))
+    # Act
+    log = subprocess.run(
+        ["pdflatex", "-interaction=nonstopmode", "diff.tex"],
+        cwd=tmp_path, capture_output=True, text=True, check=False,
+    ).stdout  # fmt: skip
+    # Assert
+    assert "Output written" in log and "Float too large" not in log
+
+
+@needs_latexdiff
+def test_a_table_whose_last_row_changed_is_boxed(tmp_path):
+    # Arrange: latexdiff writes its mark in front of \end{tabular}
+    old, new = _tall_table(3), _tall_table(4)
+    # Act
+    text = _diff_text(tmp_path, old, new)
+    # Assert
+    assert "\\end{tabular}%\n\\end{lrbox}\\scitexdifffit" in text
+
+
+def test_a_table_inside_a_cell_is_not_boxed_on_its_own():
+    # Arrange
+    inner = "\\begin{tabular}{l}b\\end{tabular}"
+    body = "\\begin{tabular}{l}a " + inner + "\\end{tabular}"
+    # Act
+    spans = _latexdiff._outer_tables(body)
+    # Assert
+    assert spans == [(0, len(body))]
+
+
+@needs_latexdiff
+def test_without_graphicx_tables_are_left_alone(tmp_path):
+    # Arrange
+    doc = _tall_table(3).replace("\\usepackage{graphicx}\n", "")
+    # Act
+    text = _diff_text(tmp_path, doc, doc)
+    # Assert
+    assert "scitexdifffit" not in text
+
+
+@needs_latexdiff
+def test_a_table_is_boxed_so_that_it_can_be_scaled(tmp_path):
+    # Arrange
+    doc = _tall_table(3)
+    # Act
+    text = _diff_text(tmp_path, doc, doc)
+    # Assert
+    assert "\\end{tabular}%\n\\end{lrbox}\\scitexdifffit" in text
+
+
 @needs_latexdiff
 class TestAddSignature:
     def test_signature_records_the_compared_versions(self, diffed):

@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The change-tracking PDF marks edits inside registered sentences (`\sclaim`) and
   numbers whose claim changed its value. Both were shown as if nothing had
   changed, and the old text was missing.
+- A table that became too tall for its page in the change-tracking PDF, because
+  old and new values stand side by side, is scaled to fit. Its last rows were cut
+  off.
 
 ## [2.54.2] - 2026-12-23
 
