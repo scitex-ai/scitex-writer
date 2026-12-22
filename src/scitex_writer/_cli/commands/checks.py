@@ -101,6 +101,48 @@ def check_overflow_cmd(project, doc_type, strict, max_pt, as_json):
     return result.get("exit_code", 0)
 
 
+@main_group.command("check-number-literals")
+@click.option("-p", "--project", default=".", help="Project path.")
+@click.option(
+    "-t",
+    "--doc-type",
+    type=click.Choice(["manuscript", "supplementary", "revision", "all"]),
+    default="all",
+)
+@click.option(
+    "--level",
+    type=click.Choice(["off", "warn", "error"]),
+    default=None,
+    help="Severity: off (default), warn or error. Overrides env/config.",
+)
+@click.option("--json", "as_json", is_flag=True, default=False, help="Emit JSON.")
+def check_number_literals_cmd(project, doc_type, level, as_json):
+    """Report numbers typed by hand into the text instead of cited as claims.
+
+    A result belongs in \\vclaim{<id>}, which ties it to the file that produced
+    it. Any other number goes into \\noclaim{...} or, by kind, into
+    number_literals.allow in config.yaml.
+
+    \b
+    Example:
+        $ scitex-writer check-number-literals --level warn
+        $ scitex-writer check-number-literals -t supplementary --level error
+    """
+    from ... import checks
+
+    result = checks.number_literals(project, doc_type=doc_type, level=level)
+    if as_json:
+        _emit_json(result)
+        return 0 if result.get("success") else 1
+    out = (result.get("stdout") or "").rstrip()
+    if out:
+        click.echo(out)
+    err = (result.get("stderr") or "").rstrip()
+    if err:
+        click.echo(err, err=True)
+    return result.get("exit_code", 0)
+
+
 @main_group.command("check-paper-symlink")
 @click.option("-p", "--project", default=".", help="Project path.")
 @click.option(

@@ -10,6 +10,7 @@
 #   - writer_checks_media_provenance
 #   - writer_checks_caption_footnote
 #   - writer_checks_ref_integrity
+#   - writer_checks_number_literals
 
 """Pre-compilation check MCP tools.
 
@@ -34,6 +35,9 @@ from ..handlers import (
 )
 from ..handlers import (
     check_media_provenance as _check_media_provenance,
+)
+from ..handlers import (
+    check_number_literals as _check_number_literals,
 )
 from ..handlers import (
     check_overflow as _check_overflow,
@@ -190,6 +194,22 @@ def register_tools(mcp: FastMCP) -> None:
         disables the gate.
         """
         return _check_ref_integrity(project_dir, doc_type, level)
+
+    @mcp.tool()
+    def writer_checks_number_literals(
+        project_dir: str,
+        doc_type: Literal["manuscript", "supplementary", "revision", "all"] = "all",
+        level: Optional[Literal["off", "warn", "error"]] = None,
+    ) -> dict:
+        """Report numbers typed by hand into the manuscript text.
+
+        A result belongs in ``\\vclaim{<id>}``, which ties it to the file that
+        produced it. Any other number goes into ``\\noclaim{...}`` or, by kind,
+        into ``number_literals.allow`` in ``config.yaml``. ``off`` by default:
+        pass ``level="warn"`` to look once. Numbers written as words, CSV
+        tables and pictures are not seen.
+        """
+        return _check_number_literals(project_dir, doc_type, level)
 
 
 # EOF

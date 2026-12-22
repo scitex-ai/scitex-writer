@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `check-number-literals` reports numbers typed by hand into the text instead of
+  cited with `\vclaim` (Python `checks.number_literals`, MCP
+  `writer_checks_number_literals`, and at each compile). Off by default; set
+  `number_literals.level` in `config.yaml`. Numbers that are no results are
+  allowed one by one with `\noclaim`, or by kind under `number_literals.allow`.
+  It does not see numbers written as words, in CSV tables or in pictures (#517).
+
 ### Fixed
 
 - The change-tracking PDF of the supplement compiles again, with its references.
