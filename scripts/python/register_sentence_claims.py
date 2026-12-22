@@ -95,9 +95,15 @@ def why_text(claim_id: str, findings: list) -> str:
     return "; ".join(parts)
 
 
-def write_why_tex(project_dir: Path, whys: dict) -> Path:
-    """``00_shared/sclaims_rendered.tex`` with one ``clew@why@<key>`` per entry."""
+def write_why_tex(project_dir: Path, whys: dict, has_sentences: bool = False) -> Path:
+    """``00_shared/sclaims_rendered.tex`` with one ``clew@why@<key>`` per entry.
+
+    ``has_sentences`` defines ``clew@hassentences``, which adds the neutral
+    "sentence" line to the explanation of the marks.
+    """
     lines = [_HEADER, "\\makeatletter"]
+    if has_sentences:
+        lines.append("\\@namedef{clew@hassentences}{}")
     for claim_id, why in sorted(whys.items()):
         lines.append(f"%% {claim_id}")
         lines.append(f"\\@namedef{{clew@why@{_key(claim_id)}}}{{{_latex_escape(why)}}}")
@@ -323,7 +329,7 @@ def run(project_dir: Path) -> int:
         whys = verify_reasons(clew, result.get("registered", []))
     for cid, why in sorted(whys.items()):
         print(f"WARN:     \\sclaim{{{cid}}} does not verify: {why}")
-    write_why_tex(project_dir, whys)
+    write_why_tex(project_dir, whys, bool(result.get("registered")))
     if result.get("failed"):
         print(
             "  fix: an \\sclaim may rest on value, statistic, figure and table "

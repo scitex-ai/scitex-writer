@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A sentence claim (`\sclaim`) whose evidence is verified is marked in a
+  neutral grey, no longer in the green of "verified": Clew checks the values
+  a sentence rests on, not what the sentence concludes. The tooltip and the
+  explanation of the marks say so. A sentence whose evidence is not verified
+  keeps the colour of that state.
+
+### Fixed
+
+- Word counts no longer include the ids inside `\sclaim`, `\vclaim`,
+  `\clewval` and `\clewmark`: a value counts as one word and a marked
+  sentence as its own words. An abstract of 232 words was printed as 305.
+
 ## [2.53.1] - 2026-12-17
 
 ### Fixed
