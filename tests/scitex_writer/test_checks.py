@@ -39,6 +39,7 @@ def test_module_exports_references_float_order_limits_and_overflow():
         "ref_integrity",
         "table_decimals",
         "citation_trust",
+        "number_literals",
     ]
 
 

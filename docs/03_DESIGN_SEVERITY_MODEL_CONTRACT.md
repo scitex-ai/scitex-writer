@@ -44,6 +44,7 @@ Every check resolves a single `level`:
 | `overflow`         | **warn**      | today's default (overfull box is advisory)             |
 | `paper_symlink`    | **warn**      | private convention; surfaced but non-fatal (PR #158)   |
 | `media_provenance` | **off**       | private convention; opt-in (PR #157)                   |
+| `number_literals`  | **off**       | opt-in: a paper first lists the kinds of numbers that are no results (issue #517) |
 | `caption_footnote` | **error**     | `\footnote` in a `\caption{}` is fatal mid-compile (PR #173) |
 | `ref_integrity`    | **error**     | an unresolved `\ref`/`\cite`/supple- xref is a real defect (PR #174) |
 
