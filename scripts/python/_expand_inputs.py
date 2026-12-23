@@ -178,16 +178,17 @@ def expand_inputs(
         if match and in_comment(line, match.start()):
             match = None
         site_depth = brace_depth(line[: match.start()], braces) if match else 0
+        beside = False  # is there text beside the \input on its line?
         if match and site_depth == 0:
             # Keep what stands around the \input on its line: a guard such as
             # \ifcsname ... \else\input{F}\fi was dropped, and with it the
             # choice it makes. The rest may hold another \input, so it is
             # looked at as a line of its own.
             before, rest = line[: match.start()], line[match.end() :]
+            beside = bool(before.strip() or rest.strip())
             if before.strip():
-                result_lines.append(before)
-            if rest.strip():
-                lines.appendleft(rest)
+                # "%": the line end that is new here must not become a space
+                result_lines.append(before + "%")
             braces = 0
         else:
             braces = brace_depth(line, braces)
@@ -201,8 +202,10 @@ def expand_inputs(
         if match:
             input_file, input_path = _resolve_input(match.group(1), file_path)
 
-            # Add header comment
-            result_lines.append("")
+            # Add header comment. An empty line is a new paragraph: none where
+            # the file stands in a sentence ("was \input{acc} percent").
+            if not beside:
+                result_lines.append("")
             result_lines.append("% " + "=" * 70)
             result_lines.append(f"% File: {_shown(input_file)}")
             result_lines.append("% " + "=" * 70)
@@ -216,6 +219,15 @@ def expand_inputs(
                     errors=errors,
                     root=root,
                 )
+                # Beside other text, the end of the file is one line end, as in
+                # TeX: a space, and not a new paragraph.
+                if beside:
+                    expanded = expanded.removesuffix("\n")
+                    last = expanded.rsplit("\n", 1)[-1]
+                    if in_comment(last, len(last)) and not rest[:1].strip():
+                        # The file ends in "%", so the space comes from this
+                        # line; at a line start TeX would skip it without "{}".
+                        rest = "{}" + rest
                 result_lines.append(expanded)
             elif _is_style_input(input_file):
                 # FAIL LOUD: a missing PREAMBLE STYLE input silently yields a
@@ -230,7 +242,10 @@ def expand_inputs(
                 result_lines.append(
                     f"% SKIPPED: \\input{{{input_file}}} (file not found)"
                 )
-            result_lines.append("")
+            if not beside:
+                result_lines.append("")
+            elif rest.strip():
+                lines.appendleft(rest)
 
         else:
             # No \input command, keep line as-is

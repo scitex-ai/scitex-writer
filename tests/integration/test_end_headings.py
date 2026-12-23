@@ -221,6 +221,11 @@ def _read_by_tex(tmp_path):
     return _pages_of(tmp_path)
 
 
+def _lines(pages):
+    """The printed lines of each page: a new paragraph shows, the width of a space does not."""
+    return [[" ".join(line.split()) for line in p.splitlines() if line.strip()] for p in pages]
+
+
 CASES = [(k, p) for k in ("figures", "tables") for p in (False, True)]
 
 
@@ -228,11 +233,39 @@ CASES = [(k, p) for k in ("figures", "tables") for p in (False, True)]
 def test_joined_files_give_the_pages_that_tex_gives(tmp_path, kind, placed):
     # Arrange
     _document(tmp_path, kind, placed)
-    expected = [p.split() for p in _read_by_tex(tmp_path)]
+    expected = _lines(_read_by_tex(tmp_path))
     # Act
-    pages = [p.split() for p in _joined(tmp_path)]
+    lines = _lines(_joined(tmp_path))
     # Assert
-    assert pages == expected
+    assert lines == expected
+
+
+SENTENCES = [
+    "The accuracy was \\input{./value} percent, higher than before.",
+    "The accuracy was \\input{./value}.",
+    "The accuracy (\\input{./value}) was higher than before.",
+    "The accuracy was \\input{./value}\nand higher than before.",
+    "\\input{./value} percent was the accuracy.",
+    "From \\input{./value} to \\input{./other} percent.",
+]
+
+
+@pytest.mark.parametrize("value", ["93", "93\n", "93%\n", "93\n\n"], ids=["no-end", "end", "comment-end", "empty-line"])
+@pytest.mark.parametrize("sentence", SENTENCES)
+def test_a_file_in_a_sentence_reads_as_in_tex(tmp_path, sentence, value):
+    # Arrange
+    (tmp_path / "01_manuscript").mkdir()
+    (tmp_path / "value.tex").write_text(value)
+    (tmp_path / "other.tex").write_text("95\n")
+    (tmp_path / "01_manuscript/base.tex").write_text(
+        "\\documentclass{article}\\pagestyle{empty}\\begin{document}\n"
+        f"First paragraph.\n\n{sentence}\n\nLast paragraph.\n\\end{{document}}\n"
+    )
+    expected = _lines(_read_by_tex(tmp_path))
+    # Act
+    lines = _lines(_joined(tmp_path))
+    # Assert
+    assert lines == expected
 
 
 @pytest.mark.parametrize(("kind", "placed"), CASES)
