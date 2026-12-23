@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Links have no coloured frames. hyperref drew them in green and red, which the
   provenance marks use for "verified" and "failed".
 - The LaTeX files of the template are no longer executable.
+- A compile on a busy machine no longer stops with "Missing required tools:
+  pdflatex" when TeX is installed but starts slowly from its container. The
+  check waits up to 120 s (`SCITEX_WRITER_TOOL_PROBE_SECONDS`), and a tool that
+  gives no answer is reported as that, not as missing. The compile then ends
+  with exit code 75, and `CompilationResult.worth_retrying` is true.
 
 ## [2.56.4] - 2026-12-24
 
