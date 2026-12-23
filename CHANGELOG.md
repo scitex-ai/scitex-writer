@@ -11,8 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A save contract for article bundles (`scitex-writer.article-bundle-save/v1`): what
   Writer sends when a user changes a bundle's text, and what the application that
-  owns the bundle answers (saved, refused, conflict, forbidden). Contract and checks
-  only; the editor does not open bundles yet.
+  owns the bundle answers (saved, refused, conflict, forbidden).
+- An application's article bundle opens on its own page in Writer (`article/`), where
+  its texts can be changed and saved. Sourced numbers, tables and figures are fixed
+  chips. An application registers under `scitex_writer.article_sources`.
 
 ## [2.55.1] - 2026-12-23
 

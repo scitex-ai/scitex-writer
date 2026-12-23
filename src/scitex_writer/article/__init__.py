@@ -50,6 +50,7 @@ from ._save import (
     validate_save_answer,
     validate_save_request,
 )
+from ._sources import OpenBundle
 from ._tex import CLASS_PATH, build_tex
 
 __all__ = [
@@ -61,6 +62,7 @@ __all__ = [
     "SCHEMA_ID",
     "SCHEMA_PATH",
     "BundleError",
+    "OpenBundle",
     "ProfileError",
     "build_tex",
     "bundle_texts",
