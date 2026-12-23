@@ -27,7 +27,7 @@ def clone_project(
                 "error": f"Directory already exists: {project_path}",
             }
 
-        repo_url = "https://github.com/ywatanabe1989/scitex-writer.git"
+        repo_url = "https://github.com/scitex-ai/scitex-writer.git"
         cmd = ["git", "clone"]
 
         if branch:

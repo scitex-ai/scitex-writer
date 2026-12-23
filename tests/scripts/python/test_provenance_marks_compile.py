@@ -190,14 +190,14 @@ def clew_legend():
     return legend
 
 
-def _compile(tmp_path, rendered: str):
+def _compile(tmp_path, rendered: str, doc: str = _DOC):
     """(pdflatex result, page text, pdf path) of ``_DOC`` with ``rendered``."""
     runner = _runner(tmp_path)
     if runner is None:
         pytest.skip("no pdflatex on PATH and no texlive SIF + apptainer")
     shutil.copy(_STYLE, tmp_path / "clew_presentation.tex")
     (tmp_path / "clew_rendered.tex").write_text(rendered)
-    (tmp_path / "doc.tex").write_text(_DOC)
+    (tmp_path / "doc.tex").write_text(doc)
     latex = subprocess.run(
         [*runner, "pdflatex", "-interaction=nonstopmode", "-halt-on-error", "doc.tex"],
         cwd=tmp_path,
@@ -328,7 +328,7 @@ def test_badge_link_has_no_border(compiled):
     # Arrange
     _latex, _text, pdf = compiled
     # Act
-    badge = _link_borders(pdf).get("https://github.com/ywatanabe1989/scitex-clew")
+    badge = _link_borders(pdf).get("https://github.com/scitex-ai/scitex-clew")
     # Assert
     assert badge and all(b[2] == 0 for b in badge)
 
@@ -340,3 +340,39 @@ def test_authors_link_keeps_its_border(compiled):
     own = _link_borders(pdf).get("https://example.org/")
     # Assert -- the scoped setting did not leak into the rest of the document
     assert own and all(b[2] > 0 for b in own)
+
+
+@pytest.fixture
+def unmarked_text(tmp_path):
+    """Page text with the box and the badge on, but the marks off."""
+    doc = _DOC.replace(r"\clewpresmarkerstrue", r"\clewpresmarkersfalse")
+    latex, text, _pdf = _compile(tmp_path, _OLDER_CLEW_RENDERED, doc)
+    assert latex.returncode == 0, latex.stdout[-2000:]
+    return text
+
+
+def test_no_legend_is_printed_when_the_marks_are_off(unmarked_text):
+    # Arrange
+    legend = "Underlined values"
+    # Act
+    printed = legend in unmarked_text
+    # Assert
+    assert not printed
+
+
+def test_badge_is_printed_when_the_marks_are_off(unmarked_text):
+    # Arrange
+    badge = "Clew Verified"
+    # Act
+    printed = badge in unmarked_text
+    # Assert
+    assert printed
+
+
+def test_value_is_printed_when_the_marks_are_off(unmarked_text):
+    # Arrange
+    sentence = "We analysed 15 patients"
+    # Act
+    printed = sentence in unmarked_text
+    # Assert
+    assert printed

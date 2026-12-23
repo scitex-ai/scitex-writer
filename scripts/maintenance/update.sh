@@ -47,7 +47,7 @@ echo
 # Check if we're in a git repository
 if [ ! -d "${PROJECT_ROOT}/.git" ]; then
     echo_error "Not a git repository. Please clone from GitHub:"
-    echo_error "  git clone https://github.com/ywatanabe1989/scitex-writer.git"
+    echo_error "  git clone https://github.com/scitex-ai/scitex-writer.git"
     exit 1
 fi
 

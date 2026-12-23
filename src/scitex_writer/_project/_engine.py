@@ -266,8 +266,12 @@ def install_engine_from_template(
     workspace: Path,
     branch: Optional[str] = None,
     tag: Optional[str] = None,
+    template_url: Optional[str] = None,
 ) -> list[Path]:
     """Clone the writer template to a temporary directory and install from it.
+
+    ``template_url`` names the template as for a fresh workspace (a host's own
+    copy, so that this needs no internet).
 
     The clone is the same one a fresh workspace gets
     (:func:`scitex_writer._project._create.clone_writer_project`), so a
@@ -279,7 +283,9 @@ def install_engine_from_template(
     staging = Path(tempfile.mkdtemp(prefix="scitex-writer-engine-"))
     try:
         template = staging / "template"
-        if not clone_writer_project(str(template), None, branch, tag):
+        if not clone_writer_project(
+            str(template), None, branch, tag, template_url=template_url
+        ):
             raise EngineInstallError(
                 f"could not fetch the writer template to install the engine into "
                 f"{workspace}; see the preceding git error"

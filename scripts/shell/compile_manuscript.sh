@@ -275,14 +275,14 @@ main() {
     # (run_python_pipeline.sh); the shell modules they replace shipped silent
     # bugs (math escaping, multi-panel figures emitted as panel-a, no-op crop).
     (
-        "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/run_python_pipeline.sh" figures "$no_figs" "$do_p2t" "$do_verbose" "$do_crop_tif" >"$fig_log" 2>&1
-        echo $? >"$temp_dir/fig_exit"
+        "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/run_python_pipeline.sh" figures "$no_figs" "$do_p2t" "$do_verbose" "$do_crop_tif" >"$fig_log" 2>&1 &&
+            echo 0 >"$temp_dir/fig_exit" || echo $? >"$temp_dir/fig_exit"
     ) &
     local fig_pid=$!
 
     (
-        "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/run_python_pipeline.sh" tables "$no_tables" >"$tbl_log" 2>&1
-        echo $? >"$temp_dir/tbl_exit"
+        "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/run_python_pipeline.sh" tables "$no_tables" >"$tbl_log" 2>&1 &&
+            echo 0 >"$temp_dir/tbl_exit" || echo $? >"$temp_dir/tbl_exit"
     ) &
     local tbl_pid=$!
 
@@ -290,8 +290,8 @@ main() {
     wait $fig_pid $tbl_pid
 
     # Run word count after figures/tables are ready (needs compiled files)
-    "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/count_words.sh" >"$wrd_log" 2>&1
-    echo $? >"$temp_dir/wrd_exit"
+    "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/count_words.sh" >"$wrd_log" 2>&1 &&
+        echo 0 >"$temp_dir/wrd_exit" || echo $? >"$temp_dir/wrd_exit"
 
     # Display outputs only in verbose mode
     if [ "${SCITEX_LOG_LEVEL:-1}" -ge 2 ]; then
@@ -318,6 +318,13 @@ main() {
         # Show only key results (remove file paths from grep output)
         # "Compiled N figures/tables" is the Python engine's summary wording.
         grep -hE "(figures? compiled|tables? compiled|Compiled [0-9]+ (figures?|tables?)|Word counts updated)" "$fig_log" "$tbl_log" "$wrd_log" 2>/dev/null | sed 's/^/  /' || true
+    fi
+
+    # A failed job says why, also when the log is not verbose
+    if [ "${SCITEX_LOG_LEVEL:-1}" -lt 2 ]; then
+        [ "$fig_exit" -eq 0 ] || sed 's/^/    /' "$fig_log"
+        [ "$tbl_exit" -eq 0 ] || sed 's/^/    /' "$tbl_log"
+        [ "$wrd_exit" -eq 0 ] || sed 's/^/    /' "$wrd_log"
     fi
 
     rm -rf "$temp_dir"
