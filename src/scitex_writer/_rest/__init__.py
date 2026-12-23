@@ -74,7 +74,9 @@ FORBIDDEN = ApiError(
     "writer.forbidden_primitive", 422, "A source runs programs or opens pipes"
 )
 UNAVAILABLE = ApiError(
-    "writer.compile_unavailable", 503, "No compile worker; retry after Retry-After"
+    "writer.compile_unavailable",
+    503,
+    "No compile worker, or compiling is turned off; retry after Retry-After",
 )
 QUEUE_FULL = ApiError("writer.queue_full", 503, "The compile queue is full")
 LIMITS = ApiError(
@@ -117,7 +119,7 @@ OPERATIONS = (
         "get",
         "scitex_writer._rest._handlers:get_job",
         summary="Progress and result of a compile job",
-        errors=(LIMITS, FAILED, INTERNAL),
+        errors=(LIMITS, FAILED, INTERNAL, UNAVAILABLE),
         exposure="public_eligible",
     ),
     ApiOperation(

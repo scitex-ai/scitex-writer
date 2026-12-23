@@ -28,11 +28,15 @@ def _prepare(project_path, doc_type: str, claims_store=None) -> dict:
 
     Returns the extra environment for the engine subprocess (see
     :data:`CLAIMS_PRERENDERED_ENV`); empty unless a host ``claims_store`` was
-    given.
+    given. Nothing is prepared while compiling is turned off: the compile
+    that follows is refused (:func:`~..utils.run_compile_script`).
     """
     from ..._compile._diagnostics import REFUSAL_REASON_ATTR
     from ..._compile._event_log import EVENT_REFUSAL, record_event
+    from ..._compile._turned_off import compiling_is_off
 
+    if compiling_is_off():
+        return {}
     try:
         engine_env = _auto_render_claims(project_path, claims_store)
     except Exception as exc:

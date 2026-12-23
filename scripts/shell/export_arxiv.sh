@@ -62,6 +62,10 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+# Compiling can be turned off on a server (exit 69).
+# shellcheck source=/dev/null
+source "$SCRIPT_DIR/modules/turned_off.src"
+
 # Allow env var override
 OUTPUT_DIR="${SCITEX_WRITER_EXPORT_DIR:-$OUTPUT_DIR}"
 

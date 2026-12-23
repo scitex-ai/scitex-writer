@@ -10,6 +10,11 @@ import {
   renderCompileDiagnostics,
 } from "./compile-diagnostics";
 import { diagnosticsTranslate as t } from "./compile-diagnostics-i18n";
+import {
+  TURNED_OFF,
+  disableCompileControls,
+  showTurnedOffNotice,
+} from "./compile-off";
 import type { PDFViewer } from "./pdf-viewer";
 import { controlsTranslate } from "./controls-i18n";
 
@@ -118,6 +123,7 @@ export class CompileController {
   private polling: number | null = null;
   private status: LampStatus = "idle";
   private previewSequence = 0;
+  private off = false;
   private afterCompileListeners: Array<(success: boolean) => void> = [];
 
   /** Subscribe to "compile finished" (success or error). */
@@ -157,7 +163,9 @@ export class CompileController {
         this.opts.modeButtons?.find((choice) => choice.dataset.compileMode === mode)?.focus();
       });
     }
-    this.opts.statusText?.addEventListener("click", () => this.setLogOpen(true));
+    this.opts.statusText?.addEventListener("click", () => {
+      if (!this.off) this.setLogOpen(true);
+    });
     this.opts.fullLogToggleBtn?.addEventListener("click", () =>
       this.setFullLogVisible(this.fullLogHidden()),
     );
@@ -174,7 +182,23 @@ export class CompileController {
     });
   }
 
+  /**
+   * An operator turned compiling off here. From now on nothing is compiled;
+   * PDFs that exist are still shown. A page load asks the server again.
+   */
+  turnOff(): void {
+    if (this.off) return;
+    this.off = true;
+    this.previewSequence += 1;
+    this.opts.pdf.setEmptyText(t("turnedOffTitle"), t("turnedOffNextStep"));
+    this.showDiagnostics(null, true);
+    this.setLog("");
+    this.setLogOpen(false);
+    this.updateLamp("idle");
+  }
+
   async compile(): Promise<void> {
+    if (this.off) return;
     if (this.mode === "preview") { await this.compilePreview(false); return; }
     if (this.status === "compiling") return;
     const docType = this.opts.getDocType();
@@ -206,8 +230,32 @@ export class CompileController {
 
   /** Section navigation replaces the preview; full mode retains its artifact. */
   async sectionChanged(): Promise<void> {
-    if (this.mode === "preview") await this.compilePreview(true);
+    if (this.off) await this.showExistingPdf();
+    else if (this.mode === "preview") await this.compilePreview(true);
     else await this.opts.pdf.load(this.opts.getDocType());
+  }
+
+  /** The section's PDF from an earlier compile, else the document's, else the notice. */
+  private async showExistingPdf(): Promise<void> {
+    const sequence = ++this.previewSequence;
+    const section = this.opts.getSection();
+    if (section) {
+      const { effectivePdfDarkMode } = await import("./pdf-theme");
+      const existing = await apiPost<PreviewResponse>("api/preview", {
+        section_path: section.path, content: section.content,
+        dark_mode: effectivePdfDarkMode(), existing_only: true,
+      }).catch(() => null);
+      if (sequence !== this.previewSequence) return;
+      if (existing?.success) {
+        this.mode = "preview";
+        this.updateModeButton();
+        await this.opts.pdf.loadPreview(existing.preview_id);
+        return;
+      }
+    }
+    this.mode = "full";
+    this.updateModeButton();
+    await this.opts.pdf.load(this.opts.getDocType());
   }
 
   /**
@@ -229,6 +277,11 @@ export class CompileController {
         dark_mode: effectivePdfDarkMode(),
       });
       if (sequence !== this.previewSequence || this.mode !== "preview" || this.opts.getSection()?.path !== section.path) return;
+      if (result.failure?.reason === TURNED_OFF) {
+        this.turnOff();
+        await this.showExistingPdf();
+        return;
+      }
       if (!result.success) {
         this.showPreviewFailure(result, !automatic);
         return;
@@ -305,6 +358,11 @@ export class CompileController {
           this.polling = window.setTimeout(tick, 800);
           return;
         }
+        if (status.failure?.reason === TURNED_OFF) {
+          this.turnOff();
+          await this.showExistingPdf();
+          return;
+        }
         const success = status.result?.success ?? false;
         this.updateLamp(success ? "ok" : "error");
         if (!status.log) {
@@ -350,6 +408,7 @@ export class CompileController {
               : "Idle";
       lamp.title = title;
     }
+    if (this.off) this.showFailure(null);
     this.opts.onStatusChange?.(this.mode, status);
   }
 
@@ -360,6 +419,10 @@ export class CompileController {
    */
   private showFailure(failure: CompileFailure | null): void {
     const el = this.opts.statusText;
+    if (this.off) {
+      showTurnedOffNotice(this.opts.lamp, el ?? null);
+      return;
+    }
     if (failure) {
       if (this.opts.lamp) this.opts.lamp.title = `${t("compileFailed")}: ${failure.title}`;
       if (!el) return;
@@ -426,7 +489,7 @@ export class CompileController {
 
   private selectMode(mode: CompileMode): void {
     // Keep the mode attributed to the in-flight compile until it completes.
-    if (this.status === "compiling") return;
+    if (this.off || this.status === "compiling") return;
     this.previewSequence += 1;
     this.mode = mode;
     this.updateModeButton();
@@ -450,6 +513,10 @@ export class CompileController {
       button.tabIndex = active ? 0 : -1;
       button.disabled = this.status === "compiling";
       button.closest("[role='radiogroup']")?.setAttribute("aria-label", controlsTranslate("compileMode"));
+    }
+    if (this.off) {
+      const { compileBtn, modeToggleBtn, modeSelect, modeButtons } = this.opts;
+      disableCompileControls([compileBtn, modeToggleBtn, modeSelect, ...(modeButtons ?? [])]);
     }
   }
 }
