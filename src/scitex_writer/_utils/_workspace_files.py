@@ -18,6 +18,7 @@ to, say, a shared reference library is ordinary and is followed.
 
 from __future__ import annotations
 
+import fnmatch
 import os
 from collections.abc import Iterator
 from pathlib import Path
@@ -120,6 +121,18 @@ class WorkspaceFiles:
             folder.mkdir(parents=True, exist_ok=True)
         append_below(folder, below, text, parents=True)
 
+    def names(self, folder: PathLike, pattern: str) -> list[str]:
+        """The names matching ``pattern`` in ``folder``, sorted.
+
+        Empty when the folder is missing or is not the project's: the names in
+        another project's folder are not listed either.
+        """
+        try:
+            with open_folder_below(*self.place(folder)) as opened:
+                return sorted(fnmatch.filter(os.listdir(opened), pattern))
+        except UNREADABLE:
+            return []
+
     def texts(
         self, folder: PathLike, pattern: str, *, errors: str = "strict"
     ) -> Iterator[tuple[str, str]]:
@@ -127,9 +140,9 @@ class WorkspaceFiles:
 
         A file that is not the project's is left out.
         """
-        for path in sorted((self.workspace / folder).glob(pattern)):
+        for name in self.names(folder, pattern):
             try:
-                yield path.name, self.read_text(Path(folder) / path.name, errors=errors)
+                yield name, self.read_text(Path(folder) / name, errors=errors)
             except UNREADABLE:
                 continue
 

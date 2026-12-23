@@ -26,7 +26,7 @@ import json
 from pathlib import Path
 from typing import Callable, Dict, Optional
 
-from ..._utils._workspace_files import WorkspaceFiles
+from ..._utils._workspace_files import UNREADABLE, WorkspaceFiles
 from ._claim_clew import (
     ClewUnavailableError,
     claims_store_configured,
@@ -65,7 +65,7 @@ def registered_in_export(project_path: Path) -> int:
     try:
         data = json.loads(WorkspaceFiles(project_path).read_text(CLAIMS_FILE))
         return len(data.get("claims") or {})
-    except (OSError, ValueError, AttributeError):
+    except (*UNREADABLE, ValueError, AttributeError):
         return 0
 
 

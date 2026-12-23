@@ -53,11 +53,10 @@ def _list_media(
     }
     doc_root = project_dir / doc_map.get(doc_type, "01_manuscript")
     media_dir = doc_root / "contents" / kind / "caption_and_media"
-    if not media_dir.exists():
-        return []
 
     entries = []
-    for tex in sorted(media_dir.glob("*.tex")):
+    for name in files.names(media_dir, "*.tex"):
+        tex = media_dir / name
         label = _extract_label(files, tex.relative_to(project_dir))
         media = find_media_for_stem(media_dir, tex.stem)
         thumb_url: str | None = None

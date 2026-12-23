@@ -133,15 +133,13 @@ def handle_sections(request, project):
         "revision": "03_revision/contents",
         "shared": "00_shared",
     }
-    content_dir = project.project_dir / dir_map.get(doc_type, "01_manuscript/contents")
-    sections = []
-    if content_dir.exists():
-        for f in sorted(content_dir.glob("*.tex")):
-            sections.append(
-                {
-                    "name": f.stem,
-                    "path": str(f.relative_to(project.project_dir)),
-                    "filename": f.name,
-                }
-            )
+    folder = dir_map.get(doc_type, "01_manuscript/contents")
+    sections = [
+        {
+            "name": Path(name).stem,
+            "path": f"{folder}/{name}",
+            "filename": name,
+        }
+        for name in project.files.names(folder, "*.tex")
+    ]
     return JsonResponse({"doc_type": doc_type, "sections": sections})
