@@ -412,9 +412,12 @@ def refusing_engine(started):
         _script(
             script, f'#!/bin/bash\necho "ERROR: {TURNED_OFF_SENTENCE}" >&2\nexit 1\n'
         )
-    shutil.copy(REPO / "scripts/python/tex_snippet2full.py", engine / "scripts/python")
-    for helper in (REPO / "scripts/python").glob("_*.py"):
-        shutil.copy(helper, engine / "scripts/python")
+    shutil.copytree(
+        REPO / "scripts/python", engine / "scripts/python", dirs_exist_ok=True
+    )
+    # The document builder reads the confinement rule beside the engine.
+    (engine / "_compile").mkdir()
+    shutil.copy(SRC / "scitex_writer/_compile/_confine.py", engine / "_compile")
     return engine
 
 
