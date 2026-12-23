@@ -230,7 +230,8 @@ def test_banner_shows_clew_explanation(compiled):
     # Arrange
     _latex, text, _pdf = compiled
     # Act
-    has_explainer = "Underlined values in this manuscript" in text
+    # Clew owns the wording: "Underlined values", since 0.68.0 "Underlined values and sentences".
+    has_explainer = "Underlined values" in text and "claims registered with" in text
     # Assert
     assert has_explainer and "wording pending" not in text
 
@@ -376,3 +377,40 @@ def test_value_is_printed_when_the_marks_are_off(unmarked_text):
     printed = sentence in unmarked_text
     # Assert
     assert printed
+
+
+def _with_counts(total, verified, exceptions=None):
+    """A clew export with these counts; without ``exceptions`` as from scitex-clew 0.68.0."""
+    counts = f"\\def\\clew@total{{{total}}}\n\\def\\clew@verified{{{verified}}}\n\\def\\clew@allverified{{0}}\n"
+    if exceptions is not None:
+        counts += f"\\def\\clew@exceptions{{{exceptions}}}\n"
+    start = _OLDER_CLEW_RENDERED.index(r"\def\clew@total")
+    end = _OLDER_CLEW_RENDERED.index(r"\def\clew@version")
+    return _OLDER_CLEW_RENDERED[:start] + counts + _OLDER_CLEW_RENDERED[end:]
+
+
+def test_badge_names_declared_exceptions_when_nothing_else_is_open(tmp_path):
+    # Arrange
+    rendered = _with_counts(451, 428, 23)
+    # Act
+    _latex, text, _pdf = _compile(tmp_path, rendered)
+    # Assert
+    assert "451 claims, 23 declared exceptions" in text and "unverified" not in text
+
+
+def test_badge_names_open_claims_first_and_exceptions_after_them(tmp_path):
+    # Arrange
+    rendered = _with_counts(5, 2, 1)
+    # Act
+    _latex, text, _pdf = _compile(tmp_path, rendered)
+    # Assert
+    assert "5 claims, 2 unverified, 1 declared exception " in text
+
+
+def test_badge_of_a_clew_without_the_count_is_unchanged(tmp_path):
+    # Arrange
+    rendered = _with_counts(5, 2)
+    # Act
+    _latex, text, _pdf = _compile(tmp_path, rendered)
+    # Assert
+    assert "5 claims, 3 unverified" in text and "exceptions" not in text

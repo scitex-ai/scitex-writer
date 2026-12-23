@@ -24,6 +24,8 @@
 %%     \@namedef{clew@hex@<id>}{<6hex>}     -- final per-claim color.
 %%     \@namedef{clew@status@<id>}{<status>}.
 %%     \def\clew@total{N} \def\clew@verified{M} \def\clew@allverified{0|1}.
+%%     \def\clew@exceptions{E} -- optional (scitex-clew > 0.68.0): claims that rest on a
+%%       hand-declared step; the badge names them instead of calling them unverified.
 %%     \def\clewAttributionText{..} \def\clewAttributionURL{..} -- optional
 %%       (scitex-clew >= 0.47): the small "provided by" line at the box foot.
 %%   The OPT-IN toggles (markers/badge/signature/legend) are WRITER presentation
@@ -402,11 +404,21 @@
     \clewHref{\clewBadgeURL}{\colorbox{clewVerified!12!white}{%
       \textcolor{clewVerified}{\small\faCheckCircle\ Clew Verified}}}%
   \else
-    \clewHref{\clewBadgeURL}{\colorbox{clewUnverified!12!white}{%
-      \textcolor{clewUnverified}{\small\faExclamationTriangle\ %
-        \clew@total\ \ifnum\clew@total=1 claim\else claims\fi, %
-        \the\numexpr\clew@total-\clew@verified\relax\ unverified}}}%
+    \ifnum\numexpr\clew@total-\clew@verified-\clew@exceptions\relax=0
+      \clewHref{\clewBadgeURL}{\colorbox{clewException!12!white}{%
+        \textcolor{clewException}{\small\faCheckCircle\ %
+          \clew@countclaims, \clew@countexceptions}}}%
+    \else
+      \clewHref{\clewBadgeURL}{\colorbox{clewUnverified!12!white}{%
+        \textcolor{clewUnverified}{\small\faExclamationTriangle\ %
+          \clew@countclaims, %
+          \the\numexpr\clew@total-\clew@verified-\clew@exceptions\relax\ unverified%
+          \ifnum\clew@exceptions>0 , \clew@countexceptions\fi}}}%
+    \fi
   \fi}
+\newcommand{\clew@countclaims}{\clew@total\ \ifnum\clew@total=1 claim\else claims\fi}
+\newcommand{\clew@countexceptions}{%
+  \clew@exceptions\ declared \ifnum\clew@exceptions=1 exception\else exceptions\fi}
 
 %% --- bottom-RIGHT colophon + attestation (both carry the snake icon) ---
 %% The snake icon (writer-repo for the colophon, clew-repo for the attestation
@@ -597,6 +609,7 @@
 %% macros exist so the badge code never errors.
 \providecommand{\clew@total}{0}
 \providecommand{\clew@verified}{0}
+\providecommand{\clew@exceptions}{0}
 \providecommand{\clew@allverified}{0}
 \providecommand{\clew@version}{}
 %% Writer version fallback (empty): the compile pipeline \def's this to the LIVE

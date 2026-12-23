@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The badge of the provenance box names claims that rest on a hand-declared step
+  ("451 claims, 23 declared exceptions") instead of calling them unverified. It needs the
+  count from scitex-clew later than 0.68.0; with an older one nothing changes.
+
 ## [2.56.1] - 2026-12-23
 
 ### Fixed
