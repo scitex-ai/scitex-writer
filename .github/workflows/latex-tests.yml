@@ -38,11 +38,12 @@ jobs:
             texlive-latex-extra texlive-fonts-recommended texlive-fonts-extra \
             texlive-science texlive-publishers texlive-bibtex-extra \
             texlive-xetex texlive-lang-japanese texlive-extra-utils \
-            latexmk latexdiff cm-super fonts-noto-cjk latex-cjk-japanese-wadalab \
+            latexmk latexdiff cm-super fonts-noto-cjk \
+            latex-cjk-common latex-cjk-japanese latex-cjk-japanese-wadalab \
             poppler-utils ghostscript imagemagick parallel postgresql
 
       - name: Install the package
-        run: pip install -e ".[dev]" pypdf
+        run: pip install -e ".[dev]" pypdf scitex-live-paper
 
       # A private PostgreSQL for the store-backed tests, as in the pytest matrix (ci.yml)
       - name: Run the tests that typeset
