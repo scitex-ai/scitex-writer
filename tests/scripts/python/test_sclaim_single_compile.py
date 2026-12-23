@@ -189,11 +189,19 @@ def _write_aux(project: Path, number: int) -> None:
     )
 
 
-@pytest.mark.parametrize("before", [None, 2])
-def test_figure_number_of_this_compile_replaces_the_stored_one(project, before):
-    # Arrange: a first compile (no .aux yet), or one before a renumbering
-    if before:
-        _write_aux(project, before)
+def test_first_compile_stores_its_own_figure_number(project):
+    # Arrange: no .aux yet when the sentences are registered
+    _register(project)
+    _write_aux(project, 3)
+    # Act: the step after the PDF is built
+    _register(project, "--refresh-labels")
+    # Assert
+    assert "(Fig. 3B;" in _claim(project, "finding").claim_value
+
+
+def test_renumbered_figure_replaces_the_stored_number(project):
+    # Arrange: the sentence was stored with the number of the compile before
+    _write_aux(project, 2)
     _register(project)
     _write_aux(project, 3)
     # Act: the step after the PDF is built
