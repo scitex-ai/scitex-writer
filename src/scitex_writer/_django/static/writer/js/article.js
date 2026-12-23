@@ -21,7 +21,7 @@ const WORDS = {
     refused: "Not saved. Please look at the marked texts.",
     conflict: "Not saved. Your text is still here. Where somebody else changed a text, the current version stands below it.",
     conflictOpen: "Continue from the current version (discards your text)", now: "Current version",
-    table: "Table", figure: "Figure",
+    table: "Table", figure: "Figure", source: "source",
     forbidden: "Not saved. You may not change this article.",
     unknown: "It is not known whether this was saved. Your text is still here. Before you save again, open the article in a new tab and see whether there is a new version.",
     failed: "Not saved. Your text is still here. Please try again later.",
@@ -41,7 +41,7 @@ const WORDS = {
     refused: "保存していません。印の付いた文を確かめてください。",
     conflict: "保存していません。書いた文は残っています。ほかの人が変えた文の下に、いまの版を表示しています。",
     conflictOpen: "いまの版から続ける（書いた文は消えます）", now: "いまの版",
-    table: "表", figure: "図",
+    table: "表", figure: "図", source: "根拠",
     forbidden: "保存していません。この記事を変える権限がありません。",
     unknown: "保存できたかどうかを確認できません。書いた文は残っています。もう一度保存する前に、記事を新しいタブで開き、新しい版ができていないか確かめてください。",
     failed: "保存していません。書いた文は残っています。しばらくしてから、もう一度お試しください。",
@@ -67,7 +67,10 @@ function element(tag, text, className) {
   return made;
 }
 
-/** What a chip shows and explains; null for an ordinary bracketed word. */
+/**
+ * What a chip shows and explains; null for an ordinary bracketed word. A mark that follows
+ * a word, not a number, stands for the evidence of the statement: its id says nothing to a reader.
+ */
 function chipWords({ float, value, print, mark }) {
   const own = (all, id) => (Object.hasOwn(all, id) ? all[id] : null);
   if (float) {
@@ -75,7 +78,7 @@ function chipWords({ float, value, print, mark }) {
     return item && [`${say(item.kind)} ${float}`, item.caption];
   }
   const claim = own(article.claims, value ?? mark);
-  return claim && [value ? claim.shown : print || `[${mark}]`, [claim.label, claim.source].filter(Boolean).join("\n")];
+  return claim && [value ? claim.shown : print || say("source"), [claim.label, claim.source].filter(Boolean).join("\n")];
 }
 
 /** The text as nodes: plain text, and a chip for each number, table and figure of this article. */

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An application's article without a lead paragraph can be opened. The page answered with
   a server error.
+- Evidence that belongs to a word shows as a chip "source", not as the claim's id.
 
 ## [2.56.0] - 2026-12-23
 
