@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `ensure_workspace(..., template_url=...)` uses that template also when the
+  workspace already holds text and only the document scaffold is missing. It
+  asked GitHub instead, so a host with its own copy still waited for the internet.
 - The editor no longer waits for Mermaid from a CDN. Mermaid is part of the
   editor's own bundle and is loaded when the first claim graph is opened. When
   the CDN did not answer, the editor did not start.

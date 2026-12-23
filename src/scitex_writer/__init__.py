@@ -167,7 +167,10 @@ def ensure_workspace(project_dir, git_strategy="child", **kwargs):
 
         if holds_content(writer_path) and not has_engine(writer_path):
             install_engine_from_template(
-                writer_path, branch=kwargs.get("branch"), tag=kwargs.get("tag")
+                writer_path,
+                branch=kwargs.get("branch"),
+                tag=kwargs.get("tag"),
+                template_url=kwargs.get("template_url"),
             )
         _maybe_scaffold_paper_symlink(Path(project_dir))
         return writer_path
