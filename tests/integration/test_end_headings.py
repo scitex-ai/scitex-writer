@@ -1,4 +1,4 @@
-"""The headings "Figures" and "Tables" at the end, in a real PDF.
+"""Headings at the end, footnotes and link frames, in a real PDF.
 
 The block under test is the one of the shipped ``base.tex`` and the shipped
 ``formatting.tex``; the figure list comes from the real shell assembler.
@@ -9,6 +9,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import pymupdf
 import pytest
 from PIL import Image
 
@@ -135,3 +136,33 @@ def test_the_same_footnote_is_split_without_the_setting(tmp_path):
     pages = _first_page_with_a_footnote_near_its_end(tmp_path, penalty)
     # Assert
     assert len(pages) == 2
+
+
+def _link_frames(tmp_path, preamble):
+    _pages(tmp_path, "\\section{One}\\label{one} See~\\ref{one}.", preamble)
+    _pages(tmp_path, "\\section{One}\\label{one} See~\\ref{one}.", preamble)
+    pdf = pymupdf.open(tmp_path / "t.pdf")
+    links = [link["xref"] for page in pdf for link in page.get_links()]
+    assert links, "the reference is no link: the test would prove nothing"
+    # a link without /Border has a frame one point wide; "[0 0 0]" has none
+    borders = [pdf.xref_get_key(xref, "Border")[1].strip("[]").split() for xref in links]
+    return [b for b in borders if b[2:3] != ["0"]]
+
+
+def test_links_have_no_frame(tmp_path):
+    # Arrange
+    style = (ROOT / "00_shared/latex_styles/packages.tex").read_text()
+    setting = re.search(r"^\\hypersetup\{hidelinks\}", style, re.M)[0]
+    # Act
+    frames = _link_frames(tmp_path, setting)
+    # Assert
+    assert frames == []
+
+
+def test_links_have_a_frame_without_the_setting(tmp_path):
+    # Arrange
+    setting = ""
+    # Act
+    frames = _link_frames(tmp_path, setting)
+    # Assert
+    assert len(frames) == 1

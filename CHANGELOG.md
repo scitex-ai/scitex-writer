@@ -14,9 +14,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with the first one that follows it.
 - A footnote is not split over two pages. A link in a split footnote drew its
   frame around every line of the second page.
+- Links have no coloured frames. hyperref drew them in green and red, which the
+  provenance marks use for "verified" and "failed".
 - The LaTeX files of the template are no longer executable.
 
+## [2.56.4] - 2026-12-24
+
+Release only: the release run uses the helper files registered with the organisation's
+release driver. The package is 2.56.3.
+
 ## [2.56.3] - 2026-12-24
+
+Tagged, but not published on PyPI. 2.56.4 is the same package.
 
 ### Changed
 
@@ -42,7 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.56.2] - 2026-12-23
 
-Tagged, but not published on PyPI. 2.56.3 contains this change.
+Tagged, but not published on PyPI. 2.56.4 contains this change.
 
 ### Fixed
 
