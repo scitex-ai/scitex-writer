@@ -79,6 +79,13 @@ def post(handler, workspace, body):
     return handler(request, ProjectState(workspace))
 
 
+def put_link(place, target):
+    """A link at ``place``, whatever folder was there before."""
+    shutil.rmtree(place, ignore_errors=True)
+    place.parent.mkdir(parents=True, exist_ok=True)
+    place.symlink_to(target)
+
+
 def names(folder):
     return sorted(path.name for path in folder.iterdir())
 
@@ -204,11 +211,7 @@ def test_a_linked_folder_lists_no_name_of_another_project(
     # Arrange
     for name in ("their-text.tex", "their-refs.bib", "their-plot.png", "their-n.csv"):
         (other / name).write_text("\\label{fig:their-label}")
-    place = workspace / folder
-    if place.is_dir():
-        shutil.rmtree(place)
-    place.parent.mkdir(parents=True, exist_ok=True)
-    place.symlink_to(other)
+    put_link(workspace / folder, other)
     # Act
     with override_settings(SCITEX_APP_MODE="hub"):
         listed = get(handler, workspace).content.decode()
