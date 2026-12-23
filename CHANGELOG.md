@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.56.3] - 2026-12-24
+
 ### Changed
 
 - Needs scitex-sdk 0.5.34 (`scitex_sdk.files_below`).
@@ -30,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `static/writer/assets`.
 
 ## [2.56.2] - 2026-12-23
+
+Tagged, but not published on PyPI. 2.56.3 contains this change.
 
 ### Fixed
 
