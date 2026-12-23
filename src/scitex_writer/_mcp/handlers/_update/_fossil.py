@@ -33,7 +33,7 @@ from __future__ import annotations
 from pathlib import Path
 
 CHANGELOG_PATH = "CHANGELOG.md"
-CHANGELOG_URL = "https://github.com/ywatanabe1989/scitex-writer/blob/main/CHANGELOG.md"
+CHANGELOG_URL = "https://github.com/scitex-ai/scitex-writer/blob/main/CHANGELOG.md"
 
 
 def is_engine_changelog(text: str) -> bool:

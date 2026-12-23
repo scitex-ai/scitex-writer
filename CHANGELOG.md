@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The editor no longer waits for Mermaid from a CDN. Mermaid is part of the
   editor's own bundle and is loaded when the first claim graph is opened. When
   the CDN did not answer, the editor did not start.
+- With the provenance marks off, the box that explains them is no longer printed.
+  It described underlines and colours the PDF did not have. The Clew badge stays, in
+  the same place.
+- The badge, the attestation and the signature in the PDF link to the projects' current
+  address, github.com/scitex-ai, instead of one that only redirects there.
 
 ## [2.55.0] - 2026-12-23
 

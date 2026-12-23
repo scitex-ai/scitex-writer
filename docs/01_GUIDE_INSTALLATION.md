@@ -19,7 +19,7 @@ Complete installation instructions for SciTeX Writer for different environments 
 
 ```bash
 # 1. Clone or download the repository
-git clone https://github.com/ywatanabe1989/scitex-writer.git
+git clone https://github.com/scitex-ai/scitex-writer.git
 cd scitex-writer
 
 # 2. Run compilation (auto-checks dependencies)
@@ -75,7 +75,7 @@ sudo apt-get update
 sudo apt-get install texlive-latex-extra latexdiff parallel imagemagick ghostscript
 
 # 3. Clone repository
-git clone https://github.com/ywatanabe1989/scitex-writer.git
+git clone https://github.com/scitex-ai/scitex-writer.git
 cd scitex-writer
 
 # 4. Test compilation
@@ -102,7 +102,7 @@ SUCC: TOTAL COMPILATION TIME: 15s
 brew install texlive latexdiff parallel imagemagick ghostscript
 
 # 3. Clone repository
-git clone https://github.com/ywatanabe1989/scitex-writer.git
+git clone https://github.com/scitex-ai/scitex-writer.git
 cd scitex-writer
 
 # 4. Test compilation
@@ -119,7 +119,7 @@ wsl --install Ubuntu-22.04
 # 2. Open Ubuntu terminal and run Ubuntu instructions above
 sudo apt-get update
 sudo apt-get install texlive-latex-extra latexdiff parallel imagemagick ghostscript
-git clone https://github.com/ywatanabe1989/scitex-writer.git
+git clone https://github.com/scitex-ai/scitex-writer.git
 cd scitex-writer
 ./scripts/shell/compile_manuscript.sh
 ```
@@ -192,7 +192,7 @@ module load latexdiff
 module load parallel
 
 # 2. Clone repository
-git clone https://github.com/ywatanabe1989/scitex-writer.git
+git clone https://github.com/scitex-ai/scitex-writer.git
 cd scitex-writer
 
 # 3. Compile
@@ -354,7 +354,7 @@ If you encounter issues:
 1. **Check logs**: `cat scripts/shell/.compile_manuscript.sh.log`
 2. **Run dependency check**: `./scripts/shell/modules/check_dependancy_commands.sh`
 3. **Check documentation**: Read relevant guide in `docs/`
-4. **Report issue**: https://github.com/ywatanabe1989/scitex-writer/issues
+4. **Report issue**: https://github.com/scitex-ai/scitex-writer/issues
 5. **Include in report**:
    - OS and version
    - LaTeX version: `pdflatex --version`
