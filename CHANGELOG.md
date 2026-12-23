@@ -7,8 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.55.1] - 2026-12-23
+
 ### Fixed
 
+- A compile that stops while preparing figures, tables or word counts says which of
+  them failed and why. It said only "failed without a recognisable LaTeX error".
 - The first compile of a fresh checkout no longer stores "Fig. [ref]" in the text of an
   `\sclaim` sentence, and a renumbered figure no longer keeps its old number there until
   the next compile. The stored text is brought up to date once LaTeX has run.
