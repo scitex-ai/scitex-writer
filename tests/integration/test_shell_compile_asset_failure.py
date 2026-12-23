@@ -22,9 +22,21 @@ import pytest
 
 _REPO = Path(__file__).resolve().parents[2]
 
-pytestmark = pytest.mark.skipif(
-    shutil.which("yq") is None, reason="the engine needs yq"
-)
+
+def _tex_available() -> bool:
+    """The engine checks for its LaTeX tools before it prepares any figure."""
+    if shutil.which("pdflatex"):
+        return True
+    sif = os.environ.get("STXW_TEXLIVE_APPTAINER_SIF") or str(
+        Path.home() / ".scitex" / "writer" / "containers" / "texlive.sif"
+    )
+    return Path(sif).is_file() and shutil.which("apptainer") is not None
+
+
+pytestmark = [
+    pytest.mark.skipif(not _tex_available(), reason="no TeX (pdflatex or SIF)"),
+    pytest.mark.skipif(shutil.which("yq") is None, reason="the engine needs yq"),
+]
 
 
 @pytest.fixture
