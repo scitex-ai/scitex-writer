@@ -45,7 +45,11 @@ cleanup_owned_tmp() {
         current_id="$(stat -c '%d:%i:%u:%a' -- "$OWNED_TMPDIR" 2>/dev/null)" || cleanup_result=1
         if [ "$cleanup_result" -eq 0 ] && [ ! -L "$OWNED_TMPDIR" ] && [ -d "$OWNED_TMPDIR" ] &&
            [ -n "$OWNED_TMP_ID" ] && [ "$current_id" = "$OWNED_TMP_ID" ]; then
-            /usr/bin/timeout --signal=TERM --kill-after=2s 10s \
+            # After a success nobody waits: a busy disk may take its time. After a failure or a
+            # cancellation the runner ends the job soon, so be quick.
+            local patience=10s
+            [ "$result" -ne 0 ] || patience=120s
+            /usr/bin/timeout --signal=TERM --kill-after=2s "$patience" \
                 /usr/bin/rm -rf --one-file-system -- "$OWNED_TMPDIR" || cleanup_result=$?
         else
             cleanup_result=1
