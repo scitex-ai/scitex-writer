@@ -322,6 +322,7 @@ async function save(confirmed = []) {
 $("article-save").addEventListener("click", () => save());
 addEventListener("beforeunload", (event) => { if (article?.can_edit && changes().length) event.preventDefault(); });
 load().then(show).catch((error) => {
+  console.error("[Writer] the article cannot be shown:", error);
   $("article").setAttribute("aria-busy", "false");
   message("bad", say(error.message in WORDS.en ? error.message : "loadFailed"));
 });

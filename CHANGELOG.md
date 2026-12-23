@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- An application's article without a lead paragraph can be opened. The page answered with
+  a server error.
+
 ## [2.56.0] - 2026-12-23
 
 ### Added

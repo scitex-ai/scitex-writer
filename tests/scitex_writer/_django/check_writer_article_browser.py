@@ -294,6 +294,15 @@ def check_different_removed_list(ui, app):
     app.mode = ""
 
 
+def check_without_a_lead(ui, app):
+    """The lead is optional: many applications have none."""
+    kept = app.versions[-1].pop("lead")
+    ui.open()
+    assert ui.page.locator(".article-item").count() == len(app.bundle["sections"])
+    assert not ui.page.locator("#article-message").is_visible()
+    app.versions[-1]["lead"] = kept
+
+
 def check_read_only(ui, app):
     app.can_edit = False
     ui.open()
@@ -312,6 +321,7 @@ CHECKS = [
     check_conflict,
     check_application_error,
     check_different_removed_list,
+    check_without_a_lead,
     check_read_only,
 ]
 

@@ -204,6 +204,23 @@ def test_the_article_is_given_as_data_with_its_numbers(site):
     ) == (texts, True, True, "/app/v1.pdf")
 
 
+def test_an_article_with_nothing_but_the_required_fields_is_shown(site):
+    # Arrange
+    site.app.bundle = {
+        "schema": "scitex-writer.article-bundle/v1",
+        "title": "T",
+        "issue": {"publication": "P", "number": "1", "date": "2027-01"},
+        "sections": [{"heading": "H", "body": "B"}],
+    }
+    # Act
+    response = _get(site)
+    # Assert
+    assert (response.status_code, response.json()["texts"]) == (
+        200,
+        [{"item": "sections/0", "heading": "H", "text": "B"}],
+    )
+
+
 @pytest.mark.parametrize("what", ["", "data/"])
 @pytest.mark.parametrize(
     "ask, user",
