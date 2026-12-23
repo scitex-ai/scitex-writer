@@ -79,8 +79,16 @@ def run_compile_script(
         record_event,
     )
     from .._compile._timeout import resolve_timeout
+    from .._compile._turned_off import (
+        compiling_is_off,
+        says_turned_off,
+        turned_off_answer,
+    )
     from .._compile._verdict import compile_verdict
     from ..workspace_layout import EngineNotFoundError, engine_root
+
+    if compiling_is_off():
+        return turned_off_answer(project_dir, doc_type)
 
     # None: scaled to the manuscript's claim count (_compile/_timeout.py).
     timeout = resolve_timeout(project_dir, timeout)
@@ -166,6 +174,9 @@ def run_compile_script(
             timeout=timeout,
             env=env,
         )
+
+        if says_turned_off(result.stderr):
+            return turned_off_answer(project_dir, doc_type, attempt_id=attempt_id)
 
         # Determine output PDF path
         pdf_paths = {

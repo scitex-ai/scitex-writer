@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- An operator can turn compiling off on a server: `SCITEX_WRITER_COMPILE_OFF`.
+  Every way to compile (editor, HTTP API, Python, command line, MCP tools,
+  previews, diffs, arXiv export, watch mode and the shell scripts) is then
+  refused before an engine starts, with the reason `turned-off` and exit code
+  69. An engine script that answers with the same sentence is understood too.
+- The editor shows this as a neutral notice, in English and Japanese, in the
+  toolbar and in the PDF pane. It starts no compile, its compile buttons are
+  disabled, and PDFs that exist are still shown and can be downloaded.
+
+### Changed
+
+- The compile-worker image also contains `_compile/_turned_off.py`.
+
+### Fixed
+
+- `scitex-writer compile content` prints its result. It ended with an
+  `AttributeError` after every compile.
+- The provenance diagrams are drawn again: the editor's built files contain
+  Mermaid. 2.56.5 had the source change, but not the rebuilt files.
+- "Download" does nothing when the PDF pane is empty. It saved an error message
+  as a PDF.
+
 ## [2.56.5] - 2026-12-24
 
 ### Fixed

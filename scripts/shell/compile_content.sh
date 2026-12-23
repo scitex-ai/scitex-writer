@@ -140,6 +140,10 @@ while [ $# -gt 0 ]; do
     esac
 done
 
+# Compiling can be turned off on a server (exit 69).
+# shellcheck source=/dev/null
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/modules/turned_off.src"
+
 case "$LATEX_PROGRAM" in
     pdflatex) LATEXMK_PDF_MODE=-pdf ;;
     xelatex) LATEXMK_PDF_MODE=-pdfxe ;;

@@ -113,6 +113,8 @@ export interface ProjectInfo {
   project_name: string;
   doc_types: string[];
   has_shared: boolean;
+  /** An operator turned compiling off on this server. */
+  compile_off?: boolean;
 }
 
 export function getFile(path: string): Promise<FileContent> {
