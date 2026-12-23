@@ -250,14 +250,14 @@ main() {
 
     # Figures/tables delegate to the INSTALLED scitex-writer Python engine.
     (
-        "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_python_pipeline.sh figures "$no_figs" "$do_p2t" "$do_verbose" "$do_crop_tif" >"$fig_log" 2>&1
-        echo $? >"$temp_dir/fig_exit"
+        "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_python_pipeline.sh figures "$no_figs" "$do_p2t" "$do_verbose" "$do_crop_tif" >"$fig_log" 2>&1 &&
+            echo 0 >"$temp_dir/fig_exit" || echo $? >"$temp_dir/fig_exit"
     ) &
     local fig_pid=$!
 
     (
-        "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_python_pipeline.sh tables "$no_tables" >"$tbl_log" 2>&1
-        echo $? >"$temp_dir/tbl_exit"
+        "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_python_pipeline.sh tables "$no_tables" >"$tbl_log" 2>&1 &&
+            echo 0 >"$temp_dir/tbl_exit" || echo $? >"$temp_dir/tbl_exit"
     ) &
     local tbl_pid=$!
 
@@ -265,8 +265,8 @@ main() {
     wait $fig_pid $tbl_pid
 
     # Run word count after figures/tables are ready (needs compiled files)
-    "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/count_words.sh >"$wrd_log" 2>&1
-    echo $? >"$temp_dir/wrd_exit"
+    "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/count_words.sh >"$wrd_log" 2>&1 &&
+        echo 0 >"$temp_dir/wrd_exit" || echo $? >"$temp_dir/wrd_exit"
 
     # Display outputs in order
     echo_info "  Figure Processing:"

@@ -297,14 +297,14 @@ parse_arguments() {
 
     # Figures/tables delegate to the INSTALLED scitex-writer Python engine.
     (
-        "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_python_pipeline.sh figures "$no_figs" false false false >"$fig_log" 2>&1
-        echo $? >"$temp_dir/fig_exit"
+        "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_python_pipeline.sh figures "$no_figs" false false false >"$fig_log" 2>&1 &&
+            echo 0 >"$temp_dir/fig_exit" || echo $? >"$temp_dir/fig_exit"
     ) &
     fig_pid=$!
 
     (
-        "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_python_pipeline.sh tables "$no_tables" >"$tbl_log" 2>&1
-        echo $? >"$temp_dir/tbl_exit"
+        "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_python_pipeline.sh tables "$no_tables" >"$tbl_log" 2>&1 &&
+            echo 0 >"$temp_dir/tbl_exit" || echo $? >"$temp_dir/tbl_exit"
     ) &
     tbl_pid=$!
 
