@@ -1,0 +1,22 @@
+#!/bin/bash
+# -*- coding: utf-8 -*-
+# File: ./scripts/shell/modules/turned_off.src
+
+# Sourced by every engine script that starts a compile. An operator can turn
+# compiling off with SCITEX_WRITER_COMPILE_OFF; the script then ends here, with
+# one line on stderr and exit code 69 (EX_UNAVAILABLE). Unset, empty, 0, false,
+# no and off mean that compiling works.
+# scitex_writer/_compile/_turned_off.py has the same sentence and exit code.
+
+stxw_compile_off="${SCITEX_WRITER_COMPILE_OFF:-}"
+stxw_compile_off="${stxw_compile_off//[[:space:]]/}"
+case "${stxw_compile_off,,}" in
+"" | 0 | false | no | off) ;;
+*)
+    echo "ERROR: Compiling is temporarily turned off on this server. Your files are unchanged." >&2
+    exit 69
+    ;;
+esac
+unset stxw_compile_off
+
+# EOF

@@ -181,3 +181,14 @@ a.compile-diag-jump {
   text-decoration: underline dotted;
   cursor: pointer;
 }
+
+/* Compiling is turned off on this server: a notice, not a failure. */
+.compile-status-text.compile-status-notice {
+  color: var(--text-secondary);
+  text-decoration: none;
+  cursor: default;
+}
+
+.writer-compile-modes select.writer-select:disabled[title] {
+  cursor: not-allowed;
+}

@@ -111,6 +111,25 @@ def test_timeout_status_without_reason_reads_as_timeout(tmp_path):
     assert reason == "timeout"
 
 
+@pytest.mark.parametrize("reason", [None, "engine-nonzero"])
+def test_a_script_that_says_compiling_is_turned_off_is_no_failure_of_the_text(reason):
+    # Arrange
+    result = {
+        "success": False,
+        "reason": reason,
+        "stderr": "ERROR: Compiling is temporarily turned off on this server. "
+        "Your files are unchanged.\n",
+    }
+    # Act
+    failure = explain_failure(result)
+    # Assert
+    assert (failure["reason"], failure["title"], failure["next_step"]) == (
+        "turned-off",
+        "Compiling is turned off on this server for now",
+        "Your files are unchanged, and you can go on writing",
+    )
+
+
 def test_unclassified_exception_without_reason_is_unknown():
     # Arrange
     result = {"success": False, "diagnostics": diagnose_exception("boom")}

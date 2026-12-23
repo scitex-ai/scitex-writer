@@ -45,6 +45,30 @@ def test_no_worker_heartbeat_is_a_503_with_retry_after(spool):
     )
 
 
+def test_compiling_turned_off_is_a_503_and_queues_nothing(spool):
+    # Arrange
+    import os
+
+    from scitex_writer._compile._turned_off import (
+        COMPILE_OFF_ENV,
+        TURNED_OFF_SENTENCE,
+    )
+
+    beat(spool)
+    os.environ[COMPILE_OFF_ENV] = "1"
+    try:
+        # Act
+        response = _post(bundle())
+    finally:
+        del os.environ[COMPILE_OFF_ENV]
+    # Assert
+    assert (
+        response.status_code,
+        response.json()["detail"],
+        _pool.queued_records(spool, "public"),
+    ) == (503, TURNED_OFF_SENTENCE, [])
+
+
 def test_a_stale_heartbeat_counts_as_no_worker(spool):
     # Arrange
     import os

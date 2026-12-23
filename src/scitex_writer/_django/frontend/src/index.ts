@@ -396,6 +396,7 @@ async function bootstrap(): Promise<void> {
       console.error("[writer] projectInfo failed", err);
       return;
     }
+  if (info.compile_off) compile?.turnOff();
   const initialDocType = info.doc_types[0] || "manuscript";
   const docSelect = root.querySelector<HTMLSelectElement>("#doc-type-select");
   if (docSelect) docSelect.value = initialDocType;

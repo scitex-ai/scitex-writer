@@ -81,6 +81,7 @@ EVENT_KINDS = frozenset({EVENT_ATTEMPT, EVENT_SUCCESS, EVENT_FAILURE, EVENT_REFU
 
 REFUSAL_REASONS = frozenset(
     {
+        "turned-off",  # an operator turned compiling off (_turned_off.py)
         "busy",  # a compile for this project is already running
         "method-not-allowed",  # HTTP verb the compile endpoint does not take
         "bad-request",  # request named a doc_type / option that does not exist

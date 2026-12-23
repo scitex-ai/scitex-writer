@@ -11,6 +11,7 @@ dependency on the root group, so command modules import them freely.
 from __future__ import annotations
 
 import json
+from dataclasses import asdict, is_dataclass
 
 import click
 
@@ -59,6 +60,8 @@ _ENGINE_CHOICES = click.Choice(["tectonic", "latexmk", "3pass"])
 
 
 def _print_compile_result(result, as_json) -> int:
+    if is_dataclass(result):  # `compile content` answers a CompilationResult
+        result = {**asdict(result), "error": result.message}
     if as_json:
         _emit_json(result)
         return 0 if result.get("success") else 1

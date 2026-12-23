@@ -10,6 +10,8 @@ import re
 from dataclasses import asdict, dataclass
 from typing import Optional
 
+from .._turned_off import TURNED_OFF
+
 UNDEFINED_CONTROL_SEQUENCE = "undefined-control-sequence"
 MISSING_PACKAGE = "missing-package"
 UNICODE_CHAR_NOT_SET_UP = "unicode-char-not-set-up"
@@ -47,6 +49,7 @@ CAUSE_CLASSES = (
     PROVENANCE_CHECK_FAILED,
     CLAIMS_RENDER_FAILED,
     VERSION_STAMP_FAILED,
+    TURNED_OFF,
     UNKNOWN,
 )
 

@@ -29,6 +29,8 @@ export const DIAGNOSTICS_STRINGS = {
     requestFailedHint: "The server could not finish the request. Compile again in a moment",
     requestSignedOutHint: "You are signed out. Reload the page, then compile again",
     requestOfflineHint: "The server could not be reached. Check your connection, then compile again",
+    turnedOffTitle: "Compiling is turned off on this server for now",
+    turnedOffNextStep: "Your files are unchanged, and you can go on writing",
   },
   ja: {
     panelTitle: "コンパイルログ",
@@ -49,6 +51,8 @@ export const DIAGNOSTICS_STRINGS = {
     requestFailedHint: "サーバーが要求を完了できませんでした。少し待ってからもう一度コンパイルしてください",
     requestSignedOutHint: "サインアウトしています。ページを再読み込みしてからコンパイルしてください",
     requestOfflineHint: "サーバーに接続できません。接続を確認してからコンパイルしてください",
+    turnedOffTitle: "このサーバーでは、いま PDF の作成を止めています",
+    turnedOffNextStep: "ファイルはそのままです。原稿は続けて書けます",
   },
 } as const;
 

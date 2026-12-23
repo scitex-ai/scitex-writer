@@ -258,6 +258,10 @@ while [ $# -gt 0 ]; do
     esac
 done
 
+# Compiling can be turned off on a server (exit 69).
+# shellcheck source=/dev/null
+source "$THIS_DIR/scripts/shell/modules/turned_off.src"
+
 # Help is handled before project writes, initialization or dependency checks.
 mkdir -p "$SCITEX_WRITER_LOG_DIR"
 LOG_PATH="$SCITEX_WRITER_LOG_DIR/.$(basename "$0").log"
