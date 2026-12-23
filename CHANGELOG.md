@@ -28,6 +28,12 @@ With the changes of 2.56.5, which was tagged but not published.
 
 ### Fixed
 
+- The heading "Tables" is printed again before the tables at the end, and a
+  table placed in the text (`\scitextab`) is no longer printed a second time
+  there. Joining the files to one dropped everything that stood beside an
+  `\input` on its line; it is kept now, and a value read from a file in the
+  middle of a sentence stays in the sentence. A second `\input` on a line is
+  read, and one behind a `%` is not.
 - `scitex-writer compile content` prints its result. It ended with an
   `AttributeError` after every compile.
 - The provenance diagrams are drawn again: the editor's built files contain
