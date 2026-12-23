@@ -40,17 +40,17 @@ const REFUSED_STATUS = {
   log: CLAIMS_DETAIL,
 };
 
-function loadController(statusPayload, { respond = null, section = null } = {}) {
-  const dom = new JSDOM(EDITOR_DOM, { url: "http://testserver/apps/writer/" });
+function loadController(statusPayload, { respond = null, section = null, lang = "en", pdfs = [] } = {}) {
+  const dom = new JSDOM(EDITOR_DOM.replace('lang="en"', `lang="${lang}"`), { url: "http://testserver/apps/writer/" });
   const { document } = dom.window;
   const requests = [];
   const globals = {
     document, window: dom.window, location: dom.window.location, localStorage: dom.window.localStorage,
     URLSearchParams, URL, setTimeout, clearTimeout, console, TypeError,
     async fetch(url, options) {
-      requests.push(url);
+      requests.push(options?.body ? `${url} ${options.body}` : url);
       const pathname = new URL(url, "http://testserver").pathname;
-      if (respond) return respond(pathname);
+      if (respond) return respond(pathname, options);
       const body = pathname.endsWith("api/compile/status") ? statusPayload : { status: "started" };
       return { ok: true, status: 200, async json() { return body; } };
     },
@@ -71,7 +71,15 @@ function loadController(statusPayload, { respond = null, section = null } = {}) 
     return module.exports;
   }
   const root = document.querySelector(".writer-app");
-  const pdf = { clear() {}, async load() { return false; }, async loadPreview() { return false; } };
+  // The PDF pane: `pdfs` names the PDFs the server has; `shown` is what the pane ends up with.
+  const pane = { shown: null, empty: null };
+  const show = (name) => { pane.shown = pdfs.includes(name) ? name : null; return pane.shown !== null; };
+  const pdf = {
+    clear() { pane.shown = null; },
+    setEmptyText(message, hint) { pane.empty = [message, hint]; },
+    async load(name) { return show(name); },
+    async loadPreview(name) { return show(name); },
+  };
   const { CompileController } = load("./compile");
   const controller = new CompileController({
     lamp: root.querySelector("#compile-lamp"),
@@ -89,7 +97,7 @@ function loadController(statusPayload, { respond = null, section = null } = {}) 
     getSection: () => section,
     getDocType: () => "manuscript",
   });
-  return { dom, document, root, controller, requests };
+  return { dom, document, root, controller, requests, pane };
 }
 
 async function refusedFullCompile(statusPayload = REFUSED_STATUS) {
@@ -246,4 +254,118 @@ test("an unreachable server says so", async (t) => {
   t.after(() => fixture.dom.window.close());
   await fixture.controller.compile();
   assert.match(fixture.document.querySelector("#log-diagnostics").textContent, /could not be reached/);
+});
+
+// --- compiling turned off on the server --------------------------------------
+
+const TURNED_OFF_FAILURE = {
+  reason: "turned-off",
+  title: "Compiling is turned off on this server for now",
+  next_step: "Your files are unchanged, and you can go on writing",
+  detail: "Compiling is temporarily turned off on this server. Your files are unchanged.",
+};
+
+/** The page when `api/project-info` said that compiling is turned off. */
+async function turnedOffPage(options = {}) {
+  const fixture = loadController(null, {
+    section: SECTION,
+    respond: () => answer(200, { success: false, section_path: SECTION.path }),
+    ...options,
+  });
+  fixture.controller.turnOff();
+  fixture.controller.sectionPending();
+  await fixture.controller.sectionChanged();
+  return fixture;
+}
+
+function toolbarNotice(fixture) {
+  const line = fixture.document.querySelector("#compile-status-text");
+  return {
+    text: line.textContent,
+    hidden: line.classList.contains("u-hidden"),
+    neutral: line.classList.contains("compile-status-notice"),
+    lamp: fixture.document.querySelector("#compile-lamp").className,
+  };
+}
+
+for (const [lang, title, nextStep] of [
+  ["en", "Compiling is turned off on this server for now", "Your files are unchanged, and you can go on writing"],
+  ["ja", "このサーバーでは、いま PDF の作成を止めています", "ファイルはそのままです。原稿は続けて書けます"],
+]) {
+  test(`turned off: the toolbar shows a neutral notice (${lang})`, async (t) => {
+    const fixture = await turnedOffPage({ lang });
+    t.after(() => fixture.dom.window.close());
+    assert.deepEqual(toolbarNotice(fixture), {
+      text: title, hidden: false, neutral: true, lamp: "writer-lamp lamp-idle",
+    });
+  });
+
+  test(`turned off: the empty PDF pane says it (${lang})`, async (t) => {
+    const fixture = await turnedOffPage({ lang });
+    t.after(() => fixture.dom.window.close());
+    assert.deepEqual([...fixture.pane.empty], [title, nextStep]);
+  });
+
+  test(`turned off: Compile and the mode choice are disabled, with the notice as tooltip (${lang})`, async (t) => {
+    const fixture = await turnedOffPage({ lang });
+    t.after(() => fixture.dom.window.close());
+    const controls = ["#btn-compile", "#compile-mode-select"].map((id) => fixture.document.querySelector(id));
+    assert.deepEqual(
+      controls.map((control) => [control.disabled, control.title]),
+      [[true, `${title}\n${nextStep}`], [true, `${title}\n${nextStep}`]],
+    );
+  });
+}
+
+test("turned off: opening a section, Compile and its shortcut ask for no compile", async (t) => {
+  const fixture = await turnedOffPage();
+  t.after(() => fixture.dom.window.close());
+  await fixture.controller.compile();
+  fixture.dom.window.dispatchEvent(
+    new fixture.dom.window.KeyboardEvent("keydown", { key: "B", ctrlKey: true, shiftKey: true }),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(
+    fixture.requests.filter((request) => !request.includes('"existing_only":true')),
+    [],
+  );
+});
+
+test("turned off: the document's earlier PDF is still shown", async (t) => {
+  const fixture = await turnedOffPage({ pdfs: ["manuscript"] });
+  t.after(() => fixture.dom.window.close());
+  assert.deepEqual([fixture.pane.shown, fixture.controller.isSectionPreview], ["manuscript", false]);
+});
+
+test("turned off: the section's earlier preview is shown first", async (t) => {
+  const fixture = await turnedOffPage({
+    pdfs: ["manuscript", "abc"],
+    respond: () => answer(200, { success: true, preview_id: "abc", section_path: SECTION.path }),
+  });
+  t.after(() => fixture.dom.window.close());
+  assert.deepEqual([fixture.pane.shown, fixture.controller.isSectionPreview], ["abc", true]);
+});
+
+test("a preview refused because compiling is turned off becomes the notice, not a failure", async (t) => {
+  const fixture = await automaticPreview((_path, options) => answer(200, JSON.parse(options.body).existing_only
+    ? { success: false, section_path: SECTION.path }
+    : { success: false, section_path: SECTION.path, failure: TURNED_OFF_FAILURE }));
+  t.after(() => fixture.dom.window.close());
+  assert.deepEqual(toolbarNotice(fixture), {
+    text: TURNED_OFF_FAILURE.title, hidden: false, neutral: true, lamp: "writer-lamp lamp-idle",
+  });
+});
+
+test("a full compile refused because compiling is turned off leaves the log closed", async (t) => {
+  const fixture = await refusedFullCompile({
+    compiling: false,
+    result: { success: false, reason: "turned-off", error: TURNED_OFF_FAILURE.detail },
+    failure: TURNED_OFF_FAILURE,
+    log: TURNED_OFF_FAILURE.detail,
+  });
+  t.after(() => fixture.dom.window.close());
+  assert.deepEqual(
+    { ...toolbarNotice(fixture), logClosed: fixture.document.querySelector("#log-panel").classList.contains("u-hidden") },
+    { text: TURNED_OFF_FAILURE.title, hidden: false, neutral: true, lamp: "writer-lamp lamp-idle", logClosed: true },
+  );
 });

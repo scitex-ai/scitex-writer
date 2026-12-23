@@ -22,6 +22,7 @@ from typing import Literal, Optional
 from .._dataclasses import CompilationResult
 from .._utils._workspace_files import UNREADABLE, WorkspaceFiles
 from ._confine import InputPathRefused, refuse_escaping_paths, tex_env
+from ._turned_off import compiling_is_off, says_turned_off, turned_off_result
 
 #: Exit code reported when a source names a path outside its directory.
 EXIT_INPUT_REFUSED = 77
@@ -157,6 +158,9 @@ def compile_content(
         ``dataclasses.asdict(result)`` if a dict-shaped JSON payload is
         still required on the wire.
     """
+    if compiling_is_off():
+        return turned_off_result(color_mode=color_mode)
+
     # Sanitize name: strip .tex extension if present
     if name.endswith(".tex"):
         name = name[:-4]
@@ -282,6 +286,9 @@ def compile_content(
             cwd=str(temp_dir),
             env=confined_env,
         )
+
+        if says_turned_off(compile_result.stderr):
+            return turned_off_result(color_mode=color_mode, temp_dir=temp_dir)
 
         # Determine final PDF path
         final_pdf: Optional[Path] = pdf_file if pdf_file.exists() else None

@@ -127,6 +127,7 @@ def _preview_failure(result, *, name, content, section_path):
             "reason": "timeout" if timed_out else None,
             "diagnostics": diagnostics,
             "error": result.message,
+            "stderr": result.stderr,
         }
     )
     return diagnostics, failure
@@ -182,6 +183,9 @@ def handle_section_preview(request, project):
                 "cached": True,
             }
         )
+    if data.get("existing_only"):
+        # Asked by the editor while compiling is turned off: never compile.
+        return JsonResponse({"success": False, "section_path": path})
     result = writer_compile.content(
         content,
         project_dir=str(project.project_dir),

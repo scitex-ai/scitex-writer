@@ -12,6 +12,8 @@ def handle_ping(request, project):
 
 
 def handle_project_info(request, project):
+    from scitex_writer._compile._turned_off import compiling_is_off
+
     project_dir = project.project_dir
     doc_types = []
     for name, subdir in [
@@ -27,6 +29,8 @@ def handle_project_info(request, project):
             "project_dir": str(project_dir),
             "project_name": project_dir.name,
             "doc_types": doc_types,
+            # True: the editor starts no compile and says so (compile.ts).
+            "compile_off": compiling_is_off(),
             "has_shared": (project_dir / "00_shared").exists(),
         }
     )

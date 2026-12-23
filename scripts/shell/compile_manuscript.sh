@@ -27,6 +27,10 @@ for help_arg in "$@"; do
     esac
 done
 
+# Compiling can be turned off on a server (exit 69).
+# shellcheck source=/dev/null
+source "$THIS_DIR/modules/turned_off.src"
+
 LOG_PATH="${SCITEX_WRITER_LOG_DIR:-$THIS_DIR}/.$(basename "$0").log"
 echo >"$LOG_PATH"
 

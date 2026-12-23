@@ -52,8 +52,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # The worker file is copied in, read-only, owned by root, together with the
-# one module it loads from beside it (_rest/_pool.py loads
-# ../_compile/_confine.py when run as a file), in the package's own layout.
+# two modules it loads from beside it (_rest/_pool.py loads
+# ../_compile/_confine.py and ../_compile/_turned_off.py when run as a file),
+# in the package's own layout.
 # Copying _pool.py alone made every worker exit at import with
 # FileNotFoundError: /opt/_compile/_confine.py.
 # tests/scripts/containers/test_Dockerfile_compile_worker.py rebuilds this
@@ -62,6 +63,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # src/scitex_writer/_rest/_pool.py directly.
 COPY src/scitex_writer/_rest/_pool.py /opt/scitex-writer/_rest/_pool.py
 COPY src/scitex_writer/_compile/_confine.py /opt/scitex-writer/_compile/_confine.py
+COPY src/scitex_writer/_compile/_turned_off.py /opt/scitex-writer/_compile/_turned_off.py
 
 # The spool mount point, owned by the worker uid: a fresh named volume mounted
 # here copies this ownership, so the worker can create its pool tree. The web

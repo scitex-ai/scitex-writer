@@ -92,6 +92,7 @@ export class PDFViewer {
   private loadSequence = 0;
   private loading: Promise<boolean> = Promise.resolve(true);
   private placeholder: HTMLElement | null = null;
+  private emptyText = { message: "No PDF available.", hint: "Click Compile to generate." };
   /** The page follows the pane's width until the user picks a zoom. */
   private followsWidth = true;
   private fittedWidth = 0;
@@ -176,6 +177,7 @@ export class PDFViewer {
         if (sequence === this.loadSequence) {
           console.warn("[pdf-viewer] load failed:", err);
           this.container.style.visibility = "";
+          this.currentEndpoint = ""; // nothing to download or to re-fit
           this.renderPlaceholder();
         }
         return false;
@@ -185,11 +187,22 @@ export class PDFViewer {
     return this.loading;
   }
 
-  renderPlaceholder(message = "No PDF available."): void {
+  /** What the pane says while it has no PDF. */
+  setEmptyText(message: string, hint: string): void {
+    this.emptyText = { message, hint };
+    if (this.placeholder) this.renderPlaceholder();
+  }
+
+  renderPlaceholder(message = this.emptyText.message): void {
     this.clearPlaceholder();
     const el = document.createElement("div");
     el.className = "pdf-placeholder";
-    el.innerHTML = `<p>${message}</p><p class="hint">Click Compile to generate.</p>`;
+    const text = document.createElement("p");
+    text.textContent = message;
+    const hint = document.createElement("p");
+    hint.className = "hint";
+    hint.textContent = this.emptyText.hint;
+    el.append(text, hint);
     this.container.appendChild(el);
     this.placeholder = el;
   }
