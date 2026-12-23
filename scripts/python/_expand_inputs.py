@@ -10,11 +10,12 @@ r"""Recursive ``\input`` expansion: the flattener's inlining step."""
 
 import os
 import re
+from collections import deque
 from pathlib import Path
 from typing import Optional, Set, Tuple
 
 from _confine_rule import load as _load_confine_rule
-from _input_sites import brace_depth, collapse_guarded_inputs
+from _input_sites import brace_depth, collapse_guarded_inputs, in_comment
 from _managed_styles import managed_content
 from _shown_path import shown_path as _shown
 
@@ -161,11 +162,12 @@ def expand_inputs(
     content = collapse_guarded_inputs(content)
 
     # Find all \input{} commands (but not commented lines)
-    lines = content.split("\n")
+    lines = deque(content.split("\n"))
     result_lines = []
     braces = 0  # brace depth of this file's text before the current line
 
-    for line in lines:
+    while lines:
+        line = lines.popleft()
         # Skip commented lines
         if re.match(r"^\s*%", line):
             result_lines.append(line)
@@ -173,8 +175,22 @@ def expand_inputs(
 
         # Check for \input{} command
         match = re.search(r"\\input\{([^}]+)\}", line)
+        if match and in_comment(line, match.start()):
+            match = None
         site_depth = brace_depth(line[: match.start()], braces) if match else 0
-        braces = brace_depth(line, braces)
+        if match and site_depth == 0:
+            # Keep what stands around the \input on its line: a guard such as
+            # \ifcsname ... \else\input{F}\fi was dropped, and with it the
+            # choice it makes. The rest may hold another \input, so it is
+            # looked at as a line of its own.
+            before, rest = line[: match.start()], line[match.end() :]
+            if before.strip():
+                result_lines.append(before)
+            if rest.strip():
+                lines.appendleft(rest)
+            braces = 0
+        else:
+            braces = brace_depth(line, braces)
 
         if match and site_depth > 0:
             # Inside an open group (a macro argument): inlining would tokenize

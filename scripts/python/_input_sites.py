@@ -68,6 +68,12 @@ def brace_depth(text: str, depth: int = 0) -> int:
     return depth
 
 
-__all__ = ["brace_depth", "collapse_guarded_inputs"]
+def in_comment(line: str, position: int) -> bool:
+    r"""Is ``position`` behind an unescaped ``%``, so that TeX never sees it?"""
+    comment = _COMMENT_RE.search(line)
+    return comment is not None and comment.start() < position
+
+
+__all__ = ["brace_depth", "collapse_guarded_inputs", "in_comment"]
 
 # EOF
