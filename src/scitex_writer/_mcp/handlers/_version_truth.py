@@ -25,6 +25,8 @@ import re
 from pathlib import Path
 from typing import Mapping, Optional
 
+from ..._utils._workspace_files import UNREADABLE, WorkspaceFiles
+
 REMEDY = (
     "Remove the stale distribution so the version is unambiguous:\n"
     "    pip uninstall -y scitex-writer && pip install 'scitex-writer[all]'"
@@ -174,13 +176,16 @@ def place_writer_icon(workspace: Path) -> Optional[str]:
     ``\\includegraphics`` resolves. None when the file cannot be placed (the
     footer is then drawn without it).
     """
-    target = Path(workspace) / WRITER_ICON_RELPATH
+    files = WorkspaceFiles(workspace)
     try:
         data = WRITER_ICON_PDF.read_bytes()
-        if not target.is_file() or target.read_bytes() != data:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(data)
-    except OSError:
+        try:
+            placed = files.read_bytes(WRITER_ICON_RELPATH)
+        except FileNotFoundError:
+            placed = None
+        if placed != data:
+            files.write_bytes(WRITER_ICON_RELPATH, data)
+    except UNREADABLE:
         return None
     return WRITER_ICON_RELPATH.as_posix()
 
@@ -355,7 +360,7 @@ def write_version_stamp(workspace: Path, version: Optional[str] = None) -> str:
     """
     workspace = Path(workspace)
     version = version or stamp_version()
-    target = workspace / VERSION_STAMP_FILE
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(project_stamp_tex(workspace, version), encoding="utf-8")
+    WorkspaceFiles(workspace).write_text(
+        VERSION_STAMP_FILE, project_stamp_tex(workspace, version)
+    )
     return version

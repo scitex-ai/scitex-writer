@@ -44,13 +44,14 @@ def _restamp_version_tex(project_path: Path, pkg_version: str) -> None:
     not: this used to write both macros itself, which is how one PDF came to
     carry two claims that could drift apart (2026-08-18 card).
     """
+    from ...._utils._workspace_files import UNREADABLE
     from .._version_truth import write_version_stamp
 
     try:
         if not (project_path / "00_shared").exists():
             return
         write_version_stamp(project_path, pkg_version)
-    except OSError:
+    except UNREADABLE:
         pass
 
 

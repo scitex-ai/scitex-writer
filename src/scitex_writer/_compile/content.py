@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Literal, Optional
 
 from .._dataclasses import CompilationResult
+from .._utils._workspace_files import UNREADABLE, WorkspaceFiles
 from ._confine import InputPathRefused, refuse_escaping_paths, tex_env
 
 #: Exit code reported when a source names a path outside its directory.
@@ -61,16 +62,15 @@ def _stage_project_preamble(project_dir: Optional[str], temp_dir: Path) -> list[
     """Copy the project's generated macro files into ``temp_dir``."""
     if not project_dir:
         return []
-    root = Path(project_dir).resolve()
+    files = WorkspaceFiles(project_dir)
     staged = []
     for index, relative in enumerate(PROJECT_PREAMBLE_FILES):
-        source = (root / relative).resolve()
-        if not source.is_file() or root not in source.parents:
+        try:
+            text = files.read_text(relative, errors="replace", inside=files.workspace)
+        except UNREADABLE:
             continue
-        target = temp_dir / f"preamble_{index}_{source.name}"
-        target.write_text(
-            source.read_text(encoding="utf-8", errors="replace"), encoding="utf-8"
-        )
+        target = temp_dir / f"preamble_{index}_{Path(relative).name}"
+        target.write_text(text, encoding="utf-8")
         staged.append(target)
     return staged
 
@@ -274,12 +274,6 @@ def compile_content(
             compile_cmd.append("--keep-aux")
         compile_cmd.append("--quiet")
 
-        # Add preview dir if project_dir is provided
-        preview_dir = None
-        if project_dir:
-            preview_dir = Path(project_dir).resolve() / ".preview"
-            compile_cmd.extend(["--preview-dir", str(preview_dir)])
-
         compile_result = subprocess.run(
             compile_cmd,
             capture_output=True,
@@ -291,10 +285,12 @@ def compile_content(
 
         # Determine final PDF path
         final_pdf: Optional[Path] = pdf_file if pdf_file.exists() else None
-        if compile_result.returncode == 0 and preview_dir:
-            preview_pdf = preview_dir / f"{name}.pdf"
-            if preview_pdf.exists():
-                final_pdf = preview_pdf
+        if compile_result.returncode == 0 and project_dir and final_pdf:
+            # In one step: a reader sees the earlier preview or this one.
+            files = WorkspaceFiles(project_dir)
+            preview = f".preview/{name}.pdf"
+            files.write_bytes(preview, final_pdf.read_bytes(), files.workspace)
+            final_pdf = files.workspace / preview
 
         # log_file: the on-disk log path if it exists, else None.
         log_file: Optional[Path] = log_path if log_path.exists() else None

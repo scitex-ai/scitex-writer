@@ -12,7 +12,8 @@ from __future__ import annotations
 
 import copy
 import json
-from pathlib import Path
+
+from ..._utils._workspace_files import UNREADABLE, WorkspaceFiles
 
 HINTS_JSON = ".scitex/writer/hints.json"
 
@@ -31,12 +32,9 @@ def get_hints(project_dir: str) -> dict:
     feature landed) the same as "no hints". A deep copy is returned so callers
     cannot mutate the module-level default.
     """
-    path = Path(project_dir) / HINTS_JSON
-    if not path.exists():
-        return copy.deepcopy(_EMPTY_FEED)
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        data = json.loads(WorkspaceFiles(project_dir).read_text(HINTS_JSON))
+    except (*UNREADABLE, json.JSONDecodeError):
         return copy.deepcopy(_EMPTY_FEED)
     if not isinstance(data, dict) or not isinstance(data.get("hints"), list):
         return copy.deepcopy(_EMPTY_FEED)

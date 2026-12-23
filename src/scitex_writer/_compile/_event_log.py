@@ -60,8 +60,10 @@ from pathlib import Path
 from typing import Any, Iterable, Optional, Union
 
 from scitex_logging import getLogger
+from scitex_sdk.host import CapabilityUnavailable
 
 from .._dataclasses.config import DOC_TYPE_DIRS
+from .._utils._workspace_files import UNREADABLE, WorkspaceFiles
 from ..workspace_layout import SHELL_SCRIPTS_RELPATH, WORKSPACE_RELPATH
 
 logger = getLogger("scitex_writer.compile")
@@ -247,10 +249,8 @@ def record_event(
 
     path = workspace / LOG_RELPATH
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as fh:
-            fh.write(line + "\n")
-    except OSError as exc:
+        WorkspaceFiles(workspace).append_text(LOG_RELPATH, line + "\n")
+    except (*UNREADABLE, CapabilityUnavailable) as exc:
         # The compile's outcome stands; the missing record must not be silent.
         msg = f"[scitex_writer.compile] could not append event log {path}: {exc}"
         logger.error(msg)
@@ -260,16 +260,17 @@ def record_event(
 
 def read_events(project_or_workspace: PathLike) -> list[dict[str, Any]]:
     """Return every record in the event log, oldest first ([] if none)."""
-    path = events_log_path(project_or_workspace)
-    if not path.exists():
+    try:
+        text = WorkspaceFiles(workspace_for(project_or_workspace)).read_text(
+            LOG_RELPATH
+        )
+    except UNREADABLE:
         return []
-    out: list[dict[str, Any]] = []
-    with path.open("r", encoding="utf-8") as fh:
-        for raw in fh:
-            raw = raw.strip()
-            if raw:
-                out.append(json.loads(raw))  # stx-allow: STX-IO006 (JSONL line)
-    return out
+    return [
+        json.loads(raw)  # stx-allow: STX-IO006 (JSONL line)
+        for raw in text.split("\n")
+        if raw.strip()
+    ]
 
 
 __all__ = [

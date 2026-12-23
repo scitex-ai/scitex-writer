@@ -27,6 +27,8 @@ class ProjectState:
     """Per-project editor state (replaces Flask WriterEditor)."""
 
     project_dir: Path
+    #: The workspace's files, read and written inside the project.
+    files: Any = field(init=False, repr=False)
     dark_mode: bool = False
     _compiling: bool = False
     _compile_result: Optional[Dict[str, Any]] = None
@@ -36,6 +38,9 @@ class ProjectState:
     def __post_init__(self) -> None:
         import threading
 
+        from scitex_writer._utils._workspace_files import WorkspaceFiles
+
+        self.files = WorkspaceFiles(self.project_dir)
         self._lock = threading.Lock()
 
 
