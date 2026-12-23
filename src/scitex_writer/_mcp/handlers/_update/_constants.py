@@ -6,7 +6,7 @@
 
 from pathlib import Path
 
-TEMPLATE_REPO_URL = "https://github.com/ywatanabe1989/scitex-writer.git"
+TEMPLATE_REPO_URL = "https://github.com/scitex-ai/scitex-writer.git"
 
 # Directories to sync (relative to project root). NONE since 2.49: the compile
 # engine (compile.sh, scripts/) runs from the installed package and is never

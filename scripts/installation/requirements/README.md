@@ -240,5 +240,5 @@ This balances reproducibility with compatibility.
 For issues with dependencies:
 
 1. Check this README's Troubleshooting section
-2. Check GitHub Issues: https://github.com/ywatanabe1989/scitex-writer/issues
+2. Check GitHub Issues: https://github.com/scitex-ai/scitex-writer/issues
 3. Try the container-based approach for guaranteed compatibility

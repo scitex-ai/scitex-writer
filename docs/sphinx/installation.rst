@@ -19,7 +19,7 @@ Install from Source
 
 .. code-block:: bash
 
-    git clone https://github.com/ywatanabe1989/scitex-writer.git
+    git clone https://github.com/scitex-ai/scitex-writer.git
     cd scitex-writer
     pip install -e .
 

@@ -104,15 +104,15 @@
 %% appended by \writerVersionSuffix (see \clewSignature below), mirroring how
 %% \clewVersionSuffix appends the clew version to the attestation line.
 \providecommand{\clewSigText}{Compiled by SciTeX Writer}
-\providecommand{\clewSigURL}{https://github.com/ywatanabe1989/scitex-writer}
-\providecommand{\clewBadgeURL}{https://github.com/ywatanabe1989/scitex-clew}
+\providecommand{\clewSigURL}{https://github.com/scitex-ai/scitex-writer}
+\providecommand{\clewBadgeURL}{https://github.com/scitex-ai/scitex-clew}
 \providecommand{\clewSigIcon}{docs/scitex-icon-navy-inverted.png}
 %% Clew attestation line (clew owns the text; writer renders it). Default
 %% overridable by clew_rendered.tex / the manuscript. "audited" (honest) not
 %% "checked/verified"; no trailing period so the tool version reads cleanly
 %% after it ("... SciTeX Clew v0.8.0").
 \providecommand{\clewAttestText}{Provenance audited by SciTeX Clew}
-\providecommand{\clewAttestURL}{https://github.com/ywatanabe1989/scitex-clew}
+\providecommand{\clewAttestURL}{https://github.com/scitex-ai/scitex-clew}
 %% Clew explainer body (clew provides the CONTENT; writer provides the section
 %% layout). FAIL-LOUD default (operator incident 2026-07-07): a writer-invented
 %% prose default here once rendered into the PDF unannounced -- a No-Silent-
@@ -472,7 +472,7 @@
 %% \clewExplainer where wanted; gated by the opt-in toggle so the call is a
 %% no-op when off. Kept dependency-light (no tcolorbox) so the demo compiles. ---
 \newcommand{\clewExplainer}{%
-  \ifclewpresexplainer
+  \ifclewpresexplainer\ifclewpresmarkers
     \par\medskip\noindent
     \fcolorbox{gray}{gray!6!white}{%
       \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
@@ -481,7 +481,7 @@
         \clewExplainerBody\par\smallskip
         \clewLegend
       \end{minipage}}\par\medskip
-  \fi}
+  \fi\fi}
 
 %% \clewMeaning{status}: " -- <what it means>", the wording Clew supplies as
 %% \clew@meaning@<status> in clew_rendered.tex (scitex-clew 0.46 and later).
@@ -542,8 +542,14 @@
 %% family as \clewExplainer so the demo compiles unchanged.
 %% Shown only when Clew supplied claims (\clew@total > 0): a project that has
 %% registered none gets no empty box, so the toggle can be on by default.
+%% With the marks off there is nothing to explain: a legend of underlines and
+%% colours would describe a PDF that has none. The badge alone takes its place.
 \newcommand{\clewIntro}{%
   \ifclewpresintro\ifnum\clew@total>0
+    \ifclewpresmarkers\clewIntroBox
+    \else\ifclewpresbadge\par\noindent\hfill\clewVerifiedBadge\par\medskip\fi\fi
+  \fi\fi}
+\newcommand{\clewIntroBox}{%
     \par\medskip\noindent
     \fcolorbox{gray}{gray!6!white}{%
       \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
@@ -560,8 +566,7 @@
             \item \clewLabel{clewSentence}{sentence}\ -- \clewSentenceMeaning}
         \end{itemize}%
         \clewAttributionLine
-      \end{minipage}}\par\medskip
-  \fi\fi}
+      \end{minipage}}\par\medskip}
 
 %% Auto-placement: badge (+ opt-in legend_first) at top; attestation at the end.
 %% Manual macros (\clewVerifiedBadge, \clewExplainer, \clewLegend, \clewIntro,
@@ -578,7 +583,7 @@
 %% top-of-document \clewIntro section (auto-injected by the pipeline); the
 %% macro stays defined for back-compat but is not auto-placed.
 \AtBeginDocument{%
-  \ifclewpreslegendfirst\clewLegend\fi
+  \ifclewpreslegendfirst\ifclewpresmarkers\clewLegend\fi\fi
   %% With the intro box on, the badge sits in the box's heading line instead:
   %% placed here, before the front matter, it filled a page of its own.
   \ifclewpresintro\else
