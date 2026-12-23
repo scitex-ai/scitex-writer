@@ -34,12 +34,19 @@ out. A sentence Clew refuses (a text claim as a support, a cycle) fails this
 step loudly. Skipped, with a notice, when the host has no claim store or
 scitex-clew is not installed.
 
+With ``--refresh-labels`` (after each document's PDF is built) only the stored
+text is brought up to date: figure numbers and citation labels exist only once
+LaTeX has run, so the first compile of a fresh checkout stored ``Fig. [ref]``
+and a renumbered figure kept its old number until the next compile.
+
 Usage:
   python register_sentence_claims.py [project_dir]
+  python register_sentence_claims.py --refresh-labels [project_dir]
 """
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 import warnings
@@ -365,9 +372,66 @@ def run(project_dir: Path) -> int:
     return 0
 
 
+def stale_label_specs(stored: dict, specs: list) -> list:
+    r"""The specs whose stored sentence is the same LaTeX with another text."""
+    stale = []
+    for spec in specs:
+        value = (stored.get(spec["claim_id"]) or {}).get("value")
+        if (
+            isinstance(value, dict)
+            and value.get("latex") == spec["value"]["latex"]
+            and value.get("text") != spec["value"]["text"]
+        ):
+            stale.append(spec)
+    return stale
+
+
+def refresh_labels(project_dir: Path) -> int:
+    """Store the sentences again whose figure numbers this compile settled.
+
+    Never registers a new sentence and never fails the compile: the PDF exists
+    already, and the next compile's own registration reports any problem.
+    """
+    from scitex_writer._mcp.handlers._claim_bulk import add_claims
+    from scitex_writer._mcp.handlers._claim_store import load_store_claims
+    from scitex_writer._mcp.handlers._reader_text import aux_labels
+    from scitex_writer._mcp.handlers._sentence_claims import (
+        scan_project,
+        sentence_claim_specs,
+    )
+
+    claims = scan_project(project_dir)
+    if not claims or claims_store_unavailable():
+        return 0
+    refs, cites = aux_labels(_aux_files(project_dir))
+    try:
+        stored = load_store_claims(project_dir)
+    except Exception as exc:  # noqa: BLE001 - reported; the PDF is already built
+        print(f"WARN:     Sentence texts not refreshed: {exc}")
+        return 0
+    specs = sentence_claim_specs(claims, _claim_values(project_dir), refs, cites)
+    stale = stale_label_specs(stored, specs)
+    if not stale:
+        return 0
+    result = add_claims(str(project_dir), stale)
+    if result.get("error"):
+        print(f"WARN:     Sentence texts not refreshed: {result['error']}")
+        return 0
+    for row in result.get("failed", []):
+        print(f"WARN:     Sentence {row['claim_id']} not refreshed: {row['error']}")
+    for cid in result.get("registered", []):
+        print(f"INFO:     Sentence claim {cid}: text refreshed (figure numbers)")
+    return 0
+
+
 def main(argv=None) -> int:
-    argv = sys.argv[1:] if argv is None else argv
-    project_dir = Path(argv[0] if argv else ".").resolve()
+    parser = argparse.ArgumentParser(description="Register \\sclaim sentences in Clew.")
+    parser.add_argument("project_dir", nargs="?", default=".")
+    parser.add_argument("--refresh-labels", action="store_true")
+    args = parser.parse_args(argv)
+    project_dir = Path(args.project_dir).resolve()
+    if args.refresh_labels:
+        return refresh_labels(project_dir)
     return run(project_dir)
 
 
