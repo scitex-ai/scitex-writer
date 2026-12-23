@@ -103,7 +103,7 @@ def test_unknown_profile_is_a_400(spool):
     # Arrange
     beat(spool)
     # Act
-    response = _post(_body(profile="seri"))
+    response = _post(_body(profile="monthly"))
     # Assert
     assert (response.status_code, response.json()["code"]) == (
         400,

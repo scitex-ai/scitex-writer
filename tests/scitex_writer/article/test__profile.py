@@ -114,10 +114,10 @@ def test_extending_its_own_name_continues_one_scope_down(user, project):
 def test_project_config_selects_the_profile(user, project):
     # Arrange
     _write(
-        project["scope"] / "profiles" / "seri.yaml",
+        project["scope"] / "profiles" / "monthly.yaml",
         "extends: magazine\naccent_color: '8B1A1A'\n",
     )
-    _write(project["scope"] / "config.yaml", "article_profile: seri\n")
+    _write(project["scope"] / "config.yaml", "article_profile: monthly\n")
     # Act
     resolved = _profile.resolve_profile(project_root=project["root"])
     # Assert
@@ -125,7 +125,7 @@ def test_project_config_selects_the_profile(user, project):
         resolved["name"],
         resolved["page"]["columns"],
         resolved["accent_color"],
-    ) == ("seri", 2, "8B1A1A")
+    ) == ("monthly", 2, "8B1A1A")
 
 
 def test_project_config_overrides_user_config(user, project):
@@ -286,9 +286,9 @@ def test_profile_name_cannot_traverse_out_of_the_profile_dirs(
 
 def test_dotted_profile_names_still_resolve(user, project):
     # Arrange
-    _write(project["scope"] / "profiles" / "seri.v2.yaml", "extends: magazine\n")
+    _write(project["scope"] / "profiles" / "monthly.v2.yaml", "extends: magazine\n")
     # Act
-    resolved = _profile.resolve_profile("seri.v2", project_root=project["root"])
+    resolved = _profile.resolve_profile("monthly.v2", project_root=project["root"])
     # Assert
     assert resolved["page"]["columns"] == 2
 

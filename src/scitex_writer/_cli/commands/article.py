@@ -75,7 +75,7 @@ def render_article(
     Example:
         $ scitex-writer render-article article.json
         $ scitex-writer render-article article.json --profile magazine
-        $ scitex-writer render-article article.json -o out/2027-01.pdf --source-root ~/proj/seri
+        $ scitex-writer render-article article.json -o out/2027-01.pdf --source-root ~/proj/report
         $ scitex-writer render-article article.json --tex-only
     """
     from ...article import render, validate_bundle
@@ -123,7 +123,7 @@ def list_article_profiles(project_root, as_json):
     \b
     Example:
         $ scitex-writer list-article-profiles
-        $ scitex-writer list-article-profiles --project-root ~/proj/seri --json
+        $ scitex-writer list-article-profiles --project-root ~/proj/report --json
     """
     from ...article import list_profiles
     from ...article._profile import selected_profile_name
