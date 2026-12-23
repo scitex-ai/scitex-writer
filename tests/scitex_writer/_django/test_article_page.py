@@ -7,7 +7,8 @@
 from __future__ import annotations
 
 import json
-from importlib import metadata
+import sys
+from contextlib import contextmanager
 from types import SimpleNamespace
 
 import pytest
@@ -97,33 +98,51 @@ APP = SimpleNamespace(now=None)
 
 
 class Registered:
-    """What the interpreter would find for an installed application."""
+    """What the installed application registers: hands over to ``APP.now``."""
 
-    name, value = "app", "app.writer:SOURCE"
+    def open(self, *asked):
+        return APP.now.open(*asked)
 
-    def load(self):
-        return APP.now
+    def save(self, *asked):
+        return APP.now.save(*asked)
+
+
+SOURCE = Registered()
+
+
+@contextmanager
+def installed(folder):
+    """A real, tiny installed package that registers ``SOURCE`` as ``app``."""
+    package = folder / "small_app-1.0.dist-info"
+    package.mkdir()
+    (package / "METADATA").write_text(
+        "Metadata-Version: 2.1\nName: small-app\nVersion: 1.0\n"
+    )
+    (package / "entry_points.txt").write_text(
+        f"[{_sources.GROUP}]\napp = {__name__}:SOURCE\n"
+    )
+    sys.path.insert(0, str(folder))
+    try:
+        yield
+    finally:
+        sys.path.remove(str(folder))
 
 
 @pytest.fixture
-def site(tmp_path, monkeypatch):
+def site(tmp_path):
     APP.now, storage = App(), Storage(tmp_path)
-    real = metadata.entry_points
-    monkeypatch.setattr(
-        _sources.metadata,
-        "entry_points",
-        lambda **by: (
-            [Registered()] if by.get("group") == _sources.GROUP else real(**by)
+    (tmp_path / "packages").mkdir()
+    with (
+        installed(tmp_path / "packages"),
+        override_settings(
+            SCITEX_APP_MODE="hub",
+            ROOT_URLCONF=__name__,
+            ALLOWED_HOSTS=["testserver"],
+            MIDDLEWARE=[__name__ + ".Identity"],
+            LOGIN_URL="/login/",
+            SCITEX_PROJECT_PROVIDER=__name__ + ".projects",
+            SCITEX_PROJECT_STORAGE=storage,
         ),
-    )
-    with override_settings(
-        SCITEX_APP_MODE="hub",
-        ROOT_URLCONF=__name__,
-        ALLOWED_HOSTS=["testserver"],
-        MIDDLEWARE=[__name__ + ".Identity"],
-        LOGIN_URL="/login/",
-        SCITEX_PROJECT_PROVIDER=__name__ + ".projects",
-        SCITEX_PROJECT_STORAGE=storage,
     ):
         yield SimpleNamespace(
             client=Client(enforce_csrf_checks=True), app=APP.now, storage=storage

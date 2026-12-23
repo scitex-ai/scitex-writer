@@ -16,7 +16,6 @@ import os
 import tempfile
 import threading
 from pathlib import Path
-from types import SimpleNamespace
 from wsgiref.simple_server import WSGIRequestHandler, make_server
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "scitex_writer._django.settings")
@@ -32,7 +31,6 @@ from django.test import override_settings  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 from scitex_writer import article  # noqa: E402
-from scitex_writer.article import _sources  # noqa: E402
 from scitex_writer.article._save import SAVE_SCHEMA_ID, removed_claims  # noqa: E402
 
 HOSTILE = '<img src=x onerror="window.hacked=1"><script>window.hacked=1</script>'
@@ -329,14 +327,10 @@ def main():
     if given.pictures:
         given.pictures.mkdir(parents=True, exist_ok=True)
     app = site.APP.now = App()
-    real = _sources.metadata.entry_points
-    _sources.metadata = SimpleNamespace(
-        entry_points=lambda **by: (
-            [site.Registered()] if by.get("group") == _sources.GROUP else real(**by)
-        )
-    )
     with (
         tempfile.TemporaryDirectory() as root,
+        tempfile.TemporaryDirectory() as packages,
+        site.installed(Path(packages)),
         override_settings(
             SCITEX_APP_MODE="hub",
             ROOT_URLCONF="test_article_page",
