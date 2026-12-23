@@ -173,10 +173,11 @@ parse_arguments() {
 
     # 1. Check dependencies
     log_stage_start "Dependency Check"
-    if ! "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/check_dependancy_commands.sh; then
+    "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/check_dependancy_commands.sh || {
+        local rc=$? # 75 = the tools gave no answer in time, try again
         echo -e "${RED}ERRO: Dependency check failed${NC}"
-        exit 1
-    fi
+        exit "$rc"
+    }
     log_stage_end "Dependency Check"
 
     # Merge the .bib files BEFORE the checks: they read the merged file, so a

@@ -16,10 +16,10 @@ _CASES = [
 
 
 def _heading_block(doc: str, name: str) -> str:
-    """The template's lines from the marker test up to the \input of the list."""
+    """The template's lines from the heading macro up to the input of the list."""
     text = (_REPO_ROOT / doc / "base.tex").read_text()
     final = rf"\input{{./{doc}/contents/{name.lower()}/compiled/FINAL}}"
-    start = text.index(rf"\IfFileExists{{./{doc}/contents/{name.lower()}/")
+    start = text.index(rf"\def\scitexend{name.lower()}")
     return text[start : text.index(final) + len(final)]
 
 
@@ -29,9 +29,9 @@ def _headings(tmp_path: Path, doc: str, name: str, empty: bool) -> int:
         pytest.skip("pdflatex is not installed")
     compiled = tmp_path / doc / "contents" / name.lower() / "compiled"
     compiled.mkdir(parents=True)
-    (compiled / "FINAL.tex").write_text("content\n")
-    if empty:
-        (compiled / f"00_{name}_Header.tex").write_text("%% none\n")
+    # what the pipeline writes: nothing, or the call of the heading macro and the float
+    entry = rf"\csname scitexend{name.lower()}\endcsname content" + "\n"
+    (compiled / "FINAL.tex").write_text("%% none\n" if empty else entry * 2)
     (tmp_path / "t.tex").write_text(
         "\\documentclass{article}\\usepackage{hyperref}\\begin{document}\n"
         + _heading_block(doc, name)
