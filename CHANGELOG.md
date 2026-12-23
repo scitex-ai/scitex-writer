@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Mermaid. 2.56.5 had the source change, but not the rebuilt files.
 - "Download" does nothing when the PDF pane is empty. It saved an error message
   as a PDF.
+- The 3-pass engine adds up to three passes while the last one still changed the
+  `.aux` file. A document that grew by a page kept the page numbers of the pass
+  before: cross-references could be one page off, and the "Compiled with" line stood
+  on the last page but one. If the numbers never settle, the compile says so.
 
 ## [2.56.5] - 2026-12-24
 
