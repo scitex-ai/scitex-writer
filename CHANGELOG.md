@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.57.0] - 2026-12-24
+
+With the changes of 2.56.5, which was tagged but not published.
+
 ### Added
 
 - An operator can turn compiling off on a server: `SCITEX_WRITER_COMPILE_OFF`.
@@ -32,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as a PDF.
 
 ## [2.56.5] - 2026-12-24
+
+Tagged, but not published on PyPI. 2.57.0 contains these changes.
 
 ### Fixed
 
