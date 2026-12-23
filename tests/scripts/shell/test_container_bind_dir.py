@@ -50,7 +50,12 @@ ROOT = _find_repo_root()
 def _bash(
     snippet: str, *args: str, env=None, module: str = MODULE
 ) -> subprocess.CompletedProcess:
-    script = f'source "{ROOT / module}" >/dev/null 2>&1\n{snippet}'
+    # Without a document type load_config.sh exits, the resolver prints nothing,
+    # and the compile test below skipped itself on every machine.
+    script = (
+        "export SCITEX_WRITER_DOC_TYPE=manuscript\n"
+        f'source "{ROOT / module}" >/dev/null 2>&1\n{snippet}'
+    )
     return subprocess.run(
         ["bash", "-c", script, "_", *args],
         cwd=str(ROOT),
