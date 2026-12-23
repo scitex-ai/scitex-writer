@@ -186,6 +186,10 @@ the editor does not open bundles yet.
   edit, that the base version is current, and that the sourced numbers are
   unchanged. A number locked in the editor is a convenience, not a check.
 - The request does not name the user. The host passes the signed-in user.
+- The application answers `saved` only if the resulting bundle passes
+  `validate_bundle`. The contract itself lets an empty text or an unknown
+  `{{claim:X}}` through; it would only fail later, at typesetting.
+- Lengths and counts are limited in the schema (a text: 200,000 characters).
 - Deleting a sourced number is allowed. Its evidence goes with it, so
   `removed_claims` is required and the user is told.
 - `reason` and `message` are plain sentences, shown as text and never as HTML.

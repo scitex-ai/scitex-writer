@@ -20,12 +20,14 @@
     "words": {
       "type": "string",
       "minLength": 1,
-      "description": "One or more plain sentences for the user. Shown as text, never as HTML."
+      "description": "One or more plain sentences for the user. Shown as text, never as HTML.",
+      "maxLength": 4000
     },
     "place": {
       "type": "string",
       "pattern": "^(lead|sections/(0|[1-9][0-9]*))$(?!\\n)",
-      "description": "The text's place in the base version: lead, or sections/<0-based index>."
+      "description": "The text's place in the base version: lead, or sections/<0-based index>.",
+      "maxLength": 32
     },
     "claim_id": {
       "type": "string",
@@ -73,10 +75,12 @@
               },
               "text": {
                 "type": "string",
-                "description": "The whole new text (markdown subset). A sourced number keeps the form it has in the bundle: {{claim:ID}}, or the printed number followed by [ID]."
+                "description": "The whole new text (markdown subset). A sourced number keeps the form it has in the bundle: {{claim:ID}}, or the printed number followed by [ID].",
+                "maxLength": 200000
               }
             }
-          }
+          },
+          "maxItems": 1000
         }
       }
     },
@@ -122,7 +126,8 @@
           "items": {
             "$ref": "#/$defs/claim_id"
           },
-          "description": "Sourced numbers the new version no longer uses; their evidence went with them. Empty for none, never left out."
+          "description": "Sourced numbers the new version no longer uses; their evidence went with them. Empty for none, never left out.",
+          "maxItems": 10000
         },
         "message": {
           "$ref": "#/$defs/words"
@@ -165,13 +170,15 @@
                   "null"
                 ],
                 "minLength": 1,
-                "description": "The number or placeholder as written that is the problem; null when it is the text as a whole."
+                "description": "The number or placeholder as written that is the problem; null when it is the text as a whole.",
+                "maxLength": 1000
               },
               "reason": {
                 "$ref": "#/$defs/words"
               }
             }
-          }
+          },
+          "maxItems": 1000
         }
       }
     },

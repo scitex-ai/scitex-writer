@@ -111,21 +111,25 @@ def validate_save_answer(answer: Any, request: dict | None = None) -> list[str]:
 
 
 def _used_claims(bundle: dict, texts: dict[str, str]) -> set[str]:
+    """Ids of the claims typeset anywhere in ``bundle`` with ``texts`` in place.
+
+    These are the places ``_tex.py`` sets with ``inline``; a test holds the two
+    together, place by place.
+    """
     ids = {claim["id"] for claim in bundle.get("claims", [])}
-    floats = [*bundle.get("tables", []), *bundle.get("figures", [])]
+    tables = bundle.get("tables", [])
     words = [*texts.values()]
-    words += [f.get(key, "") for f in floats for key in ("caption", "source", "note")]
-    cells = [
-        cell
-        for table in bundle.get("tables", [])
-        for row in table["rows"]
-        for cell in row
-    ]
-    words += [cell for cell in cells if isinstance(cell, str)]
-    words += [cell.get("text") or "" for cell in cells if isinstance(cell, dict)]
-    used = {
-        cell["claim"] for cell in cells if isinstance(cell, dict) and "claim" in cell
-    }
+    words += [bundle.get(key, "") for key in ("title", "subtitle", "category")]
+    words += [section["heading"] for section in bundle["sections"]]
+    words += [column["label"] for table in tables for column in table["columns"]]
+    for item in [*tables, *bundle.get("figures", [])]:
+        words += [item.get(key, "") for key in ("caption", "source", "note")]
+    used = set()
+    for cell in (cell for table in tables for row in table["rows"] for cell in row):
+        if isinstance(cell, dict) and "claim" in cell:
+            used.add(cell["claim"])  # its text is printed as it stands
+        elif cell is not None:
+            words.append(cell["text"] if isinstance(cell, dict) else str(cell))
     return used.union(*(claim_refs(text, ids) for text in words)) & ids
 
 

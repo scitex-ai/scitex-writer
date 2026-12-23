@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import pytest
 
-from scitex_writer.article import _save
+from scitex_writer.article import _save, _tex
+from scitex_writer.article._profile import resolve_profile
 
 ID = _save.SAVE_SCHEMA_ID
 
@@ -192,7 +193,14 @@ def small():
         "lead": "Lead.",
         "sections": [{"heading": "H", "body": "{{claim:F01}} and 97.8[F02]."}],
         "claims": [{"id": "F01"}, {"id": "F02"}],
-        "tables": [{"id": "T1", "caption": "C", "rows": [["a", {"claim": "F02"}]]}],
+        "tables": [
+            {
+                "id": "T1",
+                "caption": "C",
+                "columns": [{"label": "A"}, {"label": "B"}],
+                "rows": [["a", {"claim": "F02"}]],
+            }
+        ],
     }
 
 
@@ -212,6 +220,97 @@ def test_removed_claims_are_those_used_nowhere_any_more(small, text, gone):
     removed = _save.removed_claims(small, changes)
     # Assert
     assert removed == gone
+
+
+def _put(bundle, place, marker):
+    """``marker`` written at ``place`` of the sample; the text of section 0 lost it."""
+    where = bundle
+    for key in place[:-1]:
+        where = where[key]
+    where[place[-1]] = marker
+
+
+PLACES = [
+    ("title",),
+    ("subtitle",),
+    ("category",),
+    ("lead",),
+    ("sections", 0, "heading"),
+    ("sections", 1, "body"),
+    ("tables", 0, "caption"),
+    ("tables", 0, "source"),
+    ("tables", 0, "note"),
+    ("tables", 0, "columns", 0, "label"),
+    ("tables", 0, "rows", 0, 0),
+    ("figures", 0, "caption"),
+    ("figures", 0, "source"),
+    ("figures", 0, "note"),
+]
+
+
+@pytest.fixture
+def extra(bundle):
+    """The sample with one more claim, used in the text of section 0 only."""
+    bundle["claims"].append({**bundle["claims"][0], "id": "X99"})
+    bundle["sections"][0]["body"] += "\n\n{{claim:X99}}"
+    return bundle
+
+
+@pytest.mark.parametrize("place", PLACES, ids=lambda p: "/".join(map(str, p)))
+def test_a_number_still_typeset_elsewhere_is_not_removed(extra, place):
+    # Arrange
+    _put(extra, place, "{{claim:X99}}")
+    extra["sections"][0]["body"] = extra["sections"][0]["body"].replace(
+        "{{claim:X99}}", ""
+    )
+    typeset = r"\stxclaim{X99}" in _tex.build_tex(extra, resolve_profile("paper"))
+    extra["sections"][0]["body"] += "{{claim:X99}}"
+    gone = [{"item": "sections/0", "text": "No number."}]
+    # Act
+    removed = _save.removed_claims(extra, gone)
+    # Assert
+    assert (typeset, "X99" in removed) == (True, False)
+
+
+def test_a_number_used_in_no_other_place_is_removed(extra):
+    # Arrange
+    changes = [{"item": "sections/0", "text": "No number."}]
+    # Act
+    removed = _save.removed_claims(extra, changes)
+    # Assert
+    assert "X99" in removed
+
+
+def test_text_beyond_the_limit_is_reported(request_):
+    # Arrange
+    request_["changes"][0]["text"] = "x" * 200_001
+    # Act
+    problems = _save.validate_save_request(request_)
+    # Assert
+    assert any(p.startswith("changes/0/text:") for p in problems)
+
+
+def test_every_text_and_list_of_the_contract_has_a_limit():
+    # Arrange
+    open_ended, todo = [], [("$defs", _save.load_save_schema()["$defs"])]
+    # Act
+    while todo:
+        where, node = todo.pop()
+        if isinstance(node, dict):
+            kinds = (
+                node.get("type")
+                if isinstance(node.get("type"), list)
+                else [node.get("type")]
+            )
+            if (
+                "string" in kinds
+                and "maxLength" not in node
+                and "{0,63}" not in node.get("pattern", "")
+            ) or ("array" in kinds and "maxItems" not in node):
+                open_ended.append(where)
+            todo += [(f"{where}/{key}", value) for key, value in node.items()]
+    # Assert
+    assert open_ended == []
 
 
 def test_a_number_moved_to_another_text_is_not_removed(small):
