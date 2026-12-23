@@ -53,6 +53,12 @@ log_info "Running ${BASH_SOURCE[0]}..."
 # TeX Live SIF exits 255) -- when it did not time out and its output names the
 # tool together with a version number (issue #505). An error such as
 # "latexdiff: not found" names the tool but carries no version, so it fails.
+#
+# Returns 2, and says so, when the tool gave no answer in time. TeX from a
+# container needs more than 20 s to start on a busy machine; calling that
+# "missing" stopped the compile and told the user to install what was there.
+# The probes run in parallel, so a tool that hangs costs this limit once.
+PROBE_SECONDS="${SCITEX_WRITER_TOOL_PROBE_SECONDS:-120}"
 _probe_runs() {
     local cmd="$1"
     [ -z "$cmd" ] && return 1
@@ -60,13 +66,16 @@ _probe_runs() {
     tool=$(basename "${cmd##* }")
     # shellcheck disable=SC2086  # $cmd is a multi-word resolved command line.
     if command -v timeout &>/dev/null; then
-        out=$(timeout 20 $cmd --version 2>&1)
+        out=$(timeout "$PROBE_SECONDS" $cmd --version 2>&1)
     else
         out=$($cmd --version 2>&1)
     fi
     rc=$?
     [ "$rc" -eq 0 ] && return 0
-    [ "$rc" -eq 124 ] && return 1
+    if [ "$rc" -eq 124 ]; then
+        echo "- ${tool}: installed, but no answer within ${PROBE_SECONDS} s (the machine may be busy). Compile again."
+        return 2
+    fi
     printf '%s\n' "$out" | grep -iqE "${tool}.*[0-9]+\.[0-9]+"
 }
 
@@ -100,7 +109,10 @@ fi
 check_pdflatex() {
     local cmd
     cmd=$(get_cmd_pdflatex "$ORIG_DIR")
-    if [ -z "$cmd" ] || ! _probe_runs "$cmd"; then
+    local probe=0
+    _probe_runs "$cmd" || probe=$?
+    [ "$probe" -eq 2 ] && return 2
+    if [ "$probe" -ne 0 ]; then
         echo "- pdflatex"
         if [ "$PKG_MANAGER" = "apt" ]; then
             echo "    - ${SUDO_PREFIX}apt install texlive-latex-base"
@@ -117,7 +129,10 @@ check_pdflatex() {
 check_bibtex() {
     local cmd
     cmd=$(get_cmd_bibtex "$ORIG_DIR")
-    if [ -z "$cmd" ] || ! _probe_runs "$cmd"; then
+    local probe=0
+    _probe_runs "$cmd" || probe=$?
+    [ "$probe" -eq 2 ] && return 2
+    if [ "$probe" -ne 0 ]; then
         echo "- bibtex"
         if [ "$PKG_MANAGER" = "apt" ]; then
             echo "    - ${SUDO_PREFIX}apt install texlive-bibtex-extra"
@@ -134,7 +149,10 @@ check_bibtex() {
 check_latexdiff() {
     local cmd
     cmd=$(get_cmd_latexdiff "$ORIG_DIR")
-    if [ -z "$cmd" ] || ! _probe_runs "$cmd"; then
+    local probe=0
+    _probe_runs "$cmd" || probe=$?
+    [ "$probe" -eq 2 ] && return 2
+    if [ "$probe" -ne 0 ]; then
         echo "- latexdiff"
         if [ "$PKG_MANAGER" = "apt" ]; then
             echo "    - ${SUDO_PREFIX}apt install latexdiff"
@@ -151,7 +169,10 @@ check_latexdiff() {
 check_texcount() {
     local cmd
     cmd=$(get_cmd_texcount "$ORIG_DIR")
-    if [ -z "$cmd" ] || ! _probe_runs "$cmd"; then
+    local probe=0
+    _probe_runs "$cmd" || probe=$?
+    [ "$probe" -eq 2 ] && return 2
+    if [ "$probe" -ne 0 ]; then
         echo "- texcount"
         if [ "$PKG_MANAGER" = "apt" ]; then
             echo "    - ${SUDO_PREFIX}apt install texlive-extra-utils"
@@ -260,7 +281,10 @@ check_numpy() {
 check_mmdc() {
     local cmd
     cmd=$(get_cmd_mmdc "$ORIG_DIR")
-    if [ -z "$cmd" ] || ! _probe_runs "$cmd"; then
+    local probe=0
+    _probe_runs "$cmd" || probe=$?
+    [ "$probe" -eq 2 ] && return 2
+    if [ "$probe" -ne 0 ]; then
         echo "- mmdc (optional, for Mermaid diagrams)"
         if ! command -v npm &>/dev/null; then
             echo "    - First install npm/nodejs"
@@ -406,6 +430,7 @@ check_all_dependencies() {
 
     # Collect required results with exit codes
     declare -A tool_status
+    local only_slow=true
     local exit_code
     for tool in pdflatex bibtex latexdiff texcount yq xlsx2csv csv2latex parallel bibtexparser; do
         exit_code=$(cat "$temp_dir/req_${tool}.exit" 2>/dev/null || echo 1)
@@ -413,6 +438,7 @@ check_all_dependencies() {
             tool_status[$tool]="✓"
         else
             has_missing_required=true
+            [ "$exit_code" -eq 2 ] || only_slow=false
             tool_status[$tool]="✗"
             if [ -s "$temp_dir/req_${tool}" ]; then
                 required_output="${required_output}$(cat "$temp_dir/req_${tool}")\n"
@@ -442,8 +468,14 @@ check_all_dependencies() {
         # compile result's stderr_tail (run_compile_script captures stderr, not
         # stdout, into result.error / the UI). A stdout-only message reads as
         # "exit 1" with no cause (the 2026-09-14 repro saw stderr_tail: null).
-        echo_error "    Missing required tools:"
+        if [ "$only_slow" = true ]; then
+            echo_error "    Required tools gave no answer in time:"
+        else
+            echo_error "    Missing required tools:"
+        fi
         echo -e "$required_output" >&2
+        # 75 = EX_TEMPFAIL: nothing is missing, the same compile may work later
+        [ "$only_slow" = true ] && return 75
         return 1
     else
         # Show summary table using cached results (no additional checks!)

@@ -12,6 +12,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional
 
+#: Exit code of a compile that stopped because the TeX tools, although installed,
+#: gave no answer in time (EX_TEMPFAIL of sysexits.h).
+EXIT_TOOLS_GAVE_NO_ANSWER = 75
+
 
 @dataclass
 class CompilationResult:
@@ -72,6 +76,11 @@ class CompilationResult:
     failure paths, so the Django consumer can surface a single status
     string without re-deriving it from ``success`` + ``exit_code``.
     """
+
+    @property
+    def worth_retrying(self) -> bool:
+        """The machine was too busy for TeX; the same compile may work later."""
+        return self.exit_code == EXIT_TOOLS_GAVE_NO_ANSWER
 
     def __str__(self):
         """Human-readable summary."""
