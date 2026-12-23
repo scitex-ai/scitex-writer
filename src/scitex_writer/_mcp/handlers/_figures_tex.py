@@ -226,7 +226,10 @@ def compile_figure_tex_files(
         placeable_file = placeable_dir / f"{number}.tex"
         placeable_file.write_text("\n".join(float_lines) + "\n", encoding="utf-8")
 
-        lines.append(f"\\ifcsname scitexfigplaced@{number}\\endcsname\\else")
+        lines.append(
+            f"\\ifcsname scitexfigplaced@{number}\\endcsname"
+            "\\else\\csname scitexendfigures\\endcsname"
+        )
         lines += float_lines
         lines.append("\\fi")
         lines.append("")

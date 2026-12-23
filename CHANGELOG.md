@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- No page with only the heading "Figures" or "Tables" when all of them are
+  placed in the text (`\scitexfig`, `\scitextab`): the heading is printed
+  with the first one that follows it.
+- A footnote is not split over two pages. A link in a split footnote drew its
+  frame around every line of the second page.
+- The LaTeX files of the template are no longer executable.
+
 ## [2.56.3] - 2026-12-24
 
 ### Changed

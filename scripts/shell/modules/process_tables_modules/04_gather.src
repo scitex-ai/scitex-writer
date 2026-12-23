@@ -105,7 +105,7 @@ function gather_table_tex_files() {
                 mkdir -p "$_tbl_placeable_dir" 2>/dev/null
                 cp -f "$table_tex" "$_tbl_placeable_dir/${_tbl_num}.tex"
                 echo "% Table from: $basename" >>"$output_file"
-                echo "\\ifcsname scitextabplaced@${_tbl_num}\\endcsname\\else\\input{$table_tex}\\fi" >>"$output_file"
+                echo "\\ifcsname scitextabplaced@${_tbl_num}\\endcsname\\else\\csname scitexendtables\\endcsname\\input{$table_tex}\\fi" >>"$output_file"
                 echo "" >>"$output_file"
                 table_count=$((table_count + 1))
             fi

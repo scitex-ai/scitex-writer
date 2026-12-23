@@ -74,26 +74,28 @@
 %% ----------------------------------------
 %% TABLES
 %% ----------------------------------------
-%% The pipeline writes 00_Tables_Header.tex only when there are no tables;
-%% the heading would then stand alone on an empty page.
-\IfFileExists{./02_supplementary/contents/tables/compiled/00_Tables_Header.tex}{}{%
-\clearpage
-\section*{Tables}
-\label{tables}
-\pdfbookmark[1]{Tables}{tables}
+%% The heading appears with the first table that is printed here, so none stands
+%% alone when every table is placed in the text or the document has none.
+\def\scitexendtables{%
+  \global\let\scitexendtables\relax
+  \clearpage%
+  \section*{Tables}%
+  \label{tables}%
+  \pdfbookmark[1]{Tables}{tables}%
 }
 \input{./02_supplementary/contents/tables/compiled/FINAL}
 
 %% ----------------------------------------
 %% FIGURES
 %% ----------------------------------------
-%% The pipeline writes 00_Figures_Header.tex only when there are no figures;
-%% the heading would then stand alone on an empty page.
-\IfFileExists{./02_supplementary/contents/figures/compiled/00_Figures_Header.tex}{}{%
-\clearpage
-\section*{Figures}
-\label{figures}
-\pdfbookmark[1]{Figures}{figures}
+%% The heading appears with the first figure that is printed here, so none stands
+%% alone when every figure is placed in the text or the document has none.
+\def\scitexendfigures{%
+  \global\let\scitexendfigures\relax
+  \clearpage%
+  \section*{Figures}%
+  \label{figures}%
+  \pdfbookmark[1]{Figures}{figures}%
 }
 \input{./02_supplementary/contents/figures/compiled/FINAL}
 

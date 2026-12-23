@@ -162,8 +162,10 @@ compile_figure_tex_files() {
 
         # Emit into FINAL, guarded: render here only if NOT already placed
         # inline via \scitexfig{<number>} (which \gdef-s scitexfigplaced@<number>).
+        # \scitexendfigures (base.tex) prints the heading "Figures" before the first
+        # one; \csname makes it a no-op in a project whose base.tex lacks it.
         {
-            echo "\\ifcsname scitexfigplaced@${figure_number}\\endcsname\\else"
+            echo "\\ifcsname scitexfigplaced@${figure_number}\\endcsname\\else\\csname scitexendfigures\\endcsname"
             cat "$placeable_file"
             echo "\\fi"
             echo ""
