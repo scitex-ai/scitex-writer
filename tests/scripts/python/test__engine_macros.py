@@ -234,7 +234,10 @@ def test_a_stale_project_full_compile_prints_the_sclaim_sentence(fully_compiled)
     with pymupdf.open(str(pdf)) as doc:
         text = " ".join(" ".join(page.get_text().split()) for page in doc)
     # Assert
-    assert "Hence the stale project still compiles." in text
+    # letters only: where a line ends, and so whether "com-piles" is split around
+    # a line number, depends on the TeX release
+    letters = "".join(c for c in text if c.isalpha())
+    assert "Hencethestaleprojectstillcompiles" in letters, text[:1500]
 
 
 @pytest.fixture
