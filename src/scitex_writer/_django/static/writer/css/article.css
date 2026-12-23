@@ -1,0 +1,31 @@
+/* An article bundle's own page (templates/writer/article.html).
+ * Colours are the page frame's (scitex-sdk); the LaTeX editor's own names do not exist here. */
+.writer-article { height: 100%; overflow: auto; color: var(--text-primary); background: var(--bg-page); }
+#article { max-width: 60rem; margin: 0 auto; padding: 16px; }
+.article-bar { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; flex-wrap: wrap;
+  position: sticky; top: 0; z-index: 1; padding: 8px 0; background: var(--bg-page); border-bottom: 1px solid var(--border-default); }
+.article-bar h1 { margin: 0; font-size: 1.25rem; }
+#article-about { margin: 4px 0 0; color: var(--text-secondary); }
+.article-actions { display: flex; gap: 8px; align-items: center; }
+.writer-article button, #article-pdf { min-height: 36px; padding: 6px 16px; border: 1px solid var(--border-default); border-radius: 6px;
+  background: var(--bg-surface); color: var(--text-primary); font: inherit; text-decoration: none; cursor: pointer; }
+#article-save:not(:disabled) { background: var(--color-primary); border-color: var(--color-primary); color: var(--text-inverse); }
+.writer-article button:disabled { opacity: .55; cursor: default; }
+#article-message { margin: 12px 0; padding: 12px; border: 1px solid var(--border-default); border-left-width: 4px; border-radius: 6px; background: var(--bg-surface); }
+#article-message[data-tone="good"] { border-left-color: var(--status-success); }
+#article-message[data-tone="bad"] { border-left-color: var(--status-error); }
+#article-message[data-tone="ask"] { border-left-color: var(--status-warning); }
+#article-message p { margin: 0 0 8px; }
+#article-message ul { margin: 0 0 8px; padding-left: 20px; }
+#article-message button { margin-right: 8px; }
+.article-item { margin: 20px 0; }
+.article-item h2 { margin: 0 0 6px; font-size: 1.05rem; }
+.article-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; padding: 10px 12px; border: 1px solid transparent; border-radius: 6px; }
+.article-text[contenteditable] { border-color: var(--border-default); background: var(--bg-surface); }
+.article-text[contenteditable]:focus { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+.article-item[data-changed] .article-text { border-left: 4px solid var(--status-warning); }
+.article-item[data-problem] .article-text { border-color: var(--status-error); }
+.article-problems { margin: 6px 0 0; padding-left: 20px; color: var(--status-error); }
+.article-number { padding: 1px 6px; border: 1px solid var(--border-default); border-radius: 6px; background: var(--bg-muted); white-space: nowrap; cursor: default; }
+.article-now { margin-top: 8px; padding: 10px 12px; border: 1px dashed var(--border-default); border-radius: 6px; }
+.article-now > strong { display: block; margin-bottom: 4px; font-size: .9rem; color: var(--text-secondary); }

@@ -1,14 +1,14 @@
 # Articles: bundle (content) + layout profile (format)
 
-An application that publishes articles (SERI 調査月報 pages such as
-「静岡県の経済指標」, the SERI Magazine app, ...) does not typeset them itself.
+An application that publishes articles (a research institute's
+monthly report, a magazine app, ...) does not typeset them itself.
 It hands Writer two things, kept apart on purpose:
 
 - the **article bundle**: WHAT is printed, as one JSON file plus the files it
   names (`scitex-writer.article-bundle/v1`);
 - a **layout profile**: HOW it is printed, as a small YAML file
   (`scitex-writer.layout-profile/v1`). Writer's default is `paper`, its
-  normal one-column format. A customer's own format, such as SERI's magazine
+  normal one-column format. A customer's own format, such as a report's magazine
   layout, is a profile the customer's project declares through
   configuration. Writer's code stays the same and the app stays thin.
 
@@ -62,20 +62,20 @@ another profile first. A profile that extends its own name continues the
 search one scope down, so a project can tweak the user's or the package's
 `magazine`.
 
-SERI's whole format is two small files in SERI's project:
+A customer's whole format is two small files in the customer's project:
 
 ```yaml
-# <seri>/.scitex/writer/profiles/seri.yaml
+# <project>/.scitex/writer/profiles/monthly.yaml
 extends: magazine
-description: SERI 調査月報
+description: 調査月報
 accent_color: "8B1A1A"
-running_header: {left: "静岡経済研究所 {publication}　{issue}"}
+running_header: {left: "〇〇経済研究所 {publication}　{issue}"}
 citations: {marks: bracket}
 ```
 
 ```yaml
-# <seri>/.scitex/writer/config.yaml
-article_profile: seri
+# <project>/.scitex/writer/config.yaml
+article_profile: monthly
 ```
 
 ### Profile keys (`paper.yaml` is the reference)
@@ -116,7 +116,7 @@ figures/*.png|jpg|pdf figures (paths relative to the bundle directory)
   "subtitle": "2026年11月の主要指標から",
   "lead": "…{{claim:F01}}…",
   "issue": {"publication": "調査月報", "number": "2027年1月号", "date": "2027-01"},  // required; date YYYY-MM[-DD]
-  "authors": [{"org": "一般財団法人 静岡経済研究所", "role": "調査部", "name": "…"}],
+  "authors": [{"org": "一般財団法人 〇〇経済研究所", "role": "調査部", "name": "…"}],
   "sections": [{"heading": "雇用", "body": "<markdown subset>"}],          // required, >= 1
   "tables":  [{ "id": "T1", "caption": "…", "span": "full",               // full (default) | column
                 "columns": [{"label": "指標", "align": "l"}, {"label": "最新値", "align": "r"},
@@ -159,6 +159,76 @@ scitex-clew's `source_keys` syntax: `{"sheet", "cell"}`, `{"page", ...}`,
 
 Everything else is text. LaTeX special characters are escaped, so a bundle
 cannot inject TeX.
+
+## Saving changed text
+
+The application that made a bundle owns it. Writer never writes into the
+application's files: it sends the changed texts and the application answers.
+Shape: `schema/article-bundle-save.v1.schema.json`.
+
+```jsonc
+// Writer -> application
+{"schema": "scitex-writer.article-bundle-save/v1", "kind": "request",
+ "bundle_id": "2027-01/overview", "base_version": "v3",
+ "changes": [{"item": "sections/0", "text": "…{{claim:F01}}…"}]}   // lead | sections/<i>; the whole new text
+```
+
+| Answer (`kind`) | Meaning | Carries |
+|---|---|---|
+| `saved` | a new version was made, the base version stays | `version`, `removed_claims` (empty for none), `message`? |
+| `refused` | nothing was saved | `problems`: `item`, `token` (the number as written, or null), `reason` |
+| `conflict` | the base version is no longer current, nothing was saved | `current_version`, `reason` |
+| `forbidden` | this user may not edit this bundle | `reason` |
+
+- All changes of a request are saved, or none.
+- **The application decides, on the server, on every save**: that the user may
+  edit, that the base version is current, and that the sourced numbers are
+  unchanged. A number locked in the editor is a convenience, not a check.
+- The request does not name the user. The host passes the signed-in user.
+- The application answers `saved` only if the resulting bundle passes
+  `validate_bundle`. The contract itself lets an empty text or an unknown
+  `{{claim:X}}` through; it would only fail later, at typesetting.
+- Lengths and counts are limited in the schema (a text: 200,000 characters).
+- Deleting a sourced number is allowed. Its evidence goes with it, so
+  `removed_claims` is required and the user is told.
+- `reason` and `message` are plain sentences, shown as text and never as HTML.
+- `validate_save_request`, `validate_save_answer` and `removed_claims` in
+  `scitex_writer.article` check the shape and compute the removed numbers.
+
+### Opening a bundle in Writer
+
+An application registers one object. Writer never imports or names it.
+
+```toml
+[project.entry-points."scitex_writer.article_sources"]
+my-app = "my_app.writer:SOURCE"
+```
+
+```python
+from scitex_writer.article import OpenBundle
+
+class Source:
+    def open(self, project, user, bundle_id):
+        # None: not there, or not this user's. Writer never tells the two apart.
+        return OpenBundle(bundle, version="v3", can_edit=True, pdf_url="/my-app/v3.pdf")
+
+    def save(self, project, user, request):   # leave it out: read-only
+        return {"schema": "scitex-writer.article-bundle-save/v1", "kind": "saved",
+                "version": "v4", "removed_claims": []}
+```
+
+The page is `article/?source=my-app&bundle=<id>` under Writer's address, on a
+host only (standalone has no signed-in user). It leaves LaTeX projects alone.
+
+- `project` and `user` are the host's. Login, CSRF and access to the project
+  are checked before the application is asked.
+- `pdf_url` must be a path on the same site.
+- Before a save that takes sourced numbers out, Writer asks the user, on the
+  server: without the agreement nothing is sent to the application.
+- If the application fails while saving, or answers in a wrong form, the user is
+  told that it is not known whether the text was saved. Details are only logged.
+- Two applications with the same name: neither is used.
+- On a conflict the user's text stays, beside the current version. No merging.
 
 ## Outputs (Python / CLI / MCP)
 

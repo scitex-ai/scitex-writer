@@ -8,7 +8,7 @@ tags: [scitex-writer-articles-and-layout-profiles]
 # Articles and layout profiles (`render-article`)
 
 The bundle is the content and the profile is the format. Writer's default
-profile is `paper`. A customer's format, such as SERI's magazine page, is a
+profile is `paper`. A customer's format, such as a report's magazine page, is a
 small YAML file in the customer's project, so the app stays thin. Full spec:
 `docs/06_SPEC_ARTICLE_BUNDLE.md`. Sample bundle:
 `src/scitex_writer/article/examples/sample-ja/article.json`.
@@ -37,7 +37,7 @@ sw.article.list_profiles("PROJ")
 ## A customer format = two small files in the customer's project
 
 ```yaml
-# <project>/.scitex/writer/profiles/seri.yaml   (inherits every other key)
+# <project>/.scitex/writer/profiles/monthly.yaml   (inherits every other key)
 extends: magazine
 accent_color: "8B1A1A"
 citations: {marks: bracket}
@@ -45,7 +45,7 @@ citations: {marks: bracket}
 
 ```yaml
 # <project>/.scitex/writer/config.yaml
-article_profile: seri
+article_profile: monthly
 ```
 
 Precedence for the profile file: project, then user (`$SCITEX_DIR/writer`),
