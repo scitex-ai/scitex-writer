@@ -24,6 +24,7 @@ from django.views.decorators.http import require_GET, require_POST
 from scitex_sdk import host
 
 from ..article import _sources
+from ..article._save import bundle_texts
 from ..article._tex import claim_text
 from ._host_boundary import project_boundary, standalone
 
@@ -61,16 +62,13 @@ def _opened(request) -> tuple[object, str, _sources.OpenBundle]:
 
 def _shown(bundle: dict, opened, bundle_id: str, can_edit: bool) -> dict:
     """What the page shows. All of it is text; the page never reads it as HTML."""
-    texts = [{"item": "lead", "heading": "", "text": bundle["lead"]}] * (
-        "lead" in bundle
-    )
-    texts += [
-        {
-            "item": f"sections/{i}",
-            "heading": section["heading"],
-            "text": section["body"],
-        }
+    headings = {
+        f"sections/{i}": section["heading"]
         for i, section in enumerate(bundle["sections"])
+    }
+    texts = [
+        {"item": place, "heading": headings.get(place, ""), "text": text}
+        for place, text in bundle_texts(bundle).items()
     ]
     return {
         "bundle_id": bundle_id,

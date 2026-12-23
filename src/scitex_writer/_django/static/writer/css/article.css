@@ -10,6 +10,7 @@
 .writer-article button, #article-pdf { min-height: 36px; padding: 6px 16px; border: 1px solid var(--border-default); border-radius: 6px;
   background: var(--bg-surface); color: var(--text-primary); font: inherit; text-decoration: none; cursor: pointer; }
 #article-save:not(:disabled) { background: var(--color-primary); border-color: var(--color-primary); color: var(--text-inverse); }
+#article-pdf:not([hidden]) { display: inline-flex; align-items: center; }
 .writer-article button:disabled { opacity: .55; cursor: default; }
 #article-message { margin: 12px 0; padding: 12px; border: 1px solid var(--border-default); border-left-width: 4px; border-radius: 6px; background: var(--bg-surface); }
 #article-message[data-tone="good"] { border-left-color: var(--status-success); }
