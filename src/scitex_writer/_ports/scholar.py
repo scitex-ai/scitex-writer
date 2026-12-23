@@ -24,6 +24,8 @@ from pathlib import Path
 from typing import Optional
 
 from scitex_dev import try_import_optional
+from scitex_sdk.files_below import read_below
+from scitex_sdk.host import AccessError
 
 scitex_scholar = try_import_optional(
     "scitex_scholar", extra="scholar", pkg="scitex-writer"
@@ -133,14 +135,11 @@ def iter_library_cards(root: Path) -> list[dict]:
 
 def _hydrate_full_metadata(root: Path, paper_id: str) -> Optional[dict]:
     """Read MASTER/<paper_id>/metadata.json in full. None if missing."""
-    f = root / "MASTER" / paper_id / "metadata.json"
-    if not f.is_file():
-        return None
     try:
-        md = json.loads(f.read_text())
+        md = json.loads(read_below(root, f"MASTER/{paper_id}/metadata.json"))
         md["_paper_id"] = paper_id
         return md
-    except (OSError, json.JSONDecodeError):
+    except (OSError, AccessError, ValueError):
         return None
 
 
@@ -159,10 +158,7 @@ def _cached_master_scan(root_str: str, mtime_key: float) -> tuple[dict, ...]:
         return ()
     entries = []
     for f in master.glob("*/metadata.json"):
-        try:
-            md = json.loads(f.read_text())
-            md["_paper_id"] = f.parent.name
+        md = _hydrate_full_metadata(root, f.parent.name)
+        if md is not None:
             entries.append(md)
-        except (OSError, json.JSONDecodeError):
-            continue
     return tuple(entries)

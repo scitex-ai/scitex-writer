@@ -38,10 +38,12 @@ PDF_PATHS = {
 
 def claim_count(project_dir: Path) -> int:
     """Claims listed in the workspace's derived ``00_shared/claims.json`` (0 if none)."""
-    path = Path(project_dir) / "00_shared" / "claims.json"
+    from .._utils._workspace_files import UNREADABLE, WorkspaceFiles
+
     try:
-        claims = json.loads(path.read_text(encoding="utf-8")).get("claims")
-    except (OSError, ValueError, AttributeError):
+        text = WorkspaceFiles(project_dir).read_text("00_shared/claims.json")
+        claims = json.loads(text).get("claims")
+    except (*UNREADABLE, ValueError, AttributeError):
         return 0
     return len(claims) if isinstance(claims, (dict, list)) else 0
 

@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Needs scitex-sdk 0.5.34 (`scitex_sdk.files_below`).
+- In a host, a claim's source file (`output_file`) is a file of the project.
+  Another one is refused when it is registered, and a claim read from
+  `claims.json` that names one is not imported; the notice says so.
+
+### Fixed
+
+- **The files of a manuscript are read and written inside the project**: the
+  bibliography, sections, PDFs, previews, logs, claims, captions and
+  thumbnails. A link that stays in the project (a project figure, the shared
+  LaTeX styles) works as before, and saving through it keeps the link.
+- The viewer's claim list and provenance graph (`api/claims-metadata`,
+  `api/dag`) read the project's own claim store, as the claim endpoints do.
+- The figures and tables panel shows an error message as text.
+
+### Removed
+
+- `static/writer/js/editor.js`: no page has loaded it since the editor moved to
+  `static/writer/assets`.
+
 ## [2.56.2] - 2026-12-23
 
 ### Fixed

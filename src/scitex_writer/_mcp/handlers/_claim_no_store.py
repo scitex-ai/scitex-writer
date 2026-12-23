@@ -26,6 +26,7 @@ import json
 from pathlib import Path
 from typing import Callable, Dict, Optional
 
+from ..._utils._workspace_files import WorkspaceFiles
 from ._claim_clew import (
     ClewUnavailableError,
     claims_store_configured,
@@ -62,7 +63,7 @@ def load_unless_no_store(
 def registered_in_export(project_path: Path) -> int:
     """How many claims the derived export lists (0 when absent or unreadable)."""
     try:
-        data = json.loads((project_path / CLAIMS_FILE).read_text(encoding="utf-8"))
+        data = json.loads(WorkspaceFiles(project_path).read_text(CLAIMS_FILE))
         return len(data.get("claims") or {})
     except (OSError, ValueError, AttributeError):
         return 0
@@ -87,10 +88,9 @@ def render_without_store(project_path: Path, relative: str) -> Dict:
     reachable can never ship as if it were current.
     """
     output_path = Path(project_path) / relative
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(
+    WorkspaceFiles(project_path).write_text(
+        relative,
         claims_rendered_tex({}, "no claim store on this host (no claim values)"),
-        encoding="utf-8",
     )
     return {
         "success": True,

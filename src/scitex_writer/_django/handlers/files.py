@@ -9,6 +9,8 @@ from pathlib import Path
 
 from django.http import JsonResponse
 
+from scitex_writer._utils._workspace_files import AccessError
+
 _SKIP_DIRS = {
     ".git",
     "__pycache__",
@@ -71,16 +73,6 @@ def _build_file_tree(root: Path, rel_base: Path | None = None, ancestors=frozens
     return entries
 
 
-def _resolve_safe(project_dir: Path, rel_path: str) -> Path | None:
-    """Return the resolved absolute path if it is inside project_dir, else None."""
-    abs_path = (project_dir / rel_path).resolve()
-    try:
-        abs_path.relative_to(project_dir)
-    except ValueError:
-        return None
-    return abs_path
-
-
 def handle_list_files(request, project):
     return JsonResponse({"tree": _build_file_tree(project.project_dir)})
 
@@ -98,14 +90,12 @@ def handle_file(request, project):
         if not rel_path:
             return JsonResponse({"error": "No path specified"}, status=400)
 
-        file_path = _resolve_safe(project.project_dir, rel_path)
-        if file_path is None:
-            return JsonResponse({"error": "Access denied"}, status=403)
-
+        files = project.files
         try:
-            file_path.parent.mkdir(parents=True, exist_ok=True)
-            file_path.write_text(content, encoding="utf-8")
+            files.write_text(rel_path, content, inside=files.workspace)
             return JsonResponse({"success": True, "path": rel_path})
+        except AccessError:
+            return JsonResponse({"error": "Access denied"}, status=403)
         except Exception as exc:
             return JsonResponse({"error": str(exc)}, status=500)
 
@@ -113,23 +103,24 @@ def handle_file(request, project):
     if not rel_path:
         return JsonResponse({"error": "No path specified"}, status=400)
 
-    file_path = _resolve_safe(project.project_dir, rel_path)
-    if file_path is None:
-        return JsonResponse({"error": "Access denied"}, status=403)
-    if not file_path.exists():
-        return JsonResponse({"error": "File not found"}, status=404)
-    if not file_path.is_file():
-        return JsonResponse({"error": "Not a file"}, status=400)
-
+    files = project.files
     try:
+        folder, name = files.place(rel_path, files.workspace)
+        if (folder / name).is_dir():
+            return JsonResponse({"error": "Not a file"}, status=400)
+        content = files.read_text(rel_path, inside=files.workspace)
         return JsonResponse(
             {
                 "path": rel_path,
-                "content": file_path.read_text(encoding="utf-8"),
-                "name": file_path.name,
-                "extension": file_path.suffix,
+                "content": content,
+                "name": Path(name).name,
+                "extension": Path(name).suffix,
             }
         )
+    except AccessError:
+        return JsonResponse({"error": "Access denied"}, status=403)
+    except FileNotFoundError:
+        return JsonResponse({"error": "File not found"}, status=404)
     except UnicodeDecodeError:
         return JsonResponse({"error": "Binary file cannot be displayed"}, status=400)
 

@@ -10,6 +10,7 @@ these two).
 
 from typing import Dict
 
+from ..._utils._workspace_files import WorkspaceFiles
 from ..utils import resolve_project_path
 from ._claim_common import _failure, _load_claims
 from ._claim_format import describe_sanitize_collisions, find_sanitize_collisions
@@ -18,7 +19,7 @@ from ._claim_no_store import (
     no_store_check_result,
     render_without_store,
 )
-from ._claim_paths import resolve_output_file
+from ._claim_paths import OutsideProjectError, resolve_output_file
 from ._claim_render import claims_rendered_tex
 from ._claim_source import check_claim_against_source
 from ._claim_store import CLAIMS_FILE
@@ -53,7 +54,13 @@ def check_claim_values(project_dir: str) -> Dict:
             if not keys:
                 unlocated.append(claim_id)
                 continue
-            source = resolve_output_file(project_path, claim.get("output_file"))
+            try:
+                source = resolve_output_file(project_path, claim.get("output_file"))
+            except OutsideProjectError as exc:
+                mismatches.append(
+                    {"claim_id": claim_id, "ok": False, "detail": str(exc)}
+                )
+                continue
             for result in check_claim_against_source(
                 claim.get("value"),
                 str(source) if source else None,
@@ -111,12 +118,11 @@ def render_claims(project_dir: str) -> Dict:
             }
 
         output_path = project_path / CLAIMS_RENDERED
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_text(
+        WorkspaceFiles(project_path).write_text(
+            CLAIMS_RENDERED,
             claims_rendered_tex(
                 claims, f"scitex-clew claim store (export: {CLAIMS_FILE})"
             ),
-            encoding="utf-8",
         )
 
         return {

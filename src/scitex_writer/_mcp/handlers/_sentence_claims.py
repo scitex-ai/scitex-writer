@@ -33,7 +33,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
-from ._claim_locate import content_tex_files
+from ._claim_locate import content_tex_texts
 
 #: Prefix of a citation support (scitex-clew ``supports`` contract).
 CITE_PREFIX = "cite:"
@@ -159,11 +159,7 @@ def scan_project(project_path: Path) -> List[SentenceClaim]:
     (which define ``\sclaim``) left out: :func:`._claim_locate.content_tex_files`.
     """
     claims: List[SentenceClaim] = []
-    for tex in content_tex_files(project_path):
-        try:
-            text = tex.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
+    for tex, text in content_tex_texts(project_path):
         if "\\sclaim" in text:
             claims.extend(scan_text(text, tex))
     return claims
@@ -254,11 +250,7 @@ def scan_citations(project_path: Path) -> List[Citation]:
     not searched, and a macro parameter (``#1``) is never a key.
     """
     found: Dict[str, Citation] = {}
-    for tex in content_tex_files(project_path):
-        try:
-            text = tex.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
+    for tex, text in content_tex_texts(project_path):
         if "\\cite" not in text and "\\clewcite" not in text:
             continue
         clean = strip_comments(text)
