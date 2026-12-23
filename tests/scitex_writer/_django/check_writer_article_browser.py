@@ -47,6 +47,7 @@ class App:
         # A special space, and a number so long that a careless pattern never ends.
         first["sections"][1]["body"] += "\n\n10\u00a0km " + "1億" * 5000
         first["claims"][-1]["label"] = HOSTILE
+        first["sections"][1]["body"] += "\n\nBuilding[F02] grew."  # evidence of a word
         self.versions, self.mode, self.can_edit = [first], "", True
         self.sent = []
 
@@ -174,6 +175,8 @@ def check_open(ui, app):
     assert "{{" not in ui.page.locator("#article").inner_text()
     assert ui.page.locator(".article-number", has_text="Table T1").count() == 1
     assert ui.style(chips.first, "border-top-width") == "1px"
+    assert "Buildingsource grew." in ui.text(2).inner_text()
+    assert "[F0" not in ui.page.locator("#article").inner_text()
     assert ui.page.locator("#article-save").is_disabled()
     ui.picture("1_open")
 
@@ -294,6 +297,15 @@ def check_different_removed_list(ui, app):
     app.mode = ""
 
 
+def check_without_a_lead(ui, app):
+    """The lead is optional: many applications have none."""
+    kept = app.versions[-1].pop("lead")
+    ui.open()
+    assert ui.page.locator(".article-item").count() == len(app.bundle["sections"])
+    assert not ui.page.locator("#article-message").is_visible()
+    app.versions[-1]["lead"] = kept
+
+
 def check_read_only(ui, app):
     app.can_edit = False
     ui.open()
@@ -312,6 +324,7 @@ CHECKS = [
     check_conflict,
     check_application_error,
     check_different_removed_list,
+    check_without_a_lead,
     check_read_only,
 ]
 
