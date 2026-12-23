@@ -52,8 +52,9 @@ const WORDS = {
 const say = (key) => WORDS[document.documentElement.lang.toLowerCase().startsWith("ja") ? "ja" : "en"][key];
 const $ = (id) => document.getElementById(id);
 
-/** {{table:T1}}, {{claim:F01}}, or a printed number with its marker: 97.8[F03], 383億円[F01], ＋2.3%[F02]. */
-const FIXED = /\{\{(?:table|figure):(?<float>[A-Za-z][A-Za-z0-9_-]*)\}\}|\{\{claim:(?<value>[A-Za-z][A-Za-z0-9_-]*)\}\}|(?<print>(?:[＋+△▲−-]?\d[\d,.]*(?:[億万兆]\d*[\d,.]*)*[^\d\s[\]{}、。（）()]{0,8})?)\[(?<mark>[A-Za-z][A-Za-z0-9_-]*)\]/g;
+/** {{table:T1}}, {{claim:F01}}, or a printed number with its marker: 97.8[F03], 383億円[F01], ＋2.3%[F02].
+ * A number is tried once, from its first digit, so that a long one cannot stop the page. */
+const FIXED = /\{\{(?:table|figure):(?<float>[A-Za-z][A-Za-z0-9_-]*)\}\}|\{\{claim:(?<value>[A-Za-z][A-Za-z0-9_-]*)\}\}|(?<print>(?:(?<![\d,.億万兆])[＋+△▲−-]?\d[\d,.]*(?:[億万兆][\d,.]*)*[^\d\s[\]{}、。（）()]{0,8})?)\[(?<mark>[A-Za-z][A-Za-z0-9_-]*)\]/g;
 
 let article = null;
 let edits = [];
@@ -105,7 +106,7 @@ function plain(node) {
     else if (child.nodeName === "BR") text += "\n";
     else text += (child.nodeName === "DIV" && text && !text.endsWith("\n") ? "\n" : "") + plain(child);
   }
-  return text.replaceAll(" ", " ");
+  return text; // as it is, special spaces too: an untouched text must not count as changed
 }
 
 function selected(field) {
@@ -246,7 +247,7 @@ function refused(problems) {
 }
 
 async function conflict(answer) {
-  message("bad", say("conflict"), answer.reason);
+  message("bad", say("conflict"), ...(answer.by_writer ? [] : [answer.reason]));
   let current;
   try { current = await load(); } catch { return; }
   for (const edit of edits) {
@@ -310,7 +311,7 @@ async function save(confirmed = []) {
   if (answer.kind === "saved") await saved(answer);
   else if (answer.kind === "refused") refused(answer.problems);
   else if (answer.kind === "conflict") await conflict(answer);
-  else if (answer.kind === "forbidden") message("bad", say("forbidden"), answer.reason);
+  else if (answer.kind === "forbidden") message("bad", say("forbidden"), ...(answer.by_writer ? [] : [answer.reason]));
   else if (answer.kind === "confirm")
     message("ask", say("ask"), numbers(answer.removed), button(say("askYes"), () => save(answer.removed)), button(say("askNo"), () => message("good")));
   else if (status === 401 || status === 403 || answer.error === "signed_out") message("bad", say("signedOut"));

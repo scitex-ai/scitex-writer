@@ -60,6 +60,15 @@ def request_():
     }
 
 
+def _raised(call, *args):
+    """The error ``call`` raised, or ``None``."""
+    try:
+        call(*args)
+    except (_sources.SourceError, _sources.SaveRequestError) as error:
+        return error
+    return None
+
+
 def _entry(name, value="json:dumps"):
     return EntryPoint(name, value, _sources.GROUP)
 
@@ -95,10 +104,9 @@ def test_an_application_that_cannot_be_used_is_an_error(entries, code):
     # Arrange
     name = "app"
     # Act
-    with pytest.raises(_sources.SourceError) as caught:
-        _sources.find_source(name, entries)
+    error = _raised(_sources.find_source, name, entries)
     # Assert
-    assert caught.value.code == code
+    assert error.code == code
 
 
 @pytest.mark.parametrize(
@@ -114,26 +122,35 @@ def test_not_there_and_not_yours_look_the_same(app, who):
 
 
 @pytest.mark.parametrize(
-    "url", ["javascript:alert(1)", "//evil.example/x.pdf", "https://x/y", "/\\evil"]
+    "url",
+    [
+        "javascript:alert(1)",
+        "//evil.example/x.pdf",
+        "https://x/y",
+        "/\\evil",
+        "/\t/evil.example",
+        "/\n/evil.example",
+        "/x y",
+        "/x.pdf\n",
+        "",
+    ],
 )
 def test_a_pdf_address_outside_this_site_is_refused(app, url):
     # Arrange
     app.pdf_url = url
     # Act
-    with pytest.raises(_sources.SourceError) as caught:
-        _sources.open_bundle(app, "p1", "ann", "b1")
+    error = _raised(_sources.open_bundle, app, "p1", "ann", "b1")
     # Assert
-    assert caught.value.code == "failed"
+    assert error.code == "failed"
 
 
 def test_a_bundle_that_is_not_valid_is_not_opened(app):
     # Arrange
     del app.bundle["title"]
     # Act
-    with pytest.raises(_sources.SourceError) as caught:
-        _sources.open_bundle(app, "p1", "ann", "b1")
+    error = _raised(_sources.open_bundle, app, "p1", "ann", "b1")
     # Assert
-    assert caught.value.code == "failed"
+    assert error.code == "failed"
 
 
 @pytest.fixture
@@ -173,13 +190,10 @@ def test_a_user_without_the_bundle_never_reaches_save(app, request_):
     assert (saved, app.calls) == (None, [])
 
 
-@pytest.mark.parametrize("why", ["may only read", "no save function"])
-def test_what_is_read_only_is_not_sent_to_the_application(app, request_, why):
+@pytest.mark.parametrize("read_only", [{"can_edit": False}, {"save": None}])
+def test_what_is_read_only_is_not_sent_to_the_application(app, request_, read_only):
     # Arrange
-    if why == "may only read":
-        app.can_edit = False
-    else:
-        app.save = None
+    vars(app).update(read_only)
     # Act
     saved = _sources.save_bundle(app, "p1", "ann", request_)
     # Assert
@@ -190,10 +204,9 @@ def test_a_malformed_request_never_reaches_the_application(app, request_):
     # Arrange
     request_["changes"][0]["item"] = "sections/99"
     # Act
-    with pytest.raises(_sources.SaveRequestError):
-        _sources.save_bundle(app, "p1", "ann", request_)
+    error = _raised(_sources.save_bundle, app, "p1", "ann", request_)
     # Assert
-    assert app.calls == []
+    assert (type(error), app.calls) == (_sources.SaveRequestError, [])
 
 
 @pytest.mark.parametrize("answer", [RuntimeError("secret path /srv/x"), {"kind": "ok"}])
@@ -201,10 +214,9 @@ def test_an_unclear_answer_says_so_and_keeps_details_out(app, request_, gone, an
     # Arrange
     app.answer = answer
     # Act
-    with pytest.raises(_sources.SourceError) as caught:
-        _sources.save_bundle(app, "p1", "ann", request_, gone)
+    error = _raised(_sources.save_bundle, app, "p1", "ann", request_, gone)
     # Assert
-    assert (caught.value.code, "secret" in str(caught.value)) == ("unknown", False)
+    assert (error.code, "secret" in str(error)) == ("unknown", False)
 
 
 def test_a_different_list_of_removed_numbers_is_still_a_save(app, request_, gone):
@@ -221,19 +233,33 @@ def test_a_different_list_of_removed_numbers_is_still_a_save(app, request_, gone
     assert (saved.answer["kind"], saved.removed_differ) == ("saved", True)
 
 
-def test_an_old_base_is_left_to_the_application(app, request_):
+def test_an_old_base_is_a_conflict_before_the_application_is_asked(app, request_):
     # Arrange
     app.version = "v5"
-    app.answer = {
-        "schema": SAVE_SCHEMA_ID,
-        "kind": "conflict",
-        "current_version": "v5",
-        "reason": "Someone saved v5 meanwhile.",
-    }
     # Act
     saved = _sources.save_bundle(app, "p1", "ann", request_)
     # Assert
-    assert (saved.answer["kind"], saved.removed_differ) == ("conflict", False)
+    assert (saved.answer["kind"], saved.answer["current_version"], app.calls) == (
+        "conflict",
+        "v5",
+        [],
+    )
+
+
+def test_a_save_that_overtakes_this_one_is_the_applications_to_tell(
+    app, request_, gone
+):
+    # Arrange
+    app.answer = {
+        "schema": SAVE_SCHEMA_ID,
+        "kind": "conflict",
+        "current_version": "v2",
+        "reason": "Someone saved v2 meanwhile.",
+    }
+    # Act
+    saved = _sources.save_bundle(app, "p1", "ann", request_, gone)
+    # Assert
+    assert (saved.answer["kind"], saved.by_writer) == ("conflict", False)
 
 
 # EOF

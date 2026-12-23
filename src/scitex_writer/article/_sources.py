@@ -24,10 +24,12 @@ gets a :class:`SourceError` that says only what the user has to know.
 
 from __future__ import annotations
 
-import logging
+import re
 from dataclasses import dataclass
 from importlib import metadata
 from typing import Any, Iterable
+
+from scitex_logging import getLogger
 
 from ._bundle import validate_bundle
 from ._save import (
@@ -38,7 +40,11 @@ from ._save import (
 )
 
 GROUP = "scitex_writer.article_sources"
-logger = logging.getLogger(__name__)
+logger = getLogger(__name__)
+
+#: A path on this site. Browsers drop tabs and line breaks in an address and read
+#: a backslash as a slash, so "/<tab>/other.site" would leave it.
+_LOCAL_PATH = re.compile(r"/(?!/)[^\s\x00-\x1f\x7f\\]*")
 
 
 class SourceError(RuntimeError):
@@ -78,8 +84,9 @@ class Saved:
     """A well-formed answer, and the numbers Writer itself found to be gone."""
 
     answer: dict
-    #: ``None`` when Writer could not tell, because the base is not current.
     expected_removed: list[str] | None = None
+    #: Writer answered by itself; the application was not asked.
+    by_writer: bool = False
 
     @property
     def removed_differ(self) -> bool:
@@ -122,12 +129,7 @@ def _open_problem(opened: Any) -> str:
     if not isinstance(opened.version, str) or not opened.version:
         return "open() gave no version"
     url = opened.pdf_url
-    if url is not None and (
-        not isinstance(url, str)
-        or not url.startswith("/")
-        or url.startswith("//")
-        or "\\" in url
-    ):
+    if url is not None and (not isinstance(url, str) or not _LOCAL_PATH.fullmatch(url)):
         return "pdf_url is not a path on this site"
     return "; ".join(validate_bundle(opened.bundle))
 
@@ -181,15 +183,26 @@ def save_bundle(
                 "schema": SAVE_SCHEMA_ID,
                 "kind": "forbidden",
                 "reason": "This article can only be read here.",
-            }
+            },
+            by_writer=True,
         )
-    expected = None
-    if opened.version == request["base_version"]:
-        if problems := validate_save_request(request, opened.bundle):
-            raise SaveRequestError(problems)
-        expected = removed_claims(opened.bundle, request["changes"])
-        if not set(expected) <= set(confirmed_removed):
-            return Confirm(expected)
+    if opened.version != request["base_version"]:
+        # What a save would take away can only be told on the current version.
+        # The application still checks: somebody may save between here and there.
+        return Saved(
+            {
+                "schema": SAVE_SCHEMA_ID,
+                "kind": "conflict",
+                "current_version": opened.version,
+                "reason": "There is a newer version of this article.",
+            },
+            by_writer=True,
+        )
+    if problems := validate_save_request(request, opened.bundle):
+        raise SaveRequestError(problems)
+    expected = removed_claims(opened.bundle, request["changes"])
+    if not set(expected) <= set(confirmed_removed):
+        return Confirm(expected)
     try:
         answer = source.save(project, user, request)
     except Exception as error:

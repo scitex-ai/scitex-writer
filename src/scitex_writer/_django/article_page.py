@@ -162,6 +162,7 @@ def article_save(request):
             **outcome.answer,
             "expected_removed": outcome.expected_removed,
             "removed_differ": outcome.removed_differ,
+            "by_writer": outcome.by_writer,
         }
     )
 

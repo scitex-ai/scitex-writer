@@ -46,8 +46,11 @@ class App:
         first["title"] += HOSTILE
         first["sections"][0]["heading"] += HOSTILE
         first["sections"][1]["body"] += f"\n\n{HOSTILE}"
+        # A special space, and a number so long that a careless pattern never ends.
+        first["sections"][1]["body"] += "\n\n10\u00a0km " + "1億" * 5000
         first["claims"][-1]["label"] = HOSTILE
         self.versions, self.mode, self.can_edit = [first], "", True
+        self.sent = []
 
     @property
     def bundle(self):
@@ -60,6 +63,7 @@ class App:
 
     def save(self, project, user, request):
         base = {"schema": SAVE_SCHEMA_ID}
+        self.sent.append([change["item"] for change in request["changes"]])
         if self.mode == "crash":
             raise RuntimeError("password in /srv/secret")
         current = f"v{len(self.versions)}"
@@ -185,6 +189,7 @@ def check_edit_and_save(ui, app):
     ui.picture("2_changed")
     ui.save("Saved as version v2")
     assert app.bundle["sections"][0]["body"] == before + " More words."
+    assert app.sent == [["sections/0"]]  # the text with the special space stays out
     assert app.bundle["sections"][1] == app.versions[0]["sections"][1]
     assert ui.page.locator("#article-save").is_disabled()
 

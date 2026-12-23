@@ -247,19 +247,23 @@ def test_numbers_that_go_are_saved_once_agreed(site):
 
 
 @pytest.mark.parametrize(
-    "why, status",
-    [("no token", 403), ("signed out", 401), ("read only", 403), ("not mine", 404)],
+    "given, writable, status",
+    [
+        pytest.param({"token": "x" * 32}, True, 403, id="no token"),
+        pytest.param({"user": ""}, True, 401, id="signed out"),
+        pytest.param({}, False, 403, id="read only"),
+        pytest.param({"user": "bob"}, True, 404, id="not mine"),
+    ],
 )
-def test_a_save_that_is_not_allowed_never_reaches_the_application(site, why, status):
+def test_a_save_that_is_not_allowed_never_reaches_the_application(
+    site, given, writable, status
+):
     # Arrange
     _get(site, "")
-    given = {"token": "x" * 32} if why == "no token" else {}
-    given |= {"signed out": {"user": ""}, "not mine": {"user": "bob"}}.get(why, {})
-    site.storage.writable = why != "read only"
-    if "token" not in given:
-        given["token"] = site.client.cookies["csrftoken"].value
+    site.storage.writable = writable
+    own = {"token": site.client.cookies["csrftoken"].value}
     # Act
-    response = _post(site, _body(), **given)
+    response = _post(site, _body(), **{**own, **given})
     # Assert
     assert (response.status_code, site.app.saves) == (status, [])
 
