@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.56.2] - 2026-12-23
+
 ### Fixed
 
 - The badge of the provenance box names claims that rest on a hand-declared step
