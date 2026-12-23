@@ -180,13 +180,15 @@ def _mcp(tool, **arguments):
 def _cli(*args):
     def start(project):
         command = [sys.executable, "-m", "scitex_writer", *args]
+        # The release container keeps the dependencies in a folder named there.
+        paths = filter(None, (str(SRC), os.environ.get("PYTHONPATH")))
         return subprocess.run(
             [str(project) if arg == "PROJECT" else arg for arg in command],
             input="Hello",
             capture_output=True,
             text=True,
             timeout=300,
-            env={**os.environ, "PYTHONPATH": str(SRC)},
+            env={**os.environ, "PYTHONPATH": os.pathsep.join(paths)},
         )
 
     return start
