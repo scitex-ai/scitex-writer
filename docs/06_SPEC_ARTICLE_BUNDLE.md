@@ -69,7 +69,7 @@ SERI's whole format is two small files in SERI's project:
 extends: magazine
 description: SERI 調査月報
 accent_color: "8B1A1A"
-running_header: {left: "静岡経済研究所 {publication}　{issue}"}
+running_header: {left: "〇〇経済研究所 {publication}　{issue}"}
 citations: {marks: bracket}
 ```
 
@@ -116,7 +116,7 @@ figures/*.png|jpg|pdf figures (paths relative to the bundle directory)
   "subtitle": "2026年11月の主要指標から",
   "lead": "…{{claim:F01}}…",
   "issue": {"publication": "調査月報", "number": "2027年1月号", "date": "2027-01"},  // required; date YYYY-MM[-DD]
-  "authors": [{"org": "一般財団法人 静岡経済研究所", "role": "調査部", "name": "…"}],
+  "authors": [{"org": "一般財団法人 〇〇経済研究所", "role": "調査部", "name": "…"}],
   "sections": [{"heading": "雇用", "body": "<markdown subset>"}],          // required, >= 1
   "tables":  [{ "id": "T1", "caption": "…", "span": "full",               // full (default) | column
                 "columns": [{"label": "指標", "align": "l"}, {"label": "最新値", "align": "r"},
@@ -159,6 +159,38 @@ scitex-clew's `source_keys` syntax: `{"sheet", "cell"}`, `{"page", ...}`,
 
 Everything else is text. LaTeX special characters are escaped, so a bundle
 cannot inject TeX.
+
+## Saving changed text
+
+The application that made a bundle owns it. Writer never writes into the
+application's files: it sends the changed texts and the application answers.
+Shape: `schema/article-bundle-save.v1.schema.json`. This is the contract only;
+the editor does not open bundles yet.
+
+```jsonc
+// Writer -> application
+{"schema": "scitex-writer.article-bundle-save/v1", "kind": "request",
+ "bundle_id": "2027-01/overview", "base_version": "v3",
+ "changes": [{"item": "sections/0", "text": "…{{claim:F01}}…"}]}   // lead | sections/<i>; the whole new text
+```
+
+| Answer (`kind`) | Meaning | Carries |
+|---|---|---|
+| `saved` | a new version was made, the base version stays | `version`, `removed_claims` (empty for none), `message`? |
+| `refused` | nothing was saved | `problems`: `item`, `token` (the number as written, or null), `reason` |
+| `conflict` | the base version is no longer current, nothing was saved | `current_version`, `reason` |
+| `forbidden` | this user may not edit this bundle | `reason` |
+
+- All changes of a request are saved, or none.
+- **The application decides, on the server, on every save**: that the user may
+  edit, that the base version is current, and that the sourced numbers are
+  unchanged. A number locked in the editor is a convenience, not a check.
+- The request does not name the user. The host passes the signed-in user.
+- Deleting a sourced number is allowed. Its evidence goes with it, so
+  `removed_claims` is required and the user is told.
+- `reason` and `message` are plain sentences, shown as text and never as HTML.
+- `validate_save_request`, `validate_save_answer` and `removed_claims` in
+  `scitex_writer.article` check the shape and compute the removed numbers.
 
 ## Outputs (Python / CLI / MCP)
 
