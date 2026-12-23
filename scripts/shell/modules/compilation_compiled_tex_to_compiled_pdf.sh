@@ -18,6 +18,7 @@ ENGINES_DIR="${THIS_DIR}/engines"
 # Resolved here: sourcing config/load_config.sh below reassigns THIS_DIR.
 EMIT_CLAIM_ANCHORS_PY="$(cd "${THIS_DIR}/../../python" && pwd)/emit_claim_anchors.py"
 REGISTER_FIGURE_CLAIMS_PY="$(cd "${THIS_DIR}/../../python" && pwd)/register_figure_claims.py"
+REGISTER_SENTENCE_CLAIMS_PY="$(cd "${THIS_DIR}/../../python" && pwd)/register_sentence_claims.py"
 EMIT_CITATION_VERIFICATION_PY="$(cd "${THIS_DIR}/../../python" && pwd)/emit_citation_verification.py"
 LOG_PATH="${SCITEX_WRITER_LOG_DIR:-$THIS_DIR}/.$(basename "$0").log"
 echo >"$LOG_PATH"
@@ -157,6 +158,12 @@ emit_claim_anchors() {
         --anchors "${pdf_file}-anchors.json" \
         ${SCITEX_WRITER_COMPILED_TEX:+--manuscript-tex "$SCITEX_WRITER_COMPILED_TEX"}; then
         echo_warning "    Figure claims not registered for $pdf_file (see above)."
+    fi
+    # Figure numbers in the stored sentences: known only now that LaTeX has run.
+    # The tracked-changes document repeats the same labels, so it is left out.
+    if [[ "$pdf_file" != *_diff.pdf ]] &&
+        ! "$python" "$REGISTER_SENTENCE_CLAIMS_PY" --refresh-labels; then
+        echo_warning "    Sentence texts not refreshed for $pdf_file (see above)."
     fi
 }
 

@@ -53,9 +53,9 @@ def _env() -> dict:
     return env
 
 
-def _register(project: Path) -> subprocess.CompletedProcess:
+def _register(project: Path, *options: str) -> subprocess.CompletedProcess:
     proc = subprocess.run(
-        [sys.executable, str(_REGISTER), str(project)],
+        [sys.executable, str(_REGISTER), *options, str(project)],
         cwd=str(project),
         env=_env(),
         capture_output=True,
@@ -178,6 +178,55 @@ def test_sentence_claim_value_uses_the_last_compile_labels(project):
     _register(project)
     # Assert
     assert "(Fig. 3B; 5% drop-out, see [12])" in _claim(project, "finding").claim_value
+
+
+def _write_aux(project: Path, number: int) -> None:
+    logs = project / "01_manuscript" / "logs"
+    logs.mkdir(exist_ok=True)
+    (logs / "manuscript.aux").write_text(
+        f"\\newlabel{{fig:09_accuracy}}{{{{{number}}}{{5}}{{Accuracy.}}{{figure.3}}{{}}}}\n",
+        encoding="utf-8",
+    )
+
+
+def test_first_compile_stores_its_own_figure_number(project):
+    # Arrange: no .aux yet when the sentences are registered
+    _register(project)
+    _write_aux(project, 3)
+    # Act: the step after the PDF is built
+    _register(project, "--refresh-labels")
+    # Assert
+    assert "(Fig. 3B;" in _claim(project, "finding").claim_value
+
+
+def test_renumbered_figure_replaces_the_stored_number(project):
+    # Arrange: the sentence was stored with the number of the compile before
+    _write_aux(project, 2)
+    _register(project)
+    _write_aux(project, 3)
+    # Act: the step after the PDF is built
+    _register(project, "--refresh-labels")
+    # Assert
+    assert "(Fig. 3B;" in _claim(project, "finding").claim_value
+
+
+def test_refresh_leaves_an_up_to_date_sentence_alone(project):
+    # Arrange
+    _write_aux(project, 3)
+    _register(project)
+    # Act
+    proc = _register(project, "--refresh-labels")
+    # Assert
+    assert "refreshed" not in proc.stdout, proc.stdout
+
+
+def test_refresh_registers_no_new_sentence(project):
+    # Arrange
+    _write_aux(project, 3)
+    # Act
+    proc = _register(project, "--refresh-labels")
+    # Assert
+    assert "finding" not in proc.stdout, proc.stdout
 
 
 def test_sentence_claim_value_has_no_backslash(project):

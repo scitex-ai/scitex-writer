@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The first compile of a fresh checkout no longer stores "Fig. [ref]" in the text of an
+  `\sclaim` sentence, and a renumbered figure no longer keeps its old number there until
+  the next compile. The stored text is brought up to date once LaTeX has run.
 - `ensure_workspace(..., template_url=...)` uses that template also when the
   workspace already holds text and only the document scaffold is missing. It
   asked GitHub instead, so a host with its own copy still waited for the internet.
