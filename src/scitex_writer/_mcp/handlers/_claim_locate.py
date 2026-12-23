@@ -17,6 +17,8 @@ import re
 from pathlib import Path
 from typing import Dict, Iterator, Optional, Tuple
 
+from ..._utils._workspace_files import UNREADABLE, WorkspaceFiles
+
 #: The derived export, relative to the manuscript directory.
 CLAIMS_FILE = "00_shared/claims.json"
 #: Where claim call sites are searched for a claim's manuscript location.
@@ -31,6 +33,17 @@ _TEX_COMMENT = re.compile(r"(?<!\\)%.*")
 #: (``\clewval``, ``\clewcite``, ``\sclaim``): their ``{#1}`` and ``{ m }``
 #: are macro parameters, never claim ids or cite keys.
 _STYLE_DIR = "latex_styles"
+
+
+def content_tex_texts(project_path: Path) -> Iterator[Tuple[Path, str]]:
+    """``(path, text)`` of :func:`content_tex_files`, the project's own only."""
+    files = WorkspaceFiles(project_path)
+    for tex in content_tex_files(project_path):
+        try:
+            name = tex.relative_to(project_path)
+            yield tex, files.read_text(name, errors="replace")
+        except UNREADABLE:
+            continue
 
 
 def content_tex_files(project_path: Path) -> Iterator[Path]:
@@ -67,12 +80,8 @@ def locate_in_tex(project_path: Path, claim_id: str) -> Tuple[Path, Optional[int
         + re.escape(claim_id)
         + r"\}"
     )
-    for tex in content_tex_files(project_path):
-        try:
-            lines = tex.read_text(encoding="utf-8", errors="replace").splitlines()
-        except OSError:
-            continue
-        for lineno, line in enumerate(lines, start=1):
+    for tex, text in content_tex_texts(project_path):
+        for lineno, line in enumerate(text.splitlines(), start=1):
             if pattern.search(_TEX_COMMENT.sub("", line)):
                 return tex, lineno
     return project_path / CLAIMS_FILE, None
@@ -92,12 +101,8 @@ def index_call_sites(project_path: Path) -> Dict[str, Tuple[Path, int]]:
     Ids without a call site are absent; they anchor at ``CLAIMS_FILE``.
     """
     sites: Dict[str, Tuple[Path, int]] = {}
-    for tex in content_tex_files(project_path):
-        try:
-            lines = tex.read_text(encoding="utf-8", errors="replace").splitlines()
-        except OSError:
-            continue
-        for lineno, line in enumerate(lines, start=1):
+    for tex, text in content_tex_texts(project_path):
+        for lineno, line in enumerate(text.splitlines(), start=1):
             for match in _CALL_SITE.finditer(_TEX_COMMENT.sub("", line)):
                 sites.setdefault(match.group(1), (tex, lineno))
     return sites
@@ -128,6 +133,7 @@ def hash_mismatch(given: str, path: Path) -> Optional[str]:
 __all__ = [
     "CLAIMS_FILE",
     "content_tex_files",
+    "content_tex_texts",
     "hash_mismatch",
     "index_call_sites",
     "locate_in_tex",

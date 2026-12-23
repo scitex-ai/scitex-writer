@@ -37,6 +37,7 @@ from typing import Iterable, Mapping, Optional, Union
 PathLike = Union[str, os.PathLike]
 
 __all__ = [
+    "CLAIM_SOURCES_ENV",
     "CONFINE_LINKS_ENV",
     "CONFINE_ROOT_ENV",
     "ENGINE_ENV_PASSTHROUGH_ENV",
@@ -51,6 +52,7 @@ __all__ = [
     "links_refused",
     "outside_target",
     "refuse_escaping_paths",
+    "sources_confined",
     "tex_env",
 ]
 
@@ -75,6 +77,10 @@ CONFINE_ROOT_ENV = "SCITEX_WRITER_CONFINE_ROOT"
 #: ``refuse`` or ``allow``: whether a link leading outside the root refuses
 #: the compile. See :func:`links_refused` for the default.
 CONFINE_LINKS_ENV = "SCITEX_WRITER_CONFINE_LINKS"
+
+#: ``project`` or ``any``: which files a claim may name as its source. See
+#: :func:`sources_confined`.
+CLAIM_SOURCES_ENV = "SCITEX_WRITER_CLAIM_SOURCES"
 
 #: Comma-separated names of extra environment variables the script engine may
 #: inherit (e.g. a site's module or proxy variables).
@@ -182,6 +188,7 @@ def engine_base_env(base: Optional[Mapping[str, str]] = None) -> dict:
     # The engine's own processes no longer see what the decision was made
     # from, so it is passed on as decided.
     env[CONFINE_LINKS_ENV] = "refuse" if links_refused(source) else "allow"
+    env[CLAIM_SOURCES_ENV] = "project" if sources_confined(source) else "any"
     return env
 
 
@@ -198,6 +205,29 @@ def links_refused(base: Optional[Mapping[str, str]] = None) -> bool:
     if declared in ("refuse", "allow"):
         return declared == "refuse"
     return bool(source.get("DJANGO_SETTINGS_MODULE"))
+
+
+def sources_confined(base: Optional[Mapping[str, str]] = None) -> bool:
+    """Whether a claim's source file must be a file of the project.
+
+    ``SCITEX_WRITER_CLAIM_SOURCES`` decides: ``project`` or ``any`` (the script
+    engine is told what the process that starts it does). Unset, a host that
+    serves its users' projects says ``project``; a person's own machine, the
+    standalone editor included, reads results from anywhere on it.
+    """
+    source = os.environ if base is None else base
+    declared = source.get(CLAIM_SOURCES_ENV, "").strip().lower()
+    if declared in ("project", "any"):
+        return declared == "project"
+    if not source.get("DJANGO_SETTINGS_MODULE"):
+        return False
+    try:
+        from django.conf import settings
+    except ImportError:
+        return True
+    if not settings.configured:
+        return True
+    return getattr(settings, "SCITEX_APP_MODE", "hub") != "standalone"
 
 
 def confinement_root(

@@ -46,6 +46,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from scitex_logging import getLogger
 
+from ..._utils._workspace_files import WorkspaceFiles
 from ._claim_clew import (  # noqa: F401  (ClewUnavailableError re-exported)
     ClewUnavailableError,
     _clew_root,
@@ -325,9 +326,13 @@ def write_export(project_path: Path, claims: Dict[str, Dict[str, Any]]) -> Path:
         },
     }
     text = json.dumps(body, indent=2, ensure_ascii=False, sort_keys=False) + "\n"
-    if not path.exists() or path.read_text(encoding="utf-8") != text:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+    files = WorkspaceFiles(project_path)
+    try:
+        written = files.read_text(CLAIMS_FILE)
+    except FileNotFoundError:
+        written = None
+    if written != text:
+        files.write_text(CLAIMS_FILE, text)
     return path
 
 
@@ -353,9 +358,14 @@ def sync(
     path = project_path / CLAIMS_FILE
     target = claims_store_description()
 
-    if path.exists():
+    files = WorkspaceFiles(project_path)
+    try:
+        written = files.read_text(CLAIMS_FILE)
+    except FileNotFoundError:
+        written = None
+    if written is not None:
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = json.loads(written)
         except ValueError as exc:
             raise ValueError(f"{path} is not valid JSON: {exc}") from exc
         derived = data.get("_derived_from") == DERIVED_MARKER
@@ -369,9 +379,8 @@ def sync(
         # A legacy file with no claims (the project template ships one) has
         # nothing to migrate: it just becomes the derived export, silently.
         if not derived and file_claims:
-            backup = project_path / LEGACY_BACKUP
-            if not backup.exists():
-                backup.write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+            if not files.exists(LEGACY_BACKUP):
+                files.write_text(LEGACY_BACKUP, written)
             notices.append(
                 f"MIGRATING legacy writer-owned {CLAIMS_FILE} into the "
                 f"scitex-clew store {target} ({len(missing)} of {len(file_claims)} "
@@ -429,7 +438,7 @@ def sync(
                     "Edit claims through writer_claim_add, not the file."
                 )
 
-    if store or path.exists():
+    if store or written is not None:
         write_export(project_path, store)
     for notice in notices:
         logger.warning("scitex-writer claims: %s", notice)

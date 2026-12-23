@@ -310,7 +310,7 @@ ${Zt("hint")}: ${e.next_step}`,t.dataset.reason=e.reason,t.classList.remove("u-h
       <div class="insert-panel-body"><p class="insert-panel-empty">Loading…</p></div>
     `}setError(e){this.opts.panel.innerHTML=`
       <div class="insert-panel-header">Error</div>
-      <div class="insert-panel-body"><p class="insert-panel-error">${e}</p></div>
+      <div class="insert-panel-body"><p class="insert-panel-error">${to(e)}</p></div>
     `}renderList(e,t){if(t.length===0){this.opts.panel.innerHTML=`
       <div class="insert-panel-body insert-panel-info" role="status">
         <p class="insert-panel-empty">No ${e} found for this document.</p>

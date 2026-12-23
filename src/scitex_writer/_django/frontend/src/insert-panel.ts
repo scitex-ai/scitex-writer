@@ -317,7 +317,7 @@ export class InsertPanel {
   private setError(msg: string): void {
     this.opts.panel.innerHTML = `
       <div class="insert-panel-header">Error</div>
-      <div class="insert-panel-body"><p class="insert-panel-error">${msg}</p></div>
+      <div class="insert-panel-body"><p class="insert-panel-error">${escapeHtml(msg)}</p></div>
     `;
   }
 

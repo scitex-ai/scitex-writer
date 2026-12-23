@@ -27,6 +27,7 @@ from scitex_writer._ports.thumbnails import (
     ensure_thumbnail,
     find_media_for_stem,
 )
+from scitex_writer._utils._workspace_files import UNREADABLE, WorkspaceFiles
 
 # App-relative, like every endpoint the client calls: the browser resolves it
 # against its own API base and adds the project selector (``resourceUrl``).
@@ -39,11 +40,12 @@ def _thumbnail_url(query: dict[str, str]) -> str:
 
 
 def _list_media(
-    project_dir: Path,
+    files: WorkspaceFiles,
     doc_type: str,
     kind: str,
 ) -> list[dict]:
     """kind: 'figures' | 'tables'."""
+    project_dir = files.workspace
     doc_map = {
         "manuscript": "01_manuscript",
         "supplementary": "02_supplementary",
@@ -51,12 +53,11 @@ def _list_media(
     }
     doc_root = project_dir / doc_map.get(doc_type, "01_manuscript")
     media_dir = doc_root / "contents" / kind / "caption_and_media"
-    if not media_dir.exists():
-        return []
 
     entries = []
-    for tex in sorted(media_dir.glob("*.tex")):
-        label = _extract_label(tex)
+    for name in files.names(media_dir, "*.tex"):
+        tex = media_dir / name
+        label = _extract_label(files, tex.relative_to(project_dir))
         media = find_media_for_stem(media_dir, tex.stem)
         thumb_url: str | None = None
         if media is not None:
@@ -83,11 +84,11 @@ def _list_media(
     return entries
 
 
-def _extract_label(tex_path: Path) -> str | None:
-    """Parse `\\label{...}` out of the .tex file."""
+def _extract_label(files: WorkspaceFiles, tex: Path) -> str | None:
+    """Parse `\\label{...}` out of the workspace's .tex file."""
     try:
-        text = tex_path.read_text(encoding="utf-8", errors="ignore")
-    except OSError:
+        text = files.read_text(tex, errors="ignore")
+    except UNREADABLE:
         return None
     import re
 
@@ -100,7 +101,7 @@ def handle_figures(request, project):
     return JsonResponse(
         {
             "doc_type": doc_type,
-            "figures": _list_media(project.project_dir, doc_type, "figures"),
+            "figures": _list_media(project.files, doc_type, "figures"),
         }
     )
 
@@ -110,7 +111,7 @@ def handle_tables(request, project):
     return JsonResponse(
         {
             "doc_type": doc_type,
-            "tables": _list_media(project.project_dir, doc_type, "tables"),
+            "tables": _list_media(project.files, doc_type, "tables"),
         }
     )
 
@@ -185,6 +186,10 @@ def handle_thumbnail(request, project):
     if not source.is_file():
         raise Http404("source missing")
     thumb = ensure_thumbnail(project.project_dir, kind, source)
-    if thumb is None or not thumb.is_file():
+    if thumb is None:
         raise Http404("thumbnail unavailable")
-    return FileResponse(thumb.open("rb"), content_type="image/png")
+    try:
+        picture = project.files.open(thumb.relative_to(project.project_dir))
+    except UNREADABLE:
+        raise Http404("thumbnail unavailable") from None
+    return FileResponse(picture, content_type="image/png")

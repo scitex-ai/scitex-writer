@@ -9,15 +9,26 @@ from pathlib import Path
 
 from django.http import FileResponse, JsonResponse
 
-from .files import _resolve_safe
+from scitex_writer._utils._workspace_files import UNREADABLE, AccessError
 
 _PREVIEW_ID = re.compile(r"[a-f0-9]{32}")
 
 
 def _artifact(project, preview_id):
+    """The workspace-relative PDF of a preview, ``None`` when it may not be used."""
     if not isinstance(preview_id, str) or not _PREVIEW_ID.fullmatch(preview_id):
         return None
-    return _resolve_safe(project.project_dir, f".preview/section-{preview_id}.pdf")
+    name = f".preview/section-{preview_id}.pdf"
+    return name if _allowed(project, name) else None
+
+
+def _allowed(project, name):
+    """Whether ``name`` is a place inside the workspace."""
+    try:
+        project.files.place(name, project.files.workspace)
+    except AccessError:
+        return False
+    return True
 
 
 def _preamble_fingerprint(project, document="01_manuscript"):
@@ -41,10 +52,13 @@ def _preamble_fingerprint(project, document="01_manuscript"):
     ]
     digest = hashlib.sha256()
     for relative in relatives:
-        source = _resolve_safe(project.project_dir, relative)
         digest.update(relative.encode() + b"\0")
-        if source is not None and source.is_file():
-            digest.update(source.read_bytes())
+        try:
+            digest.update(
+                project.files.read_bytes(relative, project.files.workspace)
+            )
+        except UNREADABLE:
+            pass
         digest.update(b"\0")
     return digest.hexdigest()
 
@@ -136,10 +150,9 @@ def handle_section_preview(request, project):
         return JsonResponse(
             {"error": "Section path and content are required"}, status=400
         )
-    section = _resolve_safe(project.project_dir, path)
-    if section is None or _resolve_safe(project.project_dir, ".preview") is None:
+    if not _allowed(project, path) or not _allowed(project, ".preview"):
         return JsonResponse({"error": "Access denied"}, status=403)
-    if not section.is_file() or section.suffix != ".tex":
+    if not project.files.is_file(path) or Path(path).suffix != ".tex":
         return JsonResponse({"error": "Section is not a TeX file"}, status=400)
     if len(content.encode("utf-8")) > 1_000_000:
         return JsonResponse({"error": "Section preview is too large"}, status=413)
@@ -160,7 +173,7 @@ def handle_section_preview(request, project):
     artifact = _artifact(project, preview_id)
     if artifact is None:
         return JsonResponse({"error": "Access denied"}, status=403)
-    if artifact.is_file():
+    if project.files.is_file(artifact):
         return JsonResponse(
             {
                 "success": True,
@@ -178,7 +191,7 @@ def handle_section_preview(request, project):
         document=document,
     )
     try:
-        if not result.success or not artifact.is_file():
+        if not result.success or not project.files.is_file(artifact):
             diagnostics, failure = _preview_failure(
                 result,
                 name=f"section-{preview_id}",
@@ -221,10 +234,12 @@ def handle_section_pdf(request, project):
     artifact = _artifact(project, preview_id)
     if artifact is None:
         return JsonResponse({"error": "Access denied"}, status=403)
-    if not artifact.is_file():
+    try:
+        pdf = project.files.open(artifact, project.files.workspace)
+    except FileNotFoundError:
         return JsonResponse({"error": "Section preview not found"}, status=404)
     return FileResponse(
-        artifact.open("rb"),
+        pdf,
         content_type="application/pdf",
         as_attachment=request.GET.get("download") == "1",
         filename="section.pdf",

@@ -35,6 +35,9 @@ from .services import get_or_create_project
 
 logger = getLogger(__name__)
 
+#: What ``project_boundary`` answers itself, with its own status.
+REFUSALS = (host.AccessError, host.CapabilityUnavailable)
+
 #: Refusal for a project with no Writer workspace (yet): a host may still be
 #: creating it, or the project was made without one.
 WORKSPACE_MISSING = "This project has no Writer manuscript yet"
@@ -314,6 +317,8 @@ def api_dispatch(request, endpoint):
 
         try:
             return handler(request, project)
+        except REFUSALS:
+            raise
         except Exception as exc:
             logger.exception("[Writer] API error on /%s", endpoint)
             return JsonResponse({"error": str(exc)}, status=500)
@@ -330,6 +335,8 @@ def api_dispatch(request, endpoint):
                 if request.method == "DELETE":
                     return handle_remove_claim(request, project, claim_id)
                 return handle_get_claim(request, project, claim_id)
+            except REFUSALS:
+                raise
             except Exception as exc:
                 logger.exception("[Writer] claim %s", claim_id)
                 return JsonResponse({"error": str(exc)}, status=500)
@@ -338,6 +345,8 @@ def api_dispatch(request, endpoint):
                 return JsonResponse({"error": "GET required"}, status=405)
             try:
                 return handle_claim_chain(request, project, parts[0])
+            except REFUSALS:
+                raise
             except Exception as exc:
                 logger.exception("[Writer] claim chain %s", parts[0])
                 return JsonResponse({"error": str(exc)}, status=500)
