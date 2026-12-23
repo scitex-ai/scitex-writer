@@ -164,8 +164,7 @@ cannot inject TeX.
 
 The application that made a bundle owns it. Writer never writes into the
 application's files: it sends the changed texts and the application answers.
-Shape: `schema/article-bundle-save.v1.schema.json`. This is the contract only;
-the editor does not open bundles yet.
+Shape: `schema/article-bundle-save.v1.schema.json`.
 
 ```jsonc
 // Writer -> application
@@ -195,6 +194,41 @@ the editor does not open bundles yet.
 - `reason` and `message` are plain sentences, shown as text and never as HTML.
 - `validate_save_request`, `validate_save_answer` and `removed_claims` in
   `scitex_writer.article` check the shape and compute the removed numbers.
+
+### Opening a bundle in Writer
+
+An application registers one object. Writer never imports or names it.
+
+```toml
+[project.entry-points."scitex_writer.article_sources"]
+my-app = "my_app.writer:SOURCE"
+```
+
+```python
+from scitex_writer.article import OpenBundle
+
+class Source:
+    def open(self, project, user, bundle_id):
+        # None: not there, or not this user's. Writer never tells the two apart.
+        return OpenBundle(bundle, version="v3", can_edit=True, pdf_url="/my-app/v3.pdf")
+
+    def save(self, project, user, request):   # leave it out: read-only
+        return {"schema": "scitex-writer.article-bundle-save/v1", "kind": "saved",
+                "version": "v4", "removed_claims": []}
+```
+
+The page is `article/?source=my-app&bundle=<id>` under Writer's address, on a
+host only (standalone has no signed-in user). It leaves LaTeX projects alone.
+
+- `project` and `user` are the host's. Login, CSRF and access to the project
+  are checked before the application is asked.
+- `pdf_url` must be a path on the same site.
+- Before a save that takes sourced numbers out, Writer asks the user, on the
+  server: without the agreement nothing is sent to the application.
+- If the application fails while saving, or answers in a wrong form, the user is
+  told that it is not known whether the text was saved. Details are only logged.
+- Two applications with the same name: neither is used.
+- On a conflict the user's text stays, beside the current version. No merging.
 
 ## Outputs (Python / CLI / MCP)
 
