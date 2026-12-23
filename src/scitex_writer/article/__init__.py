@@ -41,24 +41,40 @@ from ._profile import (
     resolve_profile,
 )
 from ._render import engine_status, render
+from ._save import (
+    SAVE_SCHEMA_ID,
+    SAVE_SCHEMA_PATH,
+    bundle_texts,
+    load_save_schema,
+    removed_claims,
+    validate_save_answer,
+    validate_save_request,
+)
 from ._tex import CLASS_PATH, build_tex
 
 __all__ = [
     "CLASS_PATH",
     "DEFAULT_PROFILE",
     "PROFILE_SCHEMA_ID",
+    "SAVE_SCHEMA_ID",
+    "SAVE_SCHEMA_PATH",
     "SCHEMA_ID",
     "SCHEMA_PATH",
     "BundleError",
     "ProfileError",
     "build_tex",
+    "bundle_texts",
     "engine_status",
     "list_profiles",
     "load_bundle",
+    "load_save_schema",
     "load_schema",
+    "removed_claims",
     "render",
     "resolve_profile",
     "validate_bundle",
+    "validate_save_answer",
+    "validate_save_request",
 ]
 
 # EOF
