@@ -28,8 +28,8 @@ needs_engine = pytest.mark.skipif(
 
 @pytest.fixture()
 def seri_project(tmp_path, sample_dir) -> dict:
-    """A project shipping its own profile, selected by its config (as SERI would)."""
-    root = tmp_path / "seri"
+    """A project shipping its own profile, selected by its config (as a customer would)."""
+    root = tmp_path / "monthly"
     shutil.copytree(sample_dir, root / "articles")
     bundle = root / "articles" / "article.json"
     data = json.loads(bundle.read_text(encoding="utf-8"))
@@ -37,11 +37,11 @@ def seri_project(tmp_path, sample_dir) -> dict:
     bundle.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     scope = root / ".scitex" / "writer"
     (scope / "profiles").mkdir(parents=True)
-    (scope / "profiles" / "seri.yaml").write_text(
+    (scope / "profiles" / "monthly.yaml").write_text(
         "extends: magazine\naccent_color: '8B1A1A'\ncitations: {marks: bracket}\n",
         encoding="utf-8",
     )
-    (scope / "config.yaml").write_text("article_profile: seri\n", encoding="utf-8")
+    (scope / "config.yaml").write_text("article_profile: monthly\n", encoding="utf-8")
     return {"root": root, "bundle": bundle}
 
 
@@ -93,7 +93,7 @@ def test_project_local_profile_is_selected_by_project_config(seri_project):
     # Assert
     tex = Path(result["tex"]).read_text(encoding="utf-8")
     assert (result["profile"]["name"], r"\stxarticleaccent{8B1A1A}" in tex) == (
-        "seri",
+        "monthly",
         True,
     )
 
@@ -168,7 +168,7 @@ def test_sample_render_writes_clew_claims_with_anchors(sample_copy, tmp_path):
 @needs_engine
 def test_project_local_profile_renders_to_pdf(seri_project, tmp_path):
     # Arrange
-    out = tmp_path / "pdf" / "seri.pdf"
+    out = tmp_path / "pdf" / "monthly.pdf"
     # Act
     result = _render.render(
         seri_project["bundle"], out, project_root=seri_project["root"]

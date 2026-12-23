@@ -1,14 +1,14 @@
 # Articles: bundle (content) + layout profile (format)
 
-An application that publishes articles (SERI 調査月報 pages such as
-「静岡県の経済指標」, the SERI Magazine app, ...) does not typeset them itself.
+An application that publishes articles (a research institute's
+monthly report, a magazine app, ...) does not typeset them itself.
 It hands Writer two things, kept apart on purpose:
 
 - the **article bundle**: WHAT is printed, as one JSON file plus the files it
   names (`scitex-writer.article-bundle/v1`);
 - a **layout profile**: HOW it is printed, as a small YAML file
   (`scitex-writer.layout-profile/v1`). Writer's default is `paper`, its
-  normal one-column format. A customer's own format, such as SERI's magazine
+  normal one-column format. A customer's own format, such as a report's magazine
   layout, is a profile the customer's project declares through
   configuration. Writer's code stays the same and the app stays thin.
 
@@ -62,20 +62,20 @@ another profile first. A profile that extends its own name continues the
 search one scope down, so a project can tweak the user's or the package's
 `magazine`.
 
-SERI's whole format is two small files in SERI's project:
+A customer's whole format is two small files in the customer's project:
 
 ```yaml
-# <seri>/.scitex/writer/profiles/seri.yaml
+# <project>/.scitex/writer/profiles/monthly.yaml
 extends: magazine
-description: SERI 調査月報
+description: 調査月報
 accent_color: "8B1A1A"
 running_header: {left: "〇〇経済研究所 {publication}　{issue}"}
 citations: {marks: bracket}
 ```
 
 ```yaml
-# <seri>/.scitex/writer/config.yaml
-article_profile: seri
+# <project>/.scitex/writer/config.yaml
+article_profile: monthly
 ```
 
 ### Profile keys (`paper.yaml` is the reference)

@@ -102,7 +102,7 @@ def _emit_anchors(aux: Path, pdf: Path, out: Path) -> dict:
 
 
 def claims_rows(bundle: dict, pdf_name: str, anchors: dict | None) -> list[dict]:
-    """The bundle's claims as scitex-clew claim rows (SERI's claims.json shape)."""
+    """The bundle's claims as scitex-clew claim rows (one row per claim)."""
     rows = []
     for claim in bundle.get("claims", []):
         source = claim["source"]
