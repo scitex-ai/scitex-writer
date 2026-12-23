@@ -72,11 +72,7 @@ cleanup_owned_tmp() {
             # The SIF's virtualenv copies some pip directories with read-only
             # modes. Repair only directories owned by this user within this
             # verified run's scratch, with symlinks and other mounts excluded.
-            # After a success nobody waits: a busy disk may take its time. After a failure or a
-            # cancellation the runner ends the job soon, so be quick.
-            local patience=10s
-            [ "$result" -ne 0 ] || patience=120s
-            /usr/bin/timeout --signal=TERM --kill-after=2s "$patience" bash -eu -c '
+            /usr/bin/timeout --signal=TERM --kill-after=2s 10s bash -eu -c '
                 find -P "$1" -xdev -type d -uid "$(id -u)" ! -perm -u=w \
                     -exec chmod u+w -- {} +
                 /usr/bin/rm -rf --one-file-system -- "$1"
