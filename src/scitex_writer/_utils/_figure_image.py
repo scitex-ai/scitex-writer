@@ -156,6 +156,26 @@ def placeholder_jpg(
     return dst
 
 
+def is_placeholder_jpg(path: Union[str, Path]) -> bool:
+    """Whether ``path`` is a picture :func:`placeholder_jpg` made.
+
+    Its size, and nothing but its grey below the words (JPEG shifts a grey by
+    a step or two).
+    """
+    from PIL import Image
+
+    try:
+        with Image.open(path) as image:
+            if image.size != PLACEHOLDER_SIZE:
+                return False
+            width, height = image.size
+            lower = image.convert("L").crop((0, height * 3 // 4, width, height))
+            darkest, lightest = lower.getextrema()
+    except OSError:
+        return False
+    return 206 <= darkest and lightest <= 216
+
+
 def calculate_layout(num_panels: int) -> Tuple[int, int]:
     """Grid ``(rows, cols)`` for ``num_panels`` panels (port of tile_panels.py)."""
     if num_panels <= 0:

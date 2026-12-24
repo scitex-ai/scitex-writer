@@ -183,6 +183,8 @@ def _run_sh_command(
             cmd,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
             env=dict(env) if env is not None else engine_base_env(),
         )

@@ -45,6 +45,7 @@ from ._event_log import (
 from ._execute import _execute_with_callbacks, _run_sh_command
 from ._parser import parse_output
 from ._validator import validate_before_compile
+from ._missing_parts import missing_parts_result
 from ._turned_off import (
     compile_places,
     compiling_is_off,
@@ -85,7 +86,7 @@ def run_compile(
     timeout : int
         Timeout in seconds
     track_changes : bool
-        Enable change tracking (revision only)
+        Accepted, without effect: the revision marks its own changes
     no_figs : bool
         Exclude figures for quick compilation (manuscript only)
     ppt2tif : bool
@@ -120,6 +121,8 @@ def run_compile(
     project_dir = Path(project_dir).absolute()
     if compiling_is_off():
         return turned_off_result(project_dir, doc_type)
+    if refused := missing_parts_result(project_dir=project_dir, doc_type=doc_type):
+        return refused
     if compile_places():
         from ._runner_slots import run_compile_in_slot
 
@@ -283,6 +286,8 @@ def run_compile(
                 "SCITEX_WRITER_LOG_DIR",
             )
         ),
+        # Through bash: an engine copied without its execute bits still runs.
+        "bash",
         str(script_path),
     ]
 

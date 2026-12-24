@@ -191,3 +191,13 @@ def test_prefix_collision_does_not_false_pass(tmp_path, clean_env):
     proc = _run(tmp_path, "--level", "error")
     # Assert
     assert proc.returncode == 1
+
+
+def test_an_example_of_the_template_misses_nothing(tmp_path):
+    # Arrange
+    source = ROOT_DIR / _FIG_MEDIA / "01_example_figure.tex"
+    _write(tmp_path, f"{_FIG_MEDIA}/01_example_figure.tex", source.read_text())
+    # Act
+    done = _run(tmp_path, "--level", "error")
+    # Assert
+    assert done.returncode == 0

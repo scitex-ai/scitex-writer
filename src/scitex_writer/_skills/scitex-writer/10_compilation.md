@@ -182,3 +182,19 @@ a stale `manuscript.pdf`.
 check probes EXECUTION (`<tool> --version`), not mere presence — an
 unmountable LaTeX container or a broken shim correctly fails here rather than
 greenlighting a non-functional engine.
+
+## What is left out of the PDF
+
+A new project holds sample texts. The PDF holds only what somebody wrote:
+
+- A section is left out, with its heading, while it is empty (under a heading of
+  the template) or still equal to the template's sample text. One changed word
+  prints it. This is true for the declarations too: never leave the sentence
+  about competing interests to the template, write it.
+- To print a sample text as it is, add the comment line `%% keep` under its
+  heading.
+- The example figures and tables are left out while their caption is unchanged
+  and they have no picture or data of their own.
+
+The compile log names the sections (`Left out of the PDF, nobody wrote it yet`),
+and so does the line above the PDF in the editor.

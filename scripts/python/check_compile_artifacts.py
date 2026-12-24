@@ -172,13 +172,15 @@ def _strip_comments(text):
 
 def count_includegraphics(compiled_tex):
     """Count the \\includegraphics the compiled .tex issues: comments and the
-    bodies of macro definitions (a definition is not a use) are excluded."""
+    bodies of macro definitions (a definition is not a use) are excluded, and
+    so is the bare name, as in \\LetLtxMacro{\\DIFOincludegraphics}{\\includegraphics}
+    of the revision's preamble."""
     try:
         text = Path(compiled_tex).read_text(encoding="utf-8", errors="replace")
     except OSError:
         return None
     body = strip_macro_definitions(_strip_comments(text))
-    return len(re.findall(r"\\includegraphics\b", body))
+    return len(re.findall(r"\\includegraphics\*?\s*[\[{]", body))
 
 
 def count_pdf_images(pdf_path):

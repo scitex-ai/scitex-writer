@@ -8,8 +8,16 @@
 
 THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# Not THIS_DIR: the files sourced below set that name themselves.
+STXW_MODULES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Which program prints this text; without it Japanese would be lost silently.
+# shellcheck source=/dev/null
+source "$STXW_MODULES_DIR/latex_program.src" || {
+    echo "ERRO: The writer is not installed completely: latex_program.src is missing" >&2
+    exit 1
+}
 # Source command switching for command detection
-source "${THIS_DIR}/../command_switching.src"
+source "$STXW_MODULES_DIR/command_switching.src"
 
 # Portable file mtime (epoch seconds); prints 0 if absent/unsupported.
 _file_mtime() {
@@ -38,6 +46,15 @@ compile_with_3pass() {
     if [ -z "$pdf_cmd" ] || [ -z "$bib_cmd" ]; then
         echo_error "    No LaTeX installation found (native, module, or container)"
         return 1
+    fi
+
+    if stxw_needs_xelatex "$tex_file"; then
+        echo_info "    The text needs XeLaTeX (Japanese, Chinese or Korean letters)"
+        if [ "$pdf_cmd" = pdflatex ] && ! command -v xelatex >/dev/null 2>&1; then
+            echo_error "    xelatex: not found"
+            return 1
+        fi
+        pdf_cmd="${pdf_cmd%pdflatex}xelatex"
     fi
 
     # Add compilation options (use configured LOG_DIR for clean separation)

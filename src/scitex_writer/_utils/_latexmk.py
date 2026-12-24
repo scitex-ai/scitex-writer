@@ -36,6 +36,7 @@ the output directory -- still finds the bibliography.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -184,6 +185,16 @@ def _main_argument(tex_file: Path, work_dir: Path) -> str:
         return str(resolved)
 
 
+def asks_for_xelatex(tex_file: Path) -> bool:
+    """True when the document holds the line ``% !TeX program = xelatex``.
+
+    The flattener writes it for Japanese, Chinese or Korean letters, and
+    latexdiff keeps it (``modules/latex_program.src`` is the same rule).
+    """
+    text = Path(tex_file).read_text(encoding="utf-8", errors="replace")
+    return bool(re.search(r"(?mi)^%+ *!TeX +program *= *xelatex", text))
+
+
 def compile_tex(
     tex_file: Path,
     output_dir: Path,
@@ -208,6 +219,11 @@ def compile_tex(
         work_dir, extra_binds=(Path(tex_file).parent, output_dir)
     )
 
+    if asks_for_xelatex(tex_file):
+        program = ["-pdfxe", f"-pdfxelatex=xelatex {NO_SHELL_ESCAPE_FLAG} %O %S"]
+    else:
+        program = ["-pdf", f"-pdflatex=pdflatex {NO_SHELL_ESCAPE_FLAG} %O %S"]
+
     env = engine_base_env()
     if project_root is not None:
         env["BIBINPUTS"] = f"{Path(project_root).resolve()}:"
@@ -215,13 +231,12 @@ def compile_tex(
     command = [
         *prefix,
         *LATEXMK_CONFINED_FLAGS,
-        "-pdf",
+        *program,
         "-bibtex",
         "-synctex=1",
         "-interaction=nonstopmode",
         "-file-line-error",
         f"-output-directory={output_dir.resolve()}",
-        f"-pdflatex=pdflatex {NO_SHELL_ESCAPE_FLAG} %O %S",
         "-gg",
         _main_argument(Path(tex_file), work_dir),
     ]
@@ -261,6 +276,7 @@ __all__ = [
     "LatexmkFailedError",
     "LatexmkUnavailableError",
     "TEXLIVE_SIF_ENV",
+    "asks_for_xelatex",
     "compile_tex",
     "container_bind_dir",
     "require_latexmk",

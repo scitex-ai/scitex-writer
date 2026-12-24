@@ -8,8 +8,11 @@ import tempfile
 from pathlib import Path
 
 from django.http import FileResponse, JsonResponse
+from scitex_logging import getLogger
 
 from scitex_writer._utils._workspace_files import UNREADABLE, AccessError
+
+logger = getLogger(__name__)
 
 _PREVIEW_ID = re.compile(r"[a-f0-9]{32}")
 
@@ -71,8 +74,48 @@ def _body_line_offset(result, name, content):
         wrapped = (Path(result.temp_dir) / f"{name}.tex").read_text(encoding="utf-8")
     except OSError:
         return None
+    # The engine may end a line of Japanese with "%", so no space is printed.
+    wrapped, content = (part.replace("%\n", "\n") for part in (wrapped, content))
     start = wrapped.find(content) if content else -1
     return wrapped.count("\n", 0, start) if start >= 0 else None
+
+
+def _located_items(result, name, content, section_path, **analysis):
+    """What the preview's log says, with the line of the section it is about."""
+    from scitex_writer._compile._diagnostics import analyse_latex_output
+    from scitex_writer._compile._diagnostics._model import (
+        MISSING_CHARACTER,
+        LatexDiagnostic,
+    )
+    from scitex_writer._compile._diagnostics._rules import MISSING_CHARACTER_PATTERN
+
+    log_text = ""
+    if result.log_file:
+        try:
+            log_text = Path(result.log_file).read_text(
+                encoding="utf-8", errors="replace"
+            )
+        except OSError:
+            pass
+    items = analyse_latex_output(
+        log_text=log_text,
+        console_text=(result.stdout or "") + "\n" + (result.stderr or ""),
+        **analysis,
+    )
+    offset = _body_line_offset(result, name, content)
+
+    def located(item):
+        line = None
+        if offset is not None and item.line and item.line > offset:
+            line = item.line - offset
+        elif item.cause == MISSING_CHARACTER:
+            letter = MISSING_CHARACTER_PATTERN.search(item.message)["char"]
+            before = content.partition(letter)[0]
+            line = before.count("\n") + 1 if letter in content else None
+        file = section_path if line else None
+        return LatexDiagnostic(**{**item.to_dict(), "file": file, "line": line})
+
+    return [located(item) for item in items]
 
 
 def _preview_failure(result, *, name, content, section_path):
@@ -83,38 +126,18 @@ def _preview_failure(result, *, name, content, section_path):
     the user is editing, so the log offers "jump to line" into the editor.
     """
     from scitex_writer._compile._content_slots import place_reason
-    from scitex_writer._compile._diagnostics import (
-        analyse_latex_output,
-        diagnostics_report,
-        explain_failure,
-    )
-    from scitex_writer._compile._diagnostics._model import LatexDiagnostic
+    from scitex_writer._compile._diagnostics import diagnostics_report, explain_failure
 
     timed_out = result.exit_code == 124
     place = place_reason(result)
-    log_text = ""
-    if result.log_file:
-        try:
-            log_text = Path(result.log_file).read_text(
-                encoding="utf-8", errors="replace"
-            )
-        except OSError:
-            log_text = ""
-    items = analyse_latex_output(
+    items = _located_items(
+        result,
+        name,
+        content,
+        section_path,
         compile_failed=True,
-        log_text=log_text,
-        console_text=(result.stdout or "") + "\n" + (result.stderr or ""),
         timed_out_after_seconds=60 if timed_out else None,
     )
-    offset = _body_line_offset(result, name, content)
-    items = [
-        LatexDiagnostic(
-            **{**item.to_dict(), "file": section_path, "line": item.line - offset}
-        )
-        if offset is not None and item.line and item.line > offset
-        else LatexDiagnostic(**{**item.to_dict(), "file": None, "line": None})
-        for item in items
-    ]
     if place:
         items = []  # no engine ran, so there is no error of the text
     try:
@@ -134,7 +157,59 @@ def _preview_failure(result, *, name, content, section_path):
             "stderr": result.stderr,
         }
     )
+    if failure["server_side"]:
+        # The page tells the author that it is our fault, so we must see it.
+        logger.error(
+            "Section preview failed on the server: %s\n%s",
+            failure["reason"],
+            (result.stderr or result.message or "")[-4000:],
+        )
     return diagnostics, failure
+
+
+def _with_front_matter(project, path, content):
+    """The title and the authors together: each alone prints no page."""
+    parts = {}
+    for name in ("00_shared/title.tex", "00_shared/authors.tex"):
+        if name == path:
+            parts[name] = content
+        elif project.files.is_file(name):
+            try:
+                parts[name] = project.files.read_text(name, errors="replace")
+            except UNREADABLE:
+                pass
+    return "\n".join(parts.values()) if path in parts else content
+
+
+def _notes_name(artifact):
+    """The file beside a preview PDF that says what the PDF lacks."""
+    return artifact.removesuffix(".pdf") + ".notes.json"
+
+
+def _preview_notes(result, *, name, content, section_path):
+    """Letters of the section that its preview PDF does not show, or ``None``."""
+    from scitex_writer._compile._diagnostics import diagnostics_report
+    from scitex_writer._compile._diagnostics._model import MISSING_CHARACTER
+
+    items = [
+        item
+        for item in _located_items(
+            result, name, content, section_path, compile_failed=False
+        )
+        if item.cause == MISSING_CHARACTER
+    ]
+    return diagnostics_report(items, exit_code=0) if items else None
+
+
+def _read_notes(project, artifact):
+    """The notes kept with a preview that was made earlier."""
+    try:
+        text = project.files.read_text(
+            _notes_name(artifact), inside=project.files.workspace
+        )
+        return json.loads(text)
+    except (*UNREADABLE, ValueError):
+        return None
 
 
 def handle_section_preview(request, project):
@@ -161,13 +236,14 @@ def handle_section_preview(request, project):
         return JsonResponse({"error": "Section is not a TeX file"}, status=400)
     if len(content.encode("utf-8")) > 1_000_000:
         return JsonResponse({"error": "Section preview is too large"}, status=413)
+    body = _with_front_matter(project, path, content)
     color = "dark" if data.get("dark_mode") else "light"
     document = section_document(path)
     preview_id = hashlib.sha256(
         json.dumps(
             [
                 path,
-                content,
+                body,
                 color,
                 __version__,
                 _preamble_fingerprint(project, document),
@@ -185,18 +261,20 @@ def handle_section_preview(request, project):
                 "preview_id": preview_id,
                 "section_path": path,
                 "cached": True,
+                "diagnostics": _read_notes(project, artifact),
             }
         )
     if data.get("existing_only"):
         # Asked by the editor while compiling is turned off: never compile.
         return JsonResponse({"success": False, "section_path": path})
     result = writer_compile.content(
-        content,
+        body,
         project_dir=str(project.project_dir),
         color_mode=color,
         name=f"section-{preview_id}",
         timeout=60,
         document=document,
+        keep_aux=True,
     )
     try:
         if not result.success or not project.files.is_file(artifact):
@@ -216,12 +294,25 @@ def handle_section_preview(request, project):
                     "failure": failure,
                 }
             )
+        notes = _preview_notes(
+            result,
+            name=f"section-{preview_id}",
+            content=content,
+            section_path=path,
+        )
+        if notes:
+            project.files.write_bytes(
+                _notes_name(artifact),
+                json.dumps(notes, ensure_ascii=False).encode(),
+                project.files.workspace,
+            )
         return JsonResponse(
             {
                 "success": True,
                 "preview_id": preview_id,
                 "section_path": path,
                 "cached": False,
+                "diagnostics": notes,
             }
         )
     finally:

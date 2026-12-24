@@ -101,7 +101,11 @@ function loadController(statusPayload, { respond = null, section = null, lang = 
 }
 
 async function refusedFullCompile(statusPayload = REFUSED_STATUS) {
-  const fixture = loadController(statusPayload);
+  return fullCompile(statusPayload);
+}
+
+async function fullCompile(statusPayload, options = {}) {
+  const fixture = loadController(statusPayload, options);
   const select = fixture.root.querySelector("#compile-mode-select");
   select.value = "full";
   select.dispatchEvent(new fixture.dom.window.Event("change"));
@@ -254,6 +258,76 @@ test("an unreachable server says so", async (t) => {
   t.after(() => fixture.dom.window.close());
   await fixture.controller.compile();
   assert.match(fixture.document.querySelector("#log-diagnostics").textContent, /could not be reached/);
+});
+
+// --- our fault is not the author's, and green means whole --------------------
+
+const OURS = {
+  compiling: false,
+  result: {
+    success: false, reason: "engine-nonzero", error: "exit 126",
+    diagnostics: {
+      ...PREVIEW_LATEX_FAILURE.diagnostics,
+      items: [{
+        cause: "engine-failed", severity: "error", message: "compile.sh: Permission denied",
+        hint: "server", context: "", file: null, line: null,
+      }],
+    },
+  },
+  failure: { reason: "engine-failed", title: "x", next_step: "y", detail: "", server_side: true },
+  log: "compile.sh: Permission denied",
+};
+
+for (const [lang, title, saved] of [
+  ["en", /our fault, not yours/, /it is saved/],
+  ["ja", /原因は私たちのサーバーにあります/, /保存されています/],
+]) {
+  test(`an engine failure says that it is ours and the text is saved (${lang})`, async (t) => {
+    const fixture = await fullCompile(OURS, { lang });
+    t.after(() => fixture.dom.window.close());
+    const text = fixture.document.querySelector("#log-diagnostics").textContent;
+    assert.deepEqual([title.test(text), saved.test(text), /LaTeX/.test(text)], [true, true, false]);
+  });
+}
+
+const lost = (item) => ({
+  compiling: false,
+  result: { success: true, diagnostics: { ...PREVIEW_LATEX_FAILURE.diagnostics, items: item ? [item] : [] } },
+  failure: null, log: "",
+});
+const warning = (cause, message) => ({
+  cause, message, severity: "warning", hint: "h", context: "", file: SECTION.path, line: 3,
+});
+
+for (const [what, item, lamp] of [
+  ["a whole PDF", null, "lamp-ok"],
+  ["a wide line", warning("overfull-only-warning", "Overfull"), "lamp-ok"],
+  ["a lost letter", warning("missing-character", "Missing character: There is no 焼 (U+713C) in font x!"), "lamp-warning"],
+  ["an undefined reference", warning("reference-undefined", "Reference `fig:a' on page 1 undefined"), "lamp-warning"],
+  ["a missing citation", warning("citation-undefined", "Citation `x1' on page 1 undefined"), "lamp-warning"],
+  ["a LaTeX error", { ...warning("unknown", "boom"), severity: "error" }, "lamp-warning"],
+]) {
+  test(`the light for ${what} is ${lamp}`, async (t) => {
+    const fixture = await fullCompile(lost(item));
+    t.after(() => fixture.dom.window.close());
+    assert.equal(fixture.document.querySelector("#compile-lamp").className, `writer-lamp ${lamp}`);
+  });
+}
+
+test("a lost letter is named with its place", async (t) => {
+  const fixture = await fullCompile(lost(warning("missing-character", "Missing character: There is no 焼 (U+713C) in font x!")));
+  t.after(() => fixture.dom.window.close());
+  assert.match(
+    fixture.document.querySelector("#log-diagnostics").textContent,
+    /abstract\.tex:3.*“焼” is not in the PDF/s,
+  );
+});
+
+test("a server error says that it is our fault", async (t) => {
+  const fixture = loadController(null, { respond: () => answer(500, {}), section: SECTION });
+  t.after(() => fixture.dom.window.close());
+  await fixture.controller.compile();
+  assert.match(fixture.document.querySelector("#compile-status-text").textContent, /our fault/);
 });
 
 // --- compiling turned off on the server --------------------------------------

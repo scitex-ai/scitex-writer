@@ -84,7 +84,10 @@ def register_tools(mcp: FastMCP) -> None:
         quiet: bool = False,
         engine: str | None = None,
     ) -> dict:
-        """Compile revision document to PDF with optional change tracking."""
+        """Compile the letter to the reviewers to PDF.
+
+        ``track_changes`` has no effect: the letter marks its own changes.
+        """
         return _compile_revision(
             project_dir,
             track_changes=track_changes,

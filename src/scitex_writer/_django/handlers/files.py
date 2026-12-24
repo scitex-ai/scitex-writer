@@ -157,6 +157,11 @@ def _copy_of(stem: str, stems: set) -> tuple[str | None, int]:
     return None, 0
 
 
+#: What stands above the abstract. Shared by all documents of a paper; an
+#: author looks for it in the manuscript, before the first section.
+FRONT_MATTER = ("title.tex", "authors.tex")
+
+
 def handle_sections(request, project):
     doc_type = request.GET.get("doc_type", "manuscript")
     dir_map = {
@@ -180,4 +185,10 @@ def handle_sections(request, project):
             order[name] = (f"{original}.tex", number)
         sections.append(section)
     sections.sort(key=lambda section: order[section["filename"]])
+    if doc_type == "manuscript":
+        sections = [
+            {"name": Path(name).stem, "path": f"00_shared/{name}", "filename": name}
+            for name in FRONT_MATTER
+            if project.files.is_file(f"00_shared/{name}")
+        ] + sections
     return JsonResponse({"doc_type": doc_type, "sections": sections})

@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer &mdash; SciTeX Writer v2.58.0</title>
+  <title>scitex_writer &mdash; SciTeX Writer v2.59.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=14c2a414"></script>
+      <script src="../_static/documentation_options.js?v=6517ee4d"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -371,7 +371,7 @@ injection without patching module internals.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>track_changes</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Enable change tracking in compiled PDF (default: False).</p></li>
+<li><p><strong>track_changes</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Accepted, without effect: the letter marks its own changes.</p></li>
 <li><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Maximum compilation time in seconds (default: 300).</p></li>
 <li><p><strong>log_callback</strong> (<em>callable</em><em>, </em><em>optional</em>) – Called with each log line.</p></li>
 <li><p><strong>progress_callback</strong> (<em>callable</em><em>, </em><em>optional</em>) – Called with progress updates.</p></li>
@@ -387,7 +387,7 @@ injection without patching module internals.</p>
 <div class="admonition-examples admonition">
 <p class="admonition-title">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">writer</span> <span class="o">=</span> <span class="n">Writer</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">"my_paper"</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">writer</span><span class="o">.</span><span class="n">compile_revision</span><span class="p">(</span><span class="n">track_changes</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">writer</span><span class="o">.</span><span class="n">compile_revision</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">success</span><span class="p">:</span>
 <span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Revision PDF: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">output_pdf</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
@@ -596,7 +596,7 @@ leave a stack of duplicate instances behind).</p>
 
 <span class="c1"># Compile other document types</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">sw</span><span class="o">.</span><span class="n">compile</span><span class="o">.</span><span class="n">supplementary</span><span class="p">(</span><span class="s2">"./my-paper"</span><span class="p">)</span>
-<span class="n">result</span> <span class="o">=</span> <span class="n">sw</span><span class="o">.</span><span class="n">compile</span><span class="o">.</span><span class="n">revision</span><span class="p">(</span><span class="s2">"./my-paper"</span><span class="p">,</span> <span class="n">track_changes</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">sw</span><span class="o">.</span><span class="n">compile</span><span class="o">.</span><span class="n">revision</span><span class="p">(</span><span class="s2">"./my-paper"</span><span class="p">)</span>
 
 <span class="c1"># Compile raw LaTeX content with color mode support</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">sw</span><span class="o">.</span><span class="n">compile</span><span class="o">.</span><span class="n">content</span><span class="p">(</span>
@@ -769,7 +769,7 @@ succeeds with a warning.</p></li>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>project_dir</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Path to scitex-writer project directory.</p></li>
-<li><p><strong>track_changes</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span>) – Enable change tracking.</p></li>
+<li><p><strong>track_changes</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span>) – Accepted, without effect: the letter marks its own changes.</p></li>
 <li><p><strong>timeout</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a> | <a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></a></span>) – Compilation timeout in seconds. Default: 300 s plus 0.5 s
 per registered claim. A run that times out after writing its PDF
 succeeds with a warning.</p></li>
@@ -1902,7 +1902,7 @@ injection without patching module internals.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>track_changes</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Enable change tracking in compiled PDF (default: False).</p></li>
+<li><p><strong>track_changes</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Accepted, without effect: the letter marks its own changes.</p></li>
 <li><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Maximum compilation time in seconds (default: 300).</p></li>
 <li><p><strong>log_callback</strong> (<em>callable</em><em>, </em><em>optional</em>) – Called with each log line.</p></li>
 <li><p><strong>progress_callback</strong> (<em>callable</em><em>, </em><em>optional</em>) – Called with progress updates.</p></li>
@@ -1918,7 +1918,7 @@ injection without patching module internals.</p>
 <div class="admonition-examples admonition">
 <p class="admonition-title">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">writer</span> <span class="o">=</span> <span class="n">Writer</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">"my_paper"</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">writer</span><span class="o">.</span><span class="n">compile_revision</span><span class="p">(</span><span class="n">track_changes</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">writer</span><span class="o">.</span><span class="n">compile_revision</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">success</span><span class="p">:</span>
 <span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Revision PDF: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">output_pdf</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>

@@ -6,6 +6,7 @@
 
 import hashlib
 
+from ..._compile._missing_parts import missing_parts_answer
 from ...workspace_layout import resolve_workspace
 from ..utils import resolve_project_path, run_compile_script
 
@@ -163,6 +164,8 @@ def compile_manuscript(
     store for this project; ``None`` keeps the environment-resolved store.
     """
     project_path = resolve_workspace(resolve_project_path(project_dir))
+    if refused := missing_parts_answer(project_path, "manuscript"):
+        return refused
     extra_env = _prepare(project_path, "manuscript", claims_store)
     return run_compile_script(
         project_path,
@@ -194,6 +197,8 @@ def compile_supplementary(
 ) -> dict:
     """Compile supplementary materials to PDF (``claims_store``: see manuscript)."""
     project_path = resolve_workspace(resolve_project_path(project_dir))
+    if refused := missing_parts_answer(project_path, "supplementary"):
+        return refused
     extra_env = _prepare(project_path, "supplementary", claims_store)
     return run_compile_script(
         project_path,
@@ -223,6 +228,8 @@ def compile_revision(
 ) -> dict:
     """Compile revision document to PDF (``claims_store``: see manuscript)."""
     project_path = resolve_workspace(resolve_project_path(project_dir))
+    if refused := missing_parts_answer(project_path, "revision"):
+        return refused
     extra_env = _prepare(project_path, "revision", claims_store)
     return run_compile_script(
         project_path,

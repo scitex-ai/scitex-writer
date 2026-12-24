@@ -13,6 +13,7 @@ import {
 } from "./api";
 import type { MediaEntry, ProjectFigure } from "./api";
 import { CitationsPanel } from "./citations-panel";
+import { controlsTranslate } from "./controls-i18n";
 import {
   projectRefFromLocation,
   startPresence,
@@ -153,7 +154,9 @@ export class InsertPanel {
         insert: figure.insert,
         thumbnail_url: figure.thumbnail_url,
         media_ext: figure.media_ext,
-        notice: figure.media_path === null
+        notice: figure.example
+          ? controlsTranslate("exampleNotInPdf")
+          : figure.media_path === null
           ? "No matching figure image found. Add an image with the same name as this caption (before the file extension)."
           : figure.media_path && !figure.thumbnail_url
             ? "Preview unavailable for this image."
@@ -263,6 +266,7 @@ export class InsertPanel {
         insert: table.insert,
         thumbnail_url: table.thumbnail_url,
         media_ext: table.media_ext,
+        notice: table.example ? controlsTranslate("exampleNotInPdf") : "",
       })),
     );
   }

@@ -16,15 +16,27 @@ Wire form (JSON)::
     {"reason": "claims-render-failed",
      "title": "Claims could not be rendered",
      "next_step": "...",
-     "detail": "RuntimeError: ..."}
+     "detail": "RuntimeError: ...",
+     "server_side": false}
+
+``server_side`` is true when the server failed and the author's text did not.
 """
 
 from __future__ import annotations
 
 from typing import Mapping, Optional
 
-from .._slot_words import SLOT_EXPLANATIONS
+from .._slot_words import PLACE_DOWN, PLACE_LOST, SLOT_EXPLANATIONS
 from .._turned_off import TURNED_OFF, says_turned_off
+from ._model import (
+    CHECK_FAILED,
+    DISK_FULL,
+    ENGINE_FAILED,
+    INPUT_REFUSED,
+    LETTERS_NOT_IN_TEMPLATE,
+    LETTERS_NOT_INSTALLED,
+)
+from ._server_side import INPUT_REFUSED_HINT, TEMPLATE_HINT
 
 #: Attribute a pre-engine step sets on the exception it re-raises, naming the
 #: refusal reason it already recorded. Callers read it with ``getattr`` so the
@@ -34,10 +46,34 @@ REFUSAL_REASON_ATTR = "compile_refusal_reason"
 LATEX_ERROR = "latex-error"
 UNKNOWN_REASON = "unknown"
 
+_OUR_FAULT = "We could not make the PDF. This is our fault, not yours"
 _SERVER_SIDE = (
-    "This is a problem on the compile server, not in your manuscript: try "
-    "again in a few minutes, and contact support if it persists"
+    "Your text is not the cause, and it is saved. You do not need to change "
+    "anything. Please try again in a few minutes. If it happens again, send us "
+    "the details below"
 )
+
+#: Failures of the server. The page says so and does not send the author to
+#: look for an error in the text.
+SERVER_SIDE_REASONS = frozenset(
+    {
+        ENGINE_FAILED,
+        DISK_FULL,
+        LETTERS_NOT_INSTALLED,
+        PLACE_DOWN,
+        PLACE_LOST,
+        "engine-not-found",
+        "engine-nonzero",
+        "promoted-without-pdf",
+        "exit-zero-no-pdf",
+        "exception",
+        "version-stamp-failed",
+    }
+)
+
+#: Reasons that only say "no PDF": what the logs hold decides between the
+#: author's text and the server.
+_ENGINE_ENDED = (None, "engine-nonzero", "promoted-without-pdf", "exit-zero-no-pdf")
 
 #: reason -> (title, next step). Keys are the event-log vocabulary
 #: (REFUSAL_REASONS | FAILURE_REASONS) plus ``latex-error``, the user-facing
@@ -52,8 +88,8 @@ REASON_EXPLANATIONS: Mapping[str, tuple[str, str]] = {
         "Otherwise fix 00_shared/claims.json",
     ),
     "version-stamp-failed": (
-        "The provenance stamp could not be written",
-        "Check that the project directory is writable, then compile again",
+        _OUR_FAULT,
+        _SERVER_SIDE,
     ),
     "workspace-missing": (
         "This project has no writer workspace",
@@ -89,32 +125,40 @@ REASON_EXPLANATIONS: Mapping[str, tuple[str, str]] = {
         "Fix the first error listed in the log (click its file:line to jump "
         "there), then compile again",
     ),
-    "engine-nonzero": (
-        "LaTeX reported errors",
-        "Fix the first error listed in the log (click its file:line to jump "
-        "there), then compile again",
+    # The three below are what is left when the logs name no error of the text.
+    "engine-nonzero": (_OUR_FAULT, _SERVER_SIDE),
+    "promoted-without-pdf": (_OUR_FAULT, _SERVER_SIDE),
+    "exit-zero-no-pdf": (_OUR_FAULT, _SERVER_SIDE),
+    ENGINE_FAILED: (_OUR_FAULT, _SERVER_SIDE),
+    DISK_FULL: (
+        "We could not make the PDF: our server is full. This is our fault, not yours",
+        _SERVER_SIDE,
     ),
-    "promoted-without-pdf": (
-        "The compile finished but produced no PDF",
-        "Open the full log and read the lines just above the first error",
+    CHECK_FAILED: (
+        "A check of the paper stopped the PDF",
+        "Your text is saved. The line below says what was found: correct it, "
+        "then make the PDF again",
     ),
-    "exit-zero-no-pdf": (
-        "The compile finished but produced no PDF",
-        "Open the full log and read the lines just above the first error",
+    LETTERS_NOT_INSTALLED: (
+        "Japanese, Chinese or Korean packages are missing on this server",
+        "Your text is not the cause, and it is saved. No PDF was made, because "
+        "it would lack these letters. Please tell us, so that we install them",
+    ),
+    LETTERS_NOT_IN_TEMPLATE: (
+        "This template cannot print Japanese, Chinese or Korean letters",
+        TEMPLATE_HINT,
+    ),
+    INPUT_REFUSED: (
+        "The text uses a file outside this project",
+        INPUT_REFUSED_HINT,
     ),
     "timeout": (
         "The compile took too long and was stopped",
         "Look for a macro or figure that never finishes, or use Draft mode to "
         "compile only the current section",
     ),
-    "engine-not-found": (
-        "The LaTeX engine is not installed on the compile server",
-        _SERVER_SIDE,
-    ),
-    "exception": (
-        "The compile stopped with an internal error",
-        _SERVER_SIDE + "; the log shows the error",
-    ),
+    "engine-not-found": (_OUR_FAULT, _SERVER_SIDE),
+    "exception": (_OUR_FAULT, _SERVER_SIDE),
     **SLOT_EXPLANATIONS,
     UNKNOWN_REASON: (
         "The compile failed",
@@ -149,10 +193,25 @@ def failure_reason(result: Optional[Mapping]) -> Optional[str]:
         reason = "timeout"
     items = diagnostics.get("items") or []
     causes = {item.get("cause") for item in items if item.get("severity") == "error"}
-    if reason in (None, "engine-nonzero") and causes - {UNKNOWN_REASON}:
-        # The engine ran and the log names real LaTeX problems.
-        reason = "engine-not-found" if causes == {"engine-not-found"} else LATEX_ERROR
+    if reason in _ENGINE_ENDED and causes:
+        reason = _reason_in_the_logs(causes, reason)
     return reason or UNKNOWN_REASON
+
+
+def _reason_in_the_logs(causes: set, reason: Optional[str]) -> Optional[str]:
+    """Whose failure the error diagnostics of a finished engine run name."""
+    if DISK_FULL in causes:
+        return DISK_FULL
+    for named in (LETTERS_NOT_INSTALLED, LETTERS_NOT_IN_TEMPLATE):
+        if named in causes:
+            return named
+    for only in (INPUT_REFUSED, "engine-not-found", ENGINE_FAILED, CHECK_FAILED):
+        if causes == {only}:
+            return only
+    if causes == {UNKNOWN_REASON} and reason is None:
+        return None
+    # LaTeX ran and named an error; it may be one no rule knows.
+    return LATEX_ERROR
 
 
 def explain_failure(result: Optional[Mapping]) -> Optional[dict]:
@@ -166,6 +225,7 @@ def explain_failure(result: Optional[Mapping]) -> Optional[dict]:
         "title": title,
         "next_step": next_step,
         "detail": str(result.get("error") or ""),
+        "server_side": reason in SERVER_SIDE_REASONS,
     }
 
 
@@ -173,6 +233,7 @@ __all__ = [
     "LATEX_ERROR",
     "REASON_EXPLANATIONS",
     "REFUSAL_REASON_ATTR",
+    "SERVER_SIDE_REASONS",
     "UNKNOWN_REASON",
     "explain_failure",
     "explain_reason",

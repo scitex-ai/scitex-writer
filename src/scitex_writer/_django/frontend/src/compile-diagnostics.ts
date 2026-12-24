@@ -4,6 +4,7 @@
  */
 
 import { diagnosticsTranslate as t } from "./compile-diagnostics-i18n";
+import { causeText, isOurs, losesText } from "./compile-reasons-i18n";
 
 export type DiagnosticSeverity = "error" | "warning";
 
@@ -44,11 +45,16 @@ export interface FailureSummary {
 }
 
 function renderFailureSummary(failure: FailureSummary): HTMLElement {
-  const box = element("div", "compile-diag-summary compile-diag-error compile-diag-failure");
+  // The server failed: a calm notice, and no "error" that sends the author
+  // looking for a mistake in the text.
+  const ours = isOurs(failure.reason);
+  const tone = ours ? "compile-diag-ours" : "compile-diag-error";
+  const box = element("div", `compile-diag-summary ${tone} compile-diag-failure`);
   box.dataset.reason = failure.reason;
-  box.appendChild(element("div", "compile-diag-failure-title", `${t("compileFailed")}: ${failure.title}`));
+  const title = ours ? failure.title : `${t("compileFailed")}: ${failure.title}`;
+  box.appendChild(element("div", "compile-diag-failure-title", title));
   const next = element("div", "compile-diag-hint");
-  next.appendChild(element("span", "compile-diag-hint-label", `${t("hint")}: `));
+  if (!ours) next.appendChild(element("span", "compile-diag-hint-label", `${t("hint")}: `));
   next.appendChild(document.createTextNode(failure.next_step));
   box.appendChild(next);
   return box;
@@ -105,9 +111,14 @@ function renderItem(
   );
   const location = renderLocation(item, onJump);
   if (location) head.appendChild(location);
-  head.appendChild(element("span", "compile-diag-cause", item.cause));
+  const words = causeText(item);
+  head.appendChild(element("span", "compile-diag-cause", words?.name ?? item.cause));
   row.appendChild(head);
 
+  if (words) {
+    row.appendChild(element("div", "compile-diag-message", words.hint));
+    return row;
+  }
   row.appendChild(element("div", "compile-diag-message", item.message));
   if (item.context) {
     row.appendChild(element("pre", "compile-diag-context", item.context));
@@ -153,7 +164,9 @@ export function renderCompileDiagnostics(
     ? t("compileFailed")
     : errors
       ? t("compiledWithErrors")
-      : t("compiledWithWarnings");
+      : losesText(items)
+        ? t("incompleteTitle")
+        : t("compiledWithWarnings");
   const tone = !options.success || errors ? "error" : "warning";
   if (!failure) {
     container.appendChild(
@@ -167,6 +180,11 @@ export function renderCompileDiagnostics(
 
   const list = element("ul", "compile-diag-list");
   for (const item of items) list.appendChild(renderItem(item, options.onJump));
-  container.appendChild(list);
+  if (failure && isOurs(failure.reason)) {
+    const details = element("details", "compile-diag-support");
+    details.appendChild(element("summary", "", t("detailsForSupport")));
+    details.appendChild(list);
+    container.appendChild(details);
+  } else container.appendChild(list);
   return items.length;
 }

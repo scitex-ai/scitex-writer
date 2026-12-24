@@ -272,9 +272,9 @@ cd "$PROJECT_ROOT" || exit 1
 
 # Auto-initialize project if preprocessing artifacts are missing (Issue #12)
 if [ ! -f "01_manuscript/contents/wordcounts/figure_count.txt" ]; then
-    if [ -x "$SCITEX_WRITER_ENGINE_ROOT/scripts/installation/init_project.sh" ]; then
+    if [ -f "$SCITEX_WRITER_ENGINE_ROOT/scripts/installation/init_project.sh" ]; then
         echo "Initializing project (missing preprocessing artifacts)..."
-        "$SCITEX_WRITER_ENGINE_ROOT/scripts/installation/init_project.sh" >/dev/null 2>&1 || true
+        bash "$SCITEX_WRITER_ENGINE_ROOT/scripts/installation/init_project.sh" >/dev/null 2>&1 || true
     fi
 fi
 
@@ -308,7 +308,7 @@ echo ""
 # Handle watch mode
 if [ "$WATCH_MODE" = true ]; then
     # Run watch script for manuscript
-    "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/watch_compile.sh" "$REMAINING_ARGS"
+    bash "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/watch_compile.sh" "$REMAINING_ARGS"
     exit $?
 fi
 
@@ -316,13 +316,13 @@ fi
 # Note: Use ${VAR:+$VAR} to only pass args when non-empty (avoid passing "" as an argument)
 case $DOC_TYPE in
 manuscript)
-    "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/compile_manuscript.sh" ${REMAINING_ARGS:+$REMAINING_ARGS}
+    bash "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/compile_manuscript.sh" ${REMAINING_ARGS:+$REMAINING_ARGS}
     ;;
 supplementary)
-    "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/compile_supplementary.sh" ${REMAINING_ARGS:+$REMAINING_ARGS}
+    bash "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/compile_supplementary.sh" ${REMAINING_ARGS:+$REMAINING_ARGS}
     ;;
 revision)
-    "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/compile_revision.sh" ${REMAINING_ARGS:+$REMAINING_ARGS}
+    bash "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/compile_revision.sh" ${REMAINING_ARGS:+$REMAINING_ARGS}
     ;;
 all)
     # Dependency-ordered combined build for cross-references.
@@ -338,9 +338,9 @@ all)
     # own .aux at doc-root; that is a separate follow-up (pairs with
     # writer-supp-aux-docroot) and would add a third supplement pass here.
     echo -e "${CYAN}[all] Step 1/2: supplement (produces supplementary.aux)${NC}"
-    "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/compile_supplementary.sh" ${REMAINING_ARGS:+$REMAINING_ARGS} || exit $?
+    bash "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/compile_supplementary.sh" ${REMAINING_ARGS:+$REMAINING_ARGS} || exit $?
     echo -e "${CYAN}[all] Step 2/2: manuscript (resolves cross-refs into supplement)${NC}"
-    "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/compile_manuscript.sh" ${REMAINING_ARGS:+$REMAINING_ARGS}
+    bash "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/compile_manuscript.sh" ${REMAINING_ARGS:+$REMAINING_ARGS}
     ;;
 *)
     echo "Error: Unknown document type: $DOC_TYPE"
