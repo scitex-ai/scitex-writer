@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] scitex-writer — Environment Variables
-  [DETAILS] Environment variables read by scitex-writer at import / runtime. Follow SCITEX_<MODULE>_* convention — see general/10_arch-environment-variables.md..
+  [DETAILS] Environment variables read by scitex-writer at import / runtime.
 tags: [scitex-writer-env-vars]
 ---
 

@@ -10,12 +10,13 @@ tags: [scitex-writer-quick-start]
 ```python
 import scitex_writer as sw
 
-# Create or open a project
-writer = sw.Writer("/path/to/project")
+# Create the workspace ./my-paper/.scitex/writer if it is missing, then open it
+sw.ensure_workspace("./my-paper", git_strategy="child")
+writer = sw.Writer("./my-paper/.scitex/writer")
 
 # Compile manuscript to PDF
 result = writer.compile_manuscript()
-# result.pdf_path → Path to generated PDF
+# result.output_pdf → Path to generated PDF
 
 # Compile supplementary
 result = writer.compile_supplementary()
@@ -25,9 +26,6 @@ result = writer.compile_revision()
 
 # Get compiled PDF
 pdf = writer.get_pdf("manuscript")
-
-# Ensure workspace structure
-sw.ensure_workspace("/path/to/project", git_strategy="child")
 ```
 
 ## Pre-compilation checks (#44, #45)
@@ -35,14 +33,16 @@ sw.ensure_workspace("/path/to/project", git_strategy="child")
 ```python
 import scitex_writer as sw
 
+ws = "./my-paper/.scitex/writer"
+
 # Validate every \ref / \cite / \label resolves (otherwise PDF shows ??)
-result = sw.checks.references("./my-paper")
+result = sw.checks.references(ws)
 if result["summary"]["errors"]:
     raise SystemExit(result["stdout"])
 
 # Validate figure/table reference order, preview the renumber, then apply
-sw.checks.float_order("./my-paper", dry_run=True)
-sw.checks.float_order("./my-paper", fix=True)
+sw.checks.float_order(ws, dry_run=True)
+sw.checks.float_order(ws, fix=True)
 ```
 
 Both return ``{success, exit_code, summary, stdout, stderr}``. Same
@@ -52,7 +52,7 @@ logic is exposed over MCP as ``writer_checks_references`` and
 ## Key Classes
 
 - `Writer` — Main class for manuscript operations
-- `CompilationResult` — Result of compilation (pdf_path, log, success)
+- `CompilationResult` — Result of compilation (`success`, `output_pdf`, `log_file`, `errors`)
 - `ManuscriptTree` — Manuscript directory structure
 - `RevisionTree` — Revision directory structure
 - `SupplementaryTree` — Supplementary materials structure

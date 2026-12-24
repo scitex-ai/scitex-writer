@@ -74,7 +74,9 @@ dark page. Submission builds should use light mode (the default).
 ## Python API
 
 ```python
-writer = sw.Writer("/path/to/project")
+import scitex_writer as sw
+
+writer = sw.Writer("./my-paper/.scitex/writer")
 
 # Main manuscript
 result = writer.compile_manuscript()
@@ -127,10 +129,10 @@ If undefined citations persist after one compile, the BibTeX pass ordering may n
 Sync a downstream project with the latest scitex-writer template:
 
 ```bash
-scitex-writer update                    # update current directory
-scitex-writer update ~/proj/my-paper    # update specific project
-scitex-writer update --dry-run          # preview changes only
-scitex-writer update --tag v2.8.0       # update to specific version
+scitex-writer update-project                    # preview, current directory
+scitex-writer update-project ~/proj/my-paper    # preview, another project
+scitex-writer update-project --yes              # apply (makes a backup first)
+scitex-writer update-project --tag vX.Y.Z       # preview against one version
 ```
 
 ## SyncTeX Support
@@ -159,7 +161,7 @@ The compile output includes word counts with comma-separated formatting and per-
 
 ## Common Issues
 
-**Figures still appearing after removal**: The compile script auto-discovers `.tex` files from `caption_and_media/`. Move ALL files (`.tex`, `.jpg`, `.png`, `.mmd`) to `legacy/`, including those in `jpg_for_compilation/` and `mermaid_originals/` subdirectories. See [figures-and-tables.md](figures-and-tables.md).
+**Figures still appearing after removal**: The compile script auto-discovers `.tex` files from `caption_and_media/`. Move ALL files (`.tex`, `.jpg`, `.png`, `.mmd`) to `legacy/`, including those in `jpg_for_compilation/` and `mermaid_originals/` subdirectories. See [12_figures-and-tables.md](12_figures-and-tables.md).
 
 **Tables regenerating after removal**: Same issue — move source `.tex` and `.csv` files from `caption_and_media/` to `legacy/`.
 

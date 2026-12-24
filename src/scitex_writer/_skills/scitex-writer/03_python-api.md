@@ -37,7 +37,7 @@ Top-level public surface re-exported from `scitex_writer`.
 | `figures`    | List / add / remove / convert figure assets            |
 | `tables`     | List / add / remove / `csv_to_latex`                   |
 | `project`    | Clone, info, get_pdf                                   |
-| `migration`  | Import / export Overleaf, arXiv tarballs               |
+| `migration`  | Import / export Overleaf ZIPs                          |
 | `guidelines` | IMRAD writing tips                                     |
 | `prompts`    | AI2 Asta prompts for manuscript workflows              |
 | `export`     | Export for arXiv submission                            |
@@ -47,11 +47,10 @@ Top-level public surface re-exported from `scitex_writer`.
 ```python
 import scitex_writer as sw
 
-w = sw.Writer(project_dir="./paper")
+w = sw.Writer(project_dir="./my-paper/.scitex/writer")  # the workspace, not the project root
 result = w.compile_manuscript()
 assert result.success
-print(result.pdf_path, result.log_excerpt)
+print(result.output_pdf, result.log_file)
 ```
 
-See `07_cli-reference.md` for the legacy CLI reference and
-`08_mcp-tools.md` for the MCP tool catalog.
+See `04_cli-reference.md` for the CLI and `05_mcp-tools.md` for the MCP tools.

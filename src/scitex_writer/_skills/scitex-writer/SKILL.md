@@ -25,14 +25,13 @@ CSV-to-LaTeX), and verifiable claims linked to session hashes.
 ## Install & import
 
 `pip install scitex-writer` gives `import scitex_writer as sw`. Also
-`pip install scitex` to get `import scitex.writer as sw`. See
-[../../general/02_interface-python-api.md].
+`pip install scitex` to get `import scitex.writer as sw`.
 
 ## Sub-skills
 
 ### Mandatory leaves
 - [01_installation.md](01_installation.md) — pip install + extras + smoke verify
-- [02_quick-start.md](02_quick-start.md) — clone-and-compile minimal example
+- [02_quick-start.md](02_quick-start.md) — create-and-compile minimal example
 - [03_python-api.md](03_python-api.md) — top-level Python surface
 - [04_cli-reference.md](04_cli-reference.md) — `scitex-writer` subcommand summary
 - [05_mcp-tools.md](05_mcp-tools.md) — MCP tools for AI agents
