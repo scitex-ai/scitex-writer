@@ -97,3 +97,24 @@ jobs:
               )
           print(f"container recipes OK: {sorted(_SUB_TOOLS)}")
           PY
+      - name: Make a project from the installed wheel, without a network
+        # The template is package data since 2.60. Only the installed wheel can
+        # say whether the build put it in: in a checkout it is there anyway.
+        run: |
+          cd "$WRITER_IMPORT_ROOT"
+          GIT_ALLOW_PROTOCOL=none https_proxy=http://127.0.0.1:9 clean/bin/python - <<'PY'
+          from pathlib import Path
+          from scitex_writer import Writer
+          from scitex_writer._project._template import template_entries
+
+          Writer("paper", git_strategy="none")
+          engine = {"config/load_config.sh"}
+          missing = [
+              entry.path
+              for entry in template_entries()
+              if entry.path not in engine and not (Path("paper") / entry.path).exists()
+          ]
+          if missing:
+              raise SystemExit(f"template files absent from the project: {missing}")
+          print(f"project OK: {len(template_entries())} template files and links")
+          PY

@@ -208,8 +208,8 @@ def refuse_reason(project_path: Path, *, yes: bool) -> str | None:
     type=click.Choice(["child", "parent", "origin", "none"]),
     help="Git initialisation strategy (default: child).",
 )
-@click.option("--branch", default=None, help="Template branch to clone.")
-@click.option("--tag", default=None, help="Template tag/version to clone.")
+@click.option("--branch", default=None, help="Clone this template branch instead of using the installed template.")
+@click.option("--tag", default=None, help="Clone this template tag/version instead of using the installed template.")
 @click.option(
     "--dry-run", is_flag=True, default=False, help="Preview only; nothing is created."
 )
