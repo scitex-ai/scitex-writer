@@ -19,6 +19,7 @@ import pytest
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent.parent
 sys.path.insert(0, str(ROOT_DIR / "scripts" / "python"))
 
+from _engine_version import engine_version  # noqa: E402
 from _signature_footer import (  # noqa: E402
     SIGNATURE_FOOTER_CONFIG_KEY,
     SIGNATURE_FOOTER_ENV,
@@ -195,55 +196,24 @@ def test_config_key_is_the_ssot_constant(tmp_path, isolated_home):
 # ============================================================================
 
 
-def test_version_from_env(tmp_path):
+def test_version_from_env():
     """SCITEX_WRITER_VERSION (exported by load_config.sh) is used first."""
     # Arrange
     environ = {"SCITEX_WRITER_VERSION": "3.1.4"}
     # Act
-    result = resolve_writer_version(environ=environ, repo_root=tmp_path)
+    result = resolve_writer_version(environ=environ)
     # Assert
     assert result == "3.1.4"
 
 
-def test_version_env_unknown_falls_through(tmp_path):
-    """A literal 'unknown' env value is ignored (falls through to files)."""
+def test_version_env_unknown_is_the_engine_that_runs():
+    """A literal 'unknown' env value is ignored."""
     # Arrange
-    _write(tmp_path / "VERSION", "7.7.7\n")
     environ = {"SCITEX_WRITER_VERSION": "unknown"}
     # Act
-    result = resolve_writer_version(environ=environ, repo_root=tmp_path)
+    result = resolve_writer_version(environ=environ)
     # Assert
-    assert result == "7.7.7"
-
-
-def test_version_from_version_file(tmp_path):
-    """A repo-root VERSION file is read when the env var is absent."""
-    # Arrange
-    _write(tmp_path / "VERSION", "2.9.0\n")
-    # Act
-    result = resolve_writer_version(environ={}, repo_root=tmp_path)
-    # Assert
-    assert result == "2.9.0"
-
-
-def test_version_from_pyproject(tmp_path):
-    """pyproject.toml [project] version is the final real source."""
-    # Arrange
-    _write(tmp_path / "pyproject.toml", 'version = "5.6.7"\n')
-    # Act
-    result = resolve_writer_version(environ={}, repo_root=tmp_path)
-    # Assert
-    assert result == "5.6.7"
-
-
-def test_version_unknown_when_nothing_available(tmp_path):
-    """No env, no VERSION, no pyproject -> 'unknown'."""
-    # Arrange
-    environ = {}
-    # Act
-    result = resolve_writer_version(environ=environ, repo_root=tmp_path)
-    # Assert
-    assert result == "unknown"
+    assert result == engine_version()
 
 
 # ============================================================================

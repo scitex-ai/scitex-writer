@@ -159,7 +159,8 @@ class Page:
                    if w.strip().isdigit() and float(x1) < _TEXT_LEFT)  # fmt: skip
 
 
-def _compile(work: Path, cls: str = "", extra: str = "", markers: bool = True):
+def _compile(work: Path, cls: str = "", extra: str = "", markers: bool = True,
+             body: str | None = None):  # fmt: skip
     if not (shutil.which("pdftotext") and shutil.which("pdftoppm")):
         pytest.skip("poppler-utils not available")
     runner = _runner(work)
@@ -168,6 +169,10 @@ def _compile(work: Path, cls: str = "", extra: str = "", markers: bool = True):
     shutil.copy(_STYLE, work / "clew_presentation.tex")
     doc = _DOC % {"cls": cls, "extra": extra,
                   "markers": r"\clewpresmarkerstrue" if markers else ""}  # fmt: skip
+    head, begin, own = doc.partition(r"\begin{document}")
+    if body is not None:
+        own = f"\n{body}\n\\end{{document}}\n"
+    doc = head + begin + own
     (work / "doc.tex").write_text(inject_recorder(doc))
     for _ in range(3):
         subprocess.run(
@@ -347,3 +352,41 @@ def test_two_column_figure_bar_is_left_of_its_own_column(tmp_path):
 
 if __name__ == "__main__":
     sys.exit(pytest.main([os.path.abspath(__file__)]))
+
+
+#: The credit icon, the footer icon, and a figure named through a macro.
+_ICONS = r"""\makeatletter
+\def\clew@iconpath{example-image-c}\def\ScitexWriterIcon{example-image-b}
+\def\figdir{example-image}
+\AtBeginDocument{\includegraphics[height=1em]{\clew@iconpath}%
+  \includegraphics[height=1em]{\ScitexWriterIcon}%
+  \includegraphics[height=1em]{\figdir}}
+\makeatother"""
+
+
+@pytest.fixture(scope="module")
+def icon_page(tmp_path_factory):
+    return _compile(
+        tmp_path_factory.mktemp("leftbar_icons"),
+        extra=_ICONS,
+        body=r"\includegraphics[width=2cm]{example-image-a}",
+    )
+
+
+def test_icons_are_not_recorded_as_figures(icon_page):
+    # Arrange
+    icons = {"example-image-b", "example-image-c"}
+    # Act
+    recorded = {record["file"] for record in icon_page.records}
+    # Assert
+    assert not recorded & icons
+
+
+def test_a_figure_named_by_a_macro_is_recorded_under_its_file(icon_page):
+    # Arrange
+    expected = ["example-image", "example-image-a"]
+    # Act
+    recorded = [record["file"] for record in icon_page.records]
+    # Assert
+    assert recorded == expected
+

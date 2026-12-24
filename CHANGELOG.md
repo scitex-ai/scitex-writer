@@ -8,13 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-
 - `scitex_writer.claims`: `load_claims`, `add_claims` and `render_claims` for all claims of a workspace, and
   `scitex_writer.compile.finished_jobs` for the PDF compiles of the API that are still kept. A host
   program needs no private module for either any more.
 
 ### Changed
-
 - A new project needs no network. The template is part of the wheel, and `create-project`,
   `scitex_writer.Writer`, `ensure_workspace`, `sw.project.clone` and `update-project` copy it from there:
   the same files, links and modes a clone of the release tag gave. It always matches the engine, so
@@ -27,6 +25,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A new paper starts with length limits: abstract 300 words, main text 3,500 words. Being
   over them is a warning; `limits.strict: true` makes it an error. Existing papers keep
   their own `config/config_manuscript.yaml`.
+
+### Fixed
+- The header of the compiled `.tex` and the signature footer name the version
+  that compiled the file, found the same way as the PDF's own stamp. They read
+  whatever `pyproject.toml` or `VERSION` lay beside the scripts: an old version
+  in a workspace made from the template, `unknown` in an installed package (#564).
+- The icons of the footer, the credit line and the badge are no longer listed as
+  figures in the anchors file. A figure included through a macro is listed under
+  its file, not under the macro's name (#660).
+- A compile no longer needs GNU `parallel`, which no compile step uses, and the
+  quick start names the commands and places that exist (#505).
 
 ## [2.59.0] - 2026-12-24
 
