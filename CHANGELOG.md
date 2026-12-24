@@ -43,6 +43,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A host names the person with `scitex_writer.compile.compiling_for`.
   A project may bring 20,000 files, 5,000 folders and 400 MB, 40 levels deep; a
   link to a folder elsewhere in the project is left out and named in the log.
+  `SCITEX_WRITER_COMPILE_AT_ONCE` below the number of folders leaves spare places, so
+  nobody waits until a container is back. While all of them come back the editor says
+  so; every answer that names the server as the reason leaves a line in the log.
 
 ### Changed
 - A new project needs no network. The template is part of the wheel, and `create-project`,
@@ -62,12 +65,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Greek letters and mathematical signs typed as plain text are printed.** "ρ = −0.52"
   lost its symbol in Japanese papers (the letters α to ω, `≤`, `≥`, `≠`, `≈`) and in English
   ones (those, the minus sign `−`, raised and lowered figures, `⇒`, `∞`). In a formula,
-  an English paper even printed another letter: `$5 ± 2$` read "5 ś 2". About 170
+  an English paper even printed another letter: `$5 ± 2$` read "5 ś 2". About 180
   characters are covered, in the text, the title, tables, captions, formulas and the cited
   references, in the whole paper and in the preview of a section. Copied text holds the
   character. A character that printed before is printed as before, and one that the author
   has declared keeps the author's meaning. No new system package.
 - The warning for a character that is still lost says what to write instead.
+- The dark PDF: the "Provenance marks" box printed pale text on white. It takes the dark page's colour
+  now, and the marks, the placeholder, the highlights, the revision letter's colours and boxes and the
+  footer can be read as well (at least 4.5 to 1). `\hl` shows its highlight again. The light PDF is unchanged.
+- The standalone editor reaches the bottom of the window; 65 px stayed empty.
+- The line above the PDF that names the sections not in it is no longer half covered by the bar with
+  the menu button.
+- The side panel shows "Import / Export" only when it offers something. It held two notes about
+  things to come.
+- The standalone editor compiles the whole paper again.
+- "Link to source" takes the whole number when only a part of it is selected: a double-click on
+  31.9 selects "31". When the chosen value and the text differ, the dialog says what will change.
+- "Link to source" tells the author when a link cannot be proven yet, in English and Japanese.
 - The header of the compiled `.tex` and the signature footer name the version
   that compiled the file, found the same way as the PDF's own stamp. They read
   whatever `pyproject.toml` or `VERSION` lay beside the scripts: an old version
@@ -77,6 +92,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its file, not under the macro's name (#660).
 - A compile no longer needs GNU `parallel`, which no compile step uses, and the
   quick start names the commands and places that exist (#505).
+- The PDF is made on a machine without GNU `parallel`. The step that makes it did not
+  know the settings file there and stopped.
 - The collaboration pane shows who is here on servers that keep the CSRF cookie
   from scripts: its heartbeat was refused there. When a heartbeat fails, the pane
   says so instead of staying on "Connecting…" or showing an old count.

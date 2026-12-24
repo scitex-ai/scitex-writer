@@ -29,6 +29,8 @@ import time
 from pathlib import Path
 from typing import Iterable, Mapping, Optional
 
+from scitex_logging import getLogger
+
 from . import _slot_queue as queue
 from ._slot_content import NAME as SNIPPET_NAME
 from ._slot_content import RESULT, SUFFIXES
@@ -55,11 +57,22 @@ from ._slot_worker import (
 )
 from ._turned_off import compile_places
 
+logger = getLogger("scitex_writer.compile")
+
+#: How many compiles run together; empty: as many as there are slots. With fewer
+#: than slots the rest are spare: a container that comes back after its job keeps
+#: nobody waiting.
+AT_ONCE_ENV = "SCITEX_WRITER_COMPILE_AT_ONCE"
+
 #: A worker that has not said "ready" for this long is not there.
 FRESH_SECONDS = 15.0
-#: No worker at all for this long: the compile places are down, not busy. A
-#: machine under load takes many seconds to start a container again.
-DOWN_SECONDS = 120.0
+#: No worker at all for this long: the compile places are down, not coming back.
+#: Measured with a disk at its limit (2026-12-25): of 14 containers 9 were back
+#: within 20 s, 12 within 200 s, the last after 252 s; and the end of one was
+#: noticed only after 198 s.
+DOWN_SECONDS = 420.0
+#: Who asks while they are down is not sent away at once: they may be back.
+HOLD_SECONDS = 60.0
 #: A worker that has a job and gives no sign for this long is gone.
 LOST_SECONDS = 45.0
 #: How long a compile waits for its turn: a paper; a preview, whose request must
@@ -89,12 +102,33 @@ def configured_slots() -> list:
 
 
 def queue_place(project_dir, kind: str = DOCUMENT) -> Optional[dict]:
-    """``{"place", "waiting", "behind_own"}`` while a compile of the project waits."""
+    """Where a waiting compile of the project stands, else ``None``.
+
+    ``{"place", "waiting", "behind_own", "coming_back"}``; the last is true while
+    no slot can take a compile although too few are at work: they are being made
+    ready again after the compiles before.
+    """
     slots = configured_slots()
     if not slots:
         return None
     line = slots[0] / "in" / PRIVATE / QUEUE
-    return queue.place_of(line, Path(project_dir).resolve(), kind)
+    place = queue.place_of(line, Path(project_dir).resolve(), kind)
+    if place is not None:
+        free = any(_ready(slot) for slot in slots)
+        place["coming_back"] = not free and (
+            queue.running(queue.tickets(line)) < at_once(slots)
+        )
+    return place
+
+
+def at_once(slots: list) -> int:
+    """How many compiles may run together on *slots*."""
+    value = os.environ.get(AT_ONCE_ENV, "").strip()
+    if not value:
+        return len(slots)
+    if not value.isdigit() or int(value) < 1:
+        raise SlotUnavailable(PLACE_DOWN, f"{AT_ONCE_ENV} is no number")
+    return min(int(value), len(slots))
 
 
 def run_in_slot(
@@ -225,12 +259,19 @@ def _run_job(job, fill, take, asked, slots, queue_seconds) -> tuple:
     slots = configured_slots() if slots is None else list(slots)
     if not slots:
         raise SlotUnavailable(PLACE_DOWN, "no compile place is named")
-    line = _private(slots[0]) / QUEUE
-    line.mkdir(mode=0o700, exist_ok=True)
-    ticket = queue.Ticket(line, asked[0], job["kind"], asked[1])
+    line = slots[0] / "in" / PRIVATE / QUEUE
+    began = time.monotonic()
+    try:
+        _private(slots[0])
+        line.mkdir(mode=0o700, exist_ok=True)
+        ticket = queue.Ticket(line, asked[0], job["kind"], asked[1])
+    except SlotUnavailable as none:
+        _note(none, job, slots, began, line)
+        raise
     try:
         slot, taken = _submit(job, fill, slots, ticket, queue_seconds)
     except BaseException as none:
+        _note(none, job, slots, began, line)
         # A busy server's ticket stays a moment, for the page's next try.
         if getattr(none, "reason", None) == SERVER_BUSY:
             ticket.keep()
@@ -243,21 +284,64 @@ def _run_job(job, fill, take, asked, slots, queue_seconds) -> tuple:
             raise SlotUnavailable(PLACE_LOST, str(answer["error"])[:500])
         given = slot / "out" / f"files-{taken}"
         return answer, take(given, answer, ticket.refresh)
+    except SlotUnavailable as lost:
+        _note(lost, job, [slot], began, line)
+        raise
     finally:
         shutil.rmtree(slot / "in" / f"job-{taken}", ignore_errors=True)
         ticket.leave()
 
 
-def _said(slot: Path, file: str) -> Optional[tuple]:
-    """``(name, time)`` of what the slot's worker last wrote to *file*."""
+def _note(none, job: dict, slots: list, began: float, line: Path) -> None:
+    """One line in the log for every answer that names our side as the reason."""
+    reason = getattr(none, "reason", None)
+    if reason not in (SERVER_BUSY, PLACE_DOWN, PLACE_LOST):
+        return
+    states = []
+    for slot in slots:
+        silent = _silent_for(slot)
+        signs = [s for s in (_sign(slot, READY), _sign(slot, ALIVE)) if s]
+        back = max(signs, key=lambda s: s["at"])["back_after"] if signs else None
+        states.append(
+            f"slot {slot.name}: no sign for {silent:.0f} s, "
+            + (f"last came back after {back:.0f} s" if back is not None else "no return seen")
+        )
+    every = queue.tickets(line)
+    # Many servers keep errors only; "busy" is no fault, the page asks again.
+    write = logger.warning if reason == SERVER_BUSY else logger.error
+    write(
+        "Compile place: %s after %.0f s, for a %s; %s; at work %d, waiting %d",
+        reason,
+        time.monotonic() - began,
+        "preview" if job["kind"] == CONTENT else "paper",
+        "; ".join(states),
+        queue.running(every),
+        len(every) - queue.running(every),
+    )
+
+
+def _sign(slot: Path, file: str) -> Optional[dict]:
+    """What the slot's worker last wrote to *file*: ``name, at, since, back_after``."""
     try:
         said = json.loads(read_text(slot / "out" / file))
-        name, at = str(said["name"]), float(said["at"])
-        if said["format"] != FORMAT:
+        back = said.get("back_after")
+        sign = {
+            "name": str(said["name"]),
+            "at": float(said["at"]),
+            "since": float(said.get("since") or 0.0),
+            "back_after": None if back is None else float(back),
+        }
+        if said["format"] != FORMAT or not NAME.fullmatch(sign["name"]):
             return None
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
-    return (name, at) if NAME.fullmatch(name) else None
+    return sign
+
+
+def _said(slot: Path, file: str) -> Optional[tuple]:
+    """``(name, time)`` of what the slot's worker last wrote to *file*."""
+    sign = _sign(slot, file)
+    return (sign["name"], sign["at"]) if sign else None
 
 
 def _ready(slot: Path) -> Optional[str]:
@@ -266,6 +350,20 @@ def _ready(slot: Path) -> Optional[str]:
     if said is None or time.time() - said[1] > FRESH_SECONDS:
         return None
     return None if (slot / "in" / f"job-{said[0]}").exists() else said[0]
+
+
+def _waiting_slots(slots: list) -> list:
+    """``(slot, name)`` of the waiting workers, the one that waits longest first.
+
+    So the work goes round, and the slot that has just come back is not worn out
+    while another one stands idle.
+    """
+    found = []
+    for slot in slots:
+        name, sign = _ready(slot), _sign(slot, READY)
+        if name and sign:
+            found.append((sign["since"], str(slot), slot, name))
+    return [(slot, name) for _, _, slot, name in sorted(found)]
 
 
 def _silent_for(slot: Path) -> float:
@@ -285,19 +383,24 @@ def _silent_for(slot: Path) -> float:
 
 def _submit(job: dict, fill, slots: list, ticket, queue_seconds: float) -> tuple:
     """Put the job into a slot when its turn has come: ``(slot, name)``."""
-    started = time.monotonic()
+    started, together = time.monotonic(), at_once(slots)
     while True:
-        ready = [(slot, name) for slot in slots if (name := _ready(slot))]
-        index = ticket.take([str(slot) for slot, _ in ready])
+        ready = _waiting_slots(slots)
+        index = ticket.take([str(slot) for slot, _ in ready], together)
         if index is not None:
             slot, name = ready[index]
             if _put(job, fill, slot, name, ticket.refresh):
                 return slot, name
             ticket.back_to_the_line()
             continue
-        if min(_silent_for(slot) for slot in slots) >= DOWN_SECONDS:
+        waited = time.monotonic() - started
+        silent = min(_silent_for(slot) for slot in slots)
+        # No folder, or workers of another version: waiting does not help.
+        if silent == float("inf") or (
+            silent >= DOWN_SECONDS and waited >= min(HOLD_SECONDS, queue_seconds)
+        ):
             raise SlotUnavailable(PLACE_DOWN)
-        if time.monotonic() - started >= queue_seconds:
+        if waited >= queue_seconds:
             raise SlotUnavailable(SERVER_BUSY)
         time.sleep(POLL_SECONDS * 2)
 
@@ -382,6 +485,7 @@ def _wait(slot: Path, name: str, seconds: float, ticket) -> dict:
 __all__ = [
     "NO_HISTORY_NOTE",
     "SlotUnavailable",
+    "at_once",
     "compile_content_in_slot",
     "configured_slots",
     "queue_place",

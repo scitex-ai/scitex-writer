@@ -106,8 +106,8 @@ def write_json(path: Path, data: dict) -> None:
 class Beat:
     """The worker's sign of life in ``out``, at most every ``BEAT_SECONDS``."""
 
-    def __init__(self, outbox: Path, name: str):
-        self.outbox, self.name = outbox, name
+    def __init__(self, outbox: Path, name: str, **more):
+        self.outbox, self.name, self.more = outbox, name, more
         self._written = float("-inf")
 
     def __call__(self, file: str = ALIVE) -> None:
@@ -115,6 +115,7 @@ class Beat:
         if now - self._written >= BEAT_SECONDS:
             self._written = now
             sign = {"name": self.name, "at": time.time(), "format": FORMAT}
+            sign.update(self.more)
             write_json(self.outbox / file, sign)
 
 
@@ -447,6 +448,17 @@ def _open_up(base: Path, uid) -> None:
     os.waitpid(child, 0)
 
 
+def _back_after(outbox: Path):
+    """Seconds from the last sign of the life before to this start, else None."""
+    last = []
+    for file in (READY, ALIVE):
+        try:
+            last.append(float(json.loads((outbox / file).read_text("utf-8"))["at"]))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return round(max(0.0, time.time() - max(last)), 1) if last else None
+
+
 def _empty(outbox: Path) -> None:
     """Remove the last life's answers."""
     for left in outbox.iterdir():
@@ -461,17 +473,19 @@ def _empty(outbox: Path) -> None:
 def serve_one(slot: Path, engine: Path, work: Path, uid=ENGINE_ID, wait=None) -> bool:
     """Wait for one job, do it, answer. True when one was done."""
     inbox, outbox = slot / "in", slot / "out"
+    # For the host: which worker waits longest, and how long the way back took.
+    more = {"since": time.time(), "back_after": _back_after(outbox)}
     _empty(outbox)
     name = secrets.token_hex(16)
     folder = inbox / f"job-{name}"
     started = time.monotonic()
-    beat = Beat(outbox, name)
+    beat = Beat(outbox, name, **more)
     while not folder.is_dir():
         beat(READY)
         if wait is not None and time.monotonic() - started > wait:
             return False
         time.sleep(POLL_SECONDS)
-    beat = Beat(outbox, name)
+    beat = Beat(outbox, name, **more)
     beat()
     (outbox / READY).unlink(missing_ok=True)
     base = work / name

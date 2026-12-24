@@ -463,7 +463,10 @@ async function openedSection(respond, options = {}) {
   return fixture;
 }
 
-for (const [lang, place, text, behind_own = false] of [
+for (const [lang, place, text, behind_own = false, coming_back = false] of [
+  ["en", 1, "Clearing up after the last paper. Yours starts shortly", false, true],
+  ["ja", 1, "前の論文を片付けています。まもなく始まります", false, true],
+  ["ja", 2, "PDF を作る順番を待っています（2 番目）", false, true],
   ["en", 2, "Your other PDF is made first, then this one", true],
   ["ja", 2, "先に頼んだ PDF を作っています。次にこの PDF を作ります", true],
   ["en", 1, "Waiting to make the PDF: you are next"],
@@ -471,8 +474,8 @@ for (const [lang, place, text, behind_own = false] of [
   ["ja", 1, "PDF を作る順番を待っています（次です）"],
   ["ja", 3, "PDF を作る順番を待っています（3 番目）"],
 ]) {
-  test(`waiting: the toolbar says the place in the queue (${lang}, ${place}${behind_own ? ", own" : ""})`, async (t) => {
-    const status = { compiling: true, result: null, log: "", queue: { place, waiting: 3, behind_own } };
+  test(`waiting: the toolbar says the place in the queue (${lang}, ${place}${behind_own ? ", own" : ""}${coming_back ? ", coming back" : ""})`, async (t) => {
+    const status = { compiling: true, result: null, log: "", queue: { place, waiting: 3, behind_own, coming_back } };
     const fixture = loadController(status, { lang });
     // Ends the polling, which would keep Node alive.
     t.after(() => { status.compiling = false; });
@@ -514,6 +517,27 @@ test("a preview whose turn did not come is asked for again until it is made", as
   const fixture = await openedSection((path) => answer(200, path.endsWith("status") ? {} : answers.shift()), { pdfs: ["abc"] });
   t.after(() => fixture.dom.window.close());
   assert.deepEqual([fixture.pane.shown, answers.length], ["abc", 0]);
+});
+
+const DOWN = {
+  success: false, section_path: SECTION.path, error: "down",
+  failure: { reason: "compile-place-down", title: "PDFs cannot be made at the moment", next_step: "later", detail: "" },
+};
+
+test("a preview that cannot be made is tried once more by itself", async (t) => {
+  const answers = [DOWN, { success: true, preview_id: "abc", section_path: SECTION.path }];
+  const fixture = await openedSection((path) => answer(200, path.endsWith("status") ? {} : answers.shift()), { pdfs: ["abc"] });
+  t.after(() => fixture.dom.window.close());
+  assert.deepEqual([fixture.pane.shown, answers.length], ["abc", 0]);
+});
+
+test("a preview that cannot be made twice says so", async (t) => {
+  const fixture = await openedSection((path) => answer(200, path.endsWith("status") ? {} : DOWN));
+  t.after(() => fixture.dom.window.close());
+  assert.deepEqual(
+    [toolbarNotice(fixture).text, fixture.requests.filter((request) => request.includes("api/preview")).length],
+    [DOWN.failure.title, 2],
+  );
 });
 
 test("a preview nobody could make ends with the reason, not without end", async (t) => {
