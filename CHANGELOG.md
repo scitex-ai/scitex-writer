@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The collaboration pane shows who is here on servers that keep the CSRF cookie
+  from scripts: its heartbeat was refused there. When a heartbeat fails, the pane
+  says so instead of staying on "Connecting…" or showing an old count.
+
 ## [2.57.1] - 2026-12-24
 
 ### Fixed
