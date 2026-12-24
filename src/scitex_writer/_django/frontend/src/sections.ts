@@ -7,7 +7,6 @@
 import type { SectionEntry } from "./api";
 import { listSections } from "./api";
 import { controlsTranslate } from "./controls-i18n";
-import { changedFileText } from "./changed-file-i18n";
 
 type SectionSelectHandler = (section: SectionEntry) => void;
 
@@ -148,7 +147,10 @@ export class SectionTabs {
 /** A text kept beside a section is marked: "Introduction (copy 2)". */
 export function sectionLabel(section: SectionEntry): string {
   if (!section.copy_of) return humanize(section.name);
-  const copy = changedFileText("copyLabel", { n: String(section.copy_number) });
+  const copy = controlsTranslate("copyLabel").replace(
+    "{n}",
+    String(section.copy_number),
+  );
   return `${humanize(section.copy_of)} (${copy})`;
 }
 

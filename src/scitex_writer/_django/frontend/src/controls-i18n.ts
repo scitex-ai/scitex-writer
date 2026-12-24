@@ -7,6 +7,7 @@ const STRINGS = {
     fullHint: "Build the whole manuscript, draft mode off. Slower, complete.",
     documentType: "Document type", section: "Section", hints: "Hints",
     importExport: "Import / Export", project: "Project Info", shortcuts: "Shortcuts",
+    notSaved: "Not saved", copyLabel: "copy {n}",
   },
   ja: {
     compileMode: "コンパイルモード", draft: "ドラフト（現在の節のみ）", full: "完全（全文）",
@@ -15,6 +16,7 @@ const STRINGS = {
     fullHint: "選択した文書をドラフトモードを無効にしてコンパイルします。",
     documentType: "文書の種類", section: "節", hints: "ヒント",
     importExport: "インポート / エクスポート", project: "プロジェクト情報", shortcuts: "ショートカット",
+    notSaved: "未保存", copyLabel: "コピー{n}",
   },
 } as const;
 

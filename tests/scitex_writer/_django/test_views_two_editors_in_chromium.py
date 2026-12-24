@@ -175,7 +175,7 @@ def wait_saved(page):
 
 
 def wait_line(page, choice="takeTheirs"):
-    page.locator(f'.changed-file-line [data-choice="{choice}"]').wait_for()
+    page.locator(f'.stx-app-file-saving__line [data-choice="{choice}"]').wait_for()
 
 
 def choose(page, choice):
@@ -251,7 +251,7 @@ def test_a_can_put_both_together_and_save(two_editors):
     # Arrange
     a = two_editors.a
     choose(a, "compare")
-    mine = a.locator(".compare-texts .modified .view-line")
+    mine = a.locator(".stx-app-file-saving__compare .modified .view-line")
     mine.last.wait_for()
     # Act
     mine.last.click()
@@ -268,9 +268,9 @@ def test_the_comparison_marks_what_is_different(two_editors):
     a = two_editors.a
     # Act
     choose(a, "compare")
-    a.locator(".compare-texts .line-insert").first.wait_for(state="attached")
+    a.locator(".stx-app-file-saving__compare .line-insert").first.wait_for(state="attached")
     # Assert
-    assert a.locator(".compare-texts .line-delete").count() > 0
+    assert a.locator(".stx-app-file-saving__compare .line-delete").count() > 0
 
 
 def test_a_phone_shows_both_texts_in_the_comparison(two_editors, browser):
@@ -282,9 +282,9 @@ def test_a_phone_shows_both_texts_in_the_comparison(two_editors, browser):
     wait_line(page)
     # Act
     choose(page, "compare")
-    page.locator(".compare-texts .view-zones .view-line").first.wait_for()
+    page.locator(".stx-app-file-saving__compare .view-zones .view-line").first.wait_for()
     # Assert
-    both = page.locator(".compare-texts").inner_text().replace("\xa0", " ")
+    both = page.locator(".stx-app-file-saving__compare").inner_text().replace("\xa0", " ")
     assert "Written by a program." in both and "On the phone." in both
 
 
@@ -407,7 +407,37 @@ def test_a_single_author_on_a_slow_line_is_never_refused(tmp_path, browser):
             page.wait_for_timeout(1000 if number % 5 == 4 else 60)
         page.wait_for_timeout(1000)
         wait_saved(page)
-        refused = page.locator(".changed-file-line").is_visible()
+        refused = page.locator(".stx-app-file-saving__line").is_visible()
         page.context.close()
     # Assert
     assert (section.read_text(), refused) == (TEXT + sentence + " ", False)
+
+
+def test_text_a_browser_kept_before_the_update_is_found(tmp_path, browser):
+    # Arrange
+    root = tmp_path / "manuscript"
+    make_manuscript(root)
+    with writer_server(root) as address:
+        page = open_editor(browser, address)
+        # As every version since 2.58.0 names it: person, project, file, page.
+        page.evaluate(
+            """([path, text]) => {
+              const { person, projectId, projectDir } =
+                document.querySelector('.writer-app').dataset;
+              const owner = JSON.stringify([person, projectId || projectDir, path]);
+              localStorage.setItem(`writer-unsaved:${owner}:earlier-page`,
+                JSON.stringify({ text, sent: [], at: Date.now() }));
+            }""",
+            [f"{CONTENTS}/introduction.tex", TEXT + "Kept before the update."],
+        )
+        # Act
+        page.reload()
+        page.locator(".editor-container .view-line").first.wait_for()
+        page.wait_for_function(
+            "() => document.querySelector('.editor-container .view-lines')"
+            ".textContent.includes('Kept')"
+        )
+        text = shown(page)
+        page.context.close()
+    # Assert
+    assert "Kept before the update." in text

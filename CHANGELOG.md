@@ -32,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Needs scitex-sdk 0.5.37.
+- The part of the editor that saves without overwriting others comes from
+  scitex-sdk now, which other apps can use too. Nothing changes on the page, and
+  unsaved text a browser already keeps is found. Needs scitex-sdk 0.5.39.
 - `bib.merge` keeps entries that are only in the merged file, as the merge of
   the compile does. The editor adds papers there, and they were lost.
 

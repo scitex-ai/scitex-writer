@@ -174,5 +174,5 @@ def test_the_sdk_floor_covers_the_jail_contract():
         for item in dependencies
         if Requirement(item).name == "scitex-sdk"
     )
-    # The floor may rise (0.5.37: no save overwrites another one); 0.3.16 never.
-    assert ("0.5.37" in sdk.specifier, "0.3.16" in sdk.specifier) == (True, False)
+    # The floor may rise (0.5.39: the page's saving comes from there); 0.3.16 never.
+    assert ("0.5.39" in sdk.specifier, "0.3.16" in sdk.specifier) == (True, False)
