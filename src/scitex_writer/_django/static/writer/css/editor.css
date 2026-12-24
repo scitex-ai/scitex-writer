@@ -18,7 +18,7 @@
 
 /* On its own server the writer has the whole window: the shell's 65px for a
    site header stay empty there. */
-.workspace-three-col:has(.writer-app[data-app-mode="standalone"]) {
+:has(.writer-app[data-app-mode="standalone"]) {
   max-height: none;
 }
 .writer-app *,
