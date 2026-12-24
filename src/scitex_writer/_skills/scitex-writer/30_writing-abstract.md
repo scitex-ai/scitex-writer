@@ -52,6 +52,9 @@ The aim of an abstract is to provide a clear, concise, and accessible summary to
 
 ## Abstract Structure
 
+At most 300 words in all, or the venue's limit if it is lower
+([09_length-limits.md](09_length-limits.md)).
+
 | Section | Purpose | Length | Key Elements |
 |---------|---------|--------|-------------|
 | 1. Basic Introduction | Orient any scientist to the field | 1-2 sentences | Fundamental concepts accessible to all scientists |
