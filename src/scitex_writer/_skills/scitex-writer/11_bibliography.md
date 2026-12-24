@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] Bibliography
-  [DETAILS] BibTeX management — add, list, merge, enrich bibliography entries..
+  [DETAILS] BibTeX management — add, list, merge and remove bibliography entries.
 tags: [scitex-writer-bibliography]
 ---
 
@@ -18,11 +18,10 @@ MCP tools for bibliography management:
 | `writer_bib_list_files` | List .bib files |
 | `writer_bib_merge` | Merge multiple .bib files |
 
-```python
-# Via MCP or CLI
-# scitex-writer bib add "key" --doi 10.1038/nature12373
-# scitex-writer bib list
-# scitex-writer bib merge
+```bash
+scitex-writer bib add "$(cat citation.bib)"     # one BibTeX entry, as text
+scitex-writer bib list-entries
+scitex-writer bib merge
 ```
 
 ## Project bibliography contract (Writer <-> Scholar)

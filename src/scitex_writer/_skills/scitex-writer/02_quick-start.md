@@ -11,17 +11,20 @@ tags: [scitex-writer-quick-start]
 
 ```bash
 scitex-writer create-project my-paper
-cd my-paper
+cd my-paper/.scitex/writer          # the workspace of the project
 scitex-writer compile-manuscript
 ```
 
-The workspace is `my-paper/.scitex/writer/`, and the compiled PDF is
-`.scitex/writer/01_manuscript/manuscript.pdf`. Write in
-`01_manuscript/contents/*.tex`; re-running the command picks up edits.
+The PDF is `01_manuscript/manuscript.pdf`. Edit the sections in
+`01_manuscript/contents/*.tex` and the title and authors in `00_shared/`, then
+run the same command again.
 Without TeX on the machine, `scitex-writer containers install texlive -y`
 installs it in a container (`scitex-writer list-engines` shows what is found).
 
 ## Add a figure / table / bib entry
+
+Run these in the workspace, or pass it with `-p my-paper/.scitex/writer`. From
+the project root they write to a `01_manuscript/` that the compile does not read.
 
 ```bash
 scitex-writer figures add main results.png "Main result"    # label fig:main
@@ -34,7 +37,7 @@ scitex-writer bib     add citation.bib
 ```python
 import scitex_writer as sw
 
-w = sw.Writer(project_dir="./my-paper")
+w = sw.Writer(project_dir="./my-paper/.scitex/writer")  # the workspace, not the project root
 result = w.compile_manuscript()
 print(result.output_pdf)
 ```
