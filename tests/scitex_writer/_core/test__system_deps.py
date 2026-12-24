@@ -69,3 +69,20 @@ def test_provide_tags_every_dep_with_writer_provider():
     specs = provide()
     # Assert
     assert all(s.provider == "scitex-writer" for s in specs)
+
+
+def test_apt_packages_have_what_other_letters_need():
+    # Arrange
+    needed = {"texlive-xetex", "fonts-noto-cjk", "texlive-lang-cjk", "texlive-lang-chinese"}
+    # Act
+    declared = set(APT_PACKAGES)
+    # Assert
+    assert needed <= declared
+
+
+def test_apt_packages_have_what_tables_need():
+    # Arrange: check_dependancy_commands.sh stops a paper with .csv tables without it
+    # Act
+    declared = set(APT_PACKAGES)
+    # Assert
+    assert "csv2latex" in declared

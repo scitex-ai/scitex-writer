@@ -7,6 +7,126 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.59.0] - 2026-12-24
+
+### Added
+
+- Japanese, Chinese and Korean text is printed, in the whole paper, in the
+  preview of a section, in the title, the authors, the captions and the
+  references. The engine chooses by the text: a paper with such letters is made
+  with XeLaTeX and a font for them, every other paper as before. A journal
+  template that allows only pdfLaTeX is named before the compile, and no PDF
+  without the letters is made.
+- The writer looks for what a server lacks for the paper: a line above the text
+  in the editor, a refusal in plain words before the compile, the same words
+  from the CLI and the MCP tools, and `scitex-writer check-deps`. The declared
+  system packages now include `fonts-noto-cjk`, `texlive-lang-cjk`,
+  `texlive-lang-chinese` and `csv2latex`.
+- The title and the authors are the first two sections of the manuscript, as
+  simple fields: title, names, affiliations, corresponding author and e-mail.
+  "Edit as LaTeX" shows the text of the file. Section names are in Japanese on a
+  Japanese page.
+- Above the PDF, one line names the sections that are not in the finished PDF
+  because nothing is written there yet. A click on a name opens the place to
+  write. New address `GET api/left-out`. The lists of figures and tables mark
+  the template's examples.
+
+### Changed
+
+- The PDF holds only what the author wrote. A section is left out, with its
+  heading, while it is empty or still equal to a sample text of the template,
+  this release's or an earlier one's: abstract, keywords, the main sections,
+  data availability, and all declarations. Above all, no paper says any more
+  "The authors declare that they have no competing interests" when nobody
+  wrote it. One changed word is enough to print a section. To print a sample
+  text as it is, add the line `%% keep` under its heading. The words of a
+  section that is left out are not counted.
+- The example figures and tables of the template are not printed and take no
+  number while their caption is unchanged and they have no picture or data.
+- The box "Provenance marks" with the Clew badge, and the closing line of Clew,
+  are printed only when the text marks something (`\vclaim`, `\sclaim`,
+  `\clewval` and the like). Bars beside figures stay.
+- The Clew badge counts the claims printed in the document, not all claims of the
+  project: "Clew Verified" and "5 claims, 1 unverified" speak of what the reader
+  sees. A printed claim that Clew does not know counts as not verified.
+- A caption nobody wrote ("Replace with your figure legend", "FIGURE TITLE
+  HERE") is not printed. The figure has its number, and its title if it has one.
+- With no citation in the text, the empty list of references is left out.
+- The light beside "Compile" is yellow, not green, when the PDF lacks something:
+  a letter, a reference, a number, or when LaTeX reported an error. The list
+  says what is missing and where.
+- An error in the text no longer costs the reference list and all numbers: the
+  compile goes on after it and still reports it.
+
+### Fixed
+
+- When the server fails (a script without the right to run, a missing program, a
+  full disk, a container that does not start), the page says that it is our
+  fault and that the text is saved. It told the author to fix a LaTeX error.
+- The engine runs when its files were copied without the right to execute.
+- A preview with Japanese text ended in an error 500: LaTeX cuts a letter in its
+  messages, and the answer could not be read.
+- `compile revision --track-changes` stopped at "Unknown option", and so did
+  every compile of the revision through MCP. Both are accepted now, and
+  the help says that they change nothing: the letter marks its own changes.
+- On a light page the findings under the text were dark on dark.
+- The revision was reported as failed for one missing figure when it had none.
+- The project panel shows the project's name; it showed the folder "writer". The
+  line "Shared: yes" is gone, it said nothing about who can see the project.
+- The button that shows the side panel has an icon again.
+- The menu "More display controls" closes on a click outside and on Escape.
+
+### Documentation
+
+- Skill: new page on length limits (main text 3,500 words, abstract 300, supplement as
+  short as sufficient) and on the per-project limits block that the build checks; the
+  skill's first page and the abstract page point to it.
+
+## [2.58.0] - 2026-12-24
+
+### Added
+
+- The editor never silently overwrites what somebody else (a person, a program
+  or the AI) changed meanwhile. If the open file changed, saving stops, the own
+  text stays on the screen and is kept in the browser, and a line above the text
+  offers three things: compare the two texts and put them together, keep the own
+  text as a copy (`introduction (2).tex`, marked as a copy in the list of
+  sections), or take the other text. If nothing was typed, the newer text is
+  shown by itself, and a line says so. In English and Japanese, also on a phone.
+- Text that could not be saved is kept in the browser and shown again when the
+  same account opens the section the next time. Another account on the same
+  browser never sees it. It is removed after 7 days. When a host does not say
+  who is signed in, nothing is kept, and the line above the text says so.
+- `GET api/file` and the section address give the `version` of the file, and a
+  save that sends it back is refused with 409 (`file_changed`) when the file has
+  another one now, or with 503 (`file_busy`) when another save does not end. The
+  answer to a save has the new version. A save without a version still replaces
+  the file, and the server log says so once.
+- `tables.add` and `figures.add` (also as MCP tools) take a `version`: what was
+  changed meanwhile is not replaced, and `"none"` refuses a taken name. Their
+  answer says whether something was `replaced`. `tables.list` gives the versions.
+
+### Changed
+
+- Needs scitex-sdk 0.5.37.
+- `bib.merge` keeps entries that are only in the merged file, as the merge of
+  the compile does. The editor adds papers there, and they were lost.
+
+### Fixed
+
+- An unknown option stops a compile with exit code 2. It printed the help and ended
+  with success, so a host reported a finished compile without a PDF.
+- The revision gets its PDF from the editor, the Python API and MCP again. It was
+  started with an option that its script does not have.
+- Several programs can add to the bibliography at the same moment. Entries were
+  lost, although each program was told that its entry was added.
+- The MCP tool `writer_bib_add` works again. With current FastMCP versions it
+  ended in an error for every entry.
+- `bib.merge` keeps an entry with an `@` in its text (a mail address) whole, and
+  keys with special characters such as `+` are found.
+- `figures.add` over a figure that is a link replaces the link. It wrote into the
+  file of the project the link pointed at.
+
 ## [2.57.1] - 2026-12-24
 
 ### Fixed

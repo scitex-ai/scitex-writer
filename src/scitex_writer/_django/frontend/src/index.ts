@@ -10,11 +10,12 @@ import {
   waitForMonaco,
 } from "@scitex/sdk/ui/monaco-editor";
 
-import { PROJECT_DIR, getFile, saveFile, projectInfo } from "./api";
+import { PROJECT_DIR, projectInfo } from "./api";
 import type { SectionEntry } from "./api";
 import { SectionTabs } from "./sections";
 import { countWords, mountToolbar, updateCompileModeLabels } from "./toolbar";
 import { wireHostThemeToggle } from "./host-theme-fallback";
+import { LeftOutLine } from "./left-out-line";
 import { MobileLayout, compactPhoneEditor, isMobileViewport } from "./mobile";
 import { PDFViewer } from "./pdf-viewer";
 import { type AnnotationUIHandle, mountAnnotationUI } from "./annotation-ui";
@@ -30,8 +31,9 @@ import { wireFontZoom } from "./editor-font-zoom";
 import { wireInsertDrop } from "./editor-insert-drop";
 import { mountLinkToSource, revealClaim } from "./editor-claims";
 import { wirePdfControls } from "./pdf-controls";
-
-const SAVE_DEBOUNCE_MS = 800;
+import { FileSaving } from "./file-saving";
+import { showMissingParts } from "./missing-parts-banner";
+import { FrontMatterForm } from "./front-matter-form";
 
 async function bootstrap(): Promise<void> {
   const root = document.querySelector<HTMLElement>(".writer-app");
@@ -173,6 +175,7 @@ async function bootstrap(): Promise<void> {
         getDocType: () =>
           root.querySelector<HTMLSelectElement>("#doc-type-select")?.value ||
           "manuscript",
+        beforeCompile: () => saving.settled(),
         onStatusChange: (mode, status) => {
           details?.setCompileStatus(mode, status);
         },
@@ -226,8 +229,14 @@ async function bootstrap(): Promise<void> {
 
   const toolbar = mountToolbar(root, {
     onDocType: async (docType) => {
-      await sections?.load(docType);
+      if (!(await saving.leave())) {
+        if (documentType) documentType.value = currentDocType;
+        return;
+      }
+      currentDocType = docType;
+      if (!(await sections?.load(docType))) saving.stay();
       insert?.invalidate(docType);
+      void leftOut?.refresh(docType);
     },
     onFontSize: (size) => {
       editor.getEditor()?.updateOptions({ fontSize: size });
@@ -346,9 +355,28 @@ async function bootstrap(): Promise<void> {
 
   // Declare state BEFORE any loadSection trigger (TDZ guard).
   let currentPath: string | null = null;
+  let currentSection: SectionEntry | null = null;
+  let currentDocType = documentType?.value || "manuscript";
   let sectionLoadSequence = 0;
-  let saveTimer: number | null = null;
-  let isLoadingFile = false;
+  const frontMatter = new FrontMatterForm(editor, host);
+  const saving = new FileSaving({
+    editor,
+    before: editorContainer,
+    onState: (state) => toolbar.setSavedStatus(state),
+    onCopied: async (path, open) => {
+      await sections?.refresh(currentDocType);
+      const copy = open && sections?.findByFile(path);
+      if (copy && (await loadSection(copy))) sections?.markActive(copy);
+    },
+    onGone: async () => {
+      await sections?.load(currentDocType);
+    },
+  });
+
+  // The sections that are not in the PDF yet, each a way to its text.
+  const leftOut = pdfContainer
+    ? new LeftOutLine(pdfContainer, (file) => void openFile(file))
+    : null;
 
   // Claims tab (Living Paper #133): render claim cards with verification
   // badges + DAG; clicking "Find in source" searches the current file for
@@ -367,6 +395,8 @@ async function bootstrap(): Promise<void> {
   compile?.onAfterCompile?.(() => {
     if (claimsLoaded) void claimsTab?.refresh();
     void details?.refreshHints();
+    insert?.invalidate(currentDocType);
+    void leftOut?.refresh(currentDocType);
   });
 
   // Select a number -> right-click "Link to source" -> it becomes a claim.
@@ -397,42 +427,44 @@ async function bootstrap(): Promise<void> {
       return;
     }
   if (info.compile_off) compile?.turnOff();
+  showMissingParts(editorContainer, info.missing_parts);
   const initialDocType = info.doc_types[0] || "manuscript";
   const docSelect = root.querySelector<HTMLSelectElement>("#doc-type-select");
   if (docSelect) docSelect.value = initialDocType;
+  currentDocType = initialDocType;
+  void leftOut?.refresh(initialDocType);
   await sections?.load(initialDocType);
   // The selected section loads its own isolated preview through loadSection.
   }
 
-  async function loadSection(section: SectionEntry): Promise<void> {
+  /** True when the section is open now. */
+  async function loadSection(section: SectionEntry): Promise<boolean> {
     const sequence = ++sectionLoadSequence;
-    if (saveTimer) {
-      window.clearTimeout(saveTimer);
-      saveTimer = null;
-      await flushSave();
-      if (sequence !== sectionLoadSequence) return;
+    const left = await saving.leave();
+    if (sequence !== sectionLoadSequence) return false;
+    if (!left) {
+      // The save on leaving was refused: the choice is made here first.
+      if (currentSection) sections?.markActive(currentSection);
+      return false;
     }
     currentPath = null;
     compile?.sectionPending();
     updateCompileModeLabels(root, section);
     try {
-      const file = await getFile(section.path);
-      if (sequence !== sectionLoadSequence) return;
+      await saving.open(section.path);
+      if (sequence !== sectionLoadSequence) return false;
       currentPath = section.path;
-      isLoadingFile = true;
-      try {
-        editor.setValue(file.content);
-      } finally {
-        isLoadingFile = false;
-      }
+      currentSection = section;
+      frontMatter.opened(section.path);
       updateWordCount();
       const currentFileEl = root?.querySelector<HTMLElement>("#current-file");
-      if (currentFileEl) currentFileEl.textContent = file.name;
-      toolbar.setSavedStatus("saved");
+      if (currentFileEl) currentFileEl.textContent = section.filename;
       void compile?.sectionChanged();
+      return true;
     } catch (err) {
       console.error("[writer] loadSection failed", err);
       toolbar.setSavedStatus("error");
+      return false;
     }
   }
 
@@ -447,7 +479,7 @@ async function bootstrap(): Promise<void> {
     if (!mEditor) return;
     const match = sections?.findByFile(file);
     if (match && match.path !== currentPath) {
-      await loadSection(match);
+      if (!(await loadSection(match))) return;
       sections?.markActive(match);
     }
     mEditor.revealLineInCenter(line);
@@ -455,37 +487,27 @@ async function bootstrap(): Promise<void> {
     mEditor.focus();
   }
 
+  async function openFile(file: string): Promise<void> {
+    const section = sections?.findByFile(file);
+    if (!section) return;
+    if (section.path !== currentPath && (await loadSection(section))) {
+      sections?.markActive(section);
+    }
+    if (isMobileViewport()) mobile.setPane("editor");
+    editor.getEditor()?.focus();
+  }
+
   function updateWordCount(): void {
     toolbar.setWordCount(countWords(editor.getValue()));
   }
 
   const mEditor = editor.getEditor();
-  mEditor?.onDidChangeModelContent(() => {
-    updateWordCount();
-    // Showing a file's own content is not an edit; saving it back rewrote the file on every open.
-    if (isLoadingFile) return;
-    toolbar.setSavedStatus("saving");
-    if (saveTimer) window.clearTimeout(saveTimer);
-    saveTimer = window.setTimeout(flushSave, SAVE_DEBOUNCE_MS);
-  });
-
-  async function flushSave(): Promise<void> {
-    saveTimer = null;
-    if (!currentPath) return;
-    try {
-      await saveFile(currentPath, editor.getValue());
-      toolbar.setSavedStatus("saved");
-    } catch (err) {
-      console.error("[writer] save failed", err);
-      toolbar.setSavedStatus("error");
-    }
-  }
+  mEditor?.onDidChangeModelContent(updateWordCount);
 
   window.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key === "s") {
       event.preventDefault();
-      if (saveTimer) window.clearTimeout(saveTimer);
-      void flushSave();
+      saving.saveNow();
     }
   });
 

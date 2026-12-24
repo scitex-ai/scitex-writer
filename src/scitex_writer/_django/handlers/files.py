@@ -5,11 +5,15 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from django.http import JsonResponse
+from scitex_sdk.file_versions import FileBusy, FileChanged
 
 from scitex_writer._utils._workspace_files import AccessError
+
+from .._saving import InvalidVersion, refused_save, sent_version
 
 _SKIP_DIRS = {
     ".git",
@@ -78,7 +82,11 @@ def handle_list_files(request, project):
 
 
 def handle_file(request, project):
-    """GET: read file; POST: save file."""
+    """GET: a file with its version; POST: save it, based on that version.
+
+    The save answers with the new version, 409 when the file has another one
+    than the text is based on, 503 when another save did not end in time.
+    """
     if request.method == "POST":
         try:
             data = json.loads(request.body) if request.body else {}
@@ -92,8 +100,19 @@ def handle_file(request, project):
 
         files = project.files
         try:
-            files.write_text(rel_path, content, inside=files.workspace)
-            return JsonResponse({"success": True, "path": rel_path})
+            version = files.save(
+                rel_path,
+                content.encode("utf-8"),
+                expected=sent_version(data),
+                inside=files.workspace,
+            )
+            return JsonResponse(
+                {"success": True, "path": rel_path, "version": version}
+            )
+        except InvalidVersion as exc:
+            return JsonResponse({"error": str(exc)}, status=400)
+        except (FileChanged, FileBusy) as refusal:
+            return refused_save(refusal)
         except AccessError:
             return JsonResponse({"error": "Access denied"}, status=403)
         except Exception as exc:
@@ -108,11 +127,12 @@ def handle_file(request, project):
         folder, name = files.place(rel_path, files.workspace)
         if (folder / name).is_dir():
             return JsonResponse({"error": "Not a file"}, status=400)
-        content = files.read_text(rel_path, inside=files.workspace)
+        content, version = files.read_versioned(rel_path, inside=files.workspace)
         return JsonResponse(
             {
                 "path": rel_path,
                 "content": content,
+                "version": version,
                 "name": Path(name).name,
                 "extension": Path(name).suffix,
             }
@@ -125,6 +145,23 @@ def handle_file(request, project):
         return JsonResponse({"error": "Binary file cannot be displayed"}, status=400)
 
 
+#: "introduction (2).tex": somebody's text kept beside "introduction.tex".
+_COPY = re.compile(r"^(.+) \((\d+)\)$")
+
+
+def _copy_of(stem: str, stems: set) -> tuple[str | None, int]:
+    """``(original, number)`` when ``stem`` is a kept copy, else ``(None, 0)``."""
+    match = _COPY.match(stem)
+    if match and match[1] in stems:
+        return match[1], int(match[2])
+    return None, 0
+
+
+#: What stands above the abstract. Shared by all documents of a paper; an
+#: author looks for it in the manuscript, before the first section.
+FRONT_MATTER = ("title.tex", "authors.tex")
+
+
 def handle_sections(request, project):
     doc_type = request.GET.get("doc_type", "manuscript")
     dir_map = {
@@ -134,12 +171,24 @@ def handle_sections(request, project):
         "shared": "00_shared",
     }
     folder = dir_map.get(doc_type, "01_manuscript/contents")
-    sections = [
-        {
-            "name": Path(name).stem,
-            "path": f"{folder}/{name}",
-            "filename": name,
-        }
-        for name in project.files.names(folder, "*.tex")
-    ]
+    names = project.files.names(folder, "*.tex")
+    stems = {Path(name).stem for name in names}
+    # By name, and a copy right after its original: the page opens the first.
+    order = {name: (name, 0) for name in names}
+    sections = []
+    for name in names:
+        stem = Path(name).stem
+        section = {"name": stem, "path": f"{folder}/{name}", "filename": name}
+        original, number = _copy_of(stem, stems)
+        if original:
+            section |= {"copy_of": original, "copy_number": number}
+            order[name] = (f"{original}.tex", number)
+        sections.append(section)
+    sections.sort(key=lambda section: order[section["filename"]])
+    if doc_type == "manuscript":
+        sections = [
+            {"name": Path(name).stem, "path": f"00_shared/{name}", "filename": name}
+            for name in FRONT_MATTER
+            if project.files.is_file(f"00_shared/{name}")
+        ] + sections
     return JsonResponse({"doc_type": doc_type, "sections": sections})

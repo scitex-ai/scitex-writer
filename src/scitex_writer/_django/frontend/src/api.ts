@@ -13,6 +13,9 @@ export const PROJECT_DIR: string =
 // not redirect this page's in-flight resources to its newly selected project.
 export const PROJECT_ID: string = root?.dataset.projectId || "";
 
+/** Who is signed in, as an opaque word; empty when the page does not know. */
+export const PERSON: string = root?.dataset.person || "";
+
 /**
  * Resolve an app-relative endpoint ("api/...") against this page's mount and
  * add its project selector. The one place the client builds Writer URLs.
@@ -53,31 +56,48 @@ export function csrfHeaders(): Record<string, string> {
 /** A response the server answered with a non-2xx status (message unchanged). */
 export class HttpError extends Error {
   readonly status: number;
-  constructor(status: number, statusText: string) {
+  /** The JSON object of the answer, for example with its `code`. */
+  readonly body: Record<string, unknown>;
+  constructor(status: number, statusText: string, body: Record<string, unknown> = {}) {
     super(`${status} ${statusText}`);
     this.name = "HttpError";
     this.status = status;
+    this.body = body;
   }
 }
 
-export async function apiGet<T>(endpoint: string): Promise<T> {
+async function refused(response: Response): Promise<HttpError> {
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    // An error page is no JSON.
+  }
+  const { status, statusText } = response;
+  return new HttpError(status, statusText, body && typeof body === "object" ? { ...body } : {});
+}
+
+export async function apiGet<T>(endpoint: string, signal?: AbortSignal): Promise<T> {
   const url = resourceUrl(endpoint);
-  const response = await fetch(url);
-  if (!response.ok)
-    throw new HttpError(response.status, response.statusText);
+  const response = await (signal ? fetch(url, { signal }) : fetch(url));
+  if (!response.ok) throw await refused(response);
   return (await response.json()) as T;
 }
 
-export async function apiPost<T>(endpoint: string, body: unknown): Promise<T> {
+export async function apiPost<T>(
+  endpoint: string,
+  body: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   const url = resourceUrl(endpoint);
   const response = await fetch(url, {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json", ...csrfHeaders() },
     body: JSON.stringify(body),
+    signal,
   });
-  if (!response.ok)
-    throw new HttpError(response.status, response.statusText);
+  if (!response.ok) throw await refused(response);
   return (await response.json()) as T;
 }
 
@@ -93,6 +113,8 @@ export async function apiDelete<T>(endpoint: string): Promise<T> {
 export interface FileContent {
   path: string;
   content: string;
+  /** Send it back with the save: an outdated one is refused (409). */
+  version?: string;
   name: string;
   extension: string;
 }
@@ -101,11 +123,23 @@ export interface SectionEntry {
   name: string;
   path: string;
   filename: string;
+  /** A text somebody kept beside this section, and its number. */
+  copy_of?: string;
+  copy_number?: number;
 }
 
 export interface SectionsResponse {
   doc_type: string;
   sections: SectionEntry[];
+}
+
+/** Something this server lacks and the paper needs for its PDF. */
+export interface MissingPart {
+  key: "pdf" | "letters";
+  language: string;
+  missing: string[];
+  packages: string[];
+  message: string;
 }
 
 export interface ProjectInfo {
@@ -115,17 +149,20 @@ export interface ProjectInfo {
   has_shared: boolean;
   /** An operator turned compiling off on this server. */
   compile_off?: boolean;
+  missing_parts?: MissingPart[];
 }
 
-export function getFile(path: string): Promise<FileContent> {
-  return apiGet<FileContent>(`api/file?path=${encodeURIComponent(path)}`);
+export function getFile(path: string, signal?: AbortSignal): Promise<FileContent> {
+  return apiGet<FileContent>(`api/file?path=${encodeURIComponent(path)}`, signal);
 }
 
 export function saveFile(
   path: string,
   content: string,
-): Promise<{ success: boolean; path: string }> {
-  return apiPost("api/file", { path, content });
+  version?: string,
+  signal?: AbortSignal,
+): Promise<{ success: boolean; path: string; version?: string }> {
+  return apiPost("api/file", { path, content, version }, signal);
 }
 
 export function listSections(docType: string): Promise<SectionsResponse> {
@@ -235,6 +272,8 @@ export interface MediaEntry {
   media_ext?: string | null;
   /** App-relative endpoint ("api/thumbnail?..."); resolve with resourceUrl. */
   thumbnail_url?: string | null;
+  /** The template's own, not touched yet: it is not in the PDF. */
+  example?: boolean;
 }
 export interface FiguresResponse {
   doc_type: string;
@@ -314,6 +353,16 @@ export interface HintsFeed {
     by_kind: Record<string, number>;
   };
   hints: Hint[];
+}
+/** A section that is not in the PDF, because nobody wrote it yet. */
+export interface LeftOutSection {
+  title: string;
+  file: string;
+}
+export function leftOutSections(
+  docType: string,
+): Promise<{ doc_type: string; sections: LeftOutSection[] }> {
+  return apiGet(`api/left-out?doc_type=${encodeURIComponent(docType)}`);
 }
 export function manuscriptHints(): Promise<HintsFeed> {
   return apiGet<HintsFeed>("api/hints");

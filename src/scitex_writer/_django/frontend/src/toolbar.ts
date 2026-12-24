@@ -3,8 +3,10 @@
  * Mirrors the look of scitex.ai/apps/writer top bar.
  */
 
+import type { SectionEntry } from "./api";
+import { changedFileText } from "./changed-file-i18n";
 import type { UiTheme } from "./host-theme-fallback";
-import { humanize } from "./sections";
+import { sectionLabel } from "./sections";
 import {
   applyUiTheme,
   syncWriterThemeButton,
@@ -16,7 +18,9 @@ type ThemeHandler = (mode: UiTheme) => void;
 
 export interface ToolbarHandles {
   setWordCount: (count: number) => void;
-  setSavedStatus: (status: "saved" | "saving" | "error" | "") => void;
+  setSavedStatus: (
+    status: "saved" | "saving" | "error" | "changed" | "",
+  ) => void;
 }
 
 export function mountToolbar(
@@ -52,6 +56,9 @@ export function mountToolbar(
     callbacks.onTheme(next);
   });
 
+  const more = root.querySelector<HTMLDetailsElement>(".writer-toolbar-overflow");
+  if (more) closeLikeAMenu(more);
+
   const saved = root.querySelector<HTMLElement>("#save-status");
   const wordCount = root.querySelector<HTMLElement>("#word-count");
 
@@ -70,6 +77,9 @@ export function mountToolbar(
         saved.classList.add("saving");
       } else if (status === "error") {
         saved.textContent = "Save failed";
+        saved.classList.add("error");
+      } else if (status === "changed") {
+        saved.textContent = changedFileText("notSaved");
         saved.classList.add("error");
       } else {
         saved.textContent = "";
@@ -94,7 +104,7 @@ export function countWords(text: string): number {
  * so tab switches, hint jumps and doc-type reloads all stay current. */
 export function updateCompileModeLabels(
 root: HTMLElement | null,
-section: { name: string },
+section: SectionEntry,
 ): void {
   const modeSelect = root?.querySelector<HTMLSelectElement>(
     "#compile-mode-select",
@@ -109,6 +119,18 @@ section: { name: string },
   const full = modeSelect?.querySelector<HTMLOptionElement>(
     'option[value="full"]',
   );
-  if (preview) preview.textContent = humanize(section.name);
+  if (preview) preview.textContent = sectionLabel(section);
   if (full) full.textContent = docLabel;
+}
+
+/** A click outside or Escape closes an open <details>, as for any menu. */
+function closeLikeAMenu(menu: HTMLDetailsElement): void {
+  document.addEventListener("click", (event) => {
+    if (menu.open && !menu.contains(event.target as Node)) menu.open = false;
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !menu.open) return;
+    menu.open = false;
+    menu.querySelector("summary")?.focus();
+  });
 }

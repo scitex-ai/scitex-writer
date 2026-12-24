@@ -45,6 +45,7 @@ from ._event_log import (
 from ._execute import _execute_with_callbacks, _run_sh_command
 from ._parser import parse_output
 from ._validator import validate_before_compile
+from ._missing_parts import missing_parts_result
 from ._turned_off import compiling_is_off, says_turned_off, turned_off_result
 from ._timeout import fresh_pdf, resolve_timeout, started_now, timed_out_warning
 from ._verdict import compile_verdict, engine_finished, timed_out_verdict
@@ -79,7 +80,7 @@ def run_compile(
     timeout : int
         Timeout in seconds
     track_changes : bool
-        Enable change tracking (revision only)
+        Accepted, without effect: the revision marks its own changes
     no_figs : bool
         Exclude figures for quick compilation (manuscript only)
     ppt2tif : bool
@@ -114,6 +115,8 @@ def run_compile(
     project_dir = Path(project_dir).absolute()
     if compiling_is_off():
         return turned_off_result(project_dir, doc_type)
+    if refused := missing_parts_result(project_dir=project_dir, doc_type=doc_type):
+        return refused
     start_time = datetime.now()
     # None: scaled to the manuscript's claim count (_compile/_timeout.py).
     timeout = resolve_timeout(project_dir, timeout)
@@ -262,6 +265,8 @@ def run_compile(
                 "SCITEX_WRITER_LOG_DIR",
             )
         ),
+        # Through bash: an engine copied without its execute bits still runs.
+        "bash",
         str(script_path),
     ]
 

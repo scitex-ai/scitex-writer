@@ -458,8 +458,15 @@ def _pdf_text(pdf: Path) -> str:
     with pymupdf.open(str(pdf)) as doc:
         for page in doc:
             found = [w for w in page.get_text("words") if w[4].strip(":")]
-            found.sort(key=lambda w: (round(w[3] / 4), w[0]))
-            words += [w[4].strip(":") for w in found]
+            found.sort(key=lambda w: w[3])
+            line, bottom = 0, None
+            placed = []
+            for w in found:
+                # A new line starts a clear step lower than the word before.
+                line += bottom is not None and w[3] - bottom > 4
+                bottom = w[3]
+                placed.append((line, w[0], w[4].strip(":")))
+            words += [word for _, _, word in sorted(placed)]
     return " ".join(words)
 
 

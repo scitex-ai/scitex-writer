@@ -17,6 +17,8 @@ from ._model import (
     BIBTEX_ERROR,
     CITATION_UNDEFINED,
     EMERGENCY_STOP,
+    LETTERS_NOT_INSTALLED,
+    MISSING_CHARACTER,
     MISSING_FILE,
     MISSING_PACKAGE,
     OVERFULL_ONLY_WARNING,
@@ -39,12 +41,18 @@ MISSING_CITATION_HINT = (
 
 ERROR_RULES: tuple[Rule, ...] = (
     Rule(
+        LETTERS_NOT_INSTALLED,
+        re.compile(r"scitex-writer Error: (?P<text>.+ packages are missing.*)"),
+        "Install fonts-noto-cjk, texlive-xetex, texlive-lang-cjk and "
+        "texlive-lang-chinese on the compile server",
+    ),
+    Rule(
         UNICODE_CHAR_NOT_SET_UP,
         re.compile(
             r"Unicode character (?P<char>.+?) \((?P<codepoint>U\+[0-9A-Fa-f]+)\)"
         ),
-        "{codepoint} {char} isn't supported by pdfLaTeX: remove it or compile "
-        "with XeLaTeX",
+        "{char} ({codepoint}) is not in the PDF: pdfLaTeX has no such letter. "
+        "Write it in another way, or as a LaTeX command",
     ),
     Rule(
         MISSING_PACKAGE,
@@ -80,7 +88,19 @@ ERROR_RULES: tuple[Rule, ...] = (
     ),
 )
 
+#: ``nullfont`` is what TikZ measures with; nothing of the text is lost there.
+MISSING_CHARACTER_PATTERN = re.compile(
+    r"^Missing character: There is no (?P<char>\S+)(?: \((?P<codepoint>U\+\w+)\))?"
+    r" in font (?!nullfont)"
+)
+
 WARNING_RULES: tuple[Rule, ...] = (
+    Rule(
+        MISSING_CHARACTER,
+        MISSING_CHARACTER_PATTERN,
+        "{char} is not in the PDF: the font has no such letter. Write it in "
+        "another way",
+    ),
     Rule(
         CITATION_UNDEFINED,
         re.compile(
@@ -181,6 +201,7 @@ __all__ = [
     "PROVENANCE_FAIL_PATTERN",
     "ERROR_RULES",
     "FULL_LOG_HINT",
+    "MISSING_CHARACTER_PATTERN",
     "MISSING_COMPILE_SCRIPT_HINT",
     "TIMEOUT_HINT",
     "WARNING_RULES",

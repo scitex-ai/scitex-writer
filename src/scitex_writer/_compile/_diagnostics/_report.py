@@ -29,6 +29,17 @@ from ._tex_log import meaningful_tail
 REPORT_PACKAGE = "scitex-writer"
 
 
+def process_exit_code(returncode: int) -> int:
+    """``returncode`` of a child process as a shell reports it (0 to 255).
+
+    ``subprocess`` gives a process that a signal ended a negative number; the
+    status refuses one, and the page got an error 500 instead of the reason.
+    """
+    return 128 - returncode if returncode < 0 else returncode & 0xFF or int(
+        returncode != 0
+    )
+
+
 def diagnostics_report(
     diagnostics: list[LatexDiagnostic],
     *,
@@ -56,6 +67,7 @@ def diagnostics_report(
             message=f"compile did not return an exit status; {found}",
         )
     else:
+        exit_code = process_exit_code(exit_code)
         status = StatusCode(
             kind="process",
             code=exit_code,

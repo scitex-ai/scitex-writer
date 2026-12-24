@@ -7,6 +7,8 @@
 import type { SectionEntry } from "./api";
 import { listSections } from "./api";
 import { controlsTranslate } from "./controls-i18n";
+import { sectionNameInPageLanguage } from "./front-matter-i18n";
+import { changedFileText } from "./changed-file-i18n";
 
 type SectionSelectHandler = (section: SectionEntry) => void;
 
@@ -46,7 +48,15 @@ export class SectionTabs {
     this.container.appendChild(this.select);
   }
 
-  async load(docType: string): Promise<void> {
+  /** List the sections and open the first. False when there is none. */
+  async load(docType: string): Promise<boolean> {
+    await this.refresh(docType);
+    if (this.sections.length > 0) this.chooseSection(this.sections[0]);
+    return this.sections.length > 0;
+  }
+
+  /** List the sections anew; the open one stays open. */
+  async refresh(docType: string): Promise<void> {
     try {
       const response = await listSections(docType);
       this.sections = response.sections;
@@ -55,7 +65,6 @@ export class SectionTabs {
       this.sections = [];
     }
     this.render();
-    if (this.sections.length > 0) this.chooseSection(this.sections[0]);
   }
 
   private render(): void {
@@ -63,7 +72,7 @@ export class SectionTabs {
     this.sections.forEach((section, index) => {
       const option = document.createElement("option");
       option.value = section.path;
-      option.textContent = `${index + 1}. ${humanize(section.name)}`;
+      option.textContent = `${index + 1}. ${sectionLabel(section)}`;
       this.select.appendChild(option);
     });
     this.renderList();
@@ -81,7 +90,7 @@ export class SectionTabs {
       item.type = "button";
       item.className = "writer-section-item";
       item.dataset.path = section.path;
-      item.textContent = `${index + 1}. ${humanize(section.name)}`;
+      item.textContent = `${index + 1}. ${sectionLabel(section)}`;
       item.addEventListener("click", () => this.chooseSection(section));
       this.listContainer?.appendChild(item);
     });
@@ -135,6 +144,14 @@ export class SectionTabs {
     this.syncListActive();
     this.onSelect(section);
   }
+}
+
+/** A text kept beside a section is marked: "Introduction (copy 2)". */
+export function sectionLabel(section: SectionEntry): string {
+  const name = (raw: string) => sectionNameInPageLanguage(raw) ?? humanize(raw);
+  if (!section.copy_of) return name(section.name);
+  const copy = changedFileText("copyLabel", { n: String(section.copy_number) });
+  return `${name(section.copy_of)} (${copy})`;
 }
 
 /** "01_introduction" → "Introduction"; "abstract" → "Abstract". */

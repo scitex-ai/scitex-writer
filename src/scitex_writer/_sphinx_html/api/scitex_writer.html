@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer &mdash; SciTeX Writer v2.57.1</title>
+  <title>scitex_writer &mdash; SciTeX Writer v2.59.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=06a98f89"></script>
+      <script src="../_static/documentation_options.js?v=6517ee4d"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -371,7 +371,7 @@ injection without patching module internals.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>track_changes</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Enable change tracking in compiled PDF (default: False).</p></li>
+<li><p><strong>track_changes</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Accepted, without effect: the letter marks its own changes.</p></li>
 <li><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Maximum compilation time in seconds (default: 300).</p></li>
 <li><p><strong>log_callback</strong> (<em>callable</em><em>, </em><em>optional</em>) – Called with each log line.</p></li>
 <li><p><strong>progress_callback</strong> (<em>callable</em><em>, </em><em>optional</em>) – Called with progress updates.</p></li>
@@ -387,7 +387,7 @@ injection without patching module internals.</p>
 <div class="admonition-examples admonition">
 <p class="admonition-title">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">writer</span> <span class="o">=</span> <span class="n">Writer</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">"my_paper"</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">writer</span><span class="o">.</span><span class="n">compile_revision</span><span class="p">(</span><span class="n">track_changes</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">writer</span><span class="o">.</span><span class="n">compile_revision</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">success</span><span class="p">:</span>
 <span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Revision PDF: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">output_pdf</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
@@ -596,7 +596,7 @@ leave a stack of duplicate instances behind).</p>
 
 <span class="c1"># Compile other document types</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">sw</span><span class="o">.</span><span class="n">compile</span><span class="o">.</span><span class="n">supplementary</span><span class="p">(</span><span class="s2">"./my-paper"</span><span class="p">)</span>
-<span class="n">result</span> <span class="o">=</span> <span class="n">sw</span><span class="o">.</span><span class="n">compile</span><span class="o">.</span><span class="n">revision</span><span class="p">(</span><span class="s2">"./my-paper"</span><span class="p">,</span> <span class="n">track_changes</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">sw</span><span class="o">.</span><span class="n">compile</span><span class="o">.</span><span class="n">revision</span><span class="p">(</span><span class="s2">"./my-paper"</span><span class="p">)</span>
 
 <span class="c1"># Compile raw LaTeX content with color mode support</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">sw</span><span class="o">.</span><span class="n">compile</span><span class="o">.</span><span class="n">content</span><span class="p">(</span>
@@ -769,7 +769,7 @@ succeeds with a warning.</p></li>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>project_dir</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Path to scitex-writer project directory.</p></li>
-<li><p><strong>track_changes</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span>) – Enable change tracking.</p></li>
+<li><p><strong>track_changes</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span>) – Accepted, without effect: the letter marks its own changes.</p></li>
 <li><p><strong>timeout</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a> | <a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></a></span>) – Compilation timeout in seconds. Default: 300 s plus 0.5 s
 per registered claim. A run that times out after writing its PDF
 succeeds with a warning.</p></li>
@@ -1062,6 +1062,8 @@ does not actually hold would be a lie – so a dirty tree returns
 <dt class="sig sig-object py" id="scitex_writer.bib.add">
 <span class="sig-prename descclassname"><span class="pre">scitex_writer.bib.</span></span><span class="sig-name descname"><span class="pre">add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bibtex_entry</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bibfile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'custom.bib'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deduplicate</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/bib.html#add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.bib.add" title="Link to this definition"></a></dt>
 <dd><p>Add a BibTeX entry to a bibliography file.</p>
+<p>Several programs may add at the same moment: looking for the key and
+adding the entry are one step, and no other entry is lost.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1104,6 +1106,8 @@ does not actually hold would be a lie – so a dirty tree returns
 <dt class="sig sig-object py" id="scitex_writer.bib.merge">
 <span class="sig-prename descclassname"><span class="pre">scitex_writer.bib.</span></span><span class="sig-name descname"><span class="pre">merge</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">output_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'bibliography.bib'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deduplicate</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/bib.html#merge"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.bib.merge" title="Link to this definition"></a></dt>
 <dd><p>Merge all .bib files into one, with optional deduplication.</p>
+<p>An entry that is only in the output file stays in it: the editor adds
+papers there, and the merge of the compile keeps them too.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1116,7 +1120,8 @@ does not actually hold would be a lie – so a dirty tree returns
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Dict with entry_count and duplicates_skipped.</p>
+<dd class="field-odd"><p>Dict with entry_count, duplicates_skipped, duplicates (the first ten)
+and kept_from_output (entries that were only in the output file).</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1156,14 +1161,15 @@ does not actually hold would be a lie – so a dirty tree returns
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Dict with tables list and count.</p>
+<dd class="field-odd"><p>Dict with tables list and count. The <code class="docutils literal notranslate"><span class="pre">version</span></code> of a table is what
+<code class="docutils literal notranslate"><span class="pre">add</span></code> takes to replace it safely.</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="scitex_writer.tables.add">
-<span class="sig-prename descclassname"><span class="pre">scitex_writer.tables.</span></span><span class="sig-name descname"><span class="pre">add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">csv_content</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">caption</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">doc_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'manuscript'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/tables.html#add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.tables.add" title="Link to this definition"></a></dt>
+<span class="sig-prename descclassname"><span class="pre">scitex_writer.tables.</span></span><span class="sig-name descname"><span class="pre">add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">csv_content</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">caption</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">doc_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'manuscript'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">version</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/tables.html#add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.tables.add" title="Link to this definition"></a></dt>
 <dd><p>Add a new table (CSV + caption) to the project.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1174,13 +1180,16 @@ does not actually hold would be a lie – so a dirty tree returns
 <li><p><strong>caption</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Table caption text.</p></li>
 <li><p><strong>label</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – LaTeX label (default: tab:&lt;name&gt;).</p></li>
 <li><p><strong>doc_type</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Literal</span></code></a>[<code class="docutils literal notranslate"><span class="pre">'manuscript'</span></code>, <code class="docutils literal notranslate"><span class="pre">'supplementary'</span></code>]</span>) – Target document type.</p></li>
+<li><p><strong>version</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – The version of the table (from <code class="docutils literal notranslate"><span class="pre">list</span></code> or the last <code class="docutils literal notranslate"><span class="pre">add</span></code>)
+this is based on: refused when it changed since. “none” refuses a
+taken name. Without it a table of this name is replaced.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Dict with csv_path, caption_path, label.</p>
+<dd class="field-odd"><p>Dict with csv_path, caption_path, label, version, replaced.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1332,10 +1341,10 @@ comment-only fallback header – never a placeholder float.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="scitex_writer.figures.add">
-<span class="sig-prename descclassname"><span class="pre">scitex_writer.figures.</span></span><span class="sig-name descname"><span class="pre">add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">image_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">caption</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">doc_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'manuscript'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/figures.html#add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.figures.add" title="Link to this definition"></a></dt>
+<span class="sig-prename descclassname"><span class="pre">scitex_writer.figures.</span></span><span class="sig-name descname"><span class="pre">add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">image_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">caption</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">doc_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'manuscript'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">version</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/figures.html#add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.figures.add" title="Link to this definition"></a></dt>
 <dd><p>Add a figure (copy image + create caption) to the project.</p>
 <dl>
-<dt>Design note (2026-06-12, operator decision 1b):</dt><dd><p>Figure <em>ingestion</em> (this function) keeps <cite>shutil.copy2</cite> — the
+<dt>Design note (2026-06-12, operator decision 1b):</dt><dd><p>Figure <em>ingestion</em> (this function) keeps a copy — the
 source path is a user-owned file outside the project, and the
 project must remain self-contained after ingestion. Symlinking
 here would create a dangling reference if the user later moves
@@ -1356,13 +1365,16 @@ upstream edits.</p>
 <li><p><strong>caption</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Figure caption text.</p></li>
 <li><p><strong>label</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – LaTeX label (default: fig:&lt;name&gt;).</p></li>
 <li><p><strong>doc_type</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Literal</span></code></a>[<code class="docutils literal notranslate"><span class="pre">'manuscript'</span></code>, <code class="docutils literal notranslate"><span class="pre">'supplementary'</span></code>]</span>) – Target document type.</p></li>
+<li><p><strong>version</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – The version the last <code class="docutils literal notranslate"><span class="pre">add</span></code> of this figure returned: refused
+when its caption or image changed since. “none” refuses a taken
+name. Without it a figure of this name is replaced.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Dict with image_path, caption_path, label.</p>
+<dd class="field-odd"><p>Dict with image_path, caption_path, label, version, replaced.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1890,7 +1902,7 @@ injection without patching module internals.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>track_changes</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Enable change tracking in compiled PDF (default: False).</p></li>
+<li><p><strong>track_changes</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Accepted, without effect: the letter marks its own changes.</p></li>
 <li><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Maximum compilation time in seconds (default: 300).</p></li>
 <li><p><strong>log_callback</strong> (<em>callable</em><em>, </em><em>optional</em>) – Called with each log line.</p></li>
 <li><p><strong>progress_callback</strong> (<em>callable</em><em>, </em><em>optional</em>) – Called with progress updates.</p></li>
@@ -1906,7 +1918,7 @@ injection without patching module internals.</p>
 <div class="admonition-examples admonition">
 <p class="admonition-title">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">writer</span> <span class="o">=</span> <span class="n">Writer</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">"my_paper"</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">writer</span><span class="o">.</span><span class="n">compile_revision</span><span class="p">(</span><span class="n">track_changes</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">writer</span><span class="o">.</span><span class="n">compile_revision</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">success</span><span class="p">:</span>
 <span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Revision PDF: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">output_pdf</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>

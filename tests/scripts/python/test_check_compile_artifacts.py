@@ -650,3 +650,13 @@ def test_table_frontmatter_gate_uses_final_engine_total(tmp_path):
 
     # Assert
     assert (result.returncode, "compiled table total (2)" in result.stdout) == (0, True)
+
+
+def test_the_bare_name_of_the_command_is_no_figure(tmp_path):
+    # Arrange: from the preamble of the revision
+    text = "\\LetLtxMacro{\\DIFOincludegraphics}{\\includegraphics}\n" + _TEX_5
+    tex = _write(tmp_path, "revision.tex", text)
+    # Act
+    count = count_includegraphics(tex)
+    # Assert
+    assert count == 5

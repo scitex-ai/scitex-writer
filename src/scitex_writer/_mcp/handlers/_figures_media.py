@@ -28,9 +28,11 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
-from typing import List, Optional
+from typing import Collection, List, Optional
 
+from ..._compile._unwritten import example_figures
 from ..._utils._figure_image import (
+    is_placeholder_jpg,
     panel_letter,
     placeholder_jpg,
     tile_panels,
@@ -175,13 +177,18 @@ def ensure_caption(caption_media_dir: Path, project_path: Path) -> int:
         if caption_file.exists() or caption_file.is_symlink():
             continue
         if template.is_file():
-            shutil.copyfile(template, caption_file)
+            text = template.read_text(encoding="utf-8")
         else:
             try:
                 rel_path = str(caption_file.resolve().relative_to(project_path))
             except ValueError:
                 rel_path = caption_file.name
-            caption_file.write_text(_default_caption(rel_path), encoding="utf-8")
+            text = _default_caption(rel_path)
+        try:
+            with caption_file.open("x", encoding="utf-8") as stream:
+                stream.write(text)
+        except FileExistsError:  # somebody wrote one just now
+            continue
         created += 1
     return created
 
@@ -417,18 +424,36 @@ def link_compilation_jpgs(caption_media_dir: Path, jpg_dir: Path) -> List[str]:
     return warnings
 
 
-def create_placeholders(caption_media_dir: Path, jpg_dir: Path) -> int:
+def untouched_examples(caption_media_dir: Path, jpg_dir: Path) -> set:
+    """The template's example figures, while the author has not touched them.
+
+    A picture somebody put into ``jpg_dir`` directly counts as a touch; the
+    grey placeholder an earlier compile left there does not.
+    """
+    untouched = set()
+    for name in example_figures(caption_media_dir):
+        pictures = [jpg_dir / f"{stem}.jpg" for stem in (name, figure_number(name))]
+        if not any(p.exists() and not is_placeholder_jpg(p) for p in pictures):
+            untouched.add(name)
+    return untouched
+
+
+def create_placeholders(
+    caption_media_dir: Path, jpg_dir: Path, examples: Collection[str] = ()
+) -> int:
     """Stage 8: a placeholder JPG for every declared-but-missing figure.
 
     A declared-but-missing figure is normally caught FAIL-LOUD upstream by the
     figure-media gate (``check_figure_media.py``), which aborts the compile before
     this runs. This path only fills in when that gate is warn/off -- the explicit
-    draft opt-in (e.g. the public template's example figures, which ship with a
-    caption but no media). NEVER a ``.txt``: ``\\includegraphics`` wants a ``.jpg``.
+    draft opt-in. ``examples`` (the template's own figures) get none: they are
+    not printed. NEVER a ``.txt``: ``\\includegraphics`` wants a ``.jpg``.
     """
     created = 0
     for caption_file in mains(caption_media_dir, ".tex"):
         stem = caption_file.stem
+        if stem in examples:
+            continue
         number = figure_number(stem)
         if (jpg_dir / f"{stem}.jpg").exists() or (jpg_dir / f"{number}.jpg").exists():
             continue
@@ -470,6 +495,7 @@ __all__ = [
     "png_to_jpg",
     "pptx_to_tif",
     "tif_to_png",
+    "untouched_examples",
 ]
 
 # EOF

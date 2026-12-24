@@ -29,11 +29,12 @@ root, the base every ``./``-prefixed ``\input`` already resolves from.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import List, Optional, Tuple, Union
+from typing import Collection, List, Optional, Tuple, Union
 
 from ..._utils._caption_footnote import split_caption_footnote
 from ..._utils._caption_title import caption_title, float_bookmark
 from ..._utils._tex_paths import tex_path
+from ..._utils._unwritten_caption import without_placeholder
 from ._figures_media import figure_number, mains, numbered
 
 HEADER_NAME = "00_Figures_Header.tex"
@@ -57,16 +58,25 @@ FALLBACK_HEADER = r"""%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 """
 
 
-def compile_legends(caption_media_dir: Path, compiled_dir: Path) -> int:
+def compile_legends(
+    caption_media_dir: Path, compiled_dir: Path, examples: Collection[str] = ()
+) -> int:
     """Derive ``compiled_dir/NN_*.tex`` from each MAIN caption body.
 
     The caption is copied with its comment lines stripped (the ``%% Edit this
     file:`` hint must never leak into the PDF) under a metadata banner. Panels are
-    excluded: they carry no caption and get no compiled float of their own.
+    excluded: they carry no caption and get no compiled float of their own. So
+    are the ``examples``: the template's figures nobody touched. ``\\scitexfig``
+    finds an empty file for one of them.
     """
     compiled = 0
     for caption_file in mains(caption_media_dir, ".tex"):
         figure_id = caption_file.stem
+        if figure_id in examples:
+            placeable = compiled_dir / "_placeable" / f"{figure_number(figure_id)}.tex"
+            placeable.parent.mkdir(exist_ok=True)
+            placeable.write_text(f"% {figure_id} is an example\n", encoding="utf-8")
+            continue
         body = "\n".join(
             line
             for line in caption_file.read_text(encoding="utf-8").splitlines()
@@ -95,18 +105,16 @@ def handle_figure_visibility(jpg_dir: Path, compiled_dir: Path, no_figs: bool) -
     return enabled
 
 
-def read_caption(caption_file: Path, number: str) -> Tuple[str, Optional[str], str]:
+def read_caption(caption_file: Path) -> Tuple[str, Optional[str], str]:
     r"""Return ``(caption, footnote, title)`` for one figure's caption file.
 
     Comment and blank lines are dropped; an author-declared
     ``\captionfootnote{...}`` is split out (a ``\footnote`` inside a float does not
     render); the ``\textbf{...}`` title is lifted for the PDF bookmark. A missing
-    or comment-only caption falls back to a generated one -- a figure without a
-    caption must still typeset.
+    or comment-only caption gives the number alone -- a figure without a
+    caption must still typeset, and nothing is said in the author's name.
     """
-    fallback = (
-        f"\\caption{{\\textbf{{Figure {number}}}\\\\Description for figure {number}.}}"
-    )
+    fallback = "\\caption{}"
     if not (caption_file.exists() or caption_file.is_symlink()):
         return fallback, None, ""
     caption = "\n".join(
@@ -117,7 +125,7 @@ def read_caption(caption_file: Path, number: str) -> Tuple[str, Optional[str], s
     if not caption:
         return fallback, None, ""
 
-    caption, footnote = split_caption_footnote(caption)
+    caption, footnote = split_caption_footnote(without_placeholder(caption))
     # Brace-balanced and markup-free, as for tables: cutting at the first "}"
     # truncated a title holding a braced macro (\noclaim{..}, \clewval{..})
     # and left \pdfbookmark unbalanced ("File ended while scanning use of
@@ -206,9 +214,7 @@ def compile_figure_tex_files(
     for compiled_tex in real_figures:
         figure_id = compiled_tex.stem
         number = figure_number(figure_id)
-        caption, footnote, title = read_caption(
-            caption_media_dir / f"{figure_id}.tex", number
-        )
+        caption, footnote, title = read_caption(caption_media_dir / f"{figure_id}.tex")
 
         image_path = jpg_dir / f"{figure_id}.jpg"
         if not image_path.exists():

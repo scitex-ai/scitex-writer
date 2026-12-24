@@ -57,6 +57,7 @@ usage() {
     echo -e "${BOLD_CYAN}━━━ Options ━━━${NC}"
     echo "  -nf,  --no_figs       Skip figure processing (~4s faster)"
     echo "  -nt,  --no_tables     Skip table processing (~4s faster)"
+    echo "  -tc,  --track_changes No effect: the letter marks its own changes"
     echo "  -d,   --draft         Single-pass compilation (~5s faster)"
     echo "  -dm,  --dark_mode     Dark mode: black background, white text"
     echo "  -q,   --quiet         Minimal output"

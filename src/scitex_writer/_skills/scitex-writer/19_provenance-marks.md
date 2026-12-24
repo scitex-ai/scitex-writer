@@ -71,6 +71,12 @@ clew_presentation:           # pick parts
   signature: false           # "Compiled by SciTeX Writer" footer
 ```
 
+The box, the badge and the closing line are printed only when the text marks
+something (`\vclaim`, `\sclaim`, `\clewval` and the like). A claim that is only
+registered prints no box. The badge counts the claims printed in this document.
+A printed claim that Clew does not know, or whose id cannot be read from the
+source, counts as not verified.
+
 Projects created by `scitex-writer create-project` start with
 `clew_presentation: on`. Existing projects keep their setting (absent = off).
 `SCITEX_WRITER_CLEW_PRESENTATION=on|off` or `compile --clew-overlay` overrides

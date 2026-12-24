@@ -6,8 +6,8 @@
 
 What a new user does, through the installed ``scitex-writer`` CLI:
 ``create-project`` (default ``child`` git strategy, or ``none``), register one
-claim at the project root with scitex-clew, ``compile manuscript``. Checked on
-the PDF itself:
+claim at the project root with scitex-clew and cite it in the abstract,
+``compile manuscript``. Checked on the PDF itself:
 
 * ``child`` strategy: the "Provenance marks" box is drawn and its badge counts
   the one claim. Before the fix the workspace's own git repository made clew
@@ -112,6 +112,12 @@ def _new_user_compile(tmp_path, writer_cli, template, strategy) -> tuple:
         source_file="results/n.csv",
         claim_id="n_patients",
         project_root=project,
+    )
+    # The box speaks of claims the text prints, so the abstract cites this one.
+    contents = project / ".scitex" / "writer" / "01_manuscript" / "contents"
+    (contents / "abstract.tex").write_text(
+        "\\begin{abstract}\nWe analysed \\clewval{n_patients} patients.\n"
+        "\\end{abstract}\n"
     )
     proc = subprocess.run(
         [str(writer_cli), "compile", "manuscript", "-p", str(project)],

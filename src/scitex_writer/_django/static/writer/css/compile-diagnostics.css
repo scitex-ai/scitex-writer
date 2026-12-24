@@ -55,6 +55,16 @@
   display: none !important;
 }
 
+/* The findings are words of the page, in its colours; the raw log keeps the dark
+   ground its own text colour is made for. */
+.writer-app .log-panel {
+  background: var(--bg-primary);
+}
+
+.log-body .log-content:not(:empty) {
+  background: var(--log-bg);
+}
+
 .compile-diagnostics {
   padding: 8px 12px;
   font-size: 13px;
@@ -180,6 +190,21 @@ a.compile-diag-jump {
   font-size: 0.85em;
   text-decoration: underline dotted;
   cursor: pointer;
+}
+
+/* The PDF exists but lacks something of the text. */
+.compile-status-text.compile-status-warning {
+  color: var(--warning, #c69026);
+}
+
+/* The server failed, not the text: no red. */
+.compile-diag-summary.compile-diag-ours {
+  color: var(--text-primary);
+}
+
+.compile-diag-support summary {
+  cursor: pointer;
+  color: var(--text-secondary);
 }
 
 /* Compiling is turned off on this server: a notice, not a failure. */

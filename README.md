@@ -135,7 +135,7 @@ Every compile archives the previous version and writes a `latexdiff` PDF.
 
 ```python
 sw.compile.supplementary("./my-paper")
-sw.compile.revision("./my-paper", track_changes=True)
+sw.compile.revision("./my-paper")
 sw.tables.add("./my-paper", "results", "a,b\n1,2", "Results summary")
 sw.figures.add("./my-paper", "fig01", "./plot.png", "My figure")
 sw.bib.merge("./my-paper")                     # merge + deduplicate .bib files
@@ -154,7 +154,7 @@ sw.guidelines.get("abstract")                  # IMRAD writing guidance
 ```bash
 scitex-writer --help-recursive                  # every command
 scitex-writer compile-supplementary
-scitex-writer compile-revision --track-changes
+scitex-writer compile-revision
 scitex-writer export-manuscript
 scitex-writer bib list-entries
 scitex-writer figures add fig01 plot.png "Caption"

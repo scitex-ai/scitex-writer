@@ -146,7 +146,8 @@ def run_compile_script(
         cmd.append("--no_figs")
     if no_tables:
         cmd.append("--no_tables")
-    if no_diff:
+    # The revision compares nothing, so its script has no such option.
+    if no_diff and doc_type != "revision":
         cmd.append("--no_diff")
     if draft:
         cmd.append("--draft")
@@ -171,6 +172,8 @@ def run_compile_script(
             cwd=str(project_dir),
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
             env=env,
         )
