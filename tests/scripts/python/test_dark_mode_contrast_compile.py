@@ -84,7 +84,7 @@ _MANUSCRIPT = r"""\UseRawInputEncoding
 % line's number in the margin is printed between its two pieces.
 \placeholder{placeholderword}, \hlref{nowhere},
 
-\hl{highlightword},
+\hl{highlightword}, \ul{underword}, \st{struckword},
 
 \greenhighlight{greenword},
 
@@ -131,7 +131,7 @@ _REVISION = r"""\UseRawInputEncoding
 _WORDS = {
     "01_manuscript": [
         "Provenance", "unverified", "Verified", "declared", "How", "suspect", "sentence",
-        "citations,", "placeholderword", "highlightword", "greenword", "redword",
+        "citations,", "placeholderword", "highlightword", "underword", "struckword", "greenword", "redword",
         "plainrow", "stripedrow", "UNVERIFIED", "Compiled",
     ],
     "03_revision": ["editorword", "Response", "Revision", "revisedword", "example"],

@@ -62,6 +62,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   their own `config/config_manuscript.yaml`.
 
 ### Fixed
+- Highlighted, underlined, struck-out and spaced words (`\hl`, `\ul`, `\st`, `\so`) were missing
+  from the PDF, without a message, with TeX Live 2025 when the lines are numbered, as they are
+  in the template. They are printed again.
 - **The main text cites the current numbers of the supplement.** After a table or figure was
   added there, "Table S3" stayed where the supplement said S4, and a new one was "??",
   however often one compiled: the clean-up put the numbers of the compile before back.
