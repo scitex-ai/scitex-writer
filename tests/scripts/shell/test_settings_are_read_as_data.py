@@ -526,19 +526,19 @@ def test_on_a_server_the_package_starts_no_program_of_the_project(repository, ke
     assert not (repository / "marker").exists()
 
 
-@pytest.mark.parametrize("how", ["shell", "package"])
-def test_on_a_server_a_commit_runs_no_hook_of_the_project(repository, how):
+def _shell_git(cwd, *args, **env):
+    return _bash(cwd, "-c", SHELL_GIT, "git", *args, **env)
+
+
+@pytest.mark.parametrize("start_git", [_shell_git, _python_git])
+def test_on_a_server_a_commit_runs_no_hook_of_the_project(repository, start_git):
     # Arrange
     hook = repository / ".git" / "hooks" / "pre-commit"
     hook.parent.mkdir(exist_ok=True)
     hook.write_text("#!/bin/bash\n: >marker\n")
     hook.chmod(0o755)
-    args = ("commit", "-qam", "second")
     # Act
-    if how == "shell":
-        _bash(repository, "-c", SHELL_GIT, "git", *args, **SERVER)
-    else:
-        _python_git(repository, *args, **SERVER)
+    start_git(repository, "commit", "-qam", "second", **SERVER)
     # Assert
     assert not (repository / "marker").exists()
 
@@ -565,15 +565,12 @@ def test_a_comparison_is_gits_own_for_a_person_too(repository, key):
     assert "+two" in done.stdout
 
 
-@pytest.mark.parametrize("how", ["shell", "package"])
-def test_a_person_keeps_the_filters_of_the_project(repository, how):
+@pytest.mark.parametrize("start_git", [_shell_git, _python_git])
+def test_a_person_keeps_the_filters_of_the_project(repository, start_git):
     # Arrange
     _name(repository, "filter.any.clean")
     # Act
-    if how == "shell":
-        _bash(repository, "-c", SHELL_GIT, "git", "add", "paper.tex", **PERSON)
-    else:
-        _python_git(repository, "add", "paper.tex", **PERSON)
+    start_git(repository, "add", "paper.tex", **PERSON)
     # Assert
     assert (repository / "marker").exists()
 
@@ -604,7 +601,6 @@ def test_a_reference_is_never_an_option(repository, ref):
     answers = (section.diff(ref), section.diff_between(ref, "HEAD"), section.checkout(ref))
     # Assert
     assert (answers, (repository / "marker").exists()) == (("", "", False), False)
-
 
 
 # -- latexmk ----------------------------------------------------------------------
