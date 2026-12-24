@@ -10,16 +10,17 @@ compile does.
 
 from __future__ import annotations
 
-import logging
 import subprocess
 import sys
 from pathlib import Path
+
+from scitex_logging import getLogger
 
 from ..workspace_layout import engine_root
 from ._confine import engine_base_env
 from ._unwritten import LeftOut
 
-logger = logging.getLogger(__name__)
+logger = getLogger(__name__)
 
 SCRIPT = Path("scripts") / "python" / "_unwritten_rule.py"
 _TIMEOUT = 20
