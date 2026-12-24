@@ -21,6 +21,7 @@ tags: [scitex-writer-env-vars]
 | Variable | Purpose | Default | Type |
 |---|---|---|---|
 | `SCITEX_WRITER_COMPILE_OFF` | An operator can turn compiling off on a server. Any value except `0`, `false`, `no` and `off` turns it off: every way to compile is refused before an engine starts, with the reason `turned-off` and exit code 69, and the editor shows a notice instead of its compile buttons. PDFs that exist stay available. Read each time a compile is asked for. | unset (compiling works) | bool |
+| `SCITEX_WRITER_COMPILE_SLOTS` | A server can compile in separate containers. Folders separated by `:`, each shared with one worker container (`python3 -I <package>/_compile/_slot_worker.py --slot <folder>`). Papers and section previews are then copied there, compiled there, and only new or changed files come back; no way to compile starts an engine in the server's own process. Compiles wait in a fair queue, and the editor shows the place in it. Version comparison, archive and arXiv export answer that they are not available there. Works with `SCITEX_WRITER_COMPILE_OFF` set. | unset (compiled in place) | paths |
 | `SCITEX_WRITER_ENGINE` | LaTeX engine (`pdflatex`, `xelatex`, `lualatex`). | `pdflatex` | string |
 | `SCITEX_WRITER_DRAFT_MODE` | Render manuscript in draft mode (faster, no figures). | `false` | bool |
 | `SCITEX_WRITER_DARK_MODE` | Render PDF with dark page + light text (preview only; equivalent to the `-dm`/`--dark-mode` flag and `theme: dark` config). Does NOT adapt figures — they stay light, so use light mode for submission. | `false` | bool |

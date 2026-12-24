@@ -182,6 +182,19 @@ def test_the_shell_scripts_refuse_where_places_are_named(name, tmp_path):
     assert (done.returncode, list(tmp_path.iterdir())) == (69, [])
 
 
+@pytest.mark.parametrize("doc_type", ["manuscript", "supplementary", "revision"])
+def test_a_script_is_given_only_options_it_has(doc_type, project, placed):  # noqa: F811
+    # Arrange
+    script = REPO / f"scripts/shell/compile_{doc_type}.sh"
+    parser = script.read_text().split("parse_arguments()", 1)[1].split("esac", 1)[0]
+    # Act
+    ENTRY_POINTS[f"python-{doc_type}"](project)
+    # Assert
+    given = placed.read_text().splitlines()[-1].split()[2:]
+    unknown = [o for o in given if f"{o.replace('_', '-')})" not in parser]
+    assert unknown == []
+
+
 # --- what comes of it ---------------------------------------------------------
 
 

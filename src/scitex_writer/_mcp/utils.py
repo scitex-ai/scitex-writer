@@ -164,7 +164,8 @@ def run_compile_script(
         cmd.append("--no_figs")
     if no_tables:
         cmd.append("--no_tables")
-    if no_diff:
+    # The revision's script compares no versions and has no such option.
+    if no_diff and doc_type != "revision":
         cmd.append("--no_diff")
     if draft:
         cmd.append("--draft")
@@ -187,7 +188,9 @@ def run_compile_script(
         if slots:
             # The project's history stays outside, so there is no earlier
             # version in the slot to compare with.
-            flags = [*(f for f in cmd[len(start) :] if f != "--no_diff"), "--no_diff"]
+            flags = cmd[len(start) :]
+            if doc_type != "revision" and not no_diff:
+                flags = [*flags, "--no_diff"]
             result = run_in_slot(
                 project_dir, doc_type, flags, env, timeout, slots=slots
             )
