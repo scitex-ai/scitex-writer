@@ -105,16 +105,18 @@ Before any submission, run:
 ```bash
 # 1. No unresolved claim placeholders (vclaim resolution failure)
 pdftotext paper/01_manuscript/manuscript.pdf - \
-  | grep -oE '\[claim:[a-z_]+\]' | sort -u
+  | grep -oE '\[claim:[^]]*' | sort -u
 # Should be empty.
 
-# 2. No \placeholder{...} survivors in the source
-grep -rE '\\\\placeholder\{|\\\\ph\{' paper/01_manuscript/contents/*.tex \
-  | grep -v '%%'
-# Should be empty (or only inside literal example blocks).
+# 2. No \placeholder{...} / \ph{...} survivors in the source, captions included
+grep -nE '\\(placeholder|ph)\{|\[(PLACEHOLDER|CHECK):' \
+  paper/01_manuscript/contents/{*,*/*,*/*/*}.tex \
+  | grep -vE '/latex_styles/|:[0-9]+:[[:space:]]*%'
+# Should be empty (the second grep drops commented-out lines).
 
 # 3. No \hlref{...} unresolved citations
-grep -rE '\\\\hlref\{' paper/01_manuscript/contents/*.tex
+grep -nE '\\hlref\{' paper/01_manuscript/contents/{*,*/*,*/*/*}.tex \
+  | grep -vE '/latex_styles/|:[0-9]+:[[:space:]]*%'
 # Should be empty.
 
 # 4. No "v0" "honor-system" "pilot" "queued" marker words in

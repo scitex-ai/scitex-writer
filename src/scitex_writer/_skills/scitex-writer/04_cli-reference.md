@@ -49,6 +49,18 @@ tags: [scitex-writer-cli-reference]
 | `gui status`       | Report whether the editor server is running            |
 | `gui stop`         | Stop the background editor server                      |
 
+## Checks
+
+| Command                 | Purpose                                           |
+|-------------------------|---------------------------------------------------|
+| `check-references`      | Every `\ref`, `\cite` and `\label` resolves        |
+| `check-citation-trust`  | Every cited entry is a real publication           |
+| `check-limits`          | Section word limits and the reference cap         |
+| `check-overflow`        | Content that runs off the page                    |
+| `check-number-literals` | Numbers typed by hand instead of `\vclaim`        |
+| `check-paper-symlink`   | The `paper` -> `.scitex/writer` link              |
+| `clean-artifacts`       | Sweep LaTeX build files (`--dry-run` previews)    |
+
 ## Reference / helpers
 
 | Command            | Purpose                                                |

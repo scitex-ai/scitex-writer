@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `Writer.compile_supplementary()` builds the PDF. It passed `--figs`, which the
+  script does not know: it printed its help and stopped.
+- `guidelines show-methods` works: its file had a name nobody looked for.
+- The check of the finished PDF also finds an unresolved claim whose id holds a
+  space.
+- `--help` no longer names `$SCITEX_WRITER_CONFIG`, which nothing reads, and
+  gives the right default of `check-paper-symlink --level` (`warn`).
+- The test of the skill pages runs; it looked in `tests/` and always skipped.
+
+### Documentation
+
+- The pre-submission grep gate finds what it looks for. The printed commands
+  never matched `\placeholder`, `\ph` or `\hlref`, missed captions, and missed
+  every claim id with a digit, a capital or a hyphen. **A manuscript that passed
+  this gate before should be checked again.**
+- Skill pages, usage guide, MCP reference and Sphinx quick start describe the
+  commands, options, defaults and tools that exist.
+
 ## [2.57.1] - 2026-12-24
 
 ### Fixed

@@ -118,9 +118,11 @@ If undefined citations persist after one compile, the BibTeX pass ordering may n
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `SCITEX_WRITER_DARK_MODE` | `false` | Dark mode: black background, white text |
-| `SCITEX_WRITER_DRAFT_MODE` | `false` | Draft watermark on pages |
-| `SCITEX_WRITER_VERBOSE_BIBTEX` | `false` | Show BibTeX output |
-| `SCITEX_WRITER_VERBOSE_PDFLATEX` | `false` | Show pdflatex output |
+
+A fast single-pass build is `scitex-writer compile-manuscript --draft`; full
+pdflatex and BibTeX output is `--verbose` of the engine's `compile.sh`. The
+scripts set `SCITEX_WRITER_DRAFT_MODE` and `SCITEX_WRITER_VERBOSE_*` from these
+flags, so exporting them has no effect.
 
 ## Updating Downstream Projects
 

@@ -29,7 +29,8 @@ MCP tools for bibliography management:
 
 - **Project bibliography** = `00_shared/bib_files/*.bib`. Compile merges every
   file there into `bibliography.bib` (deduplicated), so any entry in any file
-  resolves. `bibliography.bib` is the default file new entries are appended to.
+  resolves. `bib add` appends to `custom.bib` unless another file is named; the
+  editor's Cite panel appends to `bibliography.bib`.
 - **Scholar project collection** = `<user library>/<project>/<link> -> ../MASTER/<id>`.
   Scholar's Save with a project selected files the paper there. The user
   library is `<user home>/.scitex/scholar/library` (hub: the host's

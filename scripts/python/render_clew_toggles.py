@@ -7,8 +7,8 @@
 #          from config/env and emit 00_shared/clew_presentation_toggles.tex,
 #          which flips the \clewpres* LaTeX \newif toggles. This is the ONE knob
 #          the operator asked for: `clew_presentation: on` turns the WHOLE
-#          page-1 provenance set on (markers + badge + legend + explainer +
-#          signature) in one place. The toggles are WRITER presentation config,
+#          page-1 provenance set on (markers + badge + explainer +
+#          signature + intro) in one place. The toggles are WRITER presentation config,
 #          NOT clew data (clew owns claims.json; writer owns whether/how to show
 #          the marks). packages.tex \input's the emitted file AFTER
 #          clew_presentation.tex (which defines the \newif's), so it overrides
@@ -24,7 +24,7 @@
 #
 #          `clew_presentation` may be a scalar master switch (on/true/yes ->
 #          the full set) or a mapping of individual toggles
-#          (markers/badge/legend/explainer/signature/attest). A mapping is
+#          (the _KNOWN keys below). A mapping is
 #          explicit per-key (absent key = off).
 #
 #          FAIL LOUD on a malformed config value; no-op (remove any stale file)

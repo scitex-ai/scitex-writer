@@ -9,7 +9,7 @@ Four Interfaces:
     - Python API: import scitex_writer as sw
     - CLI: scitex-writer <command>
     - GUI: scitex-writer gui (browser-based editor)
-    - MCP: 38 tools for AI agents
+    - MCP: writer_* tools for AI agents
 
 Modules:
     - claim: Traceable scientific assertions (stats, figures, citations)
