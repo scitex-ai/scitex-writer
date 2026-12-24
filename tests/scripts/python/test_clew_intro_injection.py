@@ -64,7 +64,7 @@ def test_intro_injected_after_begin_document(tmp_path):
     base = _make_base(
         tmp_path,
         "\\documentclass{article}\n\\clewpresintrotrue\n"
-        "\\begin{document}\nHi\\end{document}\n",
+        "\\begin{document}\nHi \\vclaim{a}\\end{document}\n",
     )
     out = tmp_path / "out.tex"
     # Act
@@ -79,7 +79,7 @@ def test_intro_carries_sentinel(tmp_path):
     base = _make_base(
         tmp_path,
         "\\documentclass{article}\n\\clewpresintrotrue\n"
-        "\\begin{document}\nHi\\end{document}\n",
+        "\\begin{document}\nHi \\vclaim{a}\\end{document}\n",
     )
     out = tmp_path / "out.tex"
     # Act
@@ -95,7 +95,7 @@ def test_intro_anchored_after_frontmatter(tmp_path):
         tmp_path,
         "\\documentclass{elsarticle}\n\\clewpresintrotrue\n"
         "\\begin{document}\n\\begin{frontmatter}\n\\end{frontmatter}\n"
-        "Body\\end{document}\n",
+        "Body \\vclaim{a}\\end{document}\n",
     )
     out = tmp_path / "out.tex"
     # Act
@@ -125,7 +125,7 @@ def test_intro_injected_once(tmp_path):
     base = _make_base(
         tmp_path,
         "\\documentclass{article}\n\\clewpresintrotrue\n"
-        "\\begin{document}\nHi\\end{document}\n",
+        "\\begin{document}\nHi \\vclaim{a}\\end{document}\n",
     )
     out = tmp_path / "out.tex"
     # Act
