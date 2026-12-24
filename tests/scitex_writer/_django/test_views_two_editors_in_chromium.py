@@ -157,10 +157,15 @@ def shown(page) -> str:
 
 
 def write(page, text, delay=20):
-    """Click into the last line and type."""
+    """Click into the last line and type; the text must arrive."""
     page.locator(".editor-container .view-line").last.click()
     page.keyboard.press("End")
     page.keyboard.type(text, delay=delay)
+    page.wait_for_function(
+        "text => document.querySelector('.editor-container .view-lines')"
+        ".textContent.replaceAll('\\u00a0', ' ').includes(text)",
+        arg=text,
+    )
 
 
 def wait_saved(page):
