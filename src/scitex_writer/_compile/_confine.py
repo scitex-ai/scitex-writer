@@ -78,6 +78,14 @@ CONFINE_ROOT_ENV = "SCITEX_WRITER_CONFINE_ROOT"
 #: the compile. See :func:`links_refused` for the default.
 CONFINE_LINKS_ENV = "SCITEX_WRITER_CONFINE_LINKS"
 
+#: ``own`` or ``refuse``: whether the engine takes the one link the standalone
+#: editor makes. Set by :func:`engine_base_env`; see :func:`library_link_taken`.
+LIBRARY_LINK_ENV = "SCITEX_WRITER_LIBRARY_LINK"
+
+#: Where that link is (in the workspace) and where it points (from the home).
+_LIBRARY_LINK = Path("00_shared", "scholar", "library")
+_LIBRARY = Path(".scitex", "scholar", "library")
+
 #: ``project`` or ``any``: which files a claim may name as its source. See
 #: :func:`sources_confined`.
 CLAIM_SOURCES_ENV = "SCITEX_WRITER_CLAIM_SOURCES"
@@ -188,6 +196,7 @@ def engine_base_env(base: Optional[Mapping[str, str]] = None) -> dict:
     # The engine's own processes no longer see what the decision was made
     # from, so it is passed on as decided.
     env[CONFINE_LINKS_ENV] = "refuse" if links_refused(source) else "allow"
+    env[LIBRARY_LINK_ENV] = "own" if library_link_taken(source) else "refuse"
     env[CLAIM_SOURCES_ENV] = "project" if sources_confined(source) else "any"
     return env
 
@@ -205,6 +214,37 @@ def links_refused(base: Optional[Mapping[str, str]] = None) -> bool:
     if declared in ("refuse", "allow"):
         return declared == "refuse"
     return bool(source.get("DJANGO_SETTINGS_MODULE"))
+
+
+def library_link_taken(base: Optional[Mapping[str, str]] = None) -> bool:
+    """Whether the link to the user's own Scholar library is taken as ours.
+
+    True in the standalone editor only, which makes that link itself
+    (``_ports/workspace.py``) and serves the person at this machine. A process
+    that serves the web decides by its settings alone, so no variable switches
+    it on for a host, and a declared ``SCITEX_WRITER_CONFINE_LINKS=refuse``
+    holds in the editor too. The engine, which has no settings, is told by
+    :func:`engine_base_env`.
+    """
+    source = os.environ if base is None else base
+    if not source.get("DJANGO_SETTINGS_MODULE"):
+        return source.get(LIBRARY_LINK_ENV, "") == "own"
+    if source.get(CONFINE_LINKS_ENV, "").strip().lower() == "refuse":
+        return False
+    try:
+        from django.conf import settings
+    except ImportError:
+        return False
+    return settings.configured and (
+        getattr(settings, "SCITEX_APP_MODE", "hub") == "standalone"
+    )
+
+
+def _is_own_library_link(path: Path, workspace: Path) -> bool:
+    """Exactly the link the editor makes: its place, and its target as written."""
+    return path == workspace / _LIBRARY_LINK and os.readlink(path) == str(
+        Path.home() / _LIBRARY
+    )
 
 
 def sources_confined(base: Optional[Mapping[str, str]] = None) -> bool:
@@ -409,7 +449,8 @@ def escaping_paths(
       resolved the way its readers resolve it: against the directory of the
       naming file, and against the working directory;
     * with ``refuse_links`` (default: :func:`links_refused`), every symbolic
-      link in the tree, and every named path after resolving links.
+      link in the tree (except the standalone editor's own, see
+      :func:`library_link_taken`), and every named path after resolving links.
 
     ``texts`` adds sources that are not on disk yet (name -> content), resolved
     against ``workspace``. ``scan_tree=False`` checks ``texts`` only.
@@ -417,6 +458,7 @@ def escaping_paths(
     ws = Path(os.path.realpath(workspace))
     top = Path(os.path.realpath(root)) if root is not None else confinement_root(ws)
     follow = links_refused() if refuse_links is None else refuse_links
+    own_library = follow and library_link_taken()
     refused: list[str] = []
 
     def scan(label: str, text: str, bases: list[Path]) -> None:
@@ -437,7 +479,11 @@ def escaping_paths(
         if follow:
             for entry in [*dirs, *files]:
                 path = here / entry
-                if path.is_symlink() and outside_target(path, top):
+                if not path.is_symlink():
+                    continue
+                if own_library and _is_own_library_link(path, ws):
+                    continue
+                if outside_target(path, top):
                     refused.append(
                         f"{path.relative_to(ws)}: link leads outside the project"
                     )

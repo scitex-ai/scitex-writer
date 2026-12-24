@@ -159,3 +159,96 @@ test("Cancel resolves null without registering anything", async () => {
   doc.querySelector(".link-source-cancel").click();
   assert.deepEqual([await done, calls], [null, 0]);
 });
+
+/** What is linked when `chosen` is selected at its last place in `line`. */
+function extended(line, chosen) {
+  const start = line.lastIndexOf(chosen);
+  const range = lib.wholeNumbers(line, start, start + chosen.length);
+  return line.slice(range.start, range.end);
+}
+
+for (const [line, chosen, whole] of [
+  ["was 31.9 years.", "31", "31.9"],
+  ["was 31.9 years.", "9", "31.9"],
+  ["was 31.9 years", ".", "31.9"],
+  ["was 31.9.", "31", "31.9"],
+  ["cost 1,234.5 yen", "234", "1,234.5"],
+  ["slope $-0.02$ per day", "02", "-0.02"],
+  ["slope \u22120.02 per day", "0", "\u22120.02"],
+  ["p = 1.2e-3 here", "2", "1.2e-3"],
+  ["p = 0.021, n = 5", "021", "0.021"],
+  ["from 3--5 days", "5", "5"],
+  ["from 3-51 days", "1", "51"],
+  ["see Fig. 3a", "3", "3"],
+  ["version 1.2.3", "2", "2"],
+  ["was 31.9 years.", "31.9 years", "31.9 years"],
+]) {
+  test(`selecting "${chosen}" in "${line}" links "${whole}"`, () => {
+    const linked = extended(line, chosen);
+    assert.equal(linked, whole);
+  });
+}
+
+const quiet = { listSources: async () => [], addClaim: async () => ({ success: true }) };
+
+for (const [text, typed, said] of [
+  ["31.9", null, null],
+  ["1,234.5", null, null],
+  ["31.9", "31", "The text says \u201c31.9\u201d. It will be replaced by 31."],
+  ["31.90", null, "The text says \u201c31.90\u201d. It will be replaced by 31.9."],
+  ["n = 12 subjects", null, "The text says \u201cn = 12 subjects\u201d. It will be replaced by 12."],
+]) {
+  test(`"${text}" with the value ${typed ?? "as read"} says ${said ? "what changes" : "nothing"}`, () => {
+    const doc = dom();
+    lib.openLinkSourceDialog(doc, { selectedText: text }, quiet);
+    if (typed) {
+      const value = doc.querySelector('input[name="value"]');
+      value.value = typed;
+      value.dispatchEvent(new doc.defaultView.Event("input"));
+    }
+    const note = doc.querySelector(".link-source-note");
+    assert.equal(note.hidden ? null : note.textContent, said);
+  });
+}
+
+/** The dialog after linking 0.91 with an answer that carries `notices`. */
+async function linkedWith(notices, lang = "en") {
+  const doc = dom();
+  doc.documentElement.lang = lang;
+  const done = lib.openLinkSourceDialog(doc, { selectedText: "0.91" }, {
+    listSources: async () => [],
+    addClaim: async () => ({ success: true, notices }),
+  });
+  doc.querySelector('input[name="source"]').value = "results/acc.json";
+  doc.querySelector('input[name="name"]').value = "acc";
+  submit(doc);
+  return { doc, name: await done };
+}
+
+const UNPROVEN = ["acc: This claim will be registered as NO_LINEAGE and rejected by `clew verify --strict`."];
+
+for (const [lang, said] of [
+  ["en", "Linked. The link cannot be proven yet, because no computation is recorded behind results/acc.json."],
+  ["ja", "つなぎました。results/acc.json を作った計算の記録がないため、このつながりはまだ証明できません。"],
+]) {
+  test(`a link that cannot be proven yet is said to the author (${lang})`, async () => {
+    const { doc } = await linkedWith(UNPROVEN, lang);
+    assert.equal(doc.querySelector(".link-source-done p").textContent, said);
+  });
+}
+
+test("the number is replaced while that sentence is still shown", async () => {
+  const { name } = await linkedWith(UNPROVEN);
+  assert.equal(name, "acc");
+});
+
+test("that sentence is closed with one button", async () => {
+  const { doc } = await linkedWith(UNPROVEN);
+  doc.querySelector(".link-source-done button").click();
+  assert.equal(doc.querySelector("dialog"), null);
+});
+
+test("a link that can be proven closes the dialog at once", async () => {
+  const { doc } = await linkedWith([]);
+  assert.equal(doc.querySelector("dialog"), null);
+});

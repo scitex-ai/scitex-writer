@@ -59,6 +59,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   their own `config/config_manuscript.yaml`.
 
 ### Fixed
+- The standalone editor compiles the whole paper again.
+- "Link to source" takes the whole number when only a part of it is selected: a double-click on
+  31.9 selects "31". When the chosen value and the text differ, the dialog says what will change.
+- "Link to source" tells the author when a link cannot be proven yet, in English and Japanese.
 - The header of the compiled `.tex` and the signature footer name the version
   that compiled the file, found the same way as the PDF's own stamp. They read
   whatever `pyproject.toml` or `VERSION` lay beside the scripts: an old version
