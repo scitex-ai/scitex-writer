@@ -15,6 +15,7 @@ import type { SectionEntry } from "./api";
 import { SectionTabs } from "./sections";
 import { countWords, mountToolbar, updateCompileModeLabels } from "./toolbar";
 import { wireHostThemeToggle } from "./host-theme-fallback";
+import { LeftOutLine } from "./left-out-line";
 import { MobileLayout, compactPhoneEditor, isMobileViewport } from "./mobile";
 import { PDFViewer } from "./pdf-viewer";
 import { type AnnotationUIHandle, mountAnnotationUI } from "./annotation-ui";
@@ -31,7 +32,6 @@ import { wireInsertDrop } from "./editor-insert-drop";
 import { mountLinkToSource, revealClaim } from "./editor-claims";
 import { wirePdfControls } from "./pdf-controls";
 import { FileSaving } from "./file-saving";
-import { LeftOutLine } from "./left-out-line";
 
 async function bootstrap(): Promise<void> {
   const root = document.querySelector<HTMLElement>(".writer-app");
