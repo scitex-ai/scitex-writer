@@ -434,3 +434,17 @@ def test_thumbnails_are_not_written_through_a_link(workspace, other):
 
 
 # EOF
+
+
+def test_the_title_and_the_authors_stand_first(workspace):
+    # Arrange
+    (workspace / "00_shared").mkdir(exist_ok=True)
+    for name in ("title.tex", "authors.tex"):
+        (workspace / "00_shared" / name).write_text("x")
+    # Act
+    rows = json.loads(get(handle_sections, workspace).content)["sections"]
+    # Assert
+    assert [row["path"] for row in rows[:2]] == [
+        "00_shared/title.tex",
+        "00_shared/authors.tex",
+    ]

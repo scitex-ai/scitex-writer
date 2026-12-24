@@ -82,17 +82,17 @@ class TestReadCaption:
             "\\caption{\\textbf{Seizure onset.}\\\\ Legend.}", encoding="utf-8"
         )
         # Act
-        _, _, title = _figures_tex.read_caption(caption_file, "01")
+        _, _, title = _figures_tex.read_caption(caption_file)
         # Assert
         assert title == "Seizure onset"
 
-    def test_missing_caption_falls_back_to_a_generated_one(self, tmp_path):
+    def test_missing_caption_gives_the_number_alone(self, tmp_path):
         # Arrange
         absent = tmp_path / "02_none.tex"
         # Act
-        caption, _, _ = _figures_tex.read_caption(absent, "02")
+        caption, _, _ = _figures_tex.read_caption(absent)
         # Assert
-        assert "Description for figure 02" in caption
+        assert caption == "\\caption{}"
 
     def test_caption_footnote_is_split_out(self, tmp_path):
         # Arrange: a \footnote INSIDE a float does not render.
@@ -101,7 +101,7 @@ class TestReadCaption:
             "\\caption{Legend.\\captionfootnote{Funding.}}", encoding="utf-8"
         )
         # Act
-        _, footnote, _ = _figures_tex.read_caption(caption_file, "01")
+        _, footnote, _ = _figures_tex.read_caption(caption_file)
         # Assert
         assert footnote == "Funding."
 

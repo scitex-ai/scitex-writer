@@ -18,7 +18,8 @@ with the _cli split). Standalone interim emit (no scitex-dev needed)::
 NOTE: bibtex (texlive-bibtex-extra) is the default natbib bibliography path,
 matching texlive.def. ``biber`` is also included so biblatex-based manuscripts
 compile out of the box -- it does NOT change the default engine (an
-operator/config choice). NOTE: a manuscript using `bashful` must compile with
+operator/config choice). What a running server really has is checked by
+``_system_check`` (files and programs, not package names). NOTE: a manuscript using `bashful` must compile with
 ``--shell-escape`` (a compile flag, not an apt package).
 """
 
@@ -45,7 +46,11 @@ _PACKAGES: list[tuple[str, str]] = [
     ("biber", "Biber backend for biblatex-based manuscripts (non-default)"),
     ("texlive-lang-english", "English language/hyphenation support"),
     ("texlive-plain-generic", "plain/generic packages"),
+    ("fonts-noto-cjk", "Japanese, Chinese and Korean letters (required for them)"),
+    ("texlive-lang-cjk", "xeCJK -- better typesetting of these letters"),
+    ("texlive-lang-chinese", "ctexhook.sty, which xeCJK loads"),
     ("latexmk", "compile orchestrator"),
+    ("csv2latex", "tables from .csv files (checked before the compile)"),
     ("latexdiff", "tracked-changes (revision) diff"),
     ("chktex", "LaTeX linter"),
     ("texlive-extra-utils", "texcount and other LaTeX utilities"),

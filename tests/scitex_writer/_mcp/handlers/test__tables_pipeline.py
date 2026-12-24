@@ -14,6 +14,7 @@ writer-stray-table-zero-artifact: the fallback header must emit NO table float.
 
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -326,6 +327,34 @@ class TestPdflatexSmoke:
         )
         # Assert
         assert (work / "doc.pdf").is_file()
+
+
+def _example(caption_media_dir, name):
+    """The template's example ``name``, as a new project has it."""
+    source = Path(__file__).resolve().parents[4] / "01_manuscript/contents/tables"
+    for file in (source / "caption_and_media").glob(f"{name}.*"):
+        shutil.copyfile(file, caption_media_dir / file.name)
+
+
+class TestTheTemplatesExamples:
+    def test_an_untouched_example_is_not_printed(self, tmp_path):
+        # Arrange
+        project, cam = _seed_project(tmp_path)
+        _example(cam, "01_example_table")
+        # Act
+        result = _tables_pipeline.process(str(project), "manuscript")
+        # Assert
+        assert result["tables_compiled"] == 1
+
+    def test_an_example_with_own_data_is_printed(self, tmp_path):
+        # Arrange
+        project, cam = _seed_project(tmp_path, csv_text=None)
+        _example(cam, "01_example_table")
+        (cam / "01_example_table.csv").write_text(_CSV, encoding="utf-8")
+        # Act
+        result = _tables_pipeline.process(str(project), "manuscript")
+        # Assert
+        assert result["tables_compiled"] == 1
 
 
 if __name__ == "__main__":

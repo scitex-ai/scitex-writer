@@ -34,7 +34,7 @@ def compile_group(ctx):
         $ scitex-writer compile manuscript
         $ scitex-writer compile manuscript --draft
         $ scitex-writer compile supplementary
-        $ scitex-writer compile revision --track-changes
+        $ scitex-writer compile revision
         $ echo '\\section{Test}' | scitex-writer compile content
     """
     if ctx.invoked_subcommand is None:
@@ -145,7 +145,10 @@ def compile_supplementary(project, draft, engine, timeout, dry_run, yes, as_json
 @compile_group.command("revision")
 @click.option("-p", "--project", default=".", help="Project path.")
 @click.option(
-    "--track-changes", is_flag=True, default=False, help="Include track changes."
+    "--track-changes",
+    is_flag=True,
+    default=False,
+    help="Accepted, without effect: the letter marks its own changes.",
 )
 @click.option("--engine", type=_ENGINE_CHOICES, default=None, help="LaTeX engine.")
 @click.option(
@@ -166,7 +169,6 @@ def compile_revision(project, track_changes, engine, timeout, dry_run, yes, as_j
     \b
     Example:
         $ scitex-writer compile revision
-        $ scitex-writer compile revision --track-changes
     """
     from ... import compile as compile_mod
 

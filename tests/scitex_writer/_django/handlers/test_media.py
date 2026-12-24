@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -16,6 +18,8 @@ from scitex_writer._django.handlers.media import (
     handle_thumbnail,
 )
 from scitex_writer._django.services import ProjectState
+
+REPO = Path(__file__).resolve().parents[4]
 
 
 @pytest.fixture
@@ -112,3 +116,22 @@ def test_image_without_caption_is_not_a_figure_entry(tmp_path):
     response = handle_figures(RequestFactory().get("/api/figures"), project)
     # Assert
     assert json.loads(response.content)["figures"] == []
+
+
+@pytest.mark.parametrize(
+    "kind,handler", [("figures", handle_figures), ("tables", handle_tables)]
+)
+def test_an_example_of_the_template_is_marked(media_project, kind, handler):
+    # Arrange
+    folder = f"01_manuscript/contents/{kind}/caption_and_media"
+    for file in (REPO / folder).glob("01_example_*.*"):
+        shutil.copyfile(file, media_project.project_dir / folder / file.name)
+    # Act
+    response = handler(RequestFactory().get(f"/api/{kind}"), media_project)
+    # Assert
+    assert {
+        row["name"]: row["example"] for row in json.loads(response.content)[kind]
+    } == {
+        f"01_example_{kind[:-1]}": True,
+        "mnist_demo": False,
+    }

@@ -1,0 +1,17 @@
+#!/bin/bash
+# -*- coding: utf-8 -*-
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
+# File: scripts/shell/modules/latex_program.src
+#
+# Which LaTeX program a .tex file needs. The flattener writes the usual line
+# "% !TeX program = xelatex" into a document with Japanese, Chinese or Korean
+# letters (scripts/python/_cjk_text.py); an author may write it too.
+
+# stxw_needs_xelatex FILE: true when FILE asks for XeLaTeX.
+stxw_needs_xelatex() {
+    grep -qiE '^%+ *!TeX +program *= *xelatex' "$1" 2>/dev/null
+}
+export -f stxw_needs_xelatex
+
+# EOF

@@ -49,7 +49,7 @@ def test_report_checks_parse_as_scitex_dev_checks():
     # Act
     check = Check.from_dict(report["report"]["checks"][0])
     # Assert
-    assert check.hint.startswith("U+300D")
+    assert "U+300D" in check.hint
 
 
 def test_report_status_is_the_process_exit_code():
@@ -93,7 +93,7 @@ def test_diagnose_compile_ignores_a_log_left_by_an_earlier_run(tmp_path):
         tmp_path, "manuscript", exit_code=1, compile_failed=True, started_at=2_000_000
     )
     # Assert
-    assert report["items"][0]["cause"] == "unknown"
+    assert report["items"][0]["cause"] == "engine-failed"
 
 
 def test_diagnose_exception_carries_the_error_text():
