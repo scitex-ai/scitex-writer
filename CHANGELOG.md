@@ -60,12 +60,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When the server fails (a script without the right to run, a missing program, a
   full disk, a container that does not start), the page says that it is our
   fault and that the text is saved. It told the author to fix a LaTeX error.
-- `compile revision --track-changes` stopped at "Unknown option", and so did
-  every compile of the revision through MCP. It now also makes the PDF of the
-  changes.
 - The engine runs when its files were copied without the right to execute.
 - A preview with Japanese text ended in an error 500: LaTeX cuts a letter in its
   messages, and the answer could not be read.
+- `compile revision --track-changes` stopped at "Unknown option", and so did
+  every compile of the revision through MCP. Both are accepted now, and
+  the help says that they change nothing: the letter marks its own changes.
+- On a light page the findings under the text were dark on dark.
+- The revision was reported as failed for one missing figure when it had none.
 
 ## [2.58.0] - 2026-12-24
 

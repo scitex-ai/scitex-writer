@@ -323,7 +323,7 @@ _REQUIRES_XELATEX = pytest.mark.skipif(
     reason="latexmk and xelatex are needed",
 )
 TITLE = "\\newcommand{\\scitexmanuscripttitle}{%\n焼結の研究\n}\n\\title{\\scitexmanuscripttitle}\n"
-AUTHORS = "\\author[1]{渡邉 裕亮}\n\\address[1]{Tokyo}\n"
+AUTHORS = "\\author[1]{山田 太郎}\n\\address[1]{Tokyo}\n"
 
 
 def _preview_of(root, path, content):

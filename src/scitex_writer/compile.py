@@ -17,7 +17,7 @@ Usage::
 
     # Compile other document types
     result = sw.compile.supplementary("./my-paper")
-    result = sw.compile.revision("./my-paper", track_changes=True)
+    result = sw.compile.revision("./my-paper")
 
     # Compile raw LaTeX content with color mode support
     result = sw.compile.content(
@@ -177,7 +177,7 @@ def revision(
 
     Args:
         project_dir: Path to scitex-writer project directory.
-        track_changes: Enable change tracking.
+        track_changes: Accepted, without effect: the letter marks its own changes.
         timeout: Compilation timeout in seconds. Default: 300 s plus 0.5 s
             per registered claim. A run that times out after writing its PDF
             succeeds with a warning.

@@ -47,7 +47,7 @@ def compile(
             - "all": All document types (async only)
         project_dir: Path to writer project directory
         async_: If True, returns awaitable coroutine
-        track_changes: Enable change tracking for revision (default: False)
+        track_changes: Accepted, without effect: the revision marks its own changes
         timeout: Compilation timeout in seconds (default: 300)
 
     Returns

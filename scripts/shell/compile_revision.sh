@@ -386,17 +386,12 @@ parse_arguments() {
     fi
     log_stage_end "Overflow Check"
 
-    # Diff only when asked for: the response letter itself quotes the changes. A
-    # failing diff is loud but never aborts the compile.
+    # No diff of the letter: it loads the diff macros itself, and latexdiff
+    # would define them a second time in terms of themselves.
     if [ "$track_changes" = true ]; then
-        log_stage_start "Diff Generation"
-        if ! bash "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_python_pipeline.sh diff; then
-            echo_warning "Diff generation failed (above); PDF unaffected."
-        fi
-        log_stage_end "Diff Generation"
-    else
-        echo_info "Skipping diff generation (use --track_changes for a PDF of the changes)"
+        echo_warning "--track_changes has no effect: the letter marks its own changes (\\\\DIFadd, \\\\DIFdel)"
     fi
+    echo_info "Skipping diff generation (revision document shows changes inline)"
 
     # Archive (Python archive engine; a dirty tree is skipped, not archived)
     log_stage_start "Archive/Versioning"
