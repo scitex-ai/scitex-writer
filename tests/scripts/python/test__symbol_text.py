@@ -110,6 +110,15 @@ def test_a_second_run_adds_nothing():
     assert twice == once
 
 
+def test_the_capital_of_a_letter_is_ready_for_a_heading():
+    # Arrange
+    source = document("The ρ value.", PACKAGES)
+    # Act
+    result = prepare_symbols(source)
+    # Assert
+    assert "\\stxw@symother{03A1}{Ρ}" in result
+
+
 def test_a_cited_reference_counts_as_text(tmp_path):
     # Arrange
     (tmp_path / "refs.bib").write_text(

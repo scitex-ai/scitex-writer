@@ -258,6 +258,16 @@ def test_injection_leaves_no_placeholder(tmp_path):
     assert "__SCITEX_WRITER_VERSION__" not in injection
 
 
+def test_the_footer_loads_the_package_it_needs():
+    """hyperref loaded atbegshi for it until TeX Live 2025."""
+    # Arrange
+    styles_dir = Path(__file__).resolve().parents[3] / "00_shared" / "latex_styles"
+    # Act
+    injection = build_footer_injection(styles_dir, "4.2.0")
+    # Assert
+    assert "\\usepackage{atbegshi}" in injection
+
+
 def test_injection_empty_when_style_missing(tmp_path):
     """A missing style file yields '' (fail-safe: never abort a compile)."""
     # Arrange

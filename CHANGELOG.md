@@ -62,6 +62,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   their own `config/config_manuscript.yaml`.
 
 ### Fixed
+- **The page footer of `--signature-footer` compiles on TeX Live 2025.** It used a package
+  that hyperref no longer loads, and the compile stopped.
 - **Greek letters and mathematical signs typed as plain text are printed.** "ρ = −0.52"
   lost its symbol in Japanese papers (the letters α to ω, `≤`, `≥`, `≠`, `≈`) and in English
   ones (those, the minus sign `−`, raised and lowered figures, `⇒`, `∞`). In a formula,
