@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quick Start &mdash; SciTeX Writer v2.59.0</title>
+  <title>Quick Start &mdash; SciTeX Writer v2.60.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -14,7 +14,7 @@
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=6517ee4d"></script>
+      <script src="_static/documentation_options.js?v=1bc0be70"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -56,7 +56,7 @@
 </ul>
 </li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Quick Start</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="#clone-a-template-project">Clone a Template Project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#create-a-project">Create a Project</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#project-structure">Project Structure</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#compile-documents">Compile Documents</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#manage-bibliography">Manage Bibliography</a></li>
@@ -90,6 +90,8 @@
 <li class="toctree-l3"><a class="reference internal" href="api/scitex_writer.html#module-scitex_writer.compile">scitex_writer.compile</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.compile.ClaimsStore"><code class="docutils literal notranslate"><span class="pre">ClaimsStore</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.compile.claims_store_scope"><code class="docutils literal notranslate"><span class="pre">claims_store_scope()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.compile.finished_jobs"><code class="docutils literal notranslate"><span class="pre">finished_jobs()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.compile.compiling_for"><code class="docutils literal notranslate"><span class="pre">compiling_for()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.compile.manuscript"><code class="docutils literal notranslate"><span class="pre">manuscript()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.compile.supplementary"><code class="docutils literal notranslate"><span class="pre">supplementary()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.compile.revision"><code class="docutils literal notranslate"><span class="pre">revision()</span></code></a></li>
@@ -189,24 +191,23 @@
   <section id="quick-start">
 <h1>Quick Start<a class="headerlink" href="#quick-start" title="Link to this heading"></a></h1>
 <p>This guide helps you get started with SciTeX Writer.</p>
-<section id="clone-a-template-project">
-<h2>Clone a Template Project<a class="headerlink" href="#clone-a-template-project" title="Link to this heading"></a></h2>
-<p>Start by cloning the template project:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>scitex-writer<span class="w"> </span>clone<span class="w"> </span>template<span class="w"> </span>./my-manuscript
+<section id="create-a-project">
+<h2>Create a Project<a class="headerlink" href="#create-a-project" title="Link to this heading"></a></h2>
+<p>Create the project from the template:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>scitex-writer<span class="w"> </span>create-project<span class="w"> </span>./my-manuscript
 </pre></div>
 </div>
 <p>Or using Python:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">scitex_writer</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sw</span>
-<span class="n">sw</span><span class="o">.</span><span class="n">project</span><span class="o">.</span><span class="n">clone</span><span class="p">(</span><span class="s2">"template"</span><span class="p">,</span> <span class="s2">"./my-manuscript"</span><span class="p">)</span>
+<span class="n">sw</span><span class="o">.</span><span class="n">ensure_workspace</span><span class="p">(</span><span class="s2">"./my-manuscript"</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>
 <section id="project-structure">
 <h2>Project Structure<a class="headerlink" href="#project-structure" title="Link to this heading"></a></h2>
-<p>The cloned project has this structure:</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>my-manuscript/
-├── 00_shared/           # Shared metadata and bibliography
-│   ├── meta/            # Title, authors, keywords
+<p>The workspace of the project has this structure:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>my-manuscript/.scitex/writer/
+├── 00_shared/           # Title, authors, keywords and bibliography
 │   └── bib_files/       # BibTeX files
 ├── 01_manuscript/       # Main manuscript
 │   └── contents/        # Text, figures, tables
@@ -218,11 +219,12 @@
 <section id="compile-documents">
 <h2>Compile Documents<a class="headerlink" href="#compile-documents" title="Link to this heading"></a></h2>
 <p>Compile your manuscript to PDF:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>scitex-writer<span class="w"> </span>compile<span class="w"> </span>manuscript<span class="w"> </span>./my-manuscript
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>scitex-writer<span class="w"> </span>compile-manuscript<span class="w"> </span>-p<span class="w"> </span>./my-manuscript
 </pre></div>
 </div>
-<p>Or all document types:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>scitex-writer<span class="w"> </span>compile<span class="w"> </span>all<span class="w"> </span>./my-manuscript
+<p>The other document types:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>scitex-writer<span class="w"> </span>compile-supplementary<span class="w"> </span>-p<span class="w"> </span>./my-manuscript
+scitex-writer<span class="w"> </span>compile-revision<span class="w"> </span>-p<span class="w"> </span>./my-manuscript
 </pre></div>
 </div>
 <p>Using Python:</p>
@@ -230,28 +232,26 @@
 
 <span class="c1"># Compile manuscript</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">sw</span><span class="o">.</span><span class="n">compile</span><span class="o">.</span><span class="n">manuscript</span><span class="p">(</span><span class="s2">"./my-manuscript"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"PDF: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">pdf_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-
-<span class="c1"># Compile all documents</span>
-<span class="n">results</span> <span class="o">=</span> <span class="n">sw</span><span class="o">.</span><span class="n">compile</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="s2">"./my-manuscript"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"PDF: </span><span class="si">{</span><span class="n">result</span><span class="p">[</span><span class="s1">'output_pdf'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>
 <section id="manage-bibliography">
 <h2>Manage Bibliography<a class="headerlink" href="#manage-bibliography" title="Link to this heading"></a></h2>
-<p>List, add, or remove bibliography entries:</p>
+<p>List or add bibliography entries (these take the workspace, not the project root):</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># List entries</span>
-scitex-writer<span class="w"> </span>bib<span class="w"> </span>list<span class="w"> </span>./my-manuscript
+scitex-writer<span class="w"> </span>bib<span class="w"> </span>list-entries<span class="w"> </span>-p<span class="w"> </span>./my-manuscript/.scitex/writer
 
 <span class="c1"># Add entry</span>
-scitex-writer<span class="w"> </span>bib<span class="w"> </span>add<span class="w"> </span>./my-manuscript<span class="w"> </span>--key<span class="w"> </span><span class="s2">"smith2024"</span><span class="w"> </span>--bibtex<span class="w"> </span><span class="s2">"@article{...}"</span>
+scitex-writer<span class="w"> </span>bib<span class="w"> </span>add<span class="w"> </span>entry.bib<span class="w"> </span>-p<span class="w"> </span>./my-manuscript/.scitex/writer
 </pre></div>
 </div>
 <p>Using Python:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">scitex_writer</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sw</span>
 
-<span class="n">entries</span> <span class="o">=</span> <span class="n">sw</span><span class="o">.</span><span class="n">bib</span><span class="o">.</span><span class="n">list</span><span class="p">(</span><span class="s2">"./my-manuscript"</span><span class="p">)</span>
-<span class="n">sw</span><span class="o">.</span><span class="n">bib</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">"./my-manuscript"</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="s2">"smith2024"</span><span class="p">,</span> <span class="n">bibtex</span><span class="o">=</span><span class="s2">"@article{...}"</span><span class="p">)</span>
+<span class="n">workspace</span> <span class="o">=</span> <span class="s2">"./my-manuscript/.scitex/writer"</span>
+<span class="n">entries</span> <span class="o">=</span> <span class="n">sw</span><span class="o">.</span><span class="n">bib</span><span class="o">.</span><span class="n">list_entries</span><span class="p">(</span><span class="n">workspace</span><span class="p">)</span>
+<span class="n">sw</span><span class="o">.</span><span class="n">bib</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">workspace</span><span class="p">,</span> <span class="s2">"@article{...}"</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>
@@ -261,7 +261,8 @@ scitex-writer<span class="w"> </span>bib<span class="w"> </span>add<span class="
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>scitex-writer<span class="w"> </span>mcp<span class="w"> </span>start
 </pre></div>
 </div>
-<p>This exposes 38 tools for manuscript management via the Model Context Protocol.</p>
+<p>This exposes the <code class="docutils literal notranslate"><span class="pre">writer_*</span></code> tools via the Model Context Protocol;
+<code class="docutils literal notranslate"><span class="pre">scitex-writer</span> <span class="pre">mcp</span> <span class="pre">list-tools</span></code> prints them.</p>
 </section>
 </section>
 
