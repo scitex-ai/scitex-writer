@@ -29,11 +29,12 @@
 %% would collide with the page number. anchor=south east inset from the page's
 %% south-east corner keeps the two clear of each other.
 
+\providecommand{\scitexTint}{}
 \AtBeginShipout{%
   \AtBeginShipoutUpperLeft{%
     \begin{tikzpicture}[remember picture, overlay]%
       \node[anchor=south east,
-            font=\ttfamily\scriptsize, text=gray]
+            font=\ttfamily\scriptsize, text=gray\scitexTint]
         at ([xshift=-8mm, yshift=4pt]current page.south east)
         {Compiled by SciTeX Writer v__SCITEX_WRITER_VERSION__};%
     \end{tikzpicture}%
