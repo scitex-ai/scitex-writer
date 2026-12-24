@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.58.0] - 2026-12-24
+
 ### Added
 
 - The editor never silently overwrites what somebody else (a person, a program
@@ -37,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- An unknown option stops a compile with exit code 2. It printed the help and ended
+  with success, so a host reported a finished compile without a PDF.
+- The revision gets its PDF from the editor, the Python API and MCP again. It was
+  started with an option that its script does not have.
 - Several programs can add to the bibliography at the same moment. Entries were
   lost, although each program was told that its entry was added.
 - The MCP tool `writer_bib_add` works again. With current FastMCP versions it
