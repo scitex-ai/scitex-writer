@@ -133,6 +133,15 @@ export interface SectionsResponse {
   sections: SectionEntry[];
 }
 
+/** Something this server lacks and the paper needs for its PDF. */
+export interface MissingPart {
+  key: "pdf" | "letters";
+  language: string;
+  missing: string[];
+  packages: string[];
+  message: string;
+}
+
 export interface ProjectInfo {
   project_dir: string;
   project_name: string;
@@ -140,6 +149,7 @@ export interface ProjectInfo {
   has_shared: boolean;
   /** An operator turned compiling off on this server. */
   compile_off?: boolean;
+  missing_parts?: MissingPart[];
 }
 
 export function getFile(path: string, signal?: AbortSignal): Promise<FileContent> {

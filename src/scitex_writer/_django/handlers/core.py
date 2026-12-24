@@ -4,11 +4,26 @@
 
 from __future__ import annotations
 
+import logging
+
 from django.http import JsonResponse
+
+logger = logging.getLogger(__name__)
 
 
 def handle_ping(request, project):
     return JsonResponse({"status": "ok"})
+
+
+def _missing_parts(project_dir) -> list:
+    """What this paper needs and the server lacks, for the editor's banner."""
+    from scitex_writer._core._system_check import missing_for_paper
+
+    try:
+        return [part.to_dict() for part in missing_for_paper(project_dir)]
+    except Exception:
+        logger.exception("The check of the server's LaTeX parts failed")
+        return []
 
 
 def handle_project_info(request, project):
@@ -31,6 +46,7 @@ def handle_project_info(request, project):
             "doc_types": doc_types,
             # True: the editor starts no compile and says so (compile.ts).
             "compile_off": compiling_is_off(),
+            "missing_parts": _missing_parts(project_dir),
             "has_shared": (project_dir / "00_shared").exists(),
         }
     )
