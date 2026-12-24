@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The package icon states its source and licence (`_assets/icon.toml`); its file is
+  now `_assets/icon.svg`.
+
 ## [2.57.1] - 2026-12-24
 
 ### Fixed

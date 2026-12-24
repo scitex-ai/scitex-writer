@@ -1,4 +1,4 @@
-# Package icon metadata, read by scitex_dev.icons (scitex-dev ecosystem icons).
+# The package icon: its file, where it comes from and its licence.
 # writer.pdf beside it is a one-off navy conversion of icon.svg for the
 # compiled-PDF footer; writer.pdf.source.json records icon.svg's SHA-256.
 [icon]
