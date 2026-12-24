@@ -223,6 +223,12 @@ def _texts(pdf: Path):
                         yield span["text"], round(_contrast(ink, around), 2)
 
 
+def _letters(text: str) -> str:
+    """Only the letters: TeX may print a word in pieces, with a hyphen, a gap or a
+    line number between them, and which way depends on its version."""
+    return "".join(filter(str.isalpha, text))
+
+
 @pytest.fixture(scope="module")
 def dark(tmp_path_factory):
     """The texts of a part's dark PDF with their contrast."""
@@ -243,9 +249,10 @@ def test_every_box_is_in_the_document(dark, part):
     # Arrange
     texts = dark(part)
     # Act
-    printed = " ".join(text for text, _contrast in texts)
+    printed = _letters("".join(text for text, _contrast in texts))
+    missing = [word for word in _WORDS[part] if _letters(word) not in printed]
     # Assert
-    assert [word for word in _WORDS[part] if word not in printed] == []
+    assert missing == [], printed
 
 
 @pytest.mark.parametrize("part", _WORDS)
