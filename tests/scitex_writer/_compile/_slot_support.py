@@ -46,12 +46,16 @@ def workers(slot: Path, engine: Path, work: Path):
     """
     work.mkdir(parents=True, exist_ok=True)
     folder = os.path.dirname(worker.__file__)
+    # Its own copy: a test may change the environment while a worker starts.
+    env = dict(os.environ)
     stop, state = threading.Event(), {"process": None, "lives": 0}
 
     def loop():
         while not stop.is_set():
             command = [sys.executable, "-I", "-c", _LIFE, folder]
-            process = subprocess.Popen([*command, str(slot), str(engine), str(work)])
+            process = subprocess.Popen(
+                [*command, str(slot), str(engine), str(work)], env=env
+            )
             state["process"], state["lives"] = process, state["lives"] + 1
             while process.poll() is None and not stop.is_set():
                 time.sleep(0.02)
