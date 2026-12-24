@@ -1,8 +1,9 @@
 ---
 description: |
-  [WHAT] How long a paper may be: house defaults (main text 3,500 words, abstract 300, supplement no limit but only what is needed) and the per-project `limits:` block that makes the build check them.
-  [WHEN] BEFORE writing or extending any manuscript text, and whenever a venue or its limits change.
-  [HOW] Set `limits:` in `config/config_manuscript.yaml` with `strict: true`, then compile or run `scitex-writer check-limits`.
+  [TOPIC] Length limits
+  [DETAILS] How long a paper may be: house defaults (main text 3,500 words, abstract 300, supplement no limit but only what is needed) and the per-project `limits:` block that makes the build check them.
+  Read BEFORE writing or extending any manuscript text, and whenever a venue or its limits change.
+  Set `limits:` in `config/config_manuscript.yaml` with `strict: true`, then compile or run `scitex-writer check-limits`.
 tags: [scitex-writer-length-limits]
 ---
 
