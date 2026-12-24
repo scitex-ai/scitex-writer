@@ -64,6 +64,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `scripts/build_frontend.py` removes the files of older builds. Each build left about 150
   behind, and the package shipped them. The build before the new one is kept for editors
   that are open during an update.
+- `\scitexfig` and `\scitextab` in the supplement place the supplement's own figure
+  or table. They read the manuscript's folder: the supplement showed the
+  manuscript's figure of that number, or an old copy left there after the figure
+  had moved to the supplement.
 
 ## [2.59.0] - 2026-12-24
 
