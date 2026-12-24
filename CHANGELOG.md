@@ -7,7 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.60.2] - 2026-12-25
+
+The changes of 2.60.0 and 2.60.1 on PyPI. Since 2.60.1 only tests changed: they also hold where the package
+is found through `PYTHONPATH` alone, without `pip`, and on a busy machine.
+
 ## [2.60.1] - 2026-12-25
+
+Tagged, not published on PyPI. Its changes reach PyPI with 2.60.2.
 
 ### Changed
 - **Settings are read as data.** The engine takes a fixed list of settings from `config/config_*.yaml`
@@ -26,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.60.0] - 2026-12-25
 
-Tagged, not published on PyPI. Its changes reach PyPI with 2.60.1.
+Tagged, not published on PyPI. Its changes reach PyPI with 2.60.2.
 
 ### Added
 - `scitex_writer.claims`: `load_claims`, `add_claims` and `render_claims` for all claims of a workspace, and

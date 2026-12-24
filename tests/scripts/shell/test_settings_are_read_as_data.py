@@ -399,7 +399,13 @@ def test_the_engine_is_found(project):
     # Arrange
     _planted(project, "scitex_writer")
     # Act
-    done = _bash(project, str(MODULES / "run_python_pipeline.sh"), "tables", "true")
+    done = _bash(
+        project,
+        str(MODULES / "run_python_pipeline.sh"),
+        "tables",
+        "true",
+        PYTHONPATH=os.environ.get("PYTHONPATH", ""),  # may be where the package is
+    )
     # Assert
     assert done.returncode == 0, done.stdout[-2000:] + done.stderr[-2000:]
 

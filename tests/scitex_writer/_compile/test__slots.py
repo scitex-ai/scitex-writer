@@ -196,23 +196,49 @@ def test_the_longest_compile_is_limited_whatever_the_caller_asks(project, runnin
     assert '"timeout": 600.0' in (project / "seen.json").read_text()
 
 
-def test_a_worker_that_ends_during_the_compile_is_said_at_once(project, slot, life):
+def _wait_for(path, seconds=60):
+    """The time at which *path* is there."""
+    end = time.monotonic() + seconds
+    while not path.exists() and time.monotonic() < end:
+        time.sleep(0.02)
+    return time.monotonic()
+
+
+def _end_the_worker_once_it_compiles(life, begun):
+    """End the worker when its compile has made *begun*; ``ended`` is when."""
+    seen = {}
+
+    def end():
+        _wait_for(begun)
+        life["process"].kill()
+        seen["ended"] = time.monotonic()
+
+    threading.Thread(target=end, daemon=True).start()
+    return seen
+
+
+def test_a_worker_that_ends_during_the_compile_is_said_at_once(
+    project, slot, life, tmp_path
+):
     # Arrange
-    threading.Timer(1.5, lambda: life["process"].kill()).start()
-    started = time.monotonic()
+    begun = tmp_path / "begun"
+    seen = _end_the_worker_once_it_compiles(life, begun)
+    steps = f"touch '{begun}'; sleep 60\n"
     # Act
-    reason = _refusal(_run, project, slot, steps="sleep 60\n", timeout=60)
+    reason = _refusal(_run, project, slot, steps=steps, timeout=60, queue_seconds=60)
     # Assert
-    assert (reason, time.monotonic() - started < 15) == (
+    assert (reason, time.monotonic() - seen["ended"] < 15) == (
         words.PLACE_LOST,
         True,
     )
 
 
-def test_the_slot_works_again_after_its_worker_ended(project, slot, life):
+def test_the_slot_works_again_after_its_worker_ended(project, slot, life, tmp_path):
     # Arrange
-    threading.Timer(1.5, lambda: life["process"].kill()).start()
-    _refusal(_run, project, slot, steps="sleep 60\n", timeout=60)
+    begun = tmp_path / "begun"
+    _end_the_worker_once_it_compiles(life, begun)
+    steps = f"touch '{begun}'; sleep 60\n"
+    _refusal(_run, project, slot, steps=steps, timeout=60, queue_seconds=60)
     # Act
     done = _run(project, slot, steps="echo again\n")
     # Assert
@@ -589,11 +615,21 @@ def test_the_copy_keeps_the_age_of_the_files(project, tmp_path):
 # --- what comes back ----------------------------------------------------------
 
 
-def test_a_source_the_user_saved_meanwhile_is_kept(project, running):
+def test_a_source_the_user_saved_meanwhile_is_kept(project, running, tmp_path):
     # Arrange
     source = project / "01_manuscript" / "main.tex"
-    steps = "sleep 1.5; echo engine > 01_manuscript/main.tex\n"
-    threading.Timer(1.0, lambda: source.write_text("typed meanwhile\n")).start()
+    begun, typed = tmp_path / "begun", tmp_path / "typed"
+    steps = (
+        f"touch '{begun}'; until [ -e '{typed}' ]; do sleep 0.1; done;"
+        " echo engine > 01_manuscript/main.tex\n"
+    )
+
+    def save():
+        _wait_for(begun)
+        source.write_text("typed meanwhile\n")
+        typed.touch()
+
+    threading.Thread(target=save, daemon=True).start()
     # Act
     _run(project, running, steps=steps)
     # Assert
