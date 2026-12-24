@@ -179,7 +179,7 @@ get_cmd_latexmk() {
     bind_dir=$(container_bind_dir "$abs_dir")
 
     # First choice: Native latexmk (fastest)
-    if command -v latexmk &>/dev/null && latexmk -version &>/dev/null 2>&1; then
+    if command -v latexmk &>/dev/null && latexmk -norc -version &>/dev/null 2>&1; then
         echo "latexmk"
         return 0
     fi
@@ -306,7 +306,7 @@ get_cmd_convert() {
     runtime=$(get_container_runtime)
     if [ -n "$runtime" ] && setup_imagemagick_container; then
         # Container likely has v7, so use magick to avoid deprecation warning
-        echo "$runtime exec --bind ${bind_dir}:${bind_dir} --pwd ${abs_dir} $SCITEX_WRITER_IMAGEMAGICK_APPTAINER_SIF magick 2>/dev/null"
+        echo "$runtime exec --bind ${bind_dir}:${bind_dir} --pwd ${abs_dir} $SCITEX_WRITER_IMAGEMAGICK_APPTAINER_SIF magick"
         return 0
     fi
 

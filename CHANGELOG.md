@@ -7,7 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.60.1] - 2026-12-25
+
+### Changed
+- **Settings are read as data.** The engine takes a fixed list of settings from `config/config_*.yaml`
+  and uses each value as it is written. A value that cannot be used (a path that begins with `-` or holds
+  one of `: $ " \` or a backtick, a number or colour that is none) ends the compile with the name of the setting.
+  Variables such as `$HOME` are no longer filled in, except at the start of a container image.
+- On a server for its users (`SCITEX_WRITER_CONFINE_LINKS=refuse`), a path setting has to stay in the
+  project, and container images and the settings of git come from the server. The standalone editor keeps
+  those of the person.
+- Comparisons with the history are git's own, without an external program for them.
+
+### Fixed
+- File names with spaces, quotes or other signs reach mermaid, ImageMagick, texcount and the LaTeX programs whole.
+- The engine's Python steps use installed modules, also when a file of the same name lies in the project.
+- Settings load with one start of `yq` instead of 36, and GNU parallel is not needed for it.
+
 ## [2.60.0] - 2026-12-25
+
+Tagged, not published on PyPI. Its changes reach PyPI with 2.60.1.
 
 ### Added
 - `scitex_writer.claims`: `load_claims`, `add_claims` and `render_claims` for all claims of a workspace, and

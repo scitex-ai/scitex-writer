@@ -147,87 +147,11 @@ if [ ! -f "$CONFIG_FILE" ]; then
     exit
 fi
 
-# Main - Use GNU parallel for speed (with fallback to sequential)
-if command -v parallel &>/dev/null; then
-    # Fast path: Use GNU parallel for truly parallel yq calls
-    eval "$(parallel -k --colsep ':' "echo \"export {1}=\\\"\$(yq -r '{2}' '$CONFIG_FILE')\\\"\"" ::: \
-        'SCITEX_WRITER_VERBOSE_PDFLATEX:.verbosity.pdflatex' \
-        'SCITEX_WRITER_VERBOSE_BIBTEX:.verbosity.bibtex' \
-        'SCITEX_WRITER_CITATION_STYLE:.citation.style' \
-        'SCITEX_WRITER_ROOT_DIR:.paths.doc_root_dir' \
-        'LOG_DIR:.paths.doc_log_dir' \
-        'SCITEX_WRITER_GLOBAL_LOG_FILE:.paths.global_log_file' \
-        'SCITEX_WRITER_BASE_TEX:.paths.base_tex' \
-        'SCITEX_WRITER_COMPILED_TEX:.paths.compiled_tex' \
-        'SCITEX_WRITER_COMPILED_PDF:.paths.compiled_pdf' \
-        'SCITEX_WRITER_DIFF_TEX:.paths.diff_tex' \
-        'SCITEX_WRITER_DIFF_PDF:.paths.diff_pdf' \
-        'SCITEX_WRITER_VERSIONS_DIR:.paths.archive_dir' \
-        'SCITEX_WRITER_TEXLIVE_APPTAINER_SIF:.paths.texlive_apptainer_sif' \
-        'SCITEX_WRITER_MERMAID_APPTAINER_SIF:.paths.mermaid_apptainer_sif' \
-        'SCITEX_WRITER_FIGURE_DIR:.figures.dir' \
-        'SCITEX_WRITER_FIGURE_CAPTION_MEDIA_DIR:.figures.caption_media_dir' \
-        'SCITEX_WRITER_FIGURE_JPG_DIR:.figures.jpg_dir' \
-        'SCITEX_WRITER_FIGURE_COMPILED_DIR:.figures.compiled_dir' \
-        'SCITEX_WRITER_FIGURE_COMPILED_FILE:.figures.compiled_file' \
-        'SCITEX_WRITER_FIGURE_TEMPLATES_DIR:.figures.templates_dir' \
-        'SCITEX_WRITER_FIGURE_TEMPLATE_TEX:.figures.template_tex' \
-        'SCITEX_WRITER_FIGURE_TEMPLATE_JPG:.figures.template_jpg' \
-        'SCITEX_WRITER_FIGURE_TEMPLATE_PPTX:.figures.template_pptx' \
-        'SCITEX_WRITER_FIGURE_TEMPLATE_JNT:.figures.template_jnt' \
-        'SCITEX_WRITER_FIGURE_MAX_HEIGHT_FRAC:.figures.max_height_frac' \
-        'SCITEX_WRITER_TABLE_DIR:.tables.dir' \
-        'SCITEX_WRITER_TABLE_CAPTION_MEDIA_DIR:.tables.caption_media_dir' \
-        'SCITEX_WRITER_TABLE_COMPILED_DIR:.tables.compiled_dir' \
-        'SCITEX_WRITER_TABLE_COMPILED_FILE:.tables.compiled_file' \
-        'SCITEX_WRITER_WORDCOUNT_DIR:.misc.wordcount_dir' \
-        'SCITEX_WRITER_TREE_TXT:.misc.tree_txt' \
-        'SCITEX_WRITER_DARK_BG:.dark_mode.background' \
-        'SCITEX_WRITER_DARK_FG:.dark_mode.foreground' \
-        'SCITEX_WRITER_DARK_LINK_INTERNAL:.dark_mode.link_internal' \
-        'SCITEX_WRITER_DARK_LINK_CITATION:.dark_mode.link_citation' \
-        'SCITEX_WRITER_DARK_LINK_URL:.dark_mode.link_url')"
-else
-    # Fallback: Sequential yq calls (slower but works without GNU parallel)
-    echo_warning "    GNU parallel not found - using slower sequential config loading"
-    echo_warning "    Install parallel for 5x faster startup: apt install parallel"
-
-    export SCITEX_WRITER_VERBOSE_PDFLATEX="$(yq -r '.verbosity.pdflatex' "$CONFIG_FILE")"
-    export SCITEX_WRITER_VERBOSE_BIBTEX="$(yq -r '.verbosity.bibtex' "$CONFIG_FILE")"
-    export SCITEX_WRITER_CITATION_STYLE="$(yq -r '.citation.style' "$CONFIG_FILE")"
-    export SCITEX_WRITER_ROOT_DIR="$(yq -r '.paths.doc_root_dir' "$CONFIG_FILE")"
-    export LOG_DIR="$(yq -r '.paths.doc_log_dir' "$CONFIG_FILE")"
-    export SCITEX_WRITER_GLOBAL_LOG_FILE="$(yq -r '.paths.global_log_file' "$CONFIG_FILE")"
-    export SCITEX_WRITER_BASE_TEX="$(yq -r '.paths.base_tex' "$CONFIG_FILE")"
-    export SCITEX_WRITER_COMPILED_TEX="$(yq -r '.paths.compiled_tex' "$CONFIG_FILE")"
-    export SCITEX_WRITER_COMPILED_PDF="$(yq -r '.paths.compiled_pdf' "$CONFIG_FILE")"
-    export SCITEX_WRITER_DIFF_TEX="$(yq -r '.paths.diff_tex' "$CONFIG_FILE")"
-    export SCITEX_WRITER_DIFF_PDF="$(yq -r '.paths.diff_pdf' "$CONFIG_FILE")"
-    export SCITEX_WRITER_VERSIONS_DIR="$(yq -r '.paths.archive_dir' "$CONFIG_FILE")"
-    export SCITEX_WRITER_TEXLIVE_APPTAINER_SIF="$(yq -r '.paths.texlive_apptainer_sif' "$CONFIG_FILE")"
-    export SCITEX_WRITER_MERMAID_APPTAINER_SIF="$(yq -r '.paths.mermaid_apptainer_sif' "$CONFIG_FILE")"
-    export SCITEX_WRITER_FIGURE_DIR="$(yq -r '.figures.dir' "$CONFIG_FILE")"
-    export SCITEX_WRITER_FIGURE_CAPTION_MEDIA_DIR="$(yq -r '.figures.caption_media_dir' "$CONFIG_FILE")"
-    export SCITEX_WRITER_FIGURE_JPG_DIR="$(yq -r '.figures.jpg_dir' "$CONFIG_FILE")"
-    export SCITEX_WRITER_FIGURE_COMPILED_DIR="$(yq -r '.figures.compiled_dir' "$CONFIG_FILE")"
-    export SCITEX_WRITER_FIGURE_COMPILED_FILE="$(yq -r '.figures.compiled_file' "$CONFIG_FILE")"
-    export SCITEX_WRITER_FIGURE_TEMPLATES_DIR="$(yq -r '.figures.templates_dir' "$CONFIG_FILE")"
-    export SCITEX_WRITER_FIGURE_TEMPLATE_TEX="$(yq -r '.figures.template_tex' "$CONFIG_FILE")"
-    export SCITEX_WRITER_FIGURE_TEMPLATE_JPG="$(yq -r '.figures.template_jpg' "$CONFIG_FILE")"
-    export SCITEX_WRITER_FIGURE_TEMPLATE_PPTX="$(yq -r '.figures.template_pptx' "$CONFIG_FILE")"
-    export SCITEX_WRITER_FIGURE_TEMPLATE_JNT="$(yq -r '.figures.template_jnt' "$CONFIG_FILE")"
-    export SCITEX_WRITER_FIGURE_MAX_HEIGHT_FRAC="$(yq -r '.figures.max_height_frac' "$CONFIG_FILE")"
-    export SCITEX_WRITER_TABLE_DIR="$(yq -r '.tables.dir' "$CONFIG_FILE")"
-    export SCITEX_WRITER_TABLE_CAPTION_MEDIA_DIR="$(yq -r '.tables.caption_media_dir' "$CONFIG_FILE")"
-    export SCITEX_WRITER_TABLE_COMPILED_DIR="$(yq -r '.tables.compiled_dir' "$CONFIG_FILE")"
-    export SCITEX_WRITER_TABLE_COMPILED_FILE="$(yq -r '.tables.compiled_file' "$CONFIG_FILE")"
-    export SCITEX_WRITER_WORDCOUNT_DIR="$(yq -r '.misc.wordcount_dir' "$CONFIG_FILE")"
-    export SCITEX_WRITER_TREE_TXT="$(yq -r '.misc.tree_txt' "$CONFIG_FILE")"
-    export SCITEX_WRITER_DARK_BG="$(yq -r '.dark_mode.background' "$CONFIG_FILE")"
-    export SCITEX_WRITER_DARK_FG="$(yq -r '.dark_mode.foreground' "$CONFIG_FILE")"
-    export SCITEX_WRITER_DARK_LINK_INTERNAL="$(yq -r '.dark_mode.link_internal' "$CONFIG_FILE")"
-    export SCITEX_WRITER_DARK_LINK_CITATION="$(yq -r '.dark_mode.link_citation' "$CONFIG_FILE")"
-    export SCITEX_WRITER_DARK_LINK_URL="$(yq -r '.dark_mode.link_url' "$CONFIG_FILE")"
+# Settings are read as data: known names, each value assigned as written.
+# shellcheck source=/dev/null
+source "$THIS_DIR/../scripts/shell/modules/settings.src"
+if ! stxw_read_settings "$CONFIG_FILE" "${_STXW_PROJECT_DIR:-$PWD}"; then
+    exit 1
 fi
 
 # Fail loud if a critical path came back empty. yq runs fine (probed above), so
