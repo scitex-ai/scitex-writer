@@ -48,6 +48,9 @@ import sys
 import time
 from pathlib import Path
 
+#: Raised whenever a job or an answer changes its form. The two sides may be
+#: different installations; a host gives nothing to a worker of another form.
+FORMAT = 1
 READY = "ready.json"
 #: The worker's sign of life while it has a job.
 ALIVE = "alive.json"
@@ -109,7 +112,8 @@ class Beat:
         now = time.monotonic()
         if now - self._written >= BEAT_SECONDS:
             self._written = now
-            write_json(self.outbox / file, {"name": self.name, "at": time.time()})
+            sign = {"name": self.name, "at": time.time(), "format": FORMAT}
+            write_json(self.outbox / file, sign)
 
 
 def copied(source: Path, destination: Path) -> str:
@@ -403,7 +407,15 @@ def _open_up(base: Path, uid) -> None:
 
     The worker has no right to read another user's private files, so a child of
     that user opens them; no other process of that user is left to interfere.
+    A file that is open already is not touched: it would count as changed.
     """
+
+    def open_to_all(path, wanted):
+        info = os.lstat(path)
+        if stat.S_ISLNK(info.st_mode) or info.st_mode & wanted == wanted:
+            return
+        os.chmod(path, stat.S_IMODE(info.st_mode) | wanted)
+
     if uid is None:
         return
     child = os.fork()
@@ -411,12 +423,12 @@ def _open_up(base: Path, uid) -> None:
         try:
             _become_engine(uid)()
             for name in (PROJECT, MADE):
-                for folder, _, files in os.walk(base / name):
-                    os.chmod(folder, 0o755)
+                open_to_all(base / name, 0o755)
+                for folder, names, files in os.walk(base / name):
+                    for entry in names:  # before the walk enters them
+                        open_to_all(os.path.join(folder, entry), 0o755)
                     for entry in files:
-                        path = os.path.join(folder, entry)
-                        if stat.S_ISREG(os.lstat(path).st_mode):
-                            os.chmod(path, 0o644)
+                        open_to_all(os.path.join(folder, entry), 0o644)
         except OSError:
             pass  # what stays closed is left out, and said (give_back)
         finally:

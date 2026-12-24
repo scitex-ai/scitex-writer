@@ -46,6 +46,7 @@ from ._slot_worker import (
     CONTENT,
     DOCUMENT,
     FLAG,
+    FORMAT,
     NAME,
     PROJECT,
     READY,
@@ -244,6 +245,8 @@ def _said(slot: Path, file: str) -> Optional[tuple]:
     try:
         said = json.loads(read_text(slot / "out" / file))
         name, at = str(said["name"]), float(said["at"])
+        if said["format"] != FORMAT:
+            return None
     except (OSError, ValueError, KeyError, TypeError):
         return None
     return (name, at) if NAME.fullmatch(name) else None

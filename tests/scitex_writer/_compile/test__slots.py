@@ -223,6 +223,16 @@ def test_without_a_worker_the_places_are_down_not_busy(project, slot):
     assert reason == words.PLACE_DOWN
 
 
+def test_a_worker_of_another_version_gets_no_job(project, slot):
+    # Arrange
+    sign = {"name": "a" * 32, "at": time.time() + 60, "format": worker.FORMAT + 1}
+    worker.write_json(slot / "out" / worker.READY, sign)
+    # Act
+    reason = _refusal(_run, project, slot, queue_seconds=0.5)
+    # Assert
+    assert reason == words.PLACE_DOWN
+
+
 def test_a_folder_that_is_not_there_is_down(project, tmp_path):
     # Arrange
     missing = tmp_path / "nowhere"
@@ -395,6 +405,28 @@ def test_a_link_inside_the_project_is_the_file(project, running):
     _run(project, running)
     # Assert
     assert (project / "01_manuscript" / "out.pdf").read_text() == "numbers\n"
+
+
+def test_what_the_engine_writes_is_read_through_a_link_to_it(project, running):
+    # Arrange: as contents/bibliography.bib, which leads to the merged file.
+    (project / "merged.bib").write_text("old\n")
+    (project / "01_manuscript" / "bibliography.bib").symlink_to("../merged.bib")
+    steps = "echo new > merged.bib; cp 01_manuscript/bibliography.bib used.bib\n"
+    # Act
+    _run(project, running, steps=steps)
+    # Assert
+    assert (project / "used.bib").read_text() == "new\n"
+
+
+def test_a_link_inside_the_workspace_is_still_one_afterwards(project, running):
+    # Arrange
+    link = project / "01_manuscript" / "bibliography.bib"
+    (project / "merged.bib").write_text("old\n")
+    link.symlink_to("../merged.bib")
+    # Act
+    _run(project, running, steps="echo new > merged.bib\n")
+    # Assert
+    assert (link.is_symlink(), link.read_text()) == (True, "new\n")
 
 
 def test_a_link_into_the_project_around_the_workspace_is_the_file(tmp_path, running):

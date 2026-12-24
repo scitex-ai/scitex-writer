@@ -4,9 +4,10 @@
 
 """Files on their way into a compile slot, and back.
 
-In: the copy holds regular files only. A link inside the project becomes the
-file it leads to; one that leads out of it refuses the compile. ``.git`` stays
-out. Every file is checked by where it really is AFTER it was opened: the
+In: a link inside the workspace stays a link (the engine writes one name and
+reads the other: ``contents/bibliography.bib``); one to a file elsewhere in the
+project becomes that file; one that leads out of the project refuses the
+compile. ``.git`` stays out. Every file is checked by where it really is AFTER it was opened: the
 project's owner may exchange files while they are copied.
 
 Back: what a compile made is data from a stranger. It is written into the
@@ -67,8 +68,10 @@ def _opened(path: Path, root: Path):
 class _Copy:
     """One copy of a workspace, its limits and what was seen of the files."""
 
-    def __init__(self, project: Path, suffixes: Optional[frozenset], limits):
-        self.project, self.suffixes = project, suffixes
+    def __init__(
+        self, project: Path, target: Path, suffixes: Optional[frozenset], limits
+    ):
+        self.project, self.target, self.suffixes = project, target, suffixes
         self.max_files, self.max_bytes = limits
         # Strict whatever this machine allows a person's own compiles.
         self.root = confinement_root(
@@ -88,10 +91,12 @@ class _Copy:
             path = Path(entry.path)
             wanted = self.suffixes is None or path.suffix.lower() in self.suffixes
             if entry.is_symlink():
-                if not path.exists():
-                    continue  # leads nowhere: the engine reports what misses it
                 if not wanted and not path.is_dir():
                     continue
+                if self.link(path, target / entry.name):
+                    continue
+                if not path.exists():
+                    continue  # leads nowhere: the engine reports what misses it
                 if outside_target(path, self.root) is not None:
                     self.refuse(path)
             try:
@@ -105,6 +110,15 @@ class _Copy:
                     self.file(path, target / entry.name, entry.is_symlink())
             except FileNotFoundError:
                 continue  # removed while this was copied
+
+    def link(self, path: Path, target: Path) -> bool:
+        """Make the same link in the copy, when it stays in the workspace."""
+        try:
+            inside = Path(os.path.realpath(path)).relative_to(self.project)
+        except ValueError:
+            return False
+        os.symlink(os.path.relpath(self.target / inside, target.parent), target)
+        return True
 
     def file(self, path: Path, target: Path, linked: bool) -> None:
         try:
@@ -140,12 +154,12 @@ def copy_in(
     """Copy the workspace to *target*; ``{relative path: state}`` of its files.
 
     *suffixes* takes only files with one of these endings, *limits* is
-    ``(files, bytes)``. Raises
-    ``InputPathRefused`` for a link out of the project around the workspace and
-    :class:`SlotUnavailable` for a project over the limits.
+    ``(files, bytes)``. Raises ``InputPathRefused`` for a link out of the
+    project around the workspace and :class:`SlotUnavailable` for a project
+    over the limits.
     """
     target.mkdir(mode=0o755)
-    copy = _Copy(project, suffixes, limits)
+    copy = _Copy(project, target, suffixes, limits)
     copy.folder(project, target, (project,))
     return copy.state
 

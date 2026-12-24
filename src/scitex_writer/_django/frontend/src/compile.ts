@@ -438,6 +438,7 @@ export class CompileController {
       showTurnedOffNotice(this.opts.lamp, el ?? null);
       return;
     }
+    el?.classList.remove("compile-status-notice");
     if (failure) {
       if (this.opts.lamp) this.opts.lamp.title = `${t("compileFailed")}: ${failure.title}`;
       if (!el) return;
