@@ -179,7 +179,6 @@ export class DetailsPanel {
             <div class="details-row"><span>Name</span><span>${escapeHtml(this.project.project_name)}</span></div>
             <div class="details-row"><span>Path</span><span class="details-mono">${escapeHtml(this.project.project_dir)}</span></div>
             <div class="details-row"><span>Doc types</span><span>${escapeHtml(this.project.doc_types.join(", ") || "(none)")}</span></div>
-            <div class="details-row"><span>Shared</span><span>${this.project.has_shared ? "yes" : "no"}</span></div>
           `;
         },
       },
