@@ -89,7 +89,7 @@ def configured_slots() -> list:
 
 
 def queue_place(project_dir, kind: str = DOCUMENT) -> Optional[dict]:
-    """``{"place", "waiting"}`` while a compile of the project waits its turn."""
+    """``{"place", "waiting", "behind_own"}`` while a compile of the project waits."""
     slots = configured_slots()
     if not slots:
         return None
@@ -124,12 +124,12 @@ def run_in_slot(
     }
     before: dict = {}
 
-    def fill(staging: Path) -> None:
+    def fill(staging: Path, beat) -> None:
         before.clear()
-        before.update(copy_in(project, staging / PROJECT))
+        before.update(copy_in(project, staging / PROJECT, beat=beat))
 
-    def take(source: Path, answer: dict) -> list:
-        return take_back(project, source, answer, before)
+    def take(source: Path, answer: dict, beat) -> list:
+        return take_back(project, source, answer, before, beat)
 
     asked = (project, doc_type)
     answer, notes = _run_job(job, fill, take, asked, slots, queue_seconds)
@@ -174,9 +174,11 @@ def compile_content_in_slot(
     job = {"kind": CONTENT, "options": options, "timeout": timeout}
     made: dict = {}
 
-    def fill(staging: Path) -> None:
+    def fill(staging: Path, beat) -> None:
         if project is not None:
-            copy_in(project, staging / PROJECT, suffixes=PREAMBLE_SUFFIXES)
+            copy_in(
+                project, staging / PROJECT, PREAMBLE_SUFFIXES, beat=beat
+            )
         snippet = staging / SNIPPET
         snippet.mkdir()
         shutil.copyfile(build / "body.tex", snippet / "body.tex")
@@ -184,7 +186,7 @@ def compile_content_in_slot(
             shutil.copytree(build / "figures", snippet / "figures")
         readable(snippet)
 
-    def take(source: Path, answer: dict) -> list:
+    def take(source: Path, answer: dict, beat) -> list:
         for suffix in SUFFIXES:
             built = source / f"{SNIPPET_NAME}{suffix}"
             if built.is_file():
@@ -194,7 +196,7 @@ def compile_content_in_slot(
             made.update(said if isinstance(said, dict) else {})
         return []
 
-    asked = (project or build, name)
+    asked = (project, name)
     answer, _ = _run_job(job, fill, take, asked, slots, queue_seconds)
     if answer.get("timed_out"):
         raise subprocess.TimeoutExpired(["compile content"], timeout)
@@ -216,7 +218,8 @@ def _code(value) -> int:
 def _run_job(job, fill, take, asked, slots, queue_seconds) -> tuple:
     """Wait for a slot, run *job* there: ``(answer, notes of take)``.
 
-    *asked* is ``(project, name)``: whose compile it is in the queue.
+    *asked* is ``(project or None, name)``: what the queue tells apart. Whose
+    compile it is: ``_slot_queue.compiling_for``.
     """
     slots = configured_slots() if slots is None else list(slots)
     if not slots:
@@ -228,14 +231,17 @@ def _run_job(job, fill, take, asked, slots, queue_seconds) -> tuple:
         slot, taken = _submit(job, fill, slots, ticket, queue_seconds)
     except BaseException as none:
         # A busy server's ticket stays a moment, for the page's next try.
-        if getattr(none, "reason", None) != SERVER_BUSY:
+        if getattr(none, "reason", None) == SERVER_BUSY:
+            ticket.keep()
+        else:
             ticket.leave()
         raise
     try:
         answer = _wait(slot, taken, job["timeout"] + GRACE_SECONDS, ticket)
         if answer.get("error"):
             raise SlotUnavailable(PLACE_LOST, str(answer["error"])[:500])
-        return answer, take(slot / "out" / f"files-{taken}", answer)
+        given = slot / "out" / f"files-{taken}"
+        return answer, take(given, answer, ticket.refresh)
     finally:
         shutil.rmtree(slot / "in" / f"job-{taken}", ignore_errors=True)
         ticket.leave()
@@ -280,14 +286,13 @@ def _submit(job: dict, fill, slots: list, ticket, queue_seconds: float) -> tuple
     """Put the job into a slot when its turn has come: ``(slot, name)``."""
     started = time.monotonic()
     while True:
-        place = ticket.place()
         ready = [(slot, name) for slot in slots if (name := _ready(slot))]
-        # The first in line takes the first free slot, the second the second.
-        if place <= len(ready):
-            slot, name = ready[place - 1]
-            if _put(job, fill, slot, name):
-                ticket.refresh(queue.RUNNING)
+        index = ticket.take([str(slot) for slot, _ in ready])
+        if index is not None:
+            slot, name = ready[index]
+            if _put(job, fill, slot, name, ticket.refresh):
                 return slot, name
+            ticket.back_to_the_line()
             continue
         if min(_silent_for(slot) for slot in slots) >= DOWN_SECONDS:
             raise SlotUnavailable(PLACE_DOWN)
@@ -296,11 +301,11 @@ def _submit(job: dict, fill, slots: list, ticket, queue_seconds: float) -> tuple
         time.sleep(POLL_SECONDS * 2)
 
 
-def _put(job: dict, fill, slot: Path, name: str) -> bool:
+def _put(job: dict, fill, slot: Path, name: str, beat) -> bool:
     """Copy the job into *slot* for the worker *name*; False when it was taken."""
     staging = _staging(slot, name)
     try:
-        fill(staging)
+        fill(staging, beat)
         (staging / "job.json").write_text(json.dumps(job), encoding="utf-8")
         os.chmod(staging / "job.json", 0o644)
         if _ready(slot) != name:

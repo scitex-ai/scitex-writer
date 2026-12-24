@@ -11,6 +11,7 @@ Allows non-blocking compilation operations for concurrent workflows.
 from __future__ import annotations
 
 import asyncio
+import contextvars
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial, wraps
 from pathlib import Path
@@ -46,7 +47,9 @@ def _make_async_wrapper(sync_func: Callable) -> Callable:
         loop = asyncio.get_event_loop()
         # Use partial to bind kwargs since run_in_executor only accepts positional args
         bound_func = partial(sync_func, *args, **kwargs)
-        return await loop.run_in_executor(_executor, bound_func)
+        # The thread works in the caller's context (claim store, person).
+        context = contextvars.copy_context()
+        return await loop.run_in_executor(_executor, context.run, bound_func)
 
     return async_wrapper
 

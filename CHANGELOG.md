@@ -12,7 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A server can compile in separate containers: `SCITEX_WRITER_COMPILE_SLOTS`
   names folders shared with worker containers. Papers, supplementary material,
   revisions and section previews are made there. Several people wait in a fair
-  queue, and the editor shows the place in it, in English and Japanese.
+  queue, and the editor shows the place in it, in English and Japanese. One
+  person holds one place at most: a second PDF is made after the first one.
+  A host names the person with `scitex_writer.compile.compiling_for`.
 
 ## [2.59.0] - 2026-12-24
 

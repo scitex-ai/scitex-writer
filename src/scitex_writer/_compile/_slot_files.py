@@ -69,8 +69,9 @@ class _Copy:
     """One copy of a workspace, its limits and what was seen of the files."""
 
     def __init__(
-        self, project: Path, target: Path, suffixes: Optional[frozenset], limits
+        self, project: Path, target: Path, suffixes: Optional[frozenset], limits, beat
     ):
+        self.beat = beat
         self.project, self.target, self.suffixes = project, target, suffixes
         self.max_files, self.max_bytes = limits
         # Strict whatever this machine allows a person's own compiles.
@@ -138,6 +139,7 @@ class _Copy:
                 while left > 0 and (chunk := reader.read(min(left, 1024**2))):
                     writer.write(chunk)
                     left -= len(chunk)
+                    self.beat()
         os.chmod(target, 0o644)
         # The engine compares ages to see what it need not make again.
         os.utime(target, ns=(info.st_atime_ns, info.st_mtime_ns))
@@ -150,16 +152,17 @@ def copy_in(
     target: Path,
     suffixes: Optional[frozenset] = None,
     limits: tuple = (COPY_FILES, COPY_BYTES),
+    beat=lambda: None,
 ) -> dict:
     """Copy the workspace to *target*; ``{relative path: state}`` of its files.
 
     *suffixes* takes only files with one of these endings, *limits* is
-    ``(files, bytes)``. Raises ``InputPathRefused`` for a link out of the
+    ``(files, bytes)``, *beat* is called while it copies. Raises ``InputPathRefused`` for a link out of the
     project around the workspace and :class:`SlotUnavailable` for a project
     over the limits.
     """
     target.mkdir(mode=0o755)
-    copy = _Copy(project, target, suffixes, limits)
+    copy = _Copy(project, target, suffixes, limits, beat)
     copy.folder(project, target, (project,))
     return copy.state
 
@@ -191,7 +194,9 @@ def plain_name(name) -> Optional[tuple]:
     return parts
 
 
-def take_back(project: Path, source: Path, answer: dict, before: dict) -> list:
+def take_back(
+    project: Path, source: Path, answer: dict, before: dict, beat=lambda: None
+) -> list:
     """Write the returned files into the workspace; what was left out, in words."""
     notes = [str(answer["note"])] if answer.get("note") else []
     files = answer.get("files")
@@ -200,6 +205,7 @@ def take_back(project: Path, source: Path, answer: dict, before: dict) -> list:
         parts = plain_name(item.get("path")) if isinstance(item, dict) else None
         if parts is None:
             continue
+        beat()
         if not write_back(project, parts, source.joinpath(*parts), before):
             kept += 1
     if kept:

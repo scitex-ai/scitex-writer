@@ -454,14 +454,16 @@ async function openedSection(respond, options = {}) {
   return fixture;
 }
 
-for (const [lang, place, text] of [
+for (const [lang, place, text, behind_own = false] of [
+  ["en", 2, "Your other PDF is made first, then this one", true],
+  ["ja", 2, "先に頼んだ PDF を作っています。次にこの PDF を作ります", true],
   ["en", 1, "Waiting to make the PDF: you are next"],
   ["en", 3, "Waiting to make the PDF: you are number 3 in the queue"],
   ["ja", 1, "PDF を作る順番を待っています（次です）"],
   ["ja", 3, "PDF を作る順番を待っています（3 番目）"],
 ]) {
-  test(`waiting: the toolbar says the place in the queue (${lang}, ${place})`, async (t) => {
-    const status = { compiling: true, result: null, log: "", queue: { place, waiting: 3 } };
+  test(`waiting: the toolbar says the place in the queue (${lang}, ${place}${behind_own ? ", own" : ""})`, async (t) => {
+    const status = { compiling: true, result: null, log: "", queue: { place, waiting: 3, behind_own } };
     const fixture = loadController(status, { lang });
     // Ends the polling, which would keep Node alive.
     t.after(() => { status.compiling = false; });

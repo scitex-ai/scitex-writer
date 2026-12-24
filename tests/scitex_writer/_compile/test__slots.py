@@ -149,7 +149,11 @@ def test_the_slot_keeps_no_copy_of_the_project(project, running):
     # Act
     _run(project, running)
     # Assert
-    assert [p.name for p in inbox.rglob("*")] == [slots.PRIVATE, slots.QUEUE]
+    assert [p.name for p in inbox.rglob("*")] == [
+        slots.PRIVATE,
+        slots.QUEUE,
+        ".lock",
+    ]
 
 
 def test_a_copy_being_made_is_closed_to_the_engine(slot):
@@ -330,8 +334,8 @@ def test_a_waiting_compile_knows_its_place(project, named, others):
     # Assert
     assert places == [
         None,
-        {"place": 1, "waiting": 2},
-        {"place": 2, "waiting": 2},
+        {"place": 1, "waiting": 2, "behind_own": False},
+        {"place": 2, "waiting": 2, "behind_own": False},
     ]
 
 

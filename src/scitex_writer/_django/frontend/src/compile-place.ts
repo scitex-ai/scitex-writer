@@ -12,6 +12,8 @@ export const SERVER_BUSY = "server-busy";
 export interface QueuePlace {
   place: number;
   waiting: number;
+  /** Another PDF of the same person is made first. */
+  behind_own?: boolean;
 }
 
 interface Wording {
@@ -22,10 +24,12 @@ interface Wording {
 const WAITING = {
   en: {
     next: "Waiting to make the PDF: you are next",
+    own: "Your other PDF is made first, then this one",
     other: "Waiting to make the PDF: you are number {place} in the queue",
   },
   ja: {
     next: "PDF を作る順番を待っています（次です）",
+    own: "先に頼んだ PDF を作っています。次にこの PDF を作ります",
     other: "PDF を作る順番を待っています（{place} 番目）",
   },
 } as const;
@@ -69,6 +73,7 @@ export function waitingText(
   doc: { documentElement?: { lang?: string } } = document,
 ): string {
   const words = WAITING[japanese(doc) ? "ja" : "en"];
+  if (queue.behind_own) return words.own;
   return queue.place <= 1 ? words.next : words.other.replace("{place}", String(queue.place));
 }
 
