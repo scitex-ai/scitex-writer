@@ -192,7 +192,11 @@ def ensure_caption(caption_media_dir: Path, project_path: Path) -> int:
             rel_path = str(caption_file.resolve().relative_to(project_path))
         except ValueError:
             rel_path = caption_file.name
-        caption_file.write_text(_default_caption(rel_path), encoding="utf-8")
+        try:
+            with caption_file.open("x", encoding="utf-8") as stream:
+                stream.write(_default_caption(rel_path))
+        except FileExistsError:  # somebody wrote one just now
+            continue
         created += 1
     return created
 

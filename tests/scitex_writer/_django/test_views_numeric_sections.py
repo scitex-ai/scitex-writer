@@ -9,6 +9,7 @@ from django.middleware.csrf import get_token
 from django.test import Client, override_settings
 from django.urls import include, path
 from django.views.decorators.csrf import ensure_csrf_cookie
+from scitex_sdk.testing.saving import assert_second_save_is_refused
 from scitex_sdk.ui import project_scope
 
 
@@ -332,6 +333,37 @@ def post(mounted, project_id, content, *, actor="owner", **body):
         HTTP_SYNTHETIC_ACTOR=actor,
         HTTP_X_CSRFTOKEN=csrf(mounted),
     )
+
+
+def test_the_second_of_two_editors_of_a_section_is_refused(mounted):
+    # Arrange
+    stored = mounted.workspace / "01_manuscript/contents/abstract.tex"
+    # Act
+    assert_second_save_is_refused(
+        open_file=lambda: get(mounted, 17).json(),
+        save=lambda opened, text: post(mounted, 17, text, version=opened["version"]),
+        stored=stored,
+    )
+    # Assert
+    assert stored.read_text() == "the first person's text"
+
+
+def test_a_section_that_is_missing_has_the_version_of_no_file(mounted):
+    # Arrange
+    section = "not-written-yet"
+    # Act
+    response = get(mounted, 17, section)
+    # Assert
+    assert response.json()["version"] == "none"
+
+
+def test_a_section_save_with_an_invalid_version_is_a_bad_request(mounted):
+    # Arrange
+    version = 7
+    # Act
+    response = post(mounted, 17, "Edited.", version=version)
+    # Assert
+    assert response.status_code == 400
 
 
 def test_written_sections_round_trip_with_real_session_csrf_accepts_authorized_write(mounted):

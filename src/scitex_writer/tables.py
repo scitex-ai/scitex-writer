@@ -30,6 +30,9 @@ from ._mcp.handlers import csv_to_latex as _csv_to_latex
 from ._mcp.handlers import latex_to_csv as _latex_to_csv
 from ._mcp.handlers._tables_pipeline import process as _process
 from ._mcp.utils import resolve_project_path as _resolve_project_path
+from ._utils._saving import float_version as _float_version
+from ._utils._saving import refused as _refused
+from ._utils._saving import save_float as _save_float
 
 try:
     from scitex_dev.decorators import supports_return_as as _supports_return_as
@@ -51,7 +54,8 @@ def list(
         doc_type: Document type to search.
 
     Returns:
-        Dict with tables list and count.
+        Dict with tables list and count. The ``version`` of a table is what
+        ``add`` takes to replace it safely.
     """
     try:
         project_path = _resolve_project_path(project_dir)
@@ -82,6 +86,9 @@ def list(
                     if caption_file.exists()
                     else None,
                     "has_caption": caption_file.exists(),
+                    "version": _float_version(
+                        table_dir, [caption_file.name, csv_file.name]
+                    ),
                 }
             )
 
@@ -98,6 +105,7 @@ def add(
     caption: str,
     label: _Optional[str] = None,
     doc_type: _Literal["manuscript", "supplementary"] = "manuscript",
+    version: _Optional[str] = None,
 ) -> dict:
     """Add a new table (CSV + caption) to the project.
 
@@ -108,9 +116,12 @@ def add(
         caption: Table caption text.
         label: LaTeX label (default: tab:<name>).
         doc_type: Target document type.
+        version: The version of the table (from ``list`` or the last ``add``)
+            this is based on: refused when it changed since. "none" refuses a
+            taken name. Without it a table of this name is replaced.
 
     Returns:
-        Dict with csv_path, caption_path, label.
+        Dict with csv_path, caption_path, label, version, replaced.
     """
     try:
         project_path = _resolve_project_path(project_dir)
@@ -126,22 +137,29 @@ def add(
         table_dir.mkdir(parents=True, exist_ok=True)
 
         csv_path = table_dir / f"{name}.csv"
-        csv_path.write_text(csv_content, encoding="utf-8")
 
         if label is None:
             label = f"tab:{name.replace(' ', '_')}"
         caption_content = f"\\caption{{{caption}}}\n\\label{{{label}}}\n"
         caption_path = table_dir / f"{name}.tex"
-        caption_path.write_text(caption_content, encoding="utf-8")
+        saved = _save_float(
+            table_dir,
+            caption_path.name,
+            caption_content,
+            csv_path.name,
+            csv_content.encode("utf-8"),
+            version,
+        )
 
         return {
             "success": True,
             "csv_path": str(csv_path),
             "caption_path": str(caption_path),
             "label": label,
+            **saved,
         }
     except Exception as e:
-        return {"success": False, "error": str(e)}
+        return _refused(e)
 
 
 @_supports_return_as

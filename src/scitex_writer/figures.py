@@ -32,6 +32,8 @@ from ._mcp.handlers import pdf_to_images as _pdf_to_images
 from ._mcp.handlers._figures_pipeline import process as _process
 from ._mcp.utils import resolve_project_path as _resolve_project_path
 from ._ports import project_figures as _project_figures
+from ._utils._saving import refused as _refused
+from ._utils._saving import save_float as _save_float
 from .workspace_layout import resolve_workspace as _resolve_workspace
 
 try:
@@ -67,11 +69,12 @@ def add(
     caption: str,
     label: _Optional[str] = None,
     doc_type: _Literal["manuscript", "supplementary"] = "manuscript",
+    version: _Optional[str] = None,
 ) -> dict:
     """Add a figure (copy image + create caption) to the project.
 
     Design note (2026-06-12, operator decision 1b):
-        Figure *ingestion* (this function) keeps `shutil.copy2` — the
+        Figure *ingestion* (this function) keeps a copy — the
         source path is a user-owned file outside the project, and the
         project must remain self-contained after ingestion. Symlinking
         here would create a dangling reference if the user later moves
@@ -90,9 +93,12 @@ def add(
         caption: Figure caption text.
         label: LaTeX label (default: fig:<name>).
         doc_type: Target document type.
+        version: The version the last ``add`` of this figure returned: refused
+            when its caption or image changed since. "none" refuses a taken
+            name. Without it a figure of this name is replaced.
 
     Returns:
-        Dict with image_path, caption_path, label.
+        Dict with image_path, caption_path, label, version, replaced.
     """
     try:
         project_path = _resolve_project_path(project_dir)
@@ -112,22 +118,29 @@ def add(
             return {"success": False, "error": f"Image not found: {image_path}"}
 
         dest_image = fig_dir / f"{name}{src_image.suffix}"
-        _shutil.copy2(src_image, dest_image)
 
         if label is None:
             label = f"fig:{name.replace(' ', '_')}"
         caption_content = f"\\caption{{{caption}}}\n\\label{{{label}}}\n"
         caption_path = fig_dir / f"{name}.tex"
-        caption_path.write_text(caption_content, encoding="utf-8")
+        saved = _save_float(
+            fig_dir,
+            caption_path.name,
+            caption_content,
+            dest_image.name,
+            src_image.read_bytes(),
+            version,
+        )
 
         return {
             "success": True,
             "image_path": str(dest_image),
             "caption_path": str(caption_path),
             "label": label,
+            **saved,
         }
     except Exception as e:
-        return {"success": False, "error": str(e)}
+        return _refused(e)
 
 
 def _find_all_figure_files(fig_dir: _Path, name: str) -> list:
