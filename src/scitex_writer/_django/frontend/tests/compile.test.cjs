@@ -387,8 +387,10 @@ for (const [lang, place, text] of [
   ["ja", 3, "PDF を作る順番を待っています（3 番目）"],
 ]) {
   test(`waiting: the toolbar says the place in the queue (${lang}, ${place})`, async (t) => {
-    const fixture = loadController({ compiling: true, result: null, log: "", queue: { place, waiting: 3 } }, { lang });
-    t.after(() => fixture.dom.window.close());
+    const status = { compiling: true, result: null, log: "", queue: { place, waiting: 3 } };
+    const fixture = loadController(status, { lang });
+    // Ends the polling, which would keep Node alive.
+    t.after(() => { status.compiling = false; });
     const select = fixture.root.querySelector("#compile-mode-select");
     select.value = "full";
     select.dispatchEvent(new fixture.dom.window.Event("change"));
@@ -402,12 +404,13 @@ for (const [lang, place, text] of [
 
 test("waiting: the line goes when the paper's turn has come", async (t) => {
   const answers = [{ place: 1, waiting: 1 }, null];
+  let compiling = true;
   const fixture = loadController(null, {
     respond: (path) => answer(200, path.endsWith("status")
-      ? { compiling: true, result: null, log: "", queue: answers.length > 1 ? answers.shift() : answers[0] }
+      ? { compiling, result: null, log: "", queue: answers.length > 1 ? answers.shift() : answers[0] }
       : { status: "started" }),
   });
-  t.after(() => fixture.dom.window.close());
+  t.after(() => { compiling = false; });
   const select = fixture.root.querySelector("#compile-mode-select");
   select.value = "full";
   select.dispatchEvent(new fixture.dom.window.Event("change"));
