@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+- Skill: new page on length limits (main text 3,500 words, abstract 300, supplement as
+  short as sufficient) and on the per-project limits block that the build checks; the
+  skill's first page and the abstract page point to it.
+
 ## [2.57.1] - 2026-12-24
 
 ### Fixed
