@@ -37,6 +37,8 @@
   \@namedef{stxw@raised@00B2}{}\@namedef{stxw@raised@00B3}{}\@namedef{stxw@raised@00B9}{}
   \def\stxw@symdefine#1#2{}
   \def\stxw@symactivate#1{}
+  %% The other case of a letter: \MakeUppercase of a new LaTeX asks for it.
+  \def\stxw@symother{\stxw@symuse}
   \def\stxw@symuse#1#2#3#4{%
     \ifdefined\DeclareUnicodeCharacter
       \@ifundefined{#3}{}{%
@@ -94,6 +96,7 @@
         {\stxwsymbol{#2}{#3}}{\noexpand#1}}}}
   \def\stxw@symdefine#1#2{\ifnum\catcode"#1=\active\else
     \begingroup\lccode`\~="#1 \lowercase{\endgroup\stxw@symmean~}{#1}{#2}\fi}
+  \def\stxw@symother#1#2#3#4{\stxw@symdefine{#1}{#4}}
   \def\stxw@symactivate#1{\ifnum\catcode"#1=\active\else
     \catcode"#1=\active \expandafter\let\csname stxw@ours@#1\endcsname\@empty\fi}
   \def\stxw@symcheck#1#2{{\normalfont#1\selectfont

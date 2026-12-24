@@ -130,12 +130,12 @@ def _code(char: str) -> str:
     return f"{ord(char):04X}"
 
 
-def _use(char: str) -> str:
+def _use(char: str, macro: str = "symuse") -> str:
     r"""The ``\stxw@symuse`` line of ``char``: code, character, needed command."""
     command = SYMBOLS[char]
     first = _COMMAND.search(command)
     needed = first.group(1) if first else "ensuremath"
-    return f"\\stxw@symuse{{{_code(char)}}}{{{char}}}{{{needed}}}{{{command}}}"
+    return f"\\stxw@{macro}{{{_code(char)}}}{{{char}}}{{{needed}}}{{{command}}}"
 
 
 def _define(char: str) -> str:
@@ -195,7 +195,8 @@ def prepare_symbols(content: str, root: Path = Path(".")) -> str:
         macros += _with_at(before)
     else:
         position = begin.start()
-    uses = [_define(c) for c in _other_cases(used)] + [_use(c) for c in used]
+    uses = [_use(c, "symother") for c in _other_cases(used)]
+    uses += [_use(c) for c in used]
     return (
         content[:position]
         + macros

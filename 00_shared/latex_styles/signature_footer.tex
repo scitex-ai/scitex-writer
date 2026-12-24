@@ -16,9 +16,9 @@
 %% version before this block is inlined (see _signature_footer.py).
 %%
 %% Rendering: an absolute bottom-RIGHT overlay stamped on EVERY shipped page
-%% via \AtBeginShipout (from atbegshi, always available -- hyperref loads it in
-%% packages.tex) + a TikZ overlay node anchored to the physical page (tikz is
-%% loaded in packages.tex). This is deliberately pagestyle-agnostic: it does
+%% via \AtBeginShipout (from atbegshi, loaded here: hyperref no longer brings it
+%% since TeX Live 2025) + a TikZ overlay node anchored to the physical page (tikz
+%% is loaded in packages.tex). This is deliberately pagestyle-agnostic: it does
 %% NOT touch \pagestyle, fancyhdr, or the elsarticle \ps@pprintTitle footer, so
 %% existing page numbers / journal headers are preserved. The "current page"
 %% reference settles after the usual 2 compile passes (the default multi-pass
@@ -29,6 +29,7 @@
 %% would collide with the page number. anchor=south east inset from the page's
 %% south-east corner keeps the two clear of each other.
 
+\usepackage{atbegshi}
 \providecommand{\scitexTint}{}
 \AtBeginShipout{%
   \AtBeginShipoutUpperLeft{%
