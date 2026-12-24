@@ -342,6 +342,7 @@ def test_authors_link_keeps_its_border(compiled):
     # Assert -- the scoped setting did not leak into the rest of the document
     assert own and all(b[2] > 0 for b in own)
 
+
 @pytest.fixture
 def compiled_with_citations(tmp_path):
     """The box compiled from a feed with citation claims (scitex-clew 0.50 and later)."""
@@ -375,14 +376,21 @@ def test_box_without_citations_draws_no_citation_line(compiled):
     # Assert
     assert not found
 
-def test_attribution_line_shows_the_short_address(compiled):
-    # Arrange
+
+@pytest.fixture
+def short_address():
+    """The address Clew prints in the credit line; older versions have none."""
     legend = pytest.importorskip("scitex_clew._claim._legend")
     if not hasattr(legend, "PROJECT_ADDRESS"):
         pytest.skip("this scitex-clew supplies no short address")
+    return legend.PROJECT_ADDRESS
+
+
+def test_attribution_line_shows_the_short_address(compiled, short_address):
+    # Arrange
     _latex, text, _pdf = compiled
     # Act
-    found = legend.PROJECT_ADDRESS in text
+    found = short_address in text
     # Assert
     assert found, text
 
