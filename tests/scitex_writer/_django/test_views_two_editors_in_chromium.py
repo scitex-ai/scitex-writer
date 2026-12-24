@@ -139,7 +139,17 @@ def open_editor(browser, address, **options):
     options = {"viewport": {"width": 1440, "height": 900}, "locale": "en-US", **options}
     page = browser.new_context(color_scheme="light", **options).new_page()
     page.set_default_timeout(PATIENCE_MS)
+    # Chromium drops what it is loading when the machine's network changes, for
+    # example when a container starts there. That says nothing about the page.
+    dropped = []
+    page.on(
+        "requestfailed",
+        lambda r: "NETWORK_CHANGED" in (r.failure or "") and dropped.append(r.url),
+    )
     page.goto(address)
+    while dropped:
+        dropped.clear()
+        page.reload()
     page.wait_for_function(
         "() => document.querySelector('.view-lines')?.textContent.includes('Introduction')"
     )
@@ -407,7 +417,9 @@ def test_a_single_author_on_a_slow_line_is_never_refused(tmp_path, browser):
             page.wait_for_timeout(1000 if number % 5 == 4 else 60)
         page.wait_for_timeout(1000)
         wait_saved(page)
-        refused = page.locator(".stx-app-file-saving__line").is_visible()
+        # Not the line that names what a server lacks for the PDF.
+        line = page.locator(".stx-app-file-saving__line:not(.missing-part-line)")
+        refused = line.is_visible()
         page.context.close()
     # Assert
     assert (section.read_text(), refused) == (TEXT + sentence + " ", False)
