@@ -57,6 +57,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _severity import resolve_level  # noqa: E402
+from _unwritten_rule import load as load_unwritten_rule  # noqa: E402
 
 # ANSI colors (match the sibling check_*.py standalones)
 GREEN = "\033[0;32m"
@@ -263,7 +264,11 @@ def main():
         if not media_dir.is_dir():
             continue
         any_dir = True
+        # The template's example figures are not printed: nothing is missing.
+        examples = load_unwritten_rule().example_figures(media_dir)
         for stem, caption in sorted(_declared_main_figures(media_dir).items()):
+            if stem in examples:
+                continue
             total += 1
             if not _has_media(media_dir, stem):
                 rel = caption.relative_to(project_dir)

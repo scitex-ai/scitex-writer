@@ -133,10 +133,21 @@ count_figures() {
     _count_elements "$SCITEX_WRITER_FIGURE_COMPILED_DIR" "[0-9]*.tex" "$SCITEX_WRITER_WORDCOUNT_DIR/figure_count.txt"
 }
 
+# Files whose text is not printed, for nobody wrote it yet: they count as 0.
+left_out_files() {
+    local python="${SCITEX_WRITER_PYTHON:-python3}"
+    "$python" "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/_unwritten_rule.py" \
+        "${SCITEX_WRITER_PROJECT_ROOT:-${PROJECT_ROOT:-$PWD}}" \
+        "$SCITEX_WRITER_DOC_TYPE" | cut -f2 || true
+}
+
 count_IMRaD() {
+    local left_out
+    left_out="$(left_out_files)"
     for section in abstract introduction methods results discussion; do
         local section_tex="$SCITEX_WRITER_ROOT_DIR/contents/$section.tex"
-        if [ -e "$section_tex" ]; then
+        if [ -e "$section_tex" ] &&
+            ! grep -qxF "${section_tex#./}" <<<"$left_out"; then
             _count_words "$section_tex" "$SCITEX_WRITER_WORDCOUNT_DIR/${section}_count.txt"
         else
             echo 0 >"$SCITEX_WRITER_WORDCOUNT_DIR/${section}_count.txt"

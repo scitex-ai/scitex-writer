@@ -14,11 +14,13 @@ actually typesets, with the real JPG it produced actually embedded.
 
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 from PIL import Image
 
 from scitex_writer._mcp.handlers import _figures_pipeline
+from scitex_writer._utils._figure_image import placeholder_jpg
 
 _CONFIG = (
     "figures:\n"
@@ -340,6 +342,56 @@ class TestPdflatexSmoke:
         pdf = _compile(tmp_path / "build_empty", f"\\input{{{final}}}", project)
         # Assert
         assert pdf.is_file()
+
+
+def _example(caption_media_dir, name):
+    """The template's example ``name``, as a new project has it."""
+    source = Path(__file__).resolve().parents[4] / "01_manuscript/contents/figures"
+    for file in (source / "caption_and_media").glob(f"{name}.*"):
+        shutil.copyfile(file, caption_media_dir / file.name)
+
+
+class TestTheTemplatesExamples:
+    def test_the_authors_figure_is_the_only_one(self, tmp_path):
+        # Arrange
+        project, cam = _seed_project(tmp_path, caption=_CAPTION)
+        _example(cam, "02_another_example")
+        # Act
+        result = _figures_pipeline.process(str(project), "manuscript")
+        # Assert
+        assert result["figure_count"] == 1
+
+    def test_no_grey_picture_is_made_for_an_example(self, tmp_path):
+        # Arrange
+        project, cam = _seed_project(tmp_path, with_media=False)
+        _example(cam, "01_example_figure")
+        # Act
+        _figures_pipeline.process(str(project), "manuscript")
+        # Assert
+        assert list((cam / "jpg_for_compilation").glob("*.jpg")) == []
+
+    def test_an_example_with_an_old_grey_picture_stays_out(self, tmp_path):
+        # Arrange: an earlier release left one there.
+        project, cam = _seed_project(tmp_path, with_media=False)
+        _example(cam, "01_example_figure")
+        (cam / "jpg_for_compilation").mkdir()
+        placeholder_jpg(
+            cam / "jpg_for_compilation/01_example_figure.jpg", "01_example_figure"
+        )
+        # Act
+        result = _figures_pipeline.process(str(project), "manuscript")
+        # Assert
+        assert result["figure_count"] == 0
+
+    def test_an_example_with_a_picture_is_printed(self, tmp_path):
+        # Arrange
+        project, cam = _seed_project(tmp_path, with_media=False)
+        _example(cam, "01_example_figure")
+        _png(cam / "01_example_figure.png")
+        # Act
+        result = _figures_pipeline.process(str(project), "manuscript")
+        # Assert
+        assert result["figure_count"] == 1
 
 
 if __name__ == "__main__":

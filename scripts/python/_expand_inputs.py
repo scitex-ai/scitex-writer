@@ -254,6 +254,24 @@ def expand_inputs(
     return "\n".join(result_lines)
 
 
-__all__ = ["expand_inputs", "_is_style_input", "_style_fallback"]
+def runtime_text(content: str, top_file: Path) -> str:
+    r"""The text of the project's files the expanded ``content`` still inputs.
+
+    An ``\input`` inside a macro argument is not inlined (:func:`_runtime_input`),
+    so what such a file cites or marks is not in ``content`` itself.
+    """
+    root = _project_root(top_file)
+    texts = []
+    for line in content.split("\n"):
+        for match in re.finditer(r"\\input\{([^}#\\]+)\}", line):
+            if in_comment(line, match.start()):
+                continue
+            _, path = _resolve_input(match.group(1), top_file)
+            if path.is_file() and not _outside_project(path, root):
+                texts.append(path.read_text(encoding="utf-8", errors="replace"))
+    return "\n".join(texts)
+
+
+__all__ = ["expand_inputs", "runtime_text", "_is_style_input", "_style_fallback"]
 
 # EOF

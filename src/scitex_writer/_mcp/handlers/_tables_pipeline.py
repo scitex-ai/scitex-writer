@@ -40,9 +40,11 @@ import subprocess
 from pathlib import Path
 from typing import Optional
 
+from ..._compile._unwritten import example_tables
 from ..._dataclasses import TablesResult
 from ..._utils._csv_table import MAX_ROWS, render_csv_table
 from ..._utils._tex_paths import tex_path
+from ..._utils._unwritten_caption import without_placeholder
 from ..utils import resolve_project_path
 
 DOC_DIRS = {
@@ -207,14 +209,25 @@ def csv2tex(
     """Stage 4: render every ``NN_*.csv`` to ``compiled_dir/NN_*.tex``.
 
     ONE backend (pandas) -- see :mod:`scitex_writer._utils._csv_table` for why the
-    shell's 4-way backend selection is gone. Returns one dict per table.
+    shell's 4-way backend selection is gone. The template's example tables are
+    left out while nobody touched them. Returns one dict per table.
     """
     rendered = []
+    examples = example_tables(caption_media_dir)
     for csv_file in _numbered(caption_media_dir, ".csv"):
+        if csv_file.stem in examples:
+            # \\scitextab finds an empty file for it.
+            number = csv_file.stem.split("_", 1)[0]
+            placeable = compiled_dir / "_placeable" / f"{number}.tex"
+            placeable.parent.mkdir(exist_ok=True)
+            placeable.write_text(f"% {csv_file.stem} is an example\n", encoding="utf-8")
+            continue
         caption_file = csv_file.with_suffix(".tex")
         has_caption = caption_file.exists() or caption_file.is_symlink()
         caption = (
-            caption_file.read_text(encoding="utf-8").strip() if has_caption else None
+            without_placeholder(caption_file.read_text(encoding="utf-8")).strip()
+            if has_caption
+            else None
         )
         compiled_file = compiled_dir / f"{csv_file.stem}.tex"
         latex = render_csv_table(csv_file, caption=caption, max_rows=max_rows)

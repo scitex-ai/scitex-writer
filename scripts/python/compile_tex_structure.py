@@ -29,6 +29,7 @@ from _expand_inputs import (  # noqa: E402,F401  (re-exported)
     _is_style_input,
     _style_fallback,
     expand_inputs,
+    runtime_text,
 )
 from _figure_anchors import inject_recorder as inject_figure_recorder  # noqa: E402
 from _signature_footer import (  # noqa: E402
@@ -41,6 +42,8 @@ from _tectonic_compat import apply_tectonic_compat  # noqa: E402
 from _tex_signature import generate_signature  # noqa: E402
 from _theme import read_config_theme as _read_config_theme  # noqa: E402,F401
 from _theme import resolve_dark_mode as _resolve_dark_mode  # noqa: E402
+from _unwritten_rule import leave_out_unwritten  # noqa: E402
+from _verification_box import drop_box_without_marks  # noqa: E402
 
 # Unique marker for the inlined dark-mode block; also used as the idempotency
 # sentinel so a repeated flatten does not stack a second copy.
@@ -122,6 +125,12 @@ def compile_tex_structure(
             file=sys.stderr,
         )
         return False
+
+    # A new paper starts from sample text; what nobody wrote is not printed.
+    runtime = runtime_text(expanded_content, base_tex)
+    if base_tex.resolve().parent.name != "03_revision":
+        expanded_content = leave_out_unwritten(expanded_content, runtime)
+    expanded_content = drop_box_without_marks(expanded_content, runtime)
 
     # Inject PDF metadata + \scitexBuildID macro (+ the LIVE \writer@version for
     # the clew colophon "Compiled by SciTeX Writer vX.Y.Z") before \begin{document}
