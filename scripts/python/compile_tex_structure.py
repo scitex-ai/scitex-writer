@@ -31,6 +31,7 @@ from _expand_inputs import (  # noqa: E402,F401  (re-exported)
     runtime_text,
 )
 from _figure_anchors import inject_recorder as inject_figure_recorder  # noqa: E402
+from _printed_claims import count_printed_claims  # noqa: E402
 from _signature_footer import (  # noqa: E402
     build_footer_injection,
     footer_already_present,
@@ -130,6 +131,7 @@ def compile_tex_structure(
     if base_tex.resolve().parent.name != "03_revision":
         expanded_content = leave_out_unwritten(expanded_content, runtime)
     expanded_content = drop_box_without_marks(expanded_content, runtime)
+    expanded_content = count_printed_claims(expanded_content, runtime)
 
     # Inject PDF metadata + \scitexBuildID macro (+ the LIVE \writer@version for
     # the clew colophon "Compiled by SciTeX Writer vX.Y.Z") before \begin{document}
