@@ -258,8 +258,13 @@ def test_a_preview_nobody_took_says_whose_fault_it_is(
     )
 
 
-def test_claims_from_the_hosts_own_store_reach_the_place(project, placed):  # noqa: F811
-    # Arrange
+def test_the_place_is_told_that_the_claims_are_rendered(
+    project,  # noqa: F811
+    placed,
+    environ,  # noqa: F811
+):  # noqa: F811
+    # Arrange: no store is in reach, neither here nor there.
+    environ["SCITEX_WRITER_CLAIMS_STORE"] = "unavailable"
     (project / "00_shared/claims.json").write_text(json.dumps({"claims": {}}))
     seen = project / "seen.txt"
     engine = placed.parent / "engine" / "compile.sh"
