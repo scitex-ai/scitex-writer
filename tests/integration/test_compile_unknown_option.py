@@ -40,7 +40,5 @@ def test_unknown_option_ends_with_an_error(tmp_path, kind):
         timeout=60,
     )
     # Assert
-    assert (done.returncode, "Unknown option: --no-such-option" in done.stderr) == (
-        2,
-        True,
-    )
+    said = done.stdout + done.stderr  # the engine writes both into its log
+    assert (done.returncode, "Unknown option: --no-such-option" in said) == (2, True)
