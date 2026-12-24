@@ -1,0 +1,44 @@
+name: shell-tests-on-a-bare-machine
+
+# GitHub's machines bring yq and GNU parallel; the release container has neither.
+# A test that needs them without saying so passed in every pull request and then
+# stopped the release (2.56.5). Here the shell tests run once without the two.
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shell-tests-on-a-bare-machine-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  bare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the package
+        run: pip install -e ".[dev]"
+
+      - name: Take yq and parallel away
+        run: |
+          for tool in yq parallel; do
+            while path=$(command -v "$tool"); do sudo rm -f "$path"; hash -r; done
+          done
+          ! command -v yq && ! command -v parallel
+
+      - name: Run the shell tests
+        run: python -m pytest "$GITHUB_WORKSPACE/tests/scripts/shell" -q -rs -p no:cacheprovider

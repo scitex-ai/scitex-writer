@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] Claims
-  [DETAILS] Verifiable claims — registered in the scitex-clew store (one claim store), rendered as \vclaim, value-checked against their source before every compile.
+  [DETAILS] Verifiable claims — registered in the scitex-clew store (one claim store), rendered as \vclaim, value-checked against their source before every compile; \sclaim sentences verified through the claims, citations and files they rest on.
 tags: [scitex-writer-claims]
 ---
 
@@ -73,6 +73,15 @@ sw.claim.add(
   `config.yaml`), default `error`. Claims without `source_keys` are listed as
   unchecked, never as passed.
 
+## Statistic claims
+
+Fields or a template: [28_statistic-claims.md](28_statistic-claims.md).
+
+## Sentence claims
+
+A sentence resting on evidence: `\sclaim{id}{supports}{text}`, see
+[27_sentence-claims.md](27_sentence-claims.md).
+
 ## Claim positions in the PDF
 
 Every compile writes `<pdf stem>.pdf-anchors.json` beside the PDF (e.g.
@@ -117,6 +126,33 @@ to box each claim:
   in the preamble: `\newdimen\clewfigbarsep \clewfigbarsep=6mm` (into the
   line-number column), `\newdimen\clewfigbarwidth \clewfigbarwidth=1pt`.
 
+## Marking numbers that are not results: `\noclaim{}`
+
+A Live Paper coverage check flags numbers in the running text that no claim
+covers. Some numbers are not results and no rule can tell them apart: level
+or step names ("level 0, 1 or 2"), a postcode, a statistic quoted from the
+literature. **Mark non-result numbers with `\noclaim{}`; Clew won't flag them.**
+
+```latex
+The pruned graph has levels \noclaim{0, 1 or 2}.
+Earlier work reported \noclaim{73\%} agreement \cite{smith2020}.
+
+\begin{noclaimblock}   % whole paragraphs
+...
+\end{noclaimblock}
+```
+
+- No visual change: the text prints exactly as without the macro. It works
+  in captions and section titles too.
+- Only for text that is *not* a result. A result belongs in a `\vclaim`.
+- The writer marks its own non-result text: every count the word-count line
+  prints (`\readwordcount`, the table total), the `wordcount` environment,
+  and the elsarticle author/affiliation block.
+- The positions go to the anchors file as `"noclaim": [{"page", "bbox"}, ...]`
+  (one box per line or block, PDF points from the bottom-left corner);
+  scitex-live-paper's coverage check skips anything inside them. Defined in
+  `00_shared/latex_styles/noclaim.tex` (loaded by `formatting.tex`).
+
 ## Citation verdicts in the PDF
 
 Every compile also writes `<pdf>-citation-verification.json` (e.g.
@@ -130,31 +166,34 @@ says `"checker": {"state": "unchecked", "reason": ...}` and every citation is
 `unknown`. scitex-clew's `export_live_paper_bundle` copies both files into the
 bundle.
 
-## Citation claims
+See [citations](37_citation-claims.md).
 
-A citation is its own kind of claim: its source is the cited work. Before
-`clew export-tex`, every compile registers one Clew citation claim per key the
-document cites (`register_citation_claims.py`; its sources and `00_shared`,
-with the file and line of the first citation; bibliographies from
-`\bibliography`, then `00_shared/bib_files/*.bib`). Clew records the entry's
-file and hash and checks its DOI with an offline resolver
-(`SCITEX_CLEW_CITATION_RESOLVER`; crossref-local / openalex-local): verified =
-resolves and title, first author and year match; suspect = no DOI or not
-checkable offline; failed = does not resolve, differs, or the entry is gone.
-Citations are never counted among the claims:
+## Many claims at once
 
-- the "Provenance marks" box adds one line, "K citations, M checked against
-  their source" (`\clewCitationSummary`, Clew's wording);
-- `<pdf>-anchors.json` has `citations[<bib key>]` (`page`, `bbox`,
-  `occurrences`), from hyperref's `cite.<key>` links in the PDF;
-- the Live Paper bundle's `claims.json` lists them under `citations`, and the
-  reader shows a Citations tab with its own verified/total.
+Registering a manuscript's claims one `sw.claim.add` call at a time repeats
+the store sync, the manuscript scan and both exports for every claim. Pass
+the whole list instead:
+
+```python
+sw.claim.add_many("./my-paper", [
+    {"claim_id": "n_subjects", "claim_type": "value", "value": {"value": 36}},
+    {"claim_id": "auc", "claim_type": "value", "value": {"value": 0.91},
+     "output_file": "results/metrics.json",
+     "source_keys": {"value": {"pointer": "/test/auc"}}},
+])
+# -> {"success": True, "registered": ["n_subjects", "auc"], "failed": [], ...}
+```
+
+A refused claim (e.g. a value that disagrees with its source) is listed in
+`failed` and the rest are still registered. Progress (count, rate, ETA) is
+logged at INFO every 100 claims.
 
 ## MCP Tools
 
 | Tool | Description |
 |------|-------------|
-| `writer_claim_add` | Register a claim in the clew store (`source_keys`, `tolerance`, `tex_file`, `line_number` optional) |
+| `writer_claim_add` | Register a claim in the clew store (`source_keys`, `tolerance`, `tex_file`, `line_number`, `supports` optional) |
+| `writer_claim_add_many` | Register many claims at once (list of `writer_claim_add` arguments); one store sync, one manuscript scan, one export |
 | `writer_claim_get` | Get claim by ID |
 | `writer_claim_list` | List all claims (with clew status + provenance pointers) |
 | `writer_claim_remove` | Retire a claim (clew supersede) |

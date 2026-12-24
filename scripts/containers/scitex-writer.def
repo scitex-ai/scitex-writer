@@ -43,6 +43,8 @@ From: ubuntu:24.04
         texlive-xetex \
         texlive-lang-european \
         texlive-lang-english \
+        latexmk \
+        texlive-extra-utils \
         latexdiff \
         chktex \
         ghostscript \

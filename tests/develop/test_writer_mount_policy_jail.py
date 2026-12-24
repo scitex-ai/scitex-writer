@@ -28,7 +28,7 @@ Writer's declared channels, measured against the handlers (2026-10-15):
 Scope is ``project``: every one of these resolves against the host's
 server-side project directory (``project.project_dir`` in plugin mode),
 not the caller's looser data root. The leaf keeps its own containment
-checks (``files.py::_resolve_safe``, ``sections.py::_within``) for
+checks (``_utils/_workspace_files.py``, ``sections.py::_within``) for
 standalone mode, where no host enforcement exists.
 """
 
@@ -174,5 +174,5 @@ def test_the_sdk_floor_covers_the_jail_contract():
         for item in dependencies
         if Requirement(item).name == "scitex-sdk"
     )
-    # The floor may rise (0.5.0: the API exposure contract); 0.3.16 never.
-    assert ("0.5.0" in sdk.specifier, "0.3.16" in sdk.specifier) == (True, False)
+    # The floor may rise (0.5.34: files inside the project); 0.3.16 never.
+    assert ("0.5.34" in sdk.specifier, "0.3.16" in sdk.specifier) == (True, False)

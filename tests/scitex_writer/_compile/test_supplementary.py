@@ -63,12 +63,12 @@ class TestCompileSupplementarySignature:
         # Assert
         assert expected <= params
 
-    def test_default_timeout_is_300(self):
+    def test_default_timeout_scales_with_the_project(self):
         # Arrange
         # Act
         sig = inspect.signature(compile_supplementary)
         # Assert
-        assert sig.parameters["timeout"].default == 300
+        assert sig.parameters["timeout"].default is None
 
     def test_default_boolean_flags_are_false(self):
         # Arrange

@@ -27,6 +27,10 @@ for help_arg in "$@"; do
     esac
 done
 
+# Compiling can be turned off on a server (exit 69).
+# shellcheck source=/dev/null
+source "$THIS_DIR/modules/turned_off.src"
+
 LOG_PATH="${SCITEX_WRITER_LOG_DIR:-$THIS_DIR}/.$(basename "$0").log"
 
 # Resolve project root from script location (safe for nested repos)
@@ -182,6 +186,15 @@ main() {
     "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/check_dependancy_commands.sh
     log_stage_end "Dependency Check"
 
+    # Merge the .bib files BEFORE the checks: they read the merged file, so a
+    # reference added since the last build was reported as missing.
+    log_stage_start "Bibliography Merge"
+    if ! "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/merge_bibliographies.sh; then
+        echo_error "Bibliography merge failed -- compiling now would leave every \\cite undefined"
+        exit 1
+    fi
+    log_stage_end "Bibliography Merge"
+
     # Provenance / symlink checks at their configured severity (error blocks).
     log_stage_start "Provenance Checks"
     if ! "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_provenance_checks.sh; then
@@ -189,6 +202,17 @@ main() {
         exit 1
     fi
     log_stage_end "Provenance Checks"
+
+    # Refresh the provenance stamp (00_shared/scitex_writer_version.tex) so
+    # the PDF names the engine that built it, whichever entry point started
+    # the compile (make compile runs this script directly). One writer of the
+    # stamp: scitex_writer._mcp.handlers._version_truth.write_version_stamp.
+    log_stage_start "Version Stamp"
+    if ! "${SCITEX_WRITER_PYTHON:-python3}" "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/stamp_version.py" "$PROJECT_ROOT"; then
+        echo_error "Version stamp failed -- compiling now would ship a PDF naming a version that did not build it"
+        exit 1
+    fi
+    log_stage_end "Version Stamp"
 
     # Regenerate claims_rendered.tex from claims.json (\vclaim SSoT) so a stale
     # file can never ship outdated values; fails loud if rendering errors.
@@ -199,13 +223,15 @@ main() {
     fi
     log_stage_end "Claims Render"
 
-    # Merge bibliography files if multiple exist
-    log_stage_start "Bibliography Merge"
-    if ! "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/merge_bibliographies.sh; then
-        echo_error "Bibliography merge failed -- compiling now would leave every \\cite undefined"
+    # Refresh the claim states (clew_rendered.tex) here too: 'all' compiles the
+    # supplement FIRST, so without this step it showed the states of the
+    # previous build -- a claim that failed since then still looked verified.
+    log_stage_start "Clew Render"
+    if ! "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/render_clew.sh; then
+        echo_error "Clew render failed (clew claims.json present but rendering errored) -- fix .scitex/clew/runtime/claims.json; compiling would ship a stale clew_rendered.tex"
         exit 1
     fi
-    log_stage_end "Bibliography Merge"
+    log_stage_end "Clew Render"
 
     # Apply citation style from config
     log_stage_start "Citation Style"
@@ -228,14 +254,14 @@ main() {
 
     # Figures/tables delegate to the INSTALLED scitex-writer Python engine.
     (
-        "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_python_pipeline.sh figures "$no_figs" "$do_p2t" "$do_verbose" "$do_crop_tif" >"$fig_log" 2>&1
-        echo $? >"$temp_dir/fig_exit"
+        "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_python_pipeline.sh figures "$no_figs" "$do_p2t" "$do_verbose" "$do_crop_tif" >"$fig_log" 2>&1 &&
+            echo 0 >"$temp_dir/fig_exit" || echo $? >"$temp_dir/fig_exit"
     ) &
     local fig_pid=$!
 
     (
-        "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_python_pipeline.sh tables "$no_tables" >"$tbl_log" 2>&1
-        echo $? >"$temp_dir/tbl_exit"
+        "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_python_pipeline.sh tables "$no_tables" >"$tbl_log" 2>&1 &&
+            echo 0 >"$temp_dir/tbl_exit" || echo $? >"$temp_dir/tbl_exit"
     ) &
     local tbl_pid=$!
 
@@ -243,8 +269,8 @@ main() {
     wait $fig_pid $tbl_pid
 
     # Run word count after figures/tables are ready (needs compiled files)
-    "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/count_words.sh >"$wrd_log" 2>&1
-    echo $? >"$temp_dir/wrd_exit"
+    "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/count_words.sh >"$wrd_log" 2>&1 &&
+        echo 0 >"$temp_dir/wrd_exit" || echo $? >"$temp_dir/wrd_exit"
 
     # Display outputs in order
     echo_info "  Figure Processing:"

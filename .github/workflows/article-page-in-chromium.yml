@@ -1,0 +1,57 @@
+name: article-page-in-chromium
+
+# The article page's script runs in a real browser: opening, editing, saving,
+# refusal, conflict, hostile text, Japanese input. The pytest matrix covers the
+# server side only, and the two worst faults of this page were in its script.
+on:
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - ".github/workflows/article-page-in-chromium.yml"
+      - "pyproject.toml"
+      - "src/scitex_writer/_django/**"
+      - "src/scitex_writer/article/**"
+      - "tests/scitex_writer/_django/check_writer_article_browser.py"
+      - "tests/scitex_writer/_django/test_article_page.py"
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: article-page-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the package, Playwright and a Japanese font
+        run: |
+          pip install -e ".[dev]" playwright
+          playwright install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+
+      - name: Open, edit and save an article
+        working-directory: tests/scitex_writer/_django
+        run: python check_writer_article_browser.py --pictures "$RUNNER_TEMP/article-page"
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: article-page-pictures
+          path: ${{ runner.temp }}/article-page
+          if-no-files-found: ignore
+          retention-days: 14

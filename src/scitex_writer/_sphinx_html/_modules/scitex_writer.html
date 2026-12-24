@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer &mdash; SciTeX Writer v2.51.10</title>
+  <title>scitex_writer &mdash; SciTeX Writer v2.57.1</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -13,7 +13,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=81c8520a"></script>
+      <script src="../_static/documentation_options.js?v=06a98f89"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -201,6 +201,7 @@
 <span class="sd">    - claim: Traceable scientific assertions (stats, figures, citations)</span>
 <span class="sd">    - compile: Compile manuscripts to PDF</span>
 <span class="sd">    - export: Export manuscript for arXiv submission</span>
+<span class="sd">    - article: Render article bundles to PDF in a configurable layout profile</span>
 <span class="sd">    - migration: Import from / export to external platforms (Overleaf)</span>
 <span class="sd">    - project: Clone, info, get_pdf</span>
 <span class="sd">    - tables: List, add, remove, csv_to_latex</span>
@@ -257,6 +258,7 @@
     <span class="s2">"export"</span><span class="p">:</span> <span class="s2">".export"</span><span class="p">,</span>
     <span class="s2">"figures"</span><span class="p">:</span> <span class="s2">".figures"</span><span class="p">,</span>
     <span class="s2">"guidelines"</span><span class="p">:</span> <span class="s2">".guidelines"</span><span class="p">,</span>
+    <span class="s2">"article"</span><span class="p">:</span> <span class="s2">".article"</span><span class="p">,</span>
     <span class="s2">"migration"</span><span class="p">:</span> <span class="s2">".migration"</span><span class="p">,</span>
     <span class="s2">"project"</span><span class="p">:</span> <span class="s2">".project"</span><span class="p">,</span>
     <span class="s2">"prompts"</span><span class="p">:</span> <span class="s2">".prompts"</span><span class="p">,</span>
@@ -353,7 +355,10 @@
 
         <span class="k">if</span> <span class="n">holds_content</span><span class="p">(</span><span class="n">writer_path</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">has_engine</span><span class="p">(</span><span class="n">writer_path</span><span class="p">):</span>
             <span class="n">install_engine_from_template</span><span class="p">(</span>
-                <span class="n">writer_path</span><span class="p">,</span> <span class="n">branch</span><span class="o">=</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"branch"</span><span class="p">),</span> <span class="n">tag</span><span class="o">=</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tag"</span><span class="p">)</span>
+                <span class="n">writer_path</span><span class="p">,</span>
+                <span class="n">branch</span><span class="o">=</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"branch"</span><span class="p">),</span>
+                <span class="n">tag</span><span class="o">=</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tag"</span><span class="p">),</span>
+                <span class="n">template_url</span><span class="o">=</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"template_url"</span><span class="p">),</span>
             <span class="p">)</span>
         <span class="n">_maybe_scaffold_paper_symlink</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">project_dir</span><span class="p">))</span>
         <span class="k">return</span> <span class="n">writer_path</span>
@@ -439,6 +444,7 @@
     <span class="s2">"figures"</span><span class="p">,</span>
     <span class="s2">"bib"</span><span class="p">,</span>
     <span class="s2">"guidelines"</span><span class="p">,</span>
+    <span class="s2">"article"</span><span class="p">,</span>
     <span class="s2">"prompts"</span><span class="p">,</span>
     <span class="s2">"migration"</span><span class="p">,</span>
     <span class="s2">"update"</span><span class="p">,</span>

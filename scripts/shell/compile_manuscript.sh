@@ -27,6 +27,10 @@ for help_arg in "$@"; do
     esac
 done
 
+# Compiling can be turned off on a server (exit 69).
+# shellcheck source=/dev/null
+source "$THIS_DIR/modules/turned_off.src"
+
 LOG_PATH="${SCITEX_WRITER_LOG_DIR:-$THIS_DIR}/.$(basename "$0").log"
 echo >"$LOG_PATH"
 
@@ -207,6 +211,15 @@ main() {
     "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/check_dependancy_commands.sh"
     log_stage_end "Dependency Check"
 
+    # Merge the .bib files BEFORE the checks: they read the merged file, so a
+    # reference added since the last build was reported as missing.
+    log_stage_start "Bibliography Merge"
+    if ! "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/merge_bibliographies.sh"; then
+        echo_error "Bibliography merge failed -- compiling now would leave every \\cite undefined"
+        exit 1
+    fi
+    log_stage_end "Bibliography Merge"
+
     # Provenance / symlink checks (paper_symlink, media_provenance) at their
     # configured severity -- an error-level violation aborts before compile work
     # (off/warn never block).
@@ -216,6 +229,17 @@ main() {
         exit 1
     fi
     log_stage_end "Provenance Checks"
+
+    # Refresh the provenance stamp (00_shared/scitex_writer_version.tex) so
+    # the PDF names the engine that built it, whichever entry point started
+    # the compile (make compile runs this script directly). One writer of the
+    # stamp: scitex_writer._mcp.handlers._version_truth.write_version_stamp.
+    log_stage_start "Version Stamp"
+    if ! "${SCITEX_WRITER_PYTHON:-python3}" "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/stamp_version.py" "$PROJECT_ROOT"; then
+        log_error "Version stamp failed -- compiling now would ship a PDF naming a version that did not build it"
+        exit 1
+    fi
+    log_stage_end "Version Stamp"
 
     # Regenerate claims_rendered.tex from claims.json (\vclaim SSoT) so a stale
     # file can never ship outdated values; fails loud if rendering errors.
@@ -236,14 +260,6 @@ main() {
     fi
     log_stage_end "Clew Render"
 
-    # Merge bibliography files if multiple exist
-    log_stage_start "Bibliography Merge"
-    if ! "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/merge_bibliographies.sh"; then
-        echo_error "Bibliography merge failed -- compiling now would leave every \\cite undefined"
-        exit 1
-    fi
-    log_stage_end "Bibliography Merge"
-
     # Apply citation style from config
     log_stage_start "Citation Style"
     "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/apply_citation_style.sh"
@@ -263,14 +279,14 @@ main() {
     # (run_python_pipeline.sh); the shell modules they replace shipped silent
     # bugs (math escaping, multi-panel figures emitted as panel-a, no-op crop).
     (
-        "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/run_python_pipeline.sh" figures "$no_figs" "$do_p2t" "$do_verbose" "$do_crop_tif" >"$fig_log" 2>&1
-        echo $? >"$temp_dir/fig_exit"
+        "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/run_python_pipeline.sh" figures "$no_figs" "$do_p2t" "$do_verbose" "$do_crop_tif" >"$fig_log" 2>&1 &&
+            echo 0 >"$temp_dir/fig_exit" || echo $? >"$temp_dir/fig_exit"
     ) &
     local fig_pid=$!
 
     (
-        "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/run_python_pipeline.sh" tables "$no_tables" >"$tbl_log" 2>&1
-        echo $? >"$temp_dir/tbl_exit"
+        "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/run_python_pipeline.sh" tables "$no_tables" >"$tbl_log" 2>&1 &&
+            echo 0 >"$temp_dir/tbl_exit" || echo $? >"$temp_dir/tbl_exit"
     ) &
     local tbl_pid=$!
 
@@ -278,8 +294,8 @@ main() {
     wait $fig_pid $tbl_pid
 
     # Run word count after figures/tables are ready (needs compiled files)
-    "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/count_words.sh" >"$wrd_log" 2>&1
-    echo $? >"$temp_dir/wrd_exit"
+    "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/count_words.sh" >"$wrd_log" 2>&1 &&
+        echo 0 >"$temp_dir/wrd_exit" || echo $? >"$temp_dir/wrd_exit"
 
     # Display outputs only in verbose mode
     if [ "${SCITEX_LOG_LEVEL:-1}" -ge 2 ]; then
@@ -308,6 +324,13 @@ main() {
         grep -hE "(figures? compiled|tables? compiled|Compiled [0-9]+ (figures?|tables?)|Word counts updated)" "$fig_log" "$tbl_log" "$wrd_log" 2>/dev/null | sed 's/^/  /' || true
     fi
 
+    # A failed job says why, also when the log is not verbose
+    if [ "${SCITEX_LOG_LEVEL:-1}" -lt 2 ]; then
+        [ "$fig_exit" -eq 0 ] || sed 's/^/    /' "$fig_log"
+        [ "$tbl_exit" -eq 0 ] || sed 's/^/    /' "$tbl_log"
+        [ "$wrd_exit" -eq 0 ] || sed 's/^/    /' "$wrd_log"
+    fi
+
     rm -rf "$temp_dir"
 
     # Fail if any job failed
@@ -327,8 +350,14 @@ main() {
     log_stage_start "Engine Selection"
     source "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/select_compilation_engine.sh"
 
-    # Get engine from config or default to auto
-    SELECTED_ENGINE="${SCITEX_WRITER_ENGINE:-auto}"
+    # Invocation overrides the project's engine selection.
+    SELECTED_ENGINE="${SCITEX_WRITER_ENGINE:-}"
+    if [ -z "$SELECTED_ENGINE" ]; then
+        if ! SELECTED_ENGINE=$(yq -r '.compilation.engine // "auto"' "$CONFIG_FILE"); then
+            log_error "Could not read compilation.engine from $CONFIG_FILE"
+            exit 1
+        fi
+    fi
 
     if [ "$SELECTED_ENGINE" = "auto" ]; then
         # Auto-detection: try engines in order

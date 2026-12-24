@@ -23,6 +23,7 @@ from _build_id import (  # noqa: E402
     inject_build_metadata,
     register_build,
 )
+from _engine_macros import inject_engine_macros  # noqa: E402
 from _expand_inputs import (  # noqa: E402,F401  (re-exported)
     _is_style_input,
     _style_fallback,
@@ -130,6 +131,9 @@ def compile_tex_structure(
     # figure frames (_figure_anchors.py). Injected, not templated, so every
     # workspace gets it whatever its template version.
     expanded_content = inject_figure_recorder(expanded_content)
+    # The writer's own macros (\noclaim, ...) for a project whose vendored
+    # styles predate them; a no-op when the project's styles define them.
+    expanded_content = inject_engine_macros(expanded_content)
 
     # Prepend signature (now includes Build ID line)
     signature = generate_signature(source_file=base_tex, build_id=build_id)

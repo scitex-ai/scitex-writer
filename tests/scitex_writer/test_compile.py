@@ -159,13 +159,13 @@ def test_default_document_compile_preserves_quiet_default(workspace, name):
 
 
 @pytest.mark.parametrize("name", ["supplementary", "revision"])
-def test_default_document_compile_preserves_timeout_default(workspace, name):
-    # Arrange
+def test_default_document_compile_leaves_the_timeout_to_be_scaled(workspace, name):
+    # Arrange: None = 300 s + 0.5 s per claim, resolved where the engine runs
     function = getattr(importlib.import_module("scitex_writer.compile"), name)
     # Act
     calls = _capture_compile_call(function, workspace)
     # Assert
-    assert calls[0]["timeout"] == 300
+    assert calls[0]["timeout"] is None
 
 
 @pytest.mark.parametrize("name", ["supplementary", "revision"])

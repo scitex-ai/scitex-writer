@@ -1,4 +1,4 @@
-"""Build Writer assets from installed SDK/LivePaper public frontend packages.
+"""Build Writer assets from installed SDK/Rich PDF public frontend packages.
 
 Install .[dev], then run python scripts/build_frontend.py.
 Node/npm are external build tools. No sibling source checkouts are required.
@@ -26,7 +26,7 @@ def main() -> None:
     if not npm:
         raise SystemExit("Node/npm are required to build the browser assets")
     try:
-        from scitex_live_paper import get_frontend_package_dir as live_paper_frontend
+        from scitex_rich_pdf import get_frontend_package_dir as rich_pdf_frontend
         from scitex_sdk import get_frontend_package_dir as sdk_frontend
     except ImportError as error:
         raise SystemExit(
@@ -38,7 +38,7 @@ def main() -> None:
     destination = source.parent / "static/writer"
     providers = {
         "scitex-sdk": sdk_frontend(),
-        "scitex-live-paper": live_paper_frontend(),
+        "scitex-rich-pdf": rich_pdf_frontend(),
     }
     versions = {
         name: json.loads((path / "package.json").read_text())["version"]
@@ -48,7 +48,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="writer-frontend-build-") as directory:
         packages = Path(directory) / "packages"
         for name, package in providers.items():
-            module = "scitex_sdk" if name == "scitex-sdk" else "scitex_live_paper"
+            module = "scitex_sdk" if name == "scitex-sdk" else "scitex_rich_pdf/frontend"
             shutil.copytree(package, packages / name / "src" / module, ignore=ignored)
         frontend = packages / "scitex-writer/src/scitex_writer/_django/frontend"
         shutil.copytree(source, frontend, ignore=ignored)

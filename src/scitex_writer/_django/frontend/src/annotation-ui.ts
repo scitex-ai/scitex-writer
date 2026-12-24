@@ -64,7 +64,7 @@ interface ToolSpec {
 }
 
 const MODES: readonly ModeSpec[] = [
-  { mode: "read", icon: "fa-book-open", label: "Read" },
+  { mode: "read", icon: "fa-book-open", label: "Select text" },
   { mode: "markup", icon: "fa-pen-nib", label: "Markup" },
   { mode: "review", icon: "fa-comments", label: "Review" },
 ];
@@ -215,7 +215,10 @@ export function mountAnnotationUI(opts: AnnotationUIOptions): AnnotationUIHandle
   PEN_TOOLS.forEach((spec, index) => {
     const b = iconButton(spec.icon, spec.label);
     b.append(document.createTextNode(` ${spec.label}`));
-    b.addEventListener("click", () => setTool(spec.tool));
+    b.addEventListener("click", () => {
+      setTool(spec.tool);
+      setMode("markup");
+    });
     toolButtons.set(spec.tool, b);
     const shortcut = `Alt+${toolShortcutKeys[index]}`;
     menuify(b, shortcut);
@@ -279,6 +282,8 @@ export function mountAnnotationUI(opts: AnnotationUIOptions): AnnotationUIHandle
     controller.setMode(next);
     for (const [mode, b] of modeButtons) b.classList.toggle("active", mode === next);
     toolbar.dataset.mode = next;
+    menuBtn.title = next === "markup" ? "PDF markup active" : "PDF tools";
+
     panel.dataset.mode = next;
     if (next !== "markup") voice.stop();
   }
@@ -423,7 +428,7 @@ export function mountAnnotationUI(opts: AnnotationUIOptions): AnnotationUIHandle
     return row;
   }
 
-  setMode("markup");
+  setMode("read");
   setCategory("highlight");
   setTool("highlight");
   renderPanel();

@@ -11,20 +11,19 @@ from django.http import JsonResponse
 from scitex_writer._ports import scholar as _scholar
 
 
-def handle_bib_files(request, project):
-    bib_dir = project.project_dir / "00_shared" / "bib_files"
-    if not bib_dir.exists():
-        return JsonResponse({"files": [], "count": 0})
+#: The project bibliography, relative to the workspace.
+BIB_DIR = "00_shared/bib_files"
 
+
+def handle_bib_files(request, project):
     files = []
-    for bib_file in sorted(bib_dir.glob("*.bib")):
-        content = bib_file.read_text(encoding="utf-8")
+    for name, content in project.files.texts(BIB_DIR, "*.bib"):
         files.append(
             {
-                "name": bib_file.name,
-                "path": bib_file.relative_to(project.project_dir).as_posix(),
+                "name": name,
+                "path": f"{BIB_DIR}/{name}",
                 "entry_count": content.count("@"),
-                "is_merged": bib_file.name == "bibliography.bib",
+                "is_merged": name == "bibliography.bib",
             }
         )
     return JsonResponse({"files": files, "count": len(files)})
@@ -45,13 +44,11 @@ def handle_bib_entries(request, project):
     """
     from ..scholar_scope import resolve_scholar_scope
 
-    bib_dir = project.project_dir / "00_shared" / "bib_files"
     scope = resolve_scholar_scope(request, project)
     library_root = scope.library_root
 
     entries = []
-    for bib_file in sorted(bib_dir.glob("*.bib")) if bib_dir.is_dir() else []:
-        content = bib_file.read_text(encoding="utf-8")
+    for bib_name, content in project.files.texts(BIB_DIR, "*.bib"):
         for block in _iter_bib_blocks(content):
             head = _ENTRY_HEAD_RE.search(block)
             if not head:
@@ -62,7 +59,7 @@ def handle_bib_entries(request, project):
             entry = {
                 "citation_key": citation_key,
                 "entry_type": entry_type,
-                "bibfile": bib_file.name,
+                "bibfile": bib_name,
                 "doi": doi_m.group(1) if doi_m else None,
                 "title": title_m.group(1) if title_m else None,
             }

@@ -46,7 +46,7 @@ from pathlib import Path
 from typing import Optional
 
 from .._utils._pdf_pages import produced_page_count
-from ._artifacts import EXIT_PROMOTED_WITH_WARNINGS, _PROMOTED_WARNING
+from ._artifacts import _PROMOTED_WARNING, EXIT_PROMOTED_WITH_WARNINGS
 
 #: Failure reasons, matching ``_event_log.FAILURE_REASONS`` one for one.
 REASON_ENGINE_NONZERO = "engine-nonzero"
@@ -146,10 +146,24 @@ def compile_verdict(
         promoted=promoted,
         pages=0,
         warning=None,
-        detail=(
-            REASON_PROMOTED_WITHOUT_PDF if promoted else REASON_EXIT_ZERO_NO_PDF
-        ),
+        detail=(REASON_PROMOTED_WITHOUT_PDF if promoted else REASON_EXIT_ZERO_NO_PDF),
     )
+
+
+def timed_out_verdict(
+    output_pdf: Optional[Path], latex_log: Optional[Path] = None
+) -> Verdict:
+    """The verdict of a run killed at its timeout.
+
+    ``output_pdf`` is the PDF THIS run wrote (the caller checks it is newer
+    than the run's start), or ``None``. The claim, anchor and archive steps
+    run after the PDF; a run killed among them produced its artifact, so it
+    is judged like the promoted exit 3 -- a success that is not clean --
+    and never a failure. With no fresh PDF it is the engine failing.
+    """
+    if output_pdf is None:
+        return compile_verdict(-1, None, latex_log)
+    return compile_verdict(EXIT_PROMOTED_WITH_WARNINGS, output_pdf, latex_log)
 
 
 __all__ = [
@@ -158,5 +172,6 @@ __all__ = [
     "REASON_PROMOTED_WITHOUT_PDF",
     "Verdict",
     "compile_verdict",
+    "timed_out_verdict",
     "engine_finished",
 ]

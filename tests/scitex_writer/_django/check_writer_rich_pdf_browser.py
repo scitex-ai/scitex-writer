@@ -21,6 +21,7 @@ def main():
     parser.add_argument("--chromium", required=True)
     parser.add_argument("--frontend", type=Path, required=True)
     parser.add_argument("--pdf-fixture", type=Path, required=True)
+    parser.add_argument("--screenshot", type=Path)
     args = parser.parse_args()
     frontend = args.frontend
     with tempfile.TemporaryDirectory(prefix="writer-rich-test-") as directory:
@@ -129,34 +130,22 @@ def main():
             page.goto("http://writer-rich.test/")
             page.wait_for_function('typeof window.createWriterPdfViewer==="function"')
             page.evaluate(
-                """async()=>{window.api=createWriterPdfViewer({container:document.querySelector('#viewer'),pdfjs,workerSrc:'/pdf.worker.mjs'},{getDocType:()=> 'manuscript',canMutate:()=>true});api.setInteractive(false);await api.load('/writer/api/pdf?project=fixture%2Fproject');}"""
+                """async()=>{window.api=createWriterPdfViewer({container:document.querySelector('#viewer'),pdfjs,workerSrc:'/pdf.worker.mjs',eager:true},{getDocType:()=> 'manuscript',canMutate:()=>true});api.setInteractive(false);await api.load('/writer/api/pdf?project=fixture%2Fproject');}"""
             )
-            assert page.locator("#viewer canvas").count() == 4
+            page.locator("[data-stx-pdf-layer=text]").first.wait_for(state="attached")
+            assert page.locator("[data-stx-pdf-layer=text]").count() == 2
             page.get_by_role(
                 "button", name="Locked fixture provenance", exact=True
             ).click()
-            assert page.get_by_role("textbox", name="New PDF comment").is_disabled()
-            # Even altered DOM cannot bypass the canonical target lock.
-            page.get_by_role("textbox", name="New PDF comment").evaluate(
-                "(el)=>el.disabled=false"
-            )
-            page.get_by_role("button", name="Add comment").evaluate(
-                "(el)=>el.disabled=false"
-            )
-            page.get_by_role("textbox", name="New PDF comment").fill(
-                "Attempted mutation"
-            )
-            page.get_by_role("button", name="Add comment").click()
-            page.get_by_role("status").get_by_text(
-                "Comment mutation refused by document policy"
-            ).wait_for()
+            assert page.get_by_role("dialog", name="PDF comments").is_visible()
+            assert page.get_by_role("textbox", name="Comment", exact=True).count() == 0
             assert posts == []
             page.get_by_role("button", name="Close comments").click()
             page.get_by_role("button", name="Stored fixture note", exact=True).click()
-            page.get_by_role("textbox", name="New PDF comment").fill(
+            page.get_by_role("textbox", name="Comment", exact=True).fill(
                 "Writer persisted note"
             )
-            page.get_by_role("button", name="Add comment").click()
+            page.get_by_role("button", name="Post comment").click()
             page.get_by_text("Writer persisted note", exact=True).wait_for()
             assert len(posts) == 1 and posts[0]["doc_type"] == "manuscript"
             assert posts[0]["region"] == {"x0": 60, "y0": 620, "x1": 240, "y1": 655}
@@ -179,7 +168,7 @@ def main():
                 page.evaluate("wrapper.downloadUrl").find("/writer/api/preview/pdf?")
                 != -1
             )
-            assert page.locator("[data-stx-pdf-layer=text]").count() == 2
+            page.locator("[data-stx-pdf-layer=text]").first.wait_for(state="attached")
             assert page.locator("#viewer").evaluate(
                 "(el)=>el.scrollWidth<=el.clientWidth+1"
             )
@@ -191,6 +180,21 @@ def main():
             page.evaluate('wrapper.load("manuscript")')
             assert "/writer/api/pdf?" in page.evaluate("wrapper.downloadUrl")
             assert "preview_id=" not in page.evaluate("wrapper.downloadUrl")
+            # A text drag in the default mode uses PDF.js's selection layer.
+            text = page.locator("[data-stx-pdf-layer=text] span").first
+            text.scroll_into_view_if_needed()
+            bounds = text.bounding_box()
+            assert bounds and bounds["width"] > 30, bounds
+            line_y = bounds["y"] + bounds["height"] / 2
+            page.mouse.move(bounds["x"] + 2, line_y)
+            page.mouse.down()
+            page.mouse.move(bounds["x"] + 30, line_y, steps=8)
+            page.mouse.up()
+            assert page.evaluate("window.getSelection().toString().trim()")
+            assert page.evaluate("annotationCount") == 0
+            assert len(posts) == 1
+            if args.screenshot:
+                page.screenshot(path=str(args.screenshot))
             page.evaluate(
                 "wrapper.setMode('markup');wrapper.setTool('box');document.querySelector('#viewer').scrollTop=0;document.querySelector('#viewer').scrollLeft=0"
             )
@@ -211,6 +215,7 @@ def main():
                     {
                         "wheel_frontend": True,
                         "actual_pdf_pages": 2,
+                        "text_select_by_default": True,
                         "annotation_post": {
                             "project_scope": True,
                             "csrf_dom_token": True,

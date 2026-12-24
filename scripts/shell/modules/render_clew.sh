@@ -42,7 +42,14 @@ PY="${SCITEX_WRITER_PYTHON:-python3}"
 CLEW_BIN="${SCITEX_WRITER_CLEW_BIN:-clew}"
 CLEW_WROTE_TEX=false
 if command -v "$CLEW_BIN" >/dev/null 2>&1; then
-    # Citation claims first (scripts/python/register_citation_claims.py): one
+    # Figure claims first: they are registered after the PDF exists, so a
+    # figure redrawn since the last compile still has the OLD image's claim.
+    # Re-registering it now makes the marks written below show the redrawn
+    # figure's state on THIS compile (else its bar is red until the next one).
+    if ! (cd "$PROJECT_ROOT" && "$PY" "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/register_figure_claims.py" --refresh); then
+        echo "WARN: figure claims not refreshed; a redrawn figure's mark may be stale until the next compile" >&2
+    fi
+    # Citation claims (scripts/python/register_citation_claims.py): one
     # per cited entry, checked against the work its DOI names, so the box's
     # citation line below counts this compile's citations. Never fatal.
     "$PY" "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/register_citation_claims.py" "$PROJECT_ROOT" ||

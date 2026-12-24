@@ -22,6 +22,7 @@ from pathlib import Path
 from scitex_logging import getLogger
 from scitex_sdk.app.api_exec import ApiJob, ApiProblem
 
+from .._compile._turned_off import TURNED_OFF_SENTENCE, compiling_is_off
 from . import _pool, _spool_owner
 from ._bundle import validate_bundle
 
@@ -116,6 +117,19 @@ def _job_caps(call, pool: str) -> dict:
 def create_compile(call):
     """``writer.compiles.create``: validate, enqueue, answer the queued Job."""
     files = validate_bundle(call.params["files"], call.params["main"], call.limits)
+    return enqueue(call, files, call.params["main"])
+
+
+def enqueue(call, files: list, main: str, program: str = "pdflatex"):
+    """Spool validated ``files`` as a compile job of ``main``; the queued Job."""
+    if compiling_is_off():
+        raise ApiProblem(
+            503,
+            "writer.compile_unavailable",
+            TURNED_OFF_SENTENCE,
+            retryable=True,
+            headers={"Retry-After": RETRY_UNAVAILABLE},
+        )
     spool_dir = spool()
     pool = pool_of(call)
     if not _pool.fresh_worker(spool_dir, pool):
@@ -155,7 +169,8 @@ def create_compile(call):
         "state": "queued",
         "percent": 0,
         "message": "waiting for a compile slot",
-        "main": call.params["main"],
+        "main": main,
+        "program": program,
         "created_at": now,
         "updated_at": now,
         "result": None,

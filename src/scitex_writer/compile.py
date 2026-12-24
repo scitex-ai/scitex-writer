@@ -38,6 +38,7 @@ Usage::
     result = sw.compile.manuscript("./my-paper", claims_store=store)
 """
 
+from collections.abc import Mapping as _Mapping
 from typing import Literal as _Literal
 from typing import Optional as _Optional
 
@@ -61,7 +62,7 @@ except ImportError:
 @_supports_return_as
 def manuscript(
     project_dir: str,
-    timeout: int = 300,
+    timeout: int | None = None,
     no_figs: bool = False,
     no_tables: bool = False,
     no_diff: bool = False,
@@ -76,7 +77,9 @@ def manuscript(
 
     Args:
         project_dir: Path to scitex-writer project directory.
-        timeout: Compilation timeout in seconds.
+        timeout: Compilation timeout in seconds. Default: 300 s plus 0.5 s
+            per registered claim. A run that times out after writing its PDF
+            succeeds with a warning.
         no_figs: Skip figure processing.
         no_tables: Skip table processing.
         no_diff: Skip diff generation.
@@ -115,7 +118,7 @@ def manuscript(
 @_supports_return_as
 def supplementary(
     project_dir: str,
-    timeout: int = 300,
+    timeout: int | None = None,
     no_figs: bool = False,
     no_tables: bool = False,
     no_diff: bool = False,
@@ -129,7 +132,9 @@ def supplementary(
 
     Args:
         project_dir: Path to scitex-writer project directory.
-        timeout: Compilation timeout in seconds.
+        timeout: Compilation timeout in seconds. Default: 300 s plus 0.5 s
+            per registered claim. A run that times out after writing its PDF
+            succeeds with a warning.
         no_figs: Skip figure processing.
         no_tables: Skip table processing.
         no_diff: Skip diff generation.
@@ -160,7 +165,7 @@ def supplementary(
 def revision(
     project_dir: str,
     track_changes: bool = False,
-    timeout: int = 300,
+    timeout: int | None = None,
     no_diff: bool = True,
     draft: bool = False,
     quiet: bool = False,
@@ -173,7 +178,9 @@ def revision(
     Args:
         project_dir: Path to scitex-writer project directory.
         track_changes: Enable change tracking.
-        timeout: Compilation timeout in seconds.
+        timeout: Compilation timeout in seconds. Default: 300 s plus 0.5 s
+            per registered claim. A run that times out after writing its PDF
+            succeeds with a warning.
         no_diff: Skip diff generation.
         draft: Fast single-pass compilation.
         quiet: Suppress output.
@@ -205,6 +212,10 @@ def content(
     name: str = "content",
     timeout: int = 60,
     keep_aux: bool = False,
+    document: str | None = None,
+    latex_program: str = "pdflatex",
+    *,
+    figures: _Mapping[str, bytes] | None = None,
 ) -> CompilationResult:
     """Compile raw LaTeX content to PDF.
 
@@ -216,11 +227,20 @@ def content(
             - A complete document (with \\documentclass)
             - Document body only (will be wrapped automatically)
         project_dir: Optional path to scitex-writer project. If provided,
-            PDF is copied to the project's .preview/ directory.
+            PDF is copied to the project's .preview/ directory, and
+            body-only content is compiled in the preamble a full compile of
+            ``document`` uses, so the writer's macros (``\\noclaim``,
+            ``\\clewval``, ...) work as in the PDF.
         color_mode: Color theme: 'light' (default) or 'dark' (Monaco #1E1E1E).
         name: Name for the output (used in filename).
         timeout: Compilation timeout in seconds.
         keep_aux: Keep auxiliary files (.aux, .log, etc.) after compilation.
+        document: Document directory whose preamble wraps body-only content
+            (``01_manuscript``, ``02_supplementary`` or ``03_revision``;
+            default ``01_manuscript``).
+        latex_program: LaTeX program used by latexmk, pdflatex or xelatex.
+        figures: Image bytes keyed by filename. Reference each as
+            ``figures/<filename>`` in the LaTeX source.
 
     Returns:
         ``CompilationResult`` dataclass. Always carries ``success`` /
@@ -251,6 +271,9 @@ def content(
         name=name,
         timeout=timeout,
         keep_aux=keep_aux,
+        document=document,
+        latex_program=latex_program,
+        figures=figures,
     )
 
 

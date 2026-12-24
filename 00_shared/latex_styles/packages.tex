@@ -84,6 +84,9 @@
 \usepackage[numbers]{natbib}  % numbers: numeric citations [1], [2]
 \setcitestyle{sort=false}     % Preserve citation order as written
 \usepackage{hyperref}
+%% No frames around links: hyperref draws them in green and red, the colours in
+%% which the provenance marks say "verified" and "failed". Links still work.
+\hypersetup{hidelinks}
 \usepackage{pdfcomment}  % hyperref-compatible static-PDF tooltips (\pdftooltip) for clew provenance marks; survives pdflatex + tectonic, no shell-escape
 \usepackage{xurl}  % break long URLs / DOIs at any character so they wrap instead of overflowing the margin
 %% expansion=false is REQUIRED: font expansion is FATAL on non-scalable fonts
@@ -154,6 +157,10 @@
 %% clew_rendered.tex is skipped (non-style, optional until clew generates it).
 \input{../../00_shared/latex_styles/clew_presentation.tex}
 \input{../../00_shared/clew_rendered.tex}
+%% Why each \sclaim sentence whose supports fail does (clew@why@<id>, shown in
+%% its tooltip), written by the writer before every compile. Generated and
+%% optional like clew_rendered.tex.
+\input{../../00_shared/sclaims_rendered.tex}
 %% Writer opt-in: sets the \clewpres* toggles resolved from
 %% .scitex/writer/config.yaml (clew_presentation) by render_clew_toggles.py.
 %% AFTER clew_presentation.tex (which defines the \newif's, default OFF) so it

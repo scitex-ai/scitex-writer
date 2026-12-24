@@ -12,15 +12,14 @@ from __future__ import annotations
 
 import os
 
-from scitex_logging import getLogger
-
 from django.http import HttpResponse, JsonResponse
 from django.template.loader import render_to_string
 from django.views.decorators.csrf import ensure_csrf_cookie
+from scitex_logging import getLogger
 from scitex_sdk import host
 
+from ..workspace_layout import NotAWriterWorkspaceError
 from ._host_boundary import project_boundary, standalone
-
 from .handlers import (
     HANDLERS,
     handle_add_annotation,
@@ -33,9 +32,11 @@ from .handlers import (
     handle_remove_claim,
 )
 from .services import get_or_create_project
-from ..workspace_layout import NotAWriterWorkspaceError
 
 logger = getLogger(__name__)
+
+#: What ``project_boundary`` answers itself, with its own status.
+REFUSALS = (host.AccessError, host.CapabilityUnavailable)
 
 #: Refusal for a project with no Writer workspace (yet): a host may still be
 #: creating it, or the project was made without one.
@@ -101,12 +102,16 @@ def _get_project(request):
         except (FileNotFoundError, NotAWriterWorkspaceError):
             raise host.AccessError(WORKSPACE_MISSING, 404) from None
         except ValueError:
-            raise host.AccessError("Writer workspace must be inside this project", 403) from None
+            raise host.AccessError(
+                "Writer workspace must be inside this project", 403
+            ) from None
         # A workspace symlink may escape even though the project root is owned.
         access.path(relative)
         return get_or_create_project(str(workspace), link_scholar_library=False)
 
-    working_dir = request.GET.get("working_dir") or os.environ.get("SCITEX_WRITER_WORKING_DIR", "")
+    working_dir = request.GET.get("working_dir") or os.environ.get(
+        "SCITEX_WRITER_WORKING_DIR", ""
+    )
     if not working_dir:
         return None
     try:
@@ -312,6 +317,8 @@ def api_dispatch(request, endpoint):
 
         try:
             return handler(request, project)
+        except REFUSALS:
+            raise
         except Exception as exc:
             logger.exception("[Writer] API error on /%s", endpoint)
             return JsonResponse({"error": str(exc)}, status=500)
@@ -328,6 +335,8 @@ def api_dispatch(request, endpoint):
                 if request.method == "DELETE":
                     return handle_remove_claim(request, project, claim_id)
                 return handle_get_claim(request, project, claim_id)
+            except REFUSALS:
+                raise
             except Exception as exc:
                 logger.exception("[Writer] claim %s", claim_id)
                 return JsonResponse({"error": str(exc)}, status=500)
@@ -336,6 +345,8 @@ def api_dispatch(request, endpoint):
                 return JsonResponse({"error": "GET required"}, status=405)
             try:
                 return handle_claim_chain(request, project, parts[0])
+            except REFUSALS:
+                raise
             except Exception as exc:
                 logger.exception("[Writer] claim chain %s", parts[0])
                 return JsonResponse({"error": str(exc)}, status=500)
@@ -369,6 +380,11 @@ def viewer_page(request, *, view_path="viewer/", api_base=None):
             "project_id": getattr(
                 getattr(request, "writer_project_access", None), "id", ""
             ),
+            # The same leaf header the editor renders: title, OUR version and
+            # the project picker slot (writer/_app_header.html).
+            **_leaf_identity(),
+            "project_picker_available": _project_picker_available(),
+            "app_header_rendered": False,
             **_shell_context("Writer — Viewer"),
             **_page_mount(request, view_path, api_base),
         },

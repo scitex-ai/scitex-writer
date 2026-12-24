@@ -13,8 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the compile registers one citation claim per key the document cites
   (`scripts/python/register_citation_claims.py`, its own sources and
   `00_shared`, in reading order with the file and line of the first
-  citation). Clew checks each entry against the work its DOI names with an
-  offline resolver and records the entry's file and hash. A key no longer
+  citation). Clew checks each entry against the work its DOI names, in the
+  installed offline corpora only (`SCITEX_CLEW_CITATION_RESOLVER=auto` also asks
+  web services), and records the entry's file and hash. A key no longer
   cited is withdrawn. Needs scitex-clew 0.50.0; skipped with a notice without
   it or without a claim store.
 - **The anchors file says where each citation mark is printed.**
@@ -28,6 +29,463 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   provided by SciTeX Clew vX" the box prints `github.com/scitex-ai/scitex-clew`
   (`\clewAttributionAddress`, scitex-clew 0.50.1), so it reads on paper; the
   badge and attestation links point there too (they named the old location).
+
+## [2.57.1] - 2026-12-24
+
+### Fixed
+
+- The heading "Tables" is printed again before the tables at the end, and a
+  table placed in the text (`\scitextab`) is no longer printed a second time
+  there. Joining the files to one dropped everything that stood beside an
+  `\input` on its line; it is kept now, and a value read from a file in the
+  middle of a sentence stays in the sentence. A second `\input` on a line is
+  read, and one behind a `%` is not.
+- The 3-pass engine adds up to three passes while the last one still changed the
+  `.aux` file. A document that grew by a page kept the page numbers of the pass
+  before: cross-references could be one page off, and the "Compiled with" line stood
+  on the last page but one. If the numbers never settle, the compile says so.
+
+## [2.57.0] - 2026-12-24
+
+With the changes of 2.56.5, which was tagged but not published.
+
+### Added
+
+- An operator can turn compiling off on a server: `SCITEX_WRITER_COMPILE_OFF`.
+  Every way to compile (editor, HTTP API, Python, command line, MCP tools,
+  previews, diffs, arXiv export, watch mode and the shell scripts) is then
+  refused before an engine starts, with the reason `turned-off` and exit code
+  69. An engine script that answers with the same sentence is understood too.
+- The editor shows this as a neutral notice, in English and Japanese, in the
+  toolbar and in the PDF pane. It starts no compile, its compile buttons are
+  disabled, and PDFs that exist are still shown and can be downloaded.
+
+### Changed
+
+- The compile-worker image also contains `_compile/_turned_off.py`.
+
+### Fixed
+
+- `scitex-writer compile content` prints its result. It ended with an
+  `AttributeError` after every compile.
+- The provenance diagrams are drawn again: the editor's built files contain
+  Mermaid. 2.56.5 had the source change, but not the rebuilt files.
+- "Download" does nothing when the PDF pane is empty. It saved an error message
+  as a PDF.
+
+## [2.56.5] - 2026-12-24
+
+Tagged, but not published on PyPI. 2.57.0 contains these changes.
+
+### Fixed
+
+- No page with only the heading "Figures" or "Tables" when all of them are
+  placed in the text (`\scitexfig`, `\scitextab`): the heading is printed
+  with the first one that follows it.
+- A footnote is not split over two pages. A link in a split footnote drew its
+  frame around every line of the second page.
+- Links have no coloured frames. hyperref drew them in green and red, which the
+  provenance marks use for "verified" and "failed".
+- The LaTeX files of the template are no longer executable.
+- A compile on a busy machine no longer stops with "Missing required tools:
+  pdflatex" when TeX is installed but starts slowly from its container. The
+  check waits up to 120 s (`SCITEX_WRITER_TOOL_PROBE_SECONDS`), and a tool that
+  gives no answer is reported as that, not as missing. The compile then ends
+  with exit code 75, and `CompilationResult.worth_retrying` is true.
+
+## [2.56.4] - 2026-12-24
+
+Release only: the release run uses the helper files registered with the organisation's
+release driver. The package is 2.56.3.
+
+## [2.56.3] - 2026-12-24
+
+Tagged, but not published on PyPI. 2.56.4 is the same package.
+
+### Changed
+
+- Needs scitex-sdk 0.5.34 (`scitex_sdk.files_below`).
+- In a host, a claim's source file (`output_file`) is a file of the project.
+  Another one is refused when it is registered, and a claim read from
+  `claims.json` that names one is not imported; the notice says so.
+
+### Fixed
+
+- **The files of a manuscript are read and written inside the project**: the
+  bibliography, sections, PDFs, previews, logs, claims, captions and
+  thumbnails. A link that stays in the project (a project figure, the shared
+  LaTeX styles) works as before, and saving through it keeps the link.
+- The viewer's claim list and provenance graph (`api/claims-metadata`,
+  `api/dag`) read the project's own claim store, as the claim endpoints do.
+- The figures and tables panel shows an error message as text.
+
+### Removed
+
+- `static/writer/js/editor.js`: no page has loaded it since the editor moved to
+  `static/writer/assets`.
+
+## [2.56.2] - 2026-12-23
+
+Tagged, but not published on PyPI. 2.56.4 contains this change.
+
+### Fixed
+
+- The badge of the provenance box names claims that rest on a hand-declared step
+  ("451 claims, 23 declared exceptions") instead of calling them unverified. It needs the
+  count from scitex-clew later than 0.68.0; with an older one nothing changes.
+
+## [2.56.1] - 2026-12-23
+
+### Fixed
+
+- An application's article without a lead paragraph can be opened. The page answered with
+  a server error.
+- Evidence that belongs to a word shows as a chip "source", not as the claim's id.
+
+## [2.56.0] - 2026-12-23
+
+### Added
+
+- A save contract for article bundles (`scitex-writer.article-bundle-save/v1`): what
+  Writer sends when a user changes a bundle's text, and what the application that
+  owns the bundle answers (saved, refused, conflict, forbidden).
+- An application's article bundle opens on its own page in Writer (`article/`), where
+  its texts can be changed and saved. Sourced numbers, tables and figures are fixed
+  chips. An application registers under `scitex_writer.article_sources`.
+  The page needs a host (a signed-in user); standalone Writer answers 404. It was
+  tested in Chromium only.
+
+### Changed
+
+- The example article, the documentation and the command line help use neutral names
+  for customers.
+
+## [2.55.1] - 2026-12-23
+
+### Fixed
+
+- A compile that stops while preparing figures, tables or word counts says which of
+  them failed and why. It said only "failed without a recognisable LaTeX error".
+- The first compile of a fresh checkout no longer stores "Fig. [ref]" in the text of an
+  `\sclaim` sentence, and a renumbered figure no longer keeps its old number there until
+  the next compile. The stored text is brought up to date once LaTeX has run.
+- `ensure_workspace(..., template_url=...)` uses that template also when the
+  workspace already holds text and only the document scaffold is missing. It
+  asked GitHub instead, so a host with its own copy still waited for the internet.
+- The editor no longer waits for Mermaid from a CDN. Mermaid is part of the
+  editor's own bundle and is loaded when the first claim graph is opened. When
+  the CDN did not answer, the editor did not start.
+- With the provenance marks off, the box that explains them is no longer printed.
+  It described underlines and colours the PDF did not have. The Clew badge stays, in
+  the same place.
+- The badge, the attestation and the signature in the PDF link to the projects' current
+  address, github.com/scitex-ai, instead of one that only redirects there.
+
+## [2.55.0] - 2026-12-23
+
+### Added
+
+- `check-number-literals` reports numbers typed by hand into the text instead of
+  cited with `\vclaim` (Python `checks.number_literals`, MCP
+  `writer_checks_number_literals`, and at each compile). Off by default; set
+  `number_literals.level` in `config.yaml`. Numbers that are no results are
+  allowed one by one with `\noclaim`, or by kind under `number_literals.allow`.
+  It does not see numbers written as words, in CSV tables or in pictures (#517).
+
+### Fixed
+
+- `check-overflow` reports a figure or table that is taller than its page. Its
+  last lines run into the footer or off the page, and nothing said so.
+- A reference added since the last build is no longer reported as missing. The
+  checks read the merged bibliography but ran before the merge.
+
+## [2.54.3] - 2026-12-23
+
+### Fixed
+
+- The change-tracking PDF of the supplement compiles again, with its references.
+  latexdiff took a `\begin{document}` inside a preamble comment for the start of
+  the document, and marked up the name inside `\ifcsname`, which guards figures
+  and tables placed in the text; and BibTeX did not find a bibliography named
+  with a leading `./`.
+- The change-tracking PDF marks edits inside registered sentences (`\sclaim`) and
+  numbers whose claim changed its value. Both were shown as if nothing had
+  changed, and the old text was missing.
+- A table that became too tall for its page in the change-tracking PDF, because
+  old and new values stand side by side, is scaled to fit. Its last rows were cut
+  off.
+
+## [2.54.2] - 2026-12-23
+
+### Fixed
+
+- Provenance diagrams use Mermaid's strict mode, and error messages in the claims
+  panel are always shown as text.
+- A reference corrected after its check is checked again at the next compile.
+  Only keys without any check were looked up, so an edited bibliography entry
+  stayed marked as failed ("compile again to re-check it" did nothing).
+
+## [2.54.1] - 2026-12-23
+
+### Fixed
+
+- The supplement shows the claim states of this build. `compile all` builds the
+  supplement first, but only the manuscript refreshed the states, so the
+  supplement showed those of the previous build: a claim that had failed since
+  then still looked verified, and a new claim had no mark.
+- A document without tables or figures no longer ends with a page that holds
+  only the heading "Tables" or "Figures".
+
+## [2.54.0] - 2026-12-22
+
+### Changed
+
+- A sentence claim (`\sclaim`) whose evidence is verified is marked in a
+  neutral grey, no longer in the green of "verified": Clew checks the values
+  a sentence rests on, not what the sentence concludes. The tooltip and the
+  explanation of the marks say so. A sentence whose evidence is not verified
+  keeps the colour of that state.
+
+### Fixed
+
+- Word counts no longer include the ids inside `\sclaim`, `\vclaim`,
+  `\clewval` and `\clewmark`: a value counts as one word and a marked
+  sentence as its own words. An abstract of 232 words was printed as 305.
+
+## [2.53.1] - 2026-12-17
+
+### Fixed
+
+- The wheel carries the article example's data and figure
+  (`article/examples/sample-ja/data/indicators.csv`, `figures/production.png`).
+  `.gitignore` ignores `*.csv` and `*.png` everywhere and the build leaves out
+  ignored files even when git tracks them, so 2.53.0's wheel lacked both; the
+  release identity check stopped that publish. A test now fails when any
+  tracked file under `src/scitex_writer` is ignored.
+
+## [2.53.0] - 2026-12-17
+
+Tagged (`v2.53.0`) but not published to PyPI: its wheel lacked the article
+example files (see 2.53.1). Install 2.53.1, which carries every change below.
+
+### Fixed
+
+- PDF outline entries of figures and tables carry the number LaTeX prints
+  (`Figure 3`, `Figure S1`, `Table 1`), read from the float counter at typeset
+  time. They used the file-name prefix, so `05_throughput` printed as
+  "Figure 3" was bookmarked "Figure 05", and supplementary floats lost their
+  `S` prefix.
+- Supplementary template: `\clearpage` before the reference list, so deferred
+  figure floats are not typeset after the references and their outline entries
+  no longer nest under "References".
+
+### Added
+
+- Articles in configurable layouts. An app hands Writer an **article bundle**
+  (content: `scitex-writer.article-bundle/v1`) and Writer typesets it in a
+  **layout profile** (format: `scitex-writer.layout-profile/v1` YAML --
+  columns, paper, fonts, heading style, running header, full-width floats,
+  caption/出典 labels, citation style). Default `paper` (Writer's normal
+  format); `magazine` (Japanese A4 two columns) ships as a built-in example; a
+  customer's format is a small YAML in `<project>/.scitex/writer/profiles/`
+  selected by `article_profile` in that project's `.scitex/writer/config.yaml`
+  (project > user `$SCITEX_DIR/writer` > package; argument > bundle > config >
+  `SCITEX_WRITER_ARTICLE_PROFILE` > `paper`). Every interface takes the
+  profile: Python `sw.article.render(..., profile=)`, CLI `render-article
+  --profile` (+ `list-article-profiles`), MCP `writer_article_render(profile=)`
+  (+ `writer_article_validate_bundle`, `writer_article_list_profiles`), web
+  `POST /api/v1/writer/articles` (`profile` / `profile_spec`; queued on the
+  compile pool, which now runs a job's `program: xelatex`). Outputs: PDF,
+  self-contained `.tex`, `<stem>.pdf-anchors.json`, `<stem>.claims.json`
+  (per-number claim markers recorded like `\vclaim`). Spec:
+  `docs/06_SPEC_ARTICLE_BUNDLE.md`. New dependency: `jsonschema`.
+
+- The compile-worker image (`scripts/containers/Dockerfile.compile-worker`)
+  compiles Japanese, with both TeX programs a job may run:
+  - pdfLaTeX (the default): `latex-cjk-common` (CJKutf8) and
+    `latex-cjk-japanese-wadalab` (the `min`/`goth` fonts). Write
+    `\usepackage{CJKutf8}` and `\begin{CJK}{UTF8}{min}...\end{CJK}`.
+  - XeLaTeX (a job's `program: xelatex`, used by the article layouts):
+    `texlive-xetex` and `fonts-noto-cjk` (Noto Serif/Sans CJK JP, the
+    families the layout profiles name).
+
+  A build step (`scripts/containers/compile_worker_smoke_japanese.py`)
+  compiles a Japanese document with each program through the worker's own
+  submit and run loop, and fails the build if either does not compile.
+
+## [2.52.9] - 2026-12-15
+
+### Fixed
+
+- The compile-worker image (`scripts/containers/Dockerfile.compile-worker`)
+  now holds `_compile/_confine.py` beside `_rest/_pool.py`, in the package
+  layout. It copied `_pool.py` alone, so a worker started from the image's
+  own entrypoint exited at import (`FileNotFoundError:
+  /opt/_compile/_confine.py`); only hosts that mounted a full checkout worked.
+
+- Every figure and table thumbnail in the Fig/Table pane was a 404 when the
+  Writer was mounted under a prefix (e.g. `/apps/writer/` in the Hub): the
+  list handlers returned the server's own mounted path
+  (`/apps/writer/api/thumbnail?...`) and the client prepended its API base
+  again (`/apps/writer/apps/writer/api/thumbnail`). `thumbnail_url` is now an
+  app-relative endpoint (`api/thumbnail?kind=...&path=...`) that the client
+  resolves with `resourceUrl`, the same helper every other Writer call uses
+  (it adds the mount and the project selector). `resourceUrl` now refuses a
+  site-absolute path instead of stacking the mount onto it. Standalone at `/`
+  is unchanged.
+
+## [2.52.8] - 2026-12-15
+
+### Fixed
+
+- The citation-trust check (and the `citation-verification.json` it feeds)
+  reported a real, DOI-resolved citation as a "weak title match" whenever
+  its bib title had a braced group: `title = {... intracranial {EEG}, ...}`
+  scored 0.715 against the registry's title (threshold 0.8). The check's
+  bib reader took a field value with a non-greedy `{(.*?)}` and so stopped
+  at the first inner `}` (`... intracranial {EEG`); accented authors
+  (`Carre{\~n}o`) were cut the same way, and bare values (`year = 2020`)
+  and `#` concatenations were dropped. Values are now read by brace
+  balancing, whole, in every form.
+- The trust check scores titles with scitex-clew's `title_similarity`, the
+  normaliser clew's own citation check uses (LaTeX commands, accents, math
+  mode, HTML, NFKC, diacritics, dashes, omitted subtitles), so the two
+  checks can no longer disagree on the same title. Requires scitex-clew
+  0.59.0 and scitex-scholar 1.30.0 or newer (`[all]`).
+
+## [2.52.7] - 2026-12-15
+
+### Fixed
+
+- The compile's bibliography merge (`merge_bibliographies.py --include-output`, where `bibliography.bib` is both input and output) never settled when a work was present under two cite keys, e.g. a preprint (`10_31234_osf_io_jks2u`) and its published version (`10_3758_s13428-020-01436-x`): one merge added the preprint key, the next dropped it, so every compile rewrote a committed `bibliography.bib`. A duplicate's metadata merge applied "longer value wins" to the cite key too, silently renaming the stored entry while the key index still named the old key. A merge now never changes a stored entry's cite key (only the cited-spelling rule for one key in two spellings does), so both keys survive and `merge(merge(x)) == merge(x)`. When a real entry replaces a stub under a different key, the stub's key is kept as well instead of being lost.
+
+## [2.52.6] - 2026-12-15
+
+### Changed
+
+- A reference verified by hand (bib field `manually_verified`, no DOI or other identifier) is written to `<pdf>-citation-verification.json` as a declared exception (`"status": "exception"`, `"match": "manual"`, the author's note as the reason), not as verified: only a lookup verifies, and a hand-written note uses the same exception mechanism as scitex-clew. An entry with an identifier is always looked up; the note is ignored there. Requires scitex-live-paper with the `exception` citation status.
+
+## [2.52.5] - 2026-12-14
+
+### Fixed
+
+- A reference the author verified by hand (bib field `manually_verified`, e.g. proceedings without a DOI) was written to `<pdf>-citation-verification.json` as `stub` when no metadata source listed it, so Live Paper counted it as unverified. It is now `"status": "verified"`, `"match": "manual"`, with the author's note as the reason (requires scitex-live-paper with the `manual` match).
+
+## [2.52.4] - 2026-12-14
+
+### Fixed
+
+- A fresh claim store (new clone, emptied store) imported figure, table, citation and sentence claims from the derived `00_shared/claims.json`, with the hashes of the last build. A figure that had changed since kept its old hash and showed as suspect even after the compile re-registered it, until the generated file was deleted by hand. These re-derived types are no longer imported from a derived export (the compile re-registers them from the current sources), and the sync says so. Value and statistic claims are imported as before. The import rules moved to `_claim_import.py`.
+
+## [2.52.3] - 2026-12-14
+
+### Fixed
+
+- An outdated project copy of a writer-managed style file printed wrong numbers without any error. A project's `00_shared/latex_styles/` is copied from the template when the project is created, and `pip install -U scitex-writer` does not refresh it. A project vendored before the 2.52.2 fix of `\clewval` inside `\sclaim` therefore kept the old `clew_presentation.tex` and printed, for example, "AUC rose from 0.74 to 0.74" for 0.68 -> 0.77. The writer-managed files (`clew_presentation.tex`, `noclaim.tex`, `sclaim.tex`) now ship with the engine. When the project's copy differs from the installed one, the compile uses the installed version and warns, naming the file and `scitex-writer update-project --yes`. The project copy is not edited, and author style files (fonts, columns, bibliography) still compile as written. `10_compilation.md` said compiles ignore project copies, which was true only for the engine; it now says which style files are the project's and which are writer-managed.
+- One compile is enough for a sentence that rests on a figure. Figure claims were registered only after the PDF existed (they need its anchors file), i.e. after the pre-compile step had registered the `\sclaim` sentences. The first compile after adding an `\sclaim` resting on a figure therefore showed SUPPORT_MISSING, and only the second compile was correct. The pre-compile step now registers the claims a sentence rests on first: figure claims from the caption files (`register_figure_claims.py --from-sources`, same ids and documents as after the PDF, never withdrawing), then citation claims, and only then the sentences. Value and statistic claims are already registered by the author's runs.
+- A sentence claim's stored text (`claim_value`) was its escaped LaTeX, e.g. `Clew reported \textbackslash{}vclaim{e3\_reached\_correct} claims (Fig.~\textbackslash{}ref{fig:e3\_faults}B)`, and that is what the Live Paper claim pane showed. It is now the sentence as the PDF shows it. Each `\vclaim`/`\clewval` becomes its claim's value. `\ref` becomes the printed label from the last compile's `.aux`, or `[ref]` before the first compile. `\cite` becomes its printed label, or `[<key>]`. Escapes and formatting become plain characters. The LaTeX is kept as `value["latex"]`. The claim declares `claim_value_format: plain` so that scitex-clew escapes it when it writes TeX.
+- Requires scitex-clew >= 0.56.2, which escapes a plain-text claim value (`claim_value_format: plain`) when it writes `clew_rendered.tex`.
+- Citation claims were registered for keys that are not citations: the scan read the style files under `<doc>/contents/latex_styles/` (where `\NewDocumentCommand \clewcite { m } { ... \cite {#1} ... }` defines the citation macro) and registered `m` and `#1` as cited keys, which a reader's Citations tab then listed as missing references. Style files are no longer searched, and a macro parameter (`#1`) is never a cite key. The same holds for every scan of the sources (sentence claims and claim call sites too): one walker reads the manuscript, supplementary and revision contents and leaves out every `latex_styles` directory, copy or symbolic link, in a plain project or a writer workspace nested in one (`.scitex/writer/03_revision/contents/latex_styles/` was the case found). `check_cited_states.py` drops macro parameters as well.
+
+## [2.52.2] - 2026-12-13
+
+### Added
+
+- Statistic claims accept a `template` / `template_<style>` like value claims, so a test the field set does not name (Brunner-Munzel, Mann-Whitney, Wilcoxon, ...) and an effect size other than `d` / `eta2` (Cliff's delta, odds ratio, ...) print as the author writes them, e.g. `{"W": 6.98, "p": 5.2e-11, "delta": 0.457, "template": "$W = {W:.2f}$, $p {p_fmt}$, $\\delta = {delta:.2f}$"}`. The template sees the claim's fields plus `p_fmt`, the p-value as the style prints it (`< 0.001`, `= 0.042`). Without a template, or when it names a missing field, the rendering is unchanged.
+- A statistic claim can carry its effect size as an odds ratio: `odds_ratio` in the claim value is typeset after the p-value as `$\mathrm{OR} = x.xx$` (`OR = x.xx` in the plain style), like Cohen's d and eta squared. This is the effect size scitex-stats reports for McNemar's test (`test_mcnemar(...)["odds_ratio"]`), so a paired comparison of two classifiers is printed as χ²(df), p and OR from one located claim.
+- Every key the manuscript cites is a Clew citation claim, not only the keys cited inside an `\sclaim`. Before each compile, `register_sentence_claims.py` registers a citation claim (bib entry + DOI resolution record, checked against the record the DOI resolves to) for each `\cite` / `\citep` / `\citet` key in the contents that has none, located at its first citation; commented-out citations are ignored. A reader's Citations tab then lists every reference with its state, as scitex-clew's citation-claims documentation describes.
+
+### Fixed
+
+- A `\clewval` inside an `\sclaim` (or `\clewmark`) sentence printed the WRONG NUMBER when the provenance marks were on: the sentence's wavy underline (ulem) typesets its text word by word, and the nested `\clewval` inside it printed the value of the last `\clewval` typeset before the sentence (or `[clew: id ?]`), with no error. `\clewmark` now replaces each nested `\clewval{id}` by that claim's registered value before the sentence is underlined; the value carries the sentence's underline. Found in a technical report whose Discussion sentences quote their numbers: every quoted value printed as the same number.
+
+- The bibliography merge dropped a cited key. A project citing `wilkinson2016fair` (its `references.bib`) next to the writer's example `bibliography.bib`, which holds `Wilkinson2016FAIR`, got the example's spelling only, so `\cite{wilkinson2016fair}` was undefined and the reference vanished from the PDF (citation verdict `not_in_bib`). Cite keys are now compared as BibTeX compares them (ignoring case; BibTeX drops a second spelling as a "Repeated entry"), and when two spellings of one key meet, the spelling the manuscript cites is kept. The same work (DOI, or title and year) under a genuinely different key keeps that key too, with the merged metadata (`cite_keys_kept` in the merge statistics), instead of being folded into the first key. The entry-matching code moved to `scripts/python/_bib_dedup.py` (re-exported by `merge_bibliographies.py`).
+
+## [2.52.1] - 2026-12-13
+
+### Fixed
+
+- The 2.52.0 release's test leaf failed in `test_sclaim_supports.py` with "No module named 'scitex_clew'": the test replaced `PYTHONPATH` for the engine scripts it runs, and the release driver supplies the dependencies through `PYTHONPATH` (a `--target` install). The test now prepends the source tree to the inherited `PYTHONPATH`. No change to the package itself; 2.52.0 was tagged but never published, so 2.52.1 is the first release on PyPI with the 2.52.0 changes below (`\sclaim`, claim supports).
+
+## [2.52.0] - 2026-12-13
+
+### Added
+
+- Sentence claims that rest on evidence (scitex-clew 0.56 claim supports). `\sclaim{<id>}{<id1>,<id2>,...}{<sentence>}` prints the sentence unchanged and, before every compile, registers it as a sentence claim (a Clew text claim) whose supports are the listed entries plus every `\vclaim{x}` / `\clewval{x}` and every `\cite{k}` (as `cite:k`) inside the sentence, de-duplicated; its location is the `\sclaim` call, recorded in the `.aux` like `\vclaim`'s. Clew verifies the sentence through its supports: when one fails, the sentence shows that state in the provenance marks, and its tooltip names the failing upstream (`SUPPORT_FAILED: robust -> acc (HASH_MISMATCH)`, from the generated `00_shared/sclaims_rendered.tex`). A cited key with no citation claim gets one; sentence claims whose `\sclaim` was removed are withdrawn. A new pre-compile lint (`check_sentence_claims.py`, level `sentence_claims`, default `error`) fails an `\sclaim` that rests on nothing after the automatic additions. A project whose styles predate `\sclaim` gets the engine's definition injected (`scripts/tex/sclaim.tex`, byte-identical to the template's, as for `\noclaim`).
+- `sw.claim.add(..., supports=[...])`, `writer_claim_add(..., supports=[...])` (and `writer_claim_add_many`), and the new CLI `scitex-writer claims add <id> <type> <value-json> --supports a,cite:k,file:p` / `claims list` pass claim ids, `cite:<key>` and `file:<path>` entries to `scitex_clew.add_claim(supports=...)` unchanged; `get`/`list` return each claim's supports.
+
+### Changed
+
+- scitex-clew floor 0.56.0 (claim supports).
+- `\clewval` / `\clewmark` keep their position-mark number per claim id, so a sentence holding a value claim records both claims' start and end marks.
+
+## [2.51.20] - 2026-12-13
+
+### Fixed
+
+- The hub's Compile button (and every other full compile and section preview) failed with `! Undefined control sequence … \noclaim{1-min}` in a project whose `00_shared/latex_styles` was vendored before 2.51.15. A project's styles are copied from the template at creation and refreshed only by `scitex-writer update-project`, so a macro the engine introduced later was missing although the installed writer expects it. The engine now injects its own definition of each writer macro the document's preamble lacks (`scripts/python/_engine_macros.py`, currently `\noclaim` and `noclaimblock`), just before `\begin{document}`, in the full-compile flattener and in the section preview; a project whose styles define it compiles exactly as before. The definition is the template's `00_shared/latex_styles/noclaim.tex`; the engine keeps a byte-identical copy in `scripts/tex/` (shipped with the package; a test keeps the two equal). The minimal preview wrapper also gets a `\clewval` placeholder. Test: a project with pre-2.51.15 styles whose abstract uses `\noclaim` and `\clewval` compiles through `compile.sh` (before: `Undefined control sequence`, exit 3) and previews.
+
+- The hub Writer's single-section preview failed with `! Undefined control sequence` on the first writer macro a section used (for example `\noclaim{1-min}` in the abstract): it wrapped the section in a bare article preamble, and the writer's macros live in the project's `00_shared/latex_styles`, which only a full compile loaded. A section now previews in the preamble a full compile of its document uses: `<doc>/base.tex` up to `\begin{document}`, with every `\input` inlined from the project by the full compile's own flattener (`scripts/python/_project_preamble.py`), so `\noclaim`, `\clewval`, `\vclaim` and the rest are defined exactly as in the PDF. The TeX run stays confined to its private directory. A front-matter section (abstract, keywords, highlights) is placed inside `frontmatter` when the class defines one, because elsarticle prints those only at `\end{frontmatter}`. `compile.content()` takes `document=` (`01_manuscript` by default); the hub derives it from the section path, and its preview cache key now covers `base.tex` and the shared style files. A project without a `base.tex` keeps the previous minimal preamble. Test: an abstract using `\noclaim` and `\clewval` previews in a real TeX run and shows "Sessions lasted 1-min".
+
+## [2.51.19] - 2026-12-12
+
+### Fixed
+
+- `make compile` stamped the PDF with a stale writer version (for example "SciTeX Writer v2.51.15" on a PDF built by 2.51.18), and the project's engine-drift check failed until `scitex-writer update-project -y` was run. The shell engine (`compile_manuscript.sh` / `compile_supplementary.sh` / `compile_revision.sh`, which `make compile` runs) never rewrote `00_shared/scitex_writer_version.tex`; only the Python/CLI/MCP path did. Every path now writes the stamp through one function, `write_version_stamp` (the shell engine via `scripts/python/stamp_version.py`, before LaTeX runs; it stops the compile if the stamp cannot be written). Test: a real shell compile of a workspace with a stale stamp leaves the stamp file and the PDF Creator naming the installed version.
+
+## [2.51.18] - 2026-12-12
+
+### Fixed
+
+- `\noclaim` regions inside a table fitted to the line width (`\resizebox`) were recorded where the unscaled table would put them, so a Live Paper coverage check saw the marked text (patient labels, for instance) outside its region and could flag it as unregistered. The scaled-box record now also carries the range of `\noclaim` regions typeset inside it (`\v@noclaimscale`; `\noclaim` numbers its regions on its own counter), and `emit_claim_anchors.py` maps those regions into the scaled box as it already does for claim marks. Test: each region in a scaled table holds exactly its label (before: `"A header\nRow 1 w"`, `"Row 2 w\nRow 3 w"`).
+
+## [2.51.17] - 2026-12-12
+
+### Added
+
+- `sw.claim.add_many(project_dir, claims)` and the MCP tool `writer_claim_add_many` register a list of claims at once: one store sync before and after, one scan of the manuscript for call sites, and one clew export (`scitex_clew.claims_batch`). A claim that is refused (e.g. its value disagrees with its source) is listed under `failed`; the others are still registered. Progress (count, rate, ETA) is logged at INFO every 100 claims.
+
+### Fixed
+
+- Claim boxes of values in a table fitted to the line width (`\resizebox`, which every generated table uses) were misplaced in `<pdf>-anchors.json`: shifted up and right of their cells, a whole column in the right margin. `\pdfsavepos` ignores the scaling, so each mark was recorded where the unscaled table would have put it. The recorder now notes every `\resizebox` / `\scalebox` (reference point, scale, the marks typeset inside) and `emit_claim_anchors.py` maps those marks into the scaled box. Regression test compiles a scaled table with `\clewval` in several columns and checks each box holds exactly its cell value.
+- `scitex-writer compile-manuscript` reported a FAILED compile for a manuscript with about 900 claims although its PDF had been written: the run hit the fixed 300 s timeout in the claim steps that follow the PDF. The default timeout now grows with the registered claims (300 s + 0.5 s per claim, read from `00_shared/claims.json`), `compile-manuscript` / `compile-supplementary` / `compile-revision` take `--timeout`, and a run that times out after writing its PDF (newer than the run's start) is a success with a warning naming the incomplete steps. The dominant claim-step cost, Clew re-reading its provenance-gap ledger once per claim while re-verifying every claim (29 of 34 s for 900 claims), is fixed in scitex-clew 0.54.1 (4.4 s).
+- On the first compile after a figure was redrawn, its claim bar came out red and only the next compile showed it green: the provenance marks (`clew export-tex`) were written before the figure claim was registered again (that happens after the PDF exists, from its anchors file), so they verified the claim of the old image. The compile now refreshes the existing figure claims against the current images (`register_figure_claims.py --refresh`) just before the marks are written.
+- A figure whose bold caption title holds a braced macro (`\textbf{Title with \noclaim{1} inside.}`, `\clewval{...}`) no longer aborts the compile with "File ended while scanning use of \pdfbookmark". The Python figure pipeline cut the bookmark title at the first `}`; it now uses the brace-balanced `caption_title()` that tables and the shell pipeline already use, which drops the macro names and keeps their arguments.
+- Registering claims one by one slowed down as the manuscript grew: each `sw.claim.add` read the whole claim scope from the store six times and resolved every stored claim's paths twice. It now reads the scope once per sync and resolves the project's path roots once per read. With scitex-clew >= 0.54.0 the clew side of each add no longer grows with the store either.
+
+## [2.51.16] - 2026-12-12
+
+### Fixed
+
+- The read-only viewer page now mounts the shared SciTeX app header (title, version, project picker) as its top row, like the editor. The SDK app-header rule requires it on every app page (#663).
+
+## [2.51.15] - 2026-12-12
+
+### Added
+
+- `\noclaim{...}` and the `noclaimblock` environment mark text the author declares is not a result (a level name, a postcode, a quoted literature statistic). They change nothing on the page. Their positions go to `<pdf>.pdf-anchors.json` as `noclaim` regions, and the Live Paper coverage check does not flag anything inside them.
+- The writer marks its own non-result text the same way: every count the word-count line prints, the `wordcount` environment, and the elsarticle author/affiliation block.
+
+## [2.51.14] - 2026-12-11
+
+### Added
+
+- Manuscripts can opt into XeLaTeX through `latexmk`.
+
+### Fixed
+
+- The shared Rich PDF preview starts in text-selection mode. Drawing a rectangle requires choosing an annotation tool.
+
+## [2.51.13] - 2026-12-09
+
+### Fixed
+
+- Writer checks whether its standalone server is alive on Windows without stopping it. After the server exits, the next status check removes the stale state so Writer can start again.
+
+## [2.51.11] - 2026-12-07
+
+### Added
+
 - **A figure claim is marked by a bar on its left.** When Clew's markers are
   on, a figure whose label (or image file stem) names a Clew claim gets a
   thin vertical bar in the claim's status colour, 1.5 mm left of the text

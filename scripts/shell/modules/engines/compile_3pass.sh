@@ -16,6 +16,15 @@ _file_mtime() {
     stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || echo 0
 }
 
+# Checksum of what the next pass would read back; empty if there is no .aux.
+_aux_state() {
+    if [ -f "$1" ]; then cksum <"$1"; fi # `&&` would end a `set -e` caller
+}
+
+# Passes added after the third while the .aux still changes.
+MAX_EXTRA_PASSES=3
+export MAX_EXTRA_PASSES
+
 compile_with_3pass() {
     local tex_file="$1"
     local pdf_file="${tex_file%.tex}.pdf"
@@ -95,7 +104,25 @@ compile_with_3pass() {
         fi
 
         run_pass "$pdf_cmd $tex_file" "${SCITEX_WRITER_VERBOSE_PDFLATEX:-false}" "Pass 2/3: Bibliography"
+        local aux_before
+        aux_before=$(_aux_state "$aux_file")
         run_pass "$pdf_cmd $tex_file" "${SCITEX_WRITER_VERBOSE_PDFLATEX:-false}" "Pass 3/3: Final"
+
+        # A pass prints the page numbers the pass BEFORE it wrote to the .aux.
+        # If the last pass changed that file, the PDF shows old ones (a document
+        # that grew by a page). LaTeX's "Rerun" warning covers only \label, not
+        # e.g. the last-page stamp, so compare the file itself. Bounded: some
+        # documents never settle.
+        local extra=0
+        while [ "$(_aux_state "$aux_file")" != "$aux_before" ]; do
+            if [ "$extra" -ge "$MAX_EXTRA_PASSES" ]; then
+                echo_warning "    Page numbers still changed after $((3 + extra)) passes; some may be wrong"
+                break
+            fi
+            extra=$((extra + 1))
+            aux_before=$(_aux_state "$aux_file")
+            run_pass "$pdf_cmd $tex_file" "${SCITEX_WRITER_VERBOSE_PDFLATEX:-false}" "Extra pass $extra: page numbers changed"
+        done
     fi
 
     local total_end=$(date +%s)
@@ -122,6 +149,6 @@ compile_with_3pass() {
 }
 
 # Export function
-export -f compile_with_3pass
+export -f compile_with_3pass _aux_state
 
 # EOF

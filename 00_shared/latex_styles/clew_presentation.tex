@@ -24,6 +24,8 @@
 %%     \@namedef{clew@hex@<id>}{<6hex>}     -- final per-claim color.
 %%     \@namedef{clew@status@<id>}{<status>}.
 %%     \def\clew@total{N} \def\clew@verified{M} \def\clew@allverified{0|1}.
+%%     \def\clew@exceptions{E} -- optional (scitex-clew > 0.68.0): claims that rest on a
+%%       hand-declared step; the badge names them instead of calling them unverified.
 %%     \def\clewAttributionText{..} \def\clewAttributionURL{..} -- optional
 %%       (scitex-clew >= 0.47): the small "provided by" line at the box foot.
 %%   The OPT-IN toggles (markers/badge/signature/legend) are WRITER presentation
@@ -90,6 +92,13 @@
 %% exception is conveyed by its own wavy-underline COLOR (no badge glyph).
 %% clew provides the real color (overrides this placeholder).
 \providecolor{clewException}{HTML}{8250DF}
+%% A sentence (\sclaim) whose evidence is verified is NOT itself verified: Clew
+%% checks the values it rests on, the authors answer for what it concludes. It
+%% therefore gets a neutral mark, never the "verified" color. A sentence whose
+%% evidence is not verified keeps the color of that state.
+\providecolor{clewSentence}{HTML}{6E7781}
+\providecommand{\clewSentenceMeaning}{its evidence is verified; what the
+  sentence concludes is up to the authors.}
 
 %% --- signature config (overridable before \begin{document}) ---
 %% No trailing period so the tool version reads cleanly after it ("... SciTeX
@@ -97,7 +106,7 @@
 %% appended by \writerVersionSuffix (see \clewSignature below), mirroring how
 %% \clewVersionSuffix appends the clew version to the attestation line.
 \providecommand{\clewSigText}{Compiled by SciTeX Writer}
-\providecommand{\clewSigURL}{https://github.com/ywatanabe1989/scitex-writer}
+\providecommand{\clewSigURL}{https://github.com/scitex-ai/scitex-writer}
 \providecommand{\clewBadgeURL}{https://github.com/scitex-ai/scitex-clew}
 \providecommand{\clewSigIcon}{docs/scitex-icon-navy-inverted.png}
 %% Clew attestation line (clew owns the text; writer renders it). Default
@@ -176,16 +185,19 @@
 %% 00_shared/claims_rendered.tex; without it (no claims rendered, or a
 %% standalone compile of this style) nothing is recorded. All-letter names:
 %% they are called from the expl3 macros below.
+%% The mark number is kept per claim id (clew@pos@n@<id>), not in one global:
+%% a \sclaim sentence holding a \clewval would otherwise close with the inner
+%% claim's number and lose its own end mark.
 \makeatletter
 \newcommand{\clewPosStart}[1]{%
   \@ifundefined{v@claim@mark}{}{%
     \ifvmode\leavevmode\fi
     \global\advance\v@claim@seq\@ne
-    \xdef\clew@pos@n{\the\v@claim@seq}%
-    \v@claim@mark{\detokenize{#1}}{\clew@pos@n s}}}
+    \expandafter\xdef\csname clew@pos@n@\detokenize{#1}\endcsname{\the\v@claim@seq}%
+    \v@claim@mark{\detokenize{#1}}{\csname clew@pos@n@\detokenize{#1}\endcsname s}}}
 \newcommand{\clewPosEnd}[1]{%
   \@ifundefined{v@claim@mark}{}{%
-    \v@claim@mark{\detokenize{#1}}{\clew@pos@n e}}}
+    \v@claim@mark{\detokenize{#1}}{\csname clew@pos@n@\detokenize{#1}\endcsname e}}}
 \makeatother
 
 %% --- \clewval / \clewmark (expl3: robust id-sanitize + csname lookup) ---
@@ -196,6 +208,35 @@
 \tl_new:N \l__clew_hex_tl
 \tl_new:N \l__clew_val_tl
 \tl_new:N \l__clew_tip_tl
+\bool_new:N \l__clew_neutral_bool
+%% \__clew_inline_values:N <tl>: replace every \clewval{<id>} inside a
+%% \clewmark / \sclaim sentence by <id>'s registered value, BEFORE the
+%% sentence is handed to ulem. ulem typesets its argument word by word, so a
+%% \clewval run inside it never reached its own value (it printed the value
+%% of the last top-level \clewval, or "[clew: id ?]"): a wrong number with no
+%% error. The sentence's wavy underline then decorates the value like every
+%% other word; an id with no registered value keeps the "[clew: id ?]" text.
+\tl_new:N \l__clew_mark_tl
+\seq_new:N \l__clew_ids_seq
+\cs_new_protected:Npn \__clew_inline_values:N #1 {
+  \regex_extract_once:nVNT { \c{clewval} \cB\{ ([^\}]*) \cE\} } #1 \l__clew_ids_seq {
+    %% item 1 is the whole match, item 2 the id
+    \tl_set:Nx \l_tmpb_tl { \seq_item:Nn \l__clew_ids_seq { 2 } }
+    \__clew_key:V \l_tmpb_tl
+    \cs_if_exist:cTF { clew@val@ \l__clew_key_tl } {
+      \tl_set:Nv \l__clew_val_tl { clew@val@ \l__clew_key_tl }
+    } {
+      \msg_warning:nnV { clew } { unknown-claim } \l_tmpb_tl
+      \tl_set:Nx \l__clew_val_tl { [clew:~\tl_to_str:N \l_tmpb_tl ~?] }
+    }
+    \regex_replace_once:nnN { \c{clewval} \cB\{ [^\}]* \cE\} }
+      { \u{l__clew_val_tl} } #1
+    \__clew_inline_values:N #1
+  }
+}
+\cs_generate_variant:Nn \regex_extract_once:nnNT { nV }
+\cs_generate_variant:Nn \__clew_key:n { V }
+\cs_generate_variant:Nn \msg_warning:nnn { nnV }
 \cs_new_protected:Npn \__clew_key:n #1 {
   \str_set:Nn \l_tmpa_str {#1}
   \regex_replace_all:nnN { [^a-zA-Z0-9] } {} \l_tmpa_str
@@ -209,9 +250,20 @@
 %% when status IS defined but clew@link@<key> is not (claim has no link) the
 %% tooltip shows status only. #1 is passed the key tl, expanded inside the :c/:x
 %% csname lookups -- the same \use:c mechanism as \clewval/\clewmark.
+%% A claim that rests on others (\sclaim) may also carry clew@why@<key>, the
+%% reason its supports fail ("SUPPORT_FAILED: conclusion -> auc (...)"),
+%% written by the writer into 00_shared/sclaims_rendered.tex; it follows the
+%% status in the tooltip.
 \cs_new_protected:Npn \__clew_tip:nn #1#2 {
   \cs_if_exist:cTF { clew@status@ #1 } {
     \tl_set:Nv \l__clew_tip_tl { clew@status@ #1 }
+    \bool_if:NT \l__clew_neutral_bool {
+      \tl_set:Nx \l__clew_tip_tl { sentence~---~ \clewSentenceMeaning }
+    }
+    \cs_if_exist:cT { clew@why@ #1 } {
+      \tl_put_right:Nn \l__clew_tip_tl { ~---~ }
+      \exp_args:NNv \tl_put_right:Nn \l__clew_tip_tl { clew@why@ #1 }
+    }
     \cs_if_exist:cT { clew@link@ #1 } {
       \tl_put_right:Nn \l__clew_tip_tl { ~---~source:~ }
       %% Value-expansion (v, NOT x) keeps the link's \_ / \# / \% escape
@@ -272,6 +324,18 @@
     \texttt { [clew: \tl_to_str:n {#1} ?] }
   }
 }
+%% \clewsentence{id}{text}: \clewmark for a sentence claim (\sclaim). Its mark is
+%% neutral (clewSentence) when the claim's status is "verified".
+\NewDocumentCommand \clewsentence { m m } {
+  \group_begin:
+  \__clew_key:n {#1}
+  \cs_if_exist:cT { clew@status@ \l__clew_key_tl } {
+    \str_if_eq:eeT { \use:c { clew@status@ \l__clew_key_tl } } { verified }
+      { \bool_set_true:N \l__clew_neutral_bool }
+  }
+  \clewmark {#1} {#2}
+  \group_end:
+}
 %% \clewmark{id}{text}: mark author-supplied text/prose (decoration only).
 \NewDocumentCommand \clewmark { m m } {
   \__clew_key:n {#1}
@@ -281,7 +345,12 @@
     \cs_if_exist:cTF { clew@hex@ \l__clew_key_tl } {
       \tl_set:Nx \l__clew_hex_tl { \use:c { clew@hex@ \l__clew_key_tl } }
       \definecolor { clewVerdict } { HTML } { \l__clew_hex_tl }
-      \__clew_tip:nn { \l__clew_key_tl } { \clewDecorate {#2} }
+      \bool_if:NT \l__clew_neutral_bool { \colorlet { clewVerdict } { clewSentence } }
+      \tl_set:Nn \l__clew_mark_tl {#2}
+      \__clew_inline_values:N \l__clew_mark_tl
+      \__clew_key:n {#1}   % the inlining reused the key variable
+      \__clew_tip:nn { \l__clew_key_tl }
+        { \exp_args:NV \clewDecorate \l__clew_mark_tl }
     } {
       #2
     }
@@ -335,11 +404,21 @@
     \clewHref{\clewBadgeURL}{\colorbox{clewVerified!12!white}{%
       \textcolor{clewVerified}{\small\faCheckCircle\ Clew Verified}}}%
   \else
-    \clewHref{\clewBadgeURL}{\colorbox{clewUnverified!12!white}{%
-      \textcolor{clewUnverified}{\small\faExclamationTriangle\ %
-        \clew@total\ \ifnum\clew@total=1 claim\else claims\fi, %
-        \the\numexpr\clew@total-\clew@verified\relax\ unverified}}}%
+    \ifnum\numexpr\clew@total-\clew@verified-\clew@exceptions\relax=0
+      \clewHref{\clewBadgeURL}{\colorbox{clewException!12!white}{%
+        \textcolor{clewException}{\small\faCheckCircle\ %
+          \clew@countclaims, \clew@countexceptions}}}%
+    \else
+      \clewHref{\clewBadgeURL}{\colorbox{clewUnverified!12!white}{%
+        \textcolor{clewUnverified}{\small\faExclamationTriangle\ %
+          \clew@countclaims, %
+          \the\numexpr\clew@total-\clew@verified-\clew@exceptions\relax\ unverified%
+          \ifnum\clew@exceptions>0 , \clew@countexceptions\fi}}}%
+    \fi
   \fi}
+\newcommand{\clew@countclaims}{\clew@total\ \ifnum\clew@total=1 claim\else claims\fi}
+\newcommand{\clew@countexceptions}{%
+  \clew@exceptions\ declared \ifnum\clew@exceptions=1 exception\else exceptions\fi}
 
 %% --- bottom-RIGHT colophon + attestation (both carry the snake icon) ---
 %% The snake icon (writer-repo for the colophon, clew-repo for the attestation
@@ -405,7 +484,7 @@
 %% \clewExplainer where wanted; gated by the opt-in toggle so the call is a
 %% no-op when off. Kept dependency-light (no tcolorbox) so the demo compiles. ---
 \newcommand{\clewExplainer}{%
-  \ifclewpresexplainer
+  \ifclewpresexplainer\ifclewpresmarkers
     \par\medskip\noindent
     \fcolorbox{gray}{gray!6!white}{%
       \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
@@ -414,7 +493,7 @@
         \clewExplainerBody\par\smallskip
         \clewLegend
       \end{minipage}}\par\medskip
-  \fi}
+  \fi\fi}
 
 %% \clewMeaning{status}: " -- <what it means>", the wording Clew supplies as
 %% \clew@meaning@<status> in clew_rendered.tex (scitex-clew 0.46 and later).
@@ -497,8 +576,14 @@
 %% family as \clewExplainer so the demo compiles unchanged.
 %% Shown only when Clew supplied claims (\clew@total > 0): a project that has
 %% registered none gets no empty box, so the toggle can be on by default.
+%% With the marks off there is nothing to explain: a legend of underlines and
+%% colours would describe a PDF that has none. The badge alone takes its place.
 \newcommand{\clewIntro}{%
   \ifclewpresintro\ifnum\clew@total>0
+    \ifclewpresmarkers\clewIntroBox
+    \else\ifclewpresbadge\par\noindent\hfill\clewVerifiedBadge\par\medskip\fi\fi
+  \fi\fi}
+\newcommand{\clewIntroBox}{%
     \par\medskip\noindent
     \fcolorbox{gray}{gray!6!white}{%
       \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
@@ -511,11 +596,12 @@
           \item \clewLabel{clewSuspect}{suspect}\clewMeaning{suspect}
           \item \clewLabel{clewUnverified}{failed}\clewMeaning{failed}
           \item \clewLabel{clewException}{exception}\clewMeaning{exception}
+          \@ifundefined{clew@hassentences}{}{%
+            \item \clewLabel{clewSentence}{sentence}\ -- \clewSentenceMeaning}
         \end{itemize}%
         \clewCitationLine
         \clewAttributionLine
-      \end{minipage}}\par\medskip
-  \fi\fi}
+      \end{minipage}}\par\medskip}
 
 %% Auto-placement: badge (+ opt-in legend_first) at top; attestation at the end.
 %% Manual macros (\clewVerifiedBadge, \clewExplainer, \clewLegend, \clewIntro,
@@ -532,7 +618,7 @@
 %% top-of-document \clewIntro section (auto-injected by the pipeline); the
 %% macro stays defined for back-compat but is not auto-placed.
 \AtBeginDocument{%
-  \ifclewpreslegendfirst\clewLegend\fi
+  \ifclewpreslegendfirst\ifclewpresmarkers\clewLegend\fi\fi
   %% With the intro box on, the badge sits in the box's heading line instead:
   %% placed here, before the front matter, it filled a page of its own.
   \ifclewpresintro\else
@@ -546,6 +632,7 @@
 %% macros exist so the badge code never errors.
 \providecommand{\clew@total}{0}
 \providecommand{\clew@verified}{0}
+\providecommand{\clew@exceptions}{0}
 \providecommand{\clew@allverified}{0}
 \providecommand{\clew@version}{}
 %% Writer version fallback (empty): the compile pipeline \def's this to the LIVE

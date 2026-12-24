@@ -8,6 +8,9 @@
 #          (too wide) and `Overfull \vbox` (too high) boxes produced by the
 #          last compile. A tabular reports `in alignment at lines X--Y`, so a
 #          table that is not shown entirely shows up here as a large hbox.
+#          A figure or table taller than its page is no overfull box: LaTeX
+#          reports `Float too large for page`, and its last lines run into the footer or
+#          off the page.
 #
 #          Boxes at or below `overflow.max_pt` (default 5pt) are treated as
 #          cosmetic and ignored. Anything larger ->
@@ -57,6 +60,11 @@ _OVERFULL_RE = re.compile(
     r"(?:.*?in (?P<ctx>alignment|paragraph) at lines (?P<l1>\d+)--(?P<l2>\d+))?"
 )
 
+# "LaTeX Warning: Float too large for page by 25.78133pt on input line 6932."
+_FLOAT_RE = re.compile(
+    r"Float too large for page by (?P<pts>\d+(?:\.\d+)?)pt on input line (?P<line>\d+)"
+)
+
 # context -> (human label, fix hint)
 _HINTS = {
     "alignment": (
@@ -68,6 +76,11 @@ _HINTS = {
         "text too wide",
         "often a long URL or unbreakable token -- use \\url{}/\\seqsplit, allow "
         "hyphenation, or rephrase",
+    ),
+    "float": (
+        "figure or table taller than its page (look at its last lines)",
+        "shorten the caption, make the figure smaller, split the table, or set "
+        "it in \\footnotesize",
     ),
     "page": (
         "content too tall for the page",
@@ -156,7 +169,7 @@ def parse_overflows(log_text, min_pt):
     """Yield overflow boxes at or above ``min_pt`` as dicts.
 
     Keys: kind ('h'/'v'), pts (float), dim ('wide'/'high'),
-    context ('alignment'/'paragraph'/'page'), lines (str or None).
+    context ('alignment'/'paragraph'/'float'/'page'), lines (str or None).
     """
     seen = set()
     out = []
@@ -181,12 +194,22 @@ def parse_overflows(log_text, min_pt):
                 "lines": lines,
             }
         )
+    for m in _FLOAT_RE.finditer(log_text):
+        pts, line = float(m.group("pts")), m.group("line")
+        key = ("v", round(pts, 2), "float", line)
+        if pts < min_pt or key in seen:
+            continue
+        seen.add(key)
+        out.append(
+            {"kind": "v", "pts": pts, "dim": "high", "context": "float", "lines": line}
+        )
     return out
 
 
 def report(box, strict):
     label, hint = _HINTS[box["context"]]
-    where = f" at lines {box['lines']}" if box["lines"] else ""
+    word = "lines" if "--" in (box["lines"] or "") else "line"
+    where = f" at {word} {box['lines']}" if box["lines"] else ""
     msg = f"{label}{where}: {box['pts']:.1f}pt too {box['dim']}"
     (log_fail if strict else log_warn)(msg)
     log_detail(f"fix: {hint}")

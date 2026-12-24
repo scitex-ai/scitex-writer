@@ -82,6 +82,10 @@ class _Env:
         self._saved.setdefault(name, os.environ.get(name))
         os.environ[name] = value
 
+    def unset(self, name):
+        self._saved.setdefault(name, os.environ.get(name))
+        os.environ.pop(name, None)
+
     def restore(self):
         for name, value in self._saved.items():
             if value is None:
@@ -183,6 +187,16 @@ def test_rendered_tex_carries_the_citation_line(snapshot_resolver, tmp_path):
         "\\def\\clewCitationSummary{3 citations, 2 checked against their source; 1 failed}"
         in text
     )
+
+
+@pytest.mark.usefixtures("clew_store")
+def test_a_compile_asks_no_web_service_unless_told_to(snapshot_resolver, env):
+    # Arrange
+    env.unset("SCITEX_CLEW_CITATION_RESOLVER")
+    # Act
+    main([str(snapshot_resolver)])
+    # Assert
+    assert os.environ["SCITEX_CLEW_CITATION_RESOLVER"] == "offline"
 
 
 def test_no_store_skips_without_failing(project, env):

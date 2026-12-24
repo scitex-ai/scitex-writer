@@ -35,6 +35,13 @@ echo_error() { echo -e "${RED}ERRO: $1${NC}"; }
 echo_header() { echo_info "=== $1 ==="; }
 # ---------------------------------------
 
+# Compiling can be turned off on a server (exit 69). Checked before the cleanup
+# trap, which ends with exit 0; --help is answered further down.
+if [[ "${1:-}" != "-h" && "${1:-}" != "--help" ]]; then
+    # shellcheck source=/dev/null
+    source "$THIS_DIR/modules/turned_off.src"
+fi
+
 # Lock file path
 LOCK_FILE="$PROJECT_ROOT/.compile.lock"
 WATCH_PID_FILE="$PROJECT_ROOT/.watch.pid"

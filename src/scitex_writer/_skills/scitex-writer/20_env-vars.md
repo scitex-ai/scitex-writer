@@ -20,6 +20,7 @@ tags: [scitex-writer-env-vars]
 
 | Variable | Purpose | Default | Type |
 |---|---|---|---|
+| `SCITEX_WRITER_COMPILE_OFF` | An operator can turn compiling off on a server. Any value except `0`, `false`, `no` and `off` turns it off: every way to compile is refused before an engine starts, with the reason `turned-off` and exit code 69, and the editor shows a notice instead of its compile buttons. PDFs that exist stay available. Read each time a compile is asked for. | unset (compiling works) | bool |
 | `SCITEX_WRITER_ENGINE` | LaTeX engine (`pdflatex`, `xelatex`, `lualatex`). | `pdflatex` | string |
 | `SCITEX_WRITER_DRAFT_MODE` | Render manuscript in draft mode (faster, no figures). | `false` | bool |
 | `SCITEX_WRITER_DARK_MODE` | Render PDF with dark page + light text (preview only; equivalent to the `-dm`/`--dark-mode` flag and `theme: dark` config). Does NOT adapt figures — they stay light, so use light mode for submission. | `false` | bool |
@@ -46,6 +47,7 @@ exits non-zero.
 | `SCITEX_WRITER_CAPTION_FOOTNOTE` | Severity for the `\footnote`-in-`\caption{}` lint (`off`/`warn`/`error`). Default `error`. | `error` | enum |
 | `SCITEX_WRITER_REF_INTEGRITY` | Severity for the pre-compile reference-integrity gate (`off`/`warn`/`error`). Default `error`. | `error` | enum |
 | `SCITEX_WRITER_TABLE_DECIMALS` | Severity for the table decimal-consistency safety-net lint (`off`/`warn`/`error`). Reads the COMPILED table `.tex` and warns when a numeric column's cells disagree on decimal places. Companion to the PR #185 auto-pad (which only normalizes the pandas backend); catches the `csv2latex`/AWK backends + hand-authored tables the auto-pad misses. Default `warn` (never blocks by default; the auto-pad is the systemic prevention). | `warn` | enum |
+| `SCITEX_WRITER_NUMBER_LITERALS` | Severity for the typed-number check (`off`/`warn`/`error`): numbers in the text that are not cited with `\vclaim`. Kinds of numbers that are no results are listed under `number_literals.allow` in the project `config.yaml`. Default `off`. | `off` | enum |
 | `SCITEX_WRITER_CLEW_VERIFY` | Severity for the pre-compile clew provenance gate — re-verifies every clew-registered claim against its bound source (`off`/`warn`/`error`). Default `error` for **research** projects (`.scitex/dev/config.yaml` `project-type: research`), `off` otherwise. NO_CLAIMS and a missing `clew` CLI warn (never block) unless `clew_verify.require_claims` is set. `clew_verify.strict` / `--strict` forwards `--strict` to clew; `clew_verify.require_claims` / `--require-claims` makes NO_CLAIMS + missing-clew hard-fail at the resolved level (ADR-0021). | `error` (research) / `off` | enum |
 | `SCITEX_WRITER_SIGNATURE_FOOTER` | Last-page "Compiled with SciTeX Writer vX.Y.Z · scitex vA.B.C" line. `0`/`false`/`no`/`off` turn it off. Overrides `signature_footer:` in the project and user `config.yaml`. PDF Creator/Producer metadata is always written. | on | bool |
 | `SCITEX_WRITER_CLEW_BIN` | Path to the `clew` executable used by the provenance gate. Defaults to `clew` on `PATH`. | `clew` | path |

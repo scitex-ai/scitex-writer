@@ -28,11 +28,15 @@ def _prepare(project_path, doc_type: str, claims_store=None) -> dict:
 
     Returns the extra environment for the engine subprocess (see
     :data:`CLAIMS_PRERENDERED_ENV`); empty unless a host ``claims_store`` was
-    given.
+    given. Nothing is prepared while compiling is turned off: the compile
+    that follows is refused (:func:`~..utils.run_compile_script`).
     """
     from ..._compile._diagnostics import REFUSAL_REASON_ATTR
     from ..._compile._event_log import EVENT_REFUSAL, record_event
+    from ..._compile._turned_off import compiling_is_off
 
+    if compiling_is_off():
+        return {}
     try:
         engine_env = _auto_render_claims(project_path, claims_store)
     except Exception as exc:
@@ -127,16 +131,14 @@ def _inject_version_stamp(project_path) -> None:
     that did not build it, and swallowing a write failure would make a stamp
     that never happened indistinguishable from a clean compile.
     """
-    from ._version_truth import project_stamp_tex, stamp_version
+    from ._version_truth import write_version_stamp
 
-    version = stamp_version()
-    version_tex = project_path / "00_shared" / "scitex_writer_version.tex"
-    version_tex.write_text(project_stamp_tex(project_path, version))
+    write_version_stamp(project_path)
 
 
 def compile_manuscript(
     project_dir: str,
-    timeout: int = 300,
+    timeout: int | None = None,
     no_figs: bool = False,
     no_tables: bool = False,
     no_diff: bool = False,
@@ -178,7 +180,7 @@ def compile_manuscript(
 
 def compile_supplementary(
     project_dir: str,
-    timeout: int = 300,
+    timeout: int | None = None,
     no_figs: bool = False,
     no_tables: bool = False,
     no_diff: bool = False,
@@ -209,7 +211,7 @@ def compile_supplementary(
 def compile_revision(
     project_dir: str,
     track_changes: bool = False,
-    timeout: int = 300,
+    timeout: int | None = None,
     no_diff: bool = True,
     draft: bool = False,
     dark_mode: bool = False,

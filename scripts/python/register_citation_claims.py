@@ -17,8 +17,9 @@ and ``00_shared``), in reading order with the file and line of each first
 citation, and the bibliography files the document reads (its
 ``\bibliography`` targets, then ``00_shared/bib_files/*.bib`` for keys not yet
 merged), are handed to ``scitex_clew.register_citations``. Clew checks each
-entry with an offline resolver (``SCITEX_CLEW_CITATION_RESOLVER``; the
-installed crossref-local / openalex-local) and records the entry's file and
+entry in the installed offline corpora (crossref-local / openalex-local): a
+compile asks no web service unless ``SCITEX_CLEW_CITATION_RESOLVER`` says so
+(``auto`` adds Crossref, PubMed and DataCite). It records the entry's file and
 hash and the resolution record. A key the document no longer cites is
 withdrawn.
 
@@ -45,6 +46,10 @@ from _claims_store import claims_store_unavailable  # noqa: E402
 
 #: Where a project keeps the bibliographies the merge combines.
 BIB_SOURCES_DIR = Path("00_shared") / "bib_files"
+
+#: Clew's own switch, and what a compile sets it to when nobody did.
+RESOLVER_ENV = "SCITEX_CLEW_CITATION_RESOLVER"
+COMPILE_RESOLVER = "offline"
 
 
 def document_sources(project_dir: Path, document: Path | None) -> list[Path]:
@@ -138,6 +143,7 @@ def main(argv=None) -> int:
     except ImportError:
         print("INFO:     Citation claims: skipped (scitex-clew is not installed).")
         return 0
+    os.environ.setdefault(RESOLVER_ENV, COMPILE_RESOLVER)
     try:
         checks = register(project_dir, document)
     except Exception as exc:  # noqa: BLE001 - reported; citation claims are optional

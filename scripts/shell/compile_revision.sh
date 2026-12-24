@@ -27,6 +27,10 @@ for help_arg in "$@"; do
     esac
 done
 
+# Compiling can be turned off on a server (exit 69).
+# shellcheck source=/dev/null
+source "$THIS_DIR/modules/turned_off.src"
+
 LOG_PATH="${SCITEX_WRITER_LOG_DIR:-$THIS_DIR}/.$(basename "$0").log"
 
 # Resolve project root from script location (safe for nested repos)
@@ -173,11 +177,21 @@ parse_arguments() {
 
     # 1. Check dependencies
     log_stage_start "Dependency Check"
-    if ! "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/check_dependancy_commands.sh; then
+    "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/check_dependancy_commands.sh || {
+        local rc=$? # 75 = the tools gave no answer in time, try again
         echo -e "${RED}ERRO: Dependency check failed${NC}"
+        exit "$rc"
+    }
+    log_stage_end "Dependency Check"
+
+    # Merge the .bib files BEFORE the checks: they read the merged file, so a
+    # reference added since the last build was reported as missing.
+    log_stage_start "Bibliography Merge"
+    if ! "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/merge_bibliographies.sh; then
+        echo_error "Bibliography merge failed -- compiling now would leave every \\cite undefined"
         exit 1
     fi
-    log_stage_end "Dependency Check"
+    log_stage_end "Bibliography Merge"
 
     # Provenance / symlink checks at their configured severity (error blocks).
     log_stage_start "Provenance Checks"
@@ -187,6 +201,17 @@ parse_arguments() {
     fi
     log_stage_end "Provenance Checks"
 
+    # Refresh the provenance stamp (00_shared/scitex_writer_version.tex) so
+    # the PDF names the engine that built it, whichever entry point started
+    # the compile (make compile runs this script directly). One writer of the
+    # stamp: scitex_writer._mcp.handlers._version_truth.write_version_stamp.
+    log_stage_start "Version Stamp"
+    if ! "${SCITEX_WRITER_PYTHON:-python3}" "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/stamp_version.py" "$PROJECT_ROOT"; then
+        echo_error "Version stamp failed -- compiling now would ship a PDF naming a version that did not build it"
+        exit 1
+    fi
+    log_stage_end "Version Stamp"
+
     # Regenerate claims_rendered.tex from claims.json (\vclaim SSoT) so a stale
     # file can never ship outdated values; fails loud if rendering errors.
     log_stage_start "Claims Render"
@@ -195,14 +220,6 @@ parse_arguments() {
         exit 1
     fi
     log_stage_end "Claims Render"
-
-    # 2. Merge bibliography files if multiple exist
-    log_stage_start "Bibliography Merge"
-    if ! "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/merge_bibliographies.sh; then
-        echo_error "Bibliography merge failed -- compiling now would leave every \\cite undefined"
-        exit 1
-    fi
-    log_stage_end "Bibliography Merge"
 
     # 3. Apply citation style from config
     log_stage_start "Citation Style"
@@ -285,14 +302,14 @@ parse_arguments() {
 
     # Figures/tables delegate to the INSTALLED scitex-writer Python engine.
     (
-        "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_python_pipeline.sh figures "$no_figs" false false false >"$fig_log" 2>&1
-        echo $? >"$temp_dir/fig_exit"
+        "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_python_pipeline.sh figures "$no_figs" false false false >"$fig_log" 2>&1 &&
+            echo 0 >"$temp_dir/fig_exit" || echo $? >"$temp_dir/fig_exit"
     ) &
     fig_pid=$!
 
     (
-        "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_python_pipeline.sh tables "$no_tables" >"$tbl_log" 2>&1
-        echo $? >"$temp_dir/tbl_exit"
+        "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_python_pipeline.sh tables "$no_tables" >"$tbl_log" 2>&1 &&
+            echo 0 >"$temp_dir/tbl_exit" || echo $? >"$temp_dir/tbl_exit"
     ) &
     tbl_pid=$!
 

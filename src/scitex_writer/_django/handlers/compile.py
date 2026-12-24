@@ -9,6 +9,8 @@ import threading
 
 from django.http import FileResponse, JsonResponse
 
+from scitex_writer._utils._workspace_files import UNREADABLE
+
 
 def _refuse(project, reason: str, doc_type, detail: str) -> None:
     """Record that the HTTP layer declined to start a compile.
@@ -39,8 +41,8 @@ def _full_log_text(project, result: dict) -> str:
     log_path = (result.get("diagnostics") or {}).get("log_path")
     if log_path:
         try:
-            parts.append((project.project_dir / log_path).read_text(errors="replace"))
-        except OSError:
+            parts.append(project.files.read_text(log_path, errors="replace"))
+        except UNREADABLE:
             pass
     if not any(parts):
         parts.append(result.get("error") or "")
@@ -219,13 +221,14 @@ def handle_pdf(request, project):
     if not rel_path:
         return JsonResponse({"error": f"Unknown doc_type: {doc_type}"}, status=400)
 
-    pdf_path = project.project_dir / rel_path
-    if not pdf_path.exists():
+    try:
+        pdf = project.files.open(rel_path)
+    except FileNotFoundError:
         return JsonResponse({"error": "PDF not found. Compile first."}, status=404)
 
     as_attachment = request.GET.get("download") in ("1", "true")
     return FileResponse(
-        open(pdf_path, "rb"),
+        pdf,
         content_type="application/pdf",
         filename=f"{doc_type}.pdf",
         as_attachment=as_attachment,

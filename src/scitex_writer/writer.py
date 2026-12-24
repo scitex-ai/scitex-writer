@@ -221,7 +221,7 @@ class Writer:
 
     def compile_manuscript(
         self,
-        timeout: int = 300,
+        timeout: int | None = None,
         log_callback: Optional[Callable[[str], None]] = None,
         progress_callback: Optional[Callable[[int, str], None]] = None,
         runner: Optional[Callable[..., CompilationResult]] = None,
@@ -267,7 +267,7 @@ class Writer:
 
     def compile_supplementary(
         self,
-        timeout: int = 300,
+        timeout: int | None = None,
         log_callback: Optional[Callable[[str], None]] = None,
         progress_callback: Optional[Callable[[int, str], None]] = None,
         runner: Optional[Callable[..., CompilationResult]] = None,
@@ -313,7 +313,7 @@ class Writer:
     def compile_revision(
         self,
         track_changes: bool = False,
-        timeout: int = 300,
+        timeout: int | None = None,
         log_callback: Optional[Callable[[str], None]] = None,
         progress_callback: Optional[Callable[[int, str], None]] = None,
         runner: Optional[Callable[..., CompilationResult]] = None,

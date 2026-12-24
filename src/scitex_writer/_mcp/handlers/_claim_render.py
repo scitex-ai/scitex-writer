@@ -83,6 +83,65 @@ PREAMBLE = r"""\makeatletter
     \fi\fi
   \fi\fi}
 
+%% Claims inside a SCALED box (\resizebox / \scalebox, e.g. a table fitted
+%% to the line width). \pdfsavepos ignores the scaling, so the positions of
+%% the marks inside are where the UNSCALED box would put them: shifted, and
+%% for a wide table partly in the margin. Each scaled box records its
+%% reference point (left end of the baseline), its scale factors and the
+%% range of mark numbers typeset inside it:
+%%   \v@claimscale{first n}{last n}{page}{x sp}{y sp}{x scale}{y scale}
+%% and emit_claim_anchors.py maps those marks into the scaled box.
+\providecommand{\v@claimscale}[7]{}
+\providecommand{\v@noclaimscale}[7]{}
+\ifdefined\v@claim@scaleid\else\newcount\v@claim@scaleid\fi
+%% The \noclaim region counter (noclaim.tex), or 0 when it is not loaded.
+\def\v@claim@ncseq{\ifdefined\v@noclaim@seq\the\v@noclaim@seq\else0\fi}
+\@ifundefined{Gscale@box}{}{%
+  \@ifundefined{v@claim@orig@Gscalebox}{%
+    \let\v@claim@orig@Gscalebox\Gscale@box
+    \let\v@claim@orig@resizebox\resizebox
+    %% \resizebox typesets its content BEFORE \Gscale@box: note where the
+    %% mark numbers stood when it began.
+    \protected\def\resizebox{%
+      \xdef\v@claim@scalefrom{\the\v@claim@seq}%
+      \xdef\v@claim@ncscalefrom{\v@claim@ncseq}\v@claim@orig@resizebox}%
+    \long\def\Gscale@box#1[#2]#3{%
+      \leavevmode
+      \let\v@claim@scalen\@undefined
+      \ifx\v@claim@scalefrom\@undefined
+        \edef\v@claim@from{\the\v@claim@seq}%
+        \edef\v@claim@ncfrom{\v@claim@ncseq}%
+      \else
+        \let\v@claim@from\v@claim@scalefrom
+        \let\v@claim@ncfrom\v@claim@ncscalefrom
+        \global\let\v@claim@scalefrom\@undefined
+      \fi
+      \ifdefined\v@claim@savepos\if@filesw
+        \global\advance\v@claim@scaleid\@ne
+        %% One position, two records: the \vclaim/\clewval marks and the
+        %% \noclaim regions (noclaim.tex numbers those on its own counter).
+        \edef\v@claim@scalerec{\write\@auxout{\string\v@claimscale
+          {\v@claim@from}%
+          {\expandafter\noexpand\csname v@claim@scaleto@\the\v@claim@scaleid\endcsname}%
+          {\noexpand\v@claim@page}{\noexpand\v@claim@lastx}%
+          {\noexpand\v@claim@lasty}{#1}{#2}}%
+          \write\@auxout{\string\v@noclaimscale
+          {\v@claim@ncfrom}%
+          {\expandafter\noexpand\csname v@claim@ncscaleto@\the\v@claim@scaleid\endcsname}%
+          {\noexpand\v@claim@page}{\noexpand\v@claim@lastx}%
+          {\noexpand\v@claim@lasty}{#1}{#2}}}%
+        \edef\v@claim@scalen{\the\v@claim@scaleid}%
+        \v@claim@savepos\v@claim@scalerec
+      \fi\fi
+      \v@claim@orig@Gscalebox{#1}[#2]{#3}%
+      \ifdefined\v@claim@scalen
+        \expandafter\xdef\csname v@claim@scaleto@\v@claim@scalen\endcsname
+          {\the\v@claim@seq}%
+        \expandafter\xdef\csname v@claim@ncscaleto@\v@claim@scalen\endcsname
+          {\v@claim@ncseq}%
+      \fi}%
+  }{}}
+
 %% \v@claim@maybecolor{key}{rendered} -- clew provenance overlay.
 %% When the clew presentation markers layer is ACTIVE (\ifclewpresmarkers,
 %% set by --clew-overlay / the master switch) AND this claim has a clew colour

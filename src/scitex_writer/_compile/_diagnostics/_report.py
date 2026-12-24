@@ -16,9 +16,11 @@ Wire form (JSON)::
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Optional
 
+from ..._utils._workspace_files import UNREADABLE, WorkspaceFiles
 from ._analyse import analyse_latex_output
 from ._model import SEVERITY_ERROR, UNKNOWN, LatexDiagnostic
 from ._rules import FULL_LOG_HINT
@@ -77,13 +79,17 @@ def diagnostics_report(
     }
 
 
-def _read_if_written_since(path: Path, started_at: Optional[float]) -> str:
+def _read_if_written_since(
+    files: WorkspaceFiles, name: Path, started_at: Optional[float]
+) -> str:
     # A log older than this run belongs to a previous compile and would mislead.
     try:
-        if started_at is not None and path.stat().st_mtime < started_at:
-            return ""
-        return path.read_text(encoding="utf-8", errors="replace")
-    except OSError:
+        with files.open(name) as stream:
+            if started_at is not None:
+                if os.fstat(stream.fileno()).st_mtime < started_at:
+                    return ""
+        return files.read_text(name, errors="replace")
+    except UNREADABLE:
         return ""
 
 
@@ -104,12 +110,13 @@ def diagnose_compile(
     log_path = (
         _doc_latex_log(project_dir, doc_type) if doc_type in _doc_types() else None
     )
-    log_text = _read_if_written_since(log_path, started_at) if log_path else ""
-    blg_text = (
-        _read_if_written_since(log_path.with_suffix(".blg"), started_at)
-        if log_path
-        else ""
-    )
+    log_text = blg_text = ""
+    if log_path:
+        files, log_name = WorkspaceFiles(project_dir), log_path.relative_to(project_dir)
+        log_text = _read_if_written_since(files, log_name, started_at)
+        blg_text = _read_if_written_since(
+            files, log_name.with_suffix(".blg"), started_at
+        )
     console_text = "\n".join(filter(None, [stdout, stderr]))
     try:
         diagnostics = analyse_latex_output(

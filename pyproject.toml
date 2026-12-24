@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scitex-writer"
-version = "2.51.10"
+version = "2.57.1"
 description = "LaTeX manuscript compilation system for scientific documents with MCP server"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -44,7 +44,7 @@ dependencies = [
     # and the public limits profiles the /api/v1/writer compile API uses.
     # SDK 0.3.17 supplies the public PDF page surfaces/text/link layers used
     # through LivePaper's public provider.
-    "scitex-sdk>=0.5.0",
+    "scitex-sdk>=0.5.34",
     "click>=8.0",
     "fastmcp>=2.0.0",
     # FLOOR IS 0.67.0: an unset SCITEX_STORE_DSN resolves to the per-user
@@ -89,6 +89,7 @@ dependencies = [
     # 0.3.x exposes no public runtime_path; migrate when one lands, card
     # writer-migrate-runtime-db-path-to-public-scitex-config-api.)
     "scitex-config>=0.3.6",
+    "scitex-os>=0.1.10",
     # The claim value-vs-source check (_mcp/handlers/_claim_source.py) reads a
     # claim's .yaml/.yml source to compare the manuscript value with it.
     "pyyaml>=6.0",
@@ -96,6 +97,9 @@ dependencies = [
     # (scripts/python/_citation_anchors.py reads hyperref's cite.<key> link
     # annotations back from the compiled PDF). Pure Python.
     "pypdf>=4.0",
+    # The article bundle (magazine/) is validated against its JSON Schema
+    # (magazine/schema/article-bundle.v1.schema.json, draft 2020-12).
+    "jsonschema>=4.18",
 ]
 
 [project.optional-dependencies]
@@ -140,7 +144,9 @@ all = [
     # (doi / arXiv id / corpus id); a title-only match caps at UNVERIFIED with a
     # reason. Live-verified across all four forms (doi, bare eprint, title-only,
     # fabricated).
-    "scitex-scholar>=1.5.2",
+    # 1.30.0: verify_cites(title_similarity=) -- the trust check scores titles
+    # with scitex-clew's shared normaliser instead of scholar's own.
+    "scitex-scholar>=1.30.0",
     # Claims (sw.claim / writer_claim_*) are STORED in scitex-clew -- the one
     # claim store, so every \vclaim back-traces through clew's DAG. No local
     # fallback exists: without clew, claim calls fail loudly. 0.35.0: native
@@ -148,10 +154,16 @@ all = [
     # and "p < 0.001" read as a bound by clew's value check.
     # 0.46.0: clew_rendered.tex carries the status wording (\clew@meaning@<status>)
     # that the Provenance marks box prints.
-    # 0.50.0: citation claims (register_citations; clew_rendered.tex carries
-    # the citation line \clewCitationSummary). 0.50.1: the project page at
-    # github.com/scitex-ai/scitex-clew and its short address (\clewAttributionAddress).
-    "scitex-clew>=0.50.1",
+    # 0.54.0: claims_batch() (sw.claim.add_many registers with one clew export)
+    # and an add_claim whose claims.json update no longer grows with the store.
+    # 0.54.1: re-verifying every claim (each compile) no longer re-reads the
+    # provenance-gap ledger per claim.
+    # 0.56.0: claim supports (add_claim(supports=...), SUPPORT_FAILED), which
+    # \sclaim sentence claims and writer_claim_add(supports=...) rely on.
+    # 0.56.2: escapes a plain-text claim value (sentence claims) in TeX.
+    # 0.59.0: title_similarity(), the one citation-title normaliser the trust
+    # check shares with clew's citation check.
+    "scitex-clew>=0.59.0",
     # PS-221 closure: every public extra is a subset of `all`, so
     # `pip install scitex-writer[all]` pulls everything public.
     "scitex-writer[dev]",
@@ -162,7 +174,7 @@ dev = [
     "scitex-dev>=0.67.0",
     "build>=1.0",
     # Contributor builds use LivePaper's public wheel-contained frontend package.
-    "scitex-live-paper>=0.2.20",
+    "scitex-rich-pdf>=0.1.5",
     "pytest>=7.0.0",
     "coverage[toml]>=7.13.0",
     "pytest-cov>=7.0.0",
@@ -178,7 +190,9 @@ dev = [
     #
     # Same >=1.5.2 floor as `[all]`: a fresh `pip install -e .[dev]` in CI must
     # get a scholar whose verify_cites can actually return VERIFIED.
-    "scitex-scholar>=1.5.2",
+    # 1.30.0: verify_cites(title_similarity=) -- the trust check scores titles
+    # with scitex-clew's shared normaliser instead of scholar's own.
+    "scitex-scholar>=1.30.0",
     "openpyxl",           # writes the .xlsx fixture for the tables xlsx stage
     # scitex-sdk's assert_contract validates the generated OpenAPI document
     # (API-O002) for the /api/v1/writer plugin test.
@@ -189,10 +203,16 @@ dev = [
     # `[all]` (0.35.0: native claim columns, project_root=, bound-aware check).
     # 0.46.0: clew_rendered.tex carries the status wording (\clew@meaning@<status>)
     # that the Provenance marks box prints.
-    # 0.50.0: citation claims (register_citations; clew_rendered.tex carries
-    # the citation line \clewCitationSummary). 0.50.1: the project page at
-    # github.com/scitex-ai/scitex-clew and its short address (\clewAttributionAddress).
-    "scitex-clew>=0.50.1",
+    # 0.54.0: claims_batch() (sw.claim.add_many registers with one clew export)
+    # and an add_claim whose claims.json update no longer grows with the store.
+    # 0.54.1: re-verifying every claim (each compile) no longer re-reads the
+    # provenance-gap ledger per claim.
+    # 0.56.0: claim supports (add_claim(supports=...), SUPPORT_FAILED), which
+    # \sclaim sentence claims and writer_claim_add(supports=...) rely on.
+    # 0.56.2: escapes a plain-text claim value (sentence claims) in TeX.
+    # 0.59.0: title_similarity(), the one citation-title normaliser the trust
+    # check shares with clew's citation check.
+    "scitex-clew>=0.59.0",
 ]
 docs = [
     "sphinx>=7.0",

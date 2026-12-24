@@ -276,7 +276,8 @@ def gather_table_tex_files(
         lines.append(f"% Table from: {table_tex.name}")
         lines.append(
             f"\\ifcsname scitextabplaced@{number}\\endcsname"
-            f"\\else\\input{{{tex_path(table_tex, tex_root)}}}\\fi"
+            "\\else\\csname scitexendtables\\endcsname"
+            f"\\input{{{tex_path(table_tex, tex_root)}}}\\fi"
         )
         lines.append("")
     compiled_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
