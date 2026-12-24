@@ -33,10 +33,11 @@ Top-level public surface re-exported from `scitex_writer`.
 |--------------|--------------------------------------------------------|
 | `bib`        | List / add / remove / merge BibTeX entries             |
 | `claim`      | `\vclaim{}` traceable assertions                       |
+| `claims`     | All claims of a workspace: load, add, render           |
 | `compile`    | Compile manuscript / supplementary / revision          |
 | `figures`    | List / add / remove / convert figure assets            |
 | `tables`     | List / add / remove / `csv_to_latex`                   |
-| `project`    | Clone, info, get_pdf                                   |
+| `project`    | New project (no network needed), info, get_pdf         |
 | `migration`  | Import / export Overleaf, arXiv tarballs               |
 | `guidelines` | IMRAD writing tips                                     |
 | `prompts`    | AI2 Asta prompts for manuscript workflows              |
