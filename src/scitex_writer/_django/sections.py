@@ -14,6 +14,7 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
 from scitex_logging import getLogger
 from scitex_sdk import host
+from scitex_sdk.file_versions import NO_FILE, FileBusy, FileChanged
 
 from scitex_writer.workspace_layout import (
     NotAWriterWorkspaceError,
@@ -23,6 +24,7 @@ from scitex_writer.workspace_layout import (
 
 from .._utils._workspace_files import WorkspaceFiles
 from ._host_boundary import project_boundary, standalone
+from ._saving import InvalidVersion, refused_save, sent_version
 
 logger = getLogger(__name__)
 _DOCUMENT_DIRS = {
@@ -101,11 +103,20 @@ def _section(section_id: str, doc_type):
 
 
 def _payload(
-    section_id, name, doc_type, *, content="", ready=False, missing=True, file_path=None
+    section_id,
+    name,
+    doc_type,
+    *,
+    content="",
+    ready=False,
+    missing=True,
+    file_path=None,
+    version=NO_FILE,
 ):
     return {
         "success": True,
         "content": content,
+        "version": version,
         "section_name": name,
         "section_id": section_id,
         "doc_type": doc_type,
@@ -128,6 +139,10 @@ def section_content(request, project_id, section_name):
                 {"success": False, "error": "Text content is required"}, status=400
             )
         content, doc_type = data["content"], data.get("doc_type", _UNSET)
+        try:
+            expected = sent_version(data)
+        except InvalidVersion as exc:
+            return JsonResponse({"success": False, "error": str(exc)}, status=400)
     else:
         doc_type = request.GET.get("doc_type", _UNSET)
     name, doc_type = _section(section_name, doc_type)
@@ -159,9 +174,15 @@ def section_content(request, project_id, section_name):
             raise IsADirectoryError(relative)
         files = WorkspaceFiles(workspace)
         if request.method == "GET":
-            content = "" if missing else files.read_text(relative, inside=workspace)
+            content, version = (
+                ("", NO_FILE)
+                if missing
+                else files.read_versioned(relative, inside=workspace)
+            )
         else:
-            files.write_text(relative, content, inside=workspace)
+            version = files.save(
+                relative, content.encode("utf-8"), expected=expected, inside=workspace
+            )
             missing = False
         return JsonResponse(
             _payload(
@@ -169,11 +190,14 @@ def section_content(request, project_id, section_name):
                 name,
                 doc_type,
                 content=content,
+                version=version,
                 ready=True,
                 missing=missing,
                 file_path=None if missing else target,
             )
         )
+    except (FileChanged, FileBusy) as refusal:
+        return refused_save(refusal)
     except (OSError, UnicodeError):
         logger.exception("Writer section operation failed")
         return JsonResponse(

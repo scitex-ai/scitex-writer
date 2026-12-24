@@ -20,10 +20,19 @@ from __future__ import annotations
 
 import fnmatch
 import os
-from collections.abc import Iterator
+import uuid
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import BinaryIO, Optional, Union
 
+from scitex_logging import getLogger
+from scitex_sdk.file_versions import (
+    NO_FILE,
+    FileChanged,
+    file_version,
+    save_below,
+    update_below,
+)
 from scitex_sdk.files_below import (
     append_below,
     exists_below,
@@ -32,11 +41,15 @@ from scitex_sdk.files_below import (
     open_folder_below,
     write_below,
 )
-from scitex_sdk.host import AccessError
+from scitex_sdk.host import AccessError, CapabilityUnavailable
+
+logger = getLogger(__name__)
 
 PathLike = Union[str, Path]
 
 __all__ = ["AccessError", "UNREADABLE", "WorkspaceFiles"]
+
+_said_without_lock = False
 
 #: What reading a file that is not there, or not the project's, raises.
 UNREADABLE = (OSError, AccessError)
@@ -109,10 +122,117 @@ class WorkspaceFiles:
             folder.mkdir(parents=True, exist_ok=True)
         write_below(folder, below, data, parents=True)
 
+    def replace_entry(self, name: str, data: bytes) -> None:
+        """Put ``data`` at ``name`` itself: a link there gives way to the new
+        file, and what it points at stays as it is."""
+        folder, below = self.place(Path(name).parent)
+        target = folder / below / Path(name).name
+        unfinished = target.with_name(f".writing-{uuid.uuid4().hex}")
+        try:
+            unfinished.write_bytes(data)
+            os.replace(unfinished, target)
+        finally:
+            unfinished.unlink(missing_ok=True)
+
     def write_text(
         self, name: PathLike, text: str, inside: Optional[Path] = None
     ) -> None:
         self.write_bytes(name, text.encode("utf-8"), inside)
+
+    def read_versioned(
+        self, name: PathLike, inside: Optional[Path] = None
+    ) -> tuple[str, str]:
+        """``(text, version)`` of ``name``, both of the same bytes.
+
+        The text has its line ends made equal; the version is of the bytes on
+        disk, so it is the one the next save is compared with.
+        """
+        data = self.read_bytes(name, inside)
+        text = data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+        return text, file_version(data)
+
+    def save(
+        self,
+        name: PathLike,
+        data: bytes,
+        *,
+        expected: Optional[str] = None,
+        inside: Optional[Path] = None,
+    ) -> str:
+        """Put ``data`` at ``name`` and return the new version.
+
+        ``expected`` is the version the data is based on (``"none"``: a new
+        file). ``FileChanged`` says that the file has another one now, and
+        ``FileBusy`` that another save did not end in time; nothing is written
+        then. Without ``expected`` the file is replaced whatever it holds.
+        """
+        if expected is None:
+            return self.change(name, lambda _old: data, inside)
+
+        def checked(old: Optional[bytes]) -> bytes:
+            current = NO_FILE if old is None else file_version(old)
+            if current != expected:
+                raise FileChanged(current, expected=expected, path=str(name))
+            return data
+
+        folder, below = self._place_to_write(name, inside)
+        try:
+            return save_below(folder, below, data, expected=expected, parents=True)
+        except FileChanged as changed:
+            changed.path = str(name)  # as the caller named it
+            raise
+        except CapabilityUnavailable:
+            if self.root is not None:
+                raise
+            return self._change_without_lock(name, checked, inside)
+
+    def change(
+        self,
+        name: PathLike,
+        change: Callable[[Optional[bytes]], bytes],
+        inside: Optional[Path] = None,
+    ) -> str:
+        """Write ``change(bytes now, or None)`` at ``name``; the new version.
+
+        Nobody else who saves through here can write in the same folder
+        meanwhile, so an addition to a list never drops another one. When
+        ``change`` raises, nothing is written.
+        """
+        folder, below = self._place_to_write(name, inside)
+        try:
+            return update_below(folder, below, change, parents=True)
+        except CapabilityUnavailable:
+            if self.root is not None:
+                raise
+            return self._change_without_lock(name, change, inside)
+
+    def _place_to_write(self, name, inside) -> tuple[Path, str]:
+        folder, below = self.place(name, inside)
+        if self.root is None and inside is None:
+            folder.mkdir(parents=True, exist_ok=True)
+        return folder, below
+
+    def _change_without_lock(self, name, change, inside) -> str:
+        """On a person's own machine whose system cannot lock a folder.
+
+        The version is still compared, only not kept until the file is
+        written. A process that serves several people never works like this.
+        """
+        global _said_without_lock
+        if not _said_without_lock:
+            _said_without_lock = True
+            logger.warning("This system cannot lock a folder; saving without a lock")
+        folder, below = self.place(name, inside)
+        target = folder / below
+        new = change(target.read_bytes() if target.exists() else None)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        unfinished = target.with_name(f".writing-{uuid.uuid4().hex}")
+        try:
+            unfinished.write_bytes(new)
+            os.replace(unfinished, target)
+        finally:
+            unfinished.unlink(missing_ok=True)
+        return file_version(new)
 
     def append_text(self, name: PathLike, text: str) -> None:
         """Add ``text`` at the end of ``name``, which is made if missing."""

@@ -175,13 +175,18 @@ def ensure_caption(caption_media_dir: Path, project_path: Path) -> int:
         if caption_file.exists() or caption_file.is_symlink():
             continue
         if template.is_file():
-            shutil.copyfile(template, caption_file)
+            text = template.read_text(encoding="utf-8")
         else:
             try:
                 rel_path = str(caption_file.resolve().relative_to(project_path))
             except ValueError:
                 rel_path = caption_file.name
-            caption_file.write_text(_default_caption(rel_path), encoding="utf-8")
+            text = _default_caption(rel_path)
+        try:
+            with caption_file.open("x", encoding="utf-8") as stream:
+                stream.write(text)
+        except FileExistsError:  # somebody wrote one just now
+            continue
         created += 1
     return created
 

@@ -83,32 +83,9 @@ def register_tools(mcp: FastMCP) -> None:
     @mcp.tool()
     def writer_bib_get(project_dir: str, citation_key: str) -> dict:
         """Get a specific BibTeX entry by citation key."""
-        try:
-            project_path = resolve_project_path(project_dir)
-            bib_dir = project_path / "00_shared" / "bib_files"
+        from scitex_writer.bib import get
 
-            if not bib_dir.exists():
-                return {"success": False, "error": "No bib_files directory found"}
-
-            for bib_file in bib_dir.glob("*.bib"):
-                content = bib_file.read_text(encoding="utf-8")
-                # Match @type{citation_key, ... }
-                pattern = rf"(@\w+\{{{citation_key}\s*,.*?(?=\n@|\Z))"
-                match = re.search(pattern, content, re.DOTALL)
-                if match:
-                    return {
-                        "success": True,
-                        "citation_key": citation_key,
-                        "bibfile": str(bib_file),
-                        "entry": match.group(1).strip(),
-                    }
-
-            return {
-                "success": False,
-                "error": f"Citation key not found: {citation_key}",
-            }
-        except Exception as e:
-            return {"success": False, "error": str(e)}
+        return get(project_dir, citation_key)
 
     @mcp.tool()
     def writer_bib_add(
@@ -125,46 +102,9 @@ def register_tools(mcp: FastMCP) -> None:
             bibfile: Target bib file name (default: custom.bib)
             deduplicate: Check for existing entry with same key (default: True)
         """
-        try:
-            project_path = resolve_project_path(project_dir)
-            bib_dir = project_path / "00_shared" / "bib_files"
-            bib_dir.mkdir(parents=True, exist_ok=True)
+        from scitex_writer.bib import add
 
-            # Extract citation key from entry
-            key_match = re.search(r"@\w+\{([^,\s]+)", bibtex_entry)
-            if not key_match:
-                return {"success": False, "error": "Could not parse citation key"}
-            citation_key = key_match.group(1)
-
-            # Check for duplicates if requested
-            if deduplicate:
-                existing = writer_bib_get.__wrapped__(project_dir, citation_key)
-                if existing.get("success"):
-                    return {
-                        "success": False,
-                        "error": f"Duplicate citation key: {citation_key}",
-                        "existing_file": existing.get("bibfile"),
-                    }
-
-            bib_path = bib_dir / bibfile
-            if bib_path.exists():
-                current_content = bib_path.read_text(encoding="utf-8")
-                if not current_content.endswith("\n"):
-                    current_content += "\n"
-                new_content = current_content + "\n" + bibtex_entry.strip() + "\n"
-            else:
-                new_content = bibtex_entry.strip() + "\n"
-
-            bib_path.write_text(new_content, encoding="utf-8")
-
-            return {
-                "success": True,
-                "bibfile": str(bib_path),
-                "citation_key": citation_key,
-                "message": f"Entry '{citation_key}' added to {bibfile}",
-            }
-        except Exception as e:
-            return {"success": False, "error": str(e)}
+        return add(project_dir, bibtex_entry, bibfile, deduplicate)
 
     @mcp.tool()
     def writer_bib_remove(
@@ -172,35 +112,9 @@ def register_tools(mcp: FastMCP) -> None:
         citation_key: str,
     ) -> dict:
         """Remove a BibTeX entry by citation key."""
-        try:
-            project_path = resolve_project_path(project_dir)
-            bib_dir = project_path / "00_shared" / "bib_files"
+        from scitex_writer.bib import remove
 
-            if not bib_dir.exists():
-                return {"success": False, "error": "No bib_files directory found"}
-
-            for bib_file in bib_dir.glob("*.bib"):
-                content = bib_file.read_text(encoding="utf-8")
-                # Match the full entry
-                pattern = rf"@\w+\{{{citation_key}\s*,.*?(?=\n@|\Z)"
-                match = re.search(pattern, content, re.DOTALL)
-                if match:
-                    new_content = content[: match.start()] + content[match.end() :]
-                    # Clean up extra newlines
-                    new_content = re.sub(r"\n{3,}", "\n\n", new_content).strip() + "\n"
-                    bib_file.write_text(new_content, encoding="utf-8")
-                    return {
-                        "success": True,
-                        "citation_key": citation_key,
-                        "removed_from": str(bib_file),
-                    }
-
-            return {
-                "success": False,
-                "error": f"Citation key not found: {citation_key}",
-            }
-        except Exception as e:
-            return {"success": False, "error": str(e)}
+        return remove(project_dir, citation_key)
 
     @mcp.tool()
     def writer_bib_merge(
@@ -210,60 +124,12 @@ def register_tools(mcp: FastMCP) -> None:
     ) -> dict:
         """Merge all .bib files into one, with optional deduplication.
 
-        Deduplication is done by citation key (first occurrence wins).
+        Deduplication is done by citation key (first occurrence wins). Entries
+        that are only in the output file stay in it.
         """
-        try:
-            project_path = resolve_project_path(project_dir)
-            bib_dir = project_path / "00_shared" / "bib_files"
+        from scitex_writer.bib import merge
 
-            if not bib_dir.exists():
-                return {"success": False, "error": "No bib_files directory found"}
-
-            output_path = bib_dir / output_file
-            seen_keys = set()
-            merged_entries = []
-            duplicates = []
-
-            for bib_file in sorted(bib_dir.glob("*.bib")):
-                if bib_file.name == output_file:
-                    continue
-
-                content = bib_file.read_text(encoding="utf-8")
-                # Split into entries
-                entries = re.findall(r"(@\w+\{[^@]*)", content, re.DOTALL)
-
-                for entry in entries:
-                    entry = entry.strip()
-                    if not entry:
-                        continue
-
-                    # Extract citation key
-                    key_match = re.search(r"@\w+\{([^,\s]+)", entry)
-                    if not key_match:
-                        continue
-
-                    citation_key = key_match.group(1)
-
-                    if deduplicate and citation_key in seen_keys:
-                        duplicates.append({"key": citation_key, "file": bib_file.name})
-                        continue
-
-                    seen_keys.add(citation_key)
-                    merged_entries.append(entry)
-
-            # Write merged file
-            output_content = "\n\n".join(merged_entries) + "\n"
-            output_path.write_text(output_content, encoding="utf-8")
-
-            return {
-                "success": True,
-                "output_file": str(output_path),
-                "entry_count": len(merged_entries),
-                "duplicates_skipped": len(duplicates),
-                "duplicates": duplicates[:10] if duplicates else [],
-            }
-        except Exception as e:
-            return {"success": False, "error": str(e)}
+        return merge(project_dir, output_file, deduplicate)
 
 
 # EOF

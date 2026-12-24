@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The editor never silently overwrites what somebody else (a person, a program
+  or the AI) changed meanwhile. If the open file changed, saving stops, the own
+  text stays on the screen and is kept in the browser, and a line above the text
+  offers three things: compare the two texts and put them together, keep the own
+  text as a copy (`introduction (2).tex`, marked as a copy in the list of
+  sections), or take the other text. If nothing was typed, the newer text is
+  shown by itself, and a line says so. In English and Japanese, also on a phone.
+- Text that could not be saved is kept in the browser and shown again when the
+  section is opened the next time.
+- `GET api/file` and the section address give the `version` of the file, and a
+  save that sends it back is refused with 409 (`file_changed`) when the file has
+  another one now, or with 503 (`file_busy`) when another save does not end. The
+  answer to a save has the new version. A save without a version still replaces
+  the file, and the server log says so once.
+- `tables.add` and `figures.add` (also as MCP tools) take a `version`: what was
+  changed meanwhile is not replaced, and `"none"` refuses a taken name. Their
+  answer says whether something was `replaced`. `tables.list` gives the versions.
+
+### Changed
+
+- Needs scitex-sdk 0.5.37.
+- `bib.merge` keeps entries that are only in the merged file, as the merge of
+  the compile does. The editor adds papers there, and they were lost.
+
+### Fixed
+
+- Several programs can add to the bibliography at the same moment. Entries were
+  lost, although each program was told that its entry was added.
+- The MCP tool `writer_bib_add` works again. With current FastMCP versions it
+  ended in an error for every entry.
+- `bib.merge` keeps an entry with an `@` in its text (a mail address) whole, and
+  keys with special characters such as `+` are found.
+- `figures.add` over a figure that is a link replaces the link. It wrote into the
+  file of the project the link pointed at.
+
 ## [2.57.1] - 2026-12-24
 
 ### Fixed

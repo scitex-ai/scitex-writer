@@ -12,7 +12,6 @@ from fastmcp import FastMCP
 from ..handlers import csv_to_latex as _csv_to_latex
 from ..handlers import latex_to_csv as _latex_to_csv
 from ..handlers._tables_pipeline import process as _process
-from ..utils import resolve_project_path
 
 
 def register_tools(mcp: FastMCP) -> None:
@@ -62,41 +61,9 @@ def register_tools(mcp: FastMCP) -> None:
         doc_type: Literal["manuscript", "supplementary", "revision"] = "manuscript",
     ) -> dict:
         """List all tables in a writer project."""
-        try:
-            project_path = resolve_project_path(project_dir)
-            doc_dirs = {
-                "manuscript": project_path / "01_manuscript",
-                "supplementary": project_path / "02_supplementary",
-                "revision": project_path / "03_revision",
-            }
-            doc_dir = doc_dirs.get(doc_type)
-            if not doc_dir or not doc_dir.exists():
-                return {
-                    "success": False,
-                    "error": f"Document directory not found: {doc_type}",
-                }
+        from scitex_writer.tables import list as list_tables
 
-            table_dir = doc_dir / "contents" / "tables" / "caption_and_media"
-            if not table_dir.exists():
-                return {"success": True, "tables": [], "count": 0}
-
-            tables = []
-            for csv_file in sorted(table_dir.glob("*.csv")):
-                caption_file = csv_file.with_suffix(".tex")
-                tables.append(
-                    {
-                        "name": csv_file.stem,
-                        "csv_path": str(csv_file),
-                        "caption_path": (
-                            str(caption_file) if caption_file.exists() else None
-                        ),
-                        "has_caption": caption_file.exists(),
-                    }
-                )
-
-            return {"success": True, "tables": tables, "count": len(tables)}
-        except Exception as e:
-            return {"success": False, "error": str(e)}
+        return list_tables(project_dir, doc_type)
 
     @mcp.tool()
     def writer_tables_add(
@@ -106,40 +73,19 @@ def register_tools(mcp: FastMCP) -> None:
         caption: str,
         label: Optional[str] = None,
         doc_type: Literal["manuscript", "supplementary"] = "manuscript",
+        version: Optional[str] = None,
     ) -> dict:
-        """Add a new table (CSV + caption) to the project."""
-        try:
-            project_path = resolve_project_path(project_dir)
-            doc_dirs = {
-                "manuscript": project_path / "01_manuscript",
-                "supplementary": project_path / "02_supplementary",
-            }
-            doc_dir = doc_dirs.get(doc_type)
-            if not doc_dir:
-                return {"success": False, "error": f"Invalid doc_type: {doc_type}"}
+        """Add a new table (CSV + caption) to the project.
 
-            table_dir = doc_dir / "contents" / "tables" / "caption_and_media"
-            table_dir.mkdir(parents=True, exist_ok=True)
+        version: the table's version from writer_tables_list, when you replace
+        one: refused if somebody changed it since. "none" refuses a taken name.
+        Without it a table of this name is replaced ("replaced" in the answer).
+        """
+        from scitex_writer.tables import add
 
-            # Write CSV
-            csv_path = table_dir / f"{name}.csv"
-            csv_path.write_text(csv_content, encoding="utf-8")
-
-            # Write caption
-            if label is None:
-                label = f"tab:{name.replace(' ', '_')}"
-            caption_content = f"\\caption{{{caption}}}\n\\label{{{label}}}\n"
-            caption_path = table_dir / f"{name}.tex"
-            caption_path.write_text(caption_content, encoding="utf-8")
-
-            return {
-                "success": True,
-                "csv_path": str(csv_path),
-                "caption_path": str(caption_path),
-                "label": label,
-            }
-        except Exception as e:
-            return {"success": False, "error": str(e)}
+        return add(
+            project_dir, name, csv_content, caption, label, doc_type, version
+        )
 
     @mcp.tool()
     def writer_tables_remove(
