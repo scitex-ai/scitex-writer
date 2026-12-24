@@ -64,6 +64,19 @@ def spool() -> Path:
     return Path(value)
 
 
+def finished_jobs(job_id: str = "") -> list[dict]:
+    """See :func:`scitex_writer.compile.finished_jobs`, the public name."""
+    try:
+        folder = spool()
+    except ApiProblem:  # no compile service in this process
+        return []
+    keys = ("id", "owner", "created_at", "error")
+    return [
+        {key: record.get(key) for key in keys}
+        for record in _pool.finished_records(folder, job_id)
+    ]
+
+
 def owner_of(call) -> str:
     """A hash of the caller identity; the identity itself is never stored."""
     return hashlib.sha256(call.caller.identity.encode()).hexdigest()

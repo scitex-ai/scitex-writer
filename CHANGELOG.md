@@ -7,8 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `scitex_writer.claims`: `load_claims`, `add_claims` and `render_claims` for all claims of a workspace, and
+  `scitex_writer.compile.finished_jobs` for the PDF compiles of the API that are still kept. A host
+  program needs no private module for either any more.
+
 ### Changed
 
+- A new project needs no network. The template is part of the wheel, and `create-project`,
+  `scitex_writer.Writer`, `ensure_workspace`, `sw.project.clone` and `update-project` copy it from there:
+  the same files, links and modes a clone of the release tag gave. It always matches the engine, so
+  the warnings about a missing tag and the `develop` branch are gone. Git clones a template only when
+  another one is named: `--branch`, `--tag`, a template repository (`template_url`,
+  `$SCITEX_WRITER_TEMPLATE_URL`), or `--git-strategy origin`.
+- `sw.project.clone` and the MCP tool `writer_project_clone` make the paper only. They used to put the
+  whole repository of the package into it.
+- A project is made on a machine without Git, too; the log says that it has no repository.
 - A new paper starts with length limits: abstract 300 words, main text 3,500 words. Being
   over them is a warning; `limits.strict: true` makes it an error. Existing papers keep
   their own `config/config_manuscript.yaml`.

@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from django.test import Client, override_settings
 
 from scitex_writer._rest import _pool
+from scitex_writer.compile import finished_jobs
 
 from ._support import beat, bundle
 
@@ -229,3 +231,80 @@ def test_a_replayed_idempotency_key_returns_the_same_job(spool):
     again = _post(bundle(), key="same")
     # Assert
     assert (again.json()["job"]["id"], again["Idempotent-Replayed"]) == (first, "true")
+
+
+# ``scitex_writer.compile.finished_jobs``: what a host reads of the compiles.
+
+DONE = "done-job-0123456789abcdef"
+FAILED = "failed-job-0123456789abcd"
+RUNNING = "running-job-0123456789abc"
+PROBLEM = {"code": "writer.compile_failed", "status": 422}
+
+
+def _keep(spool, pool, stage, job_id, error=None):
+    folder = _pool.pool_dir(spool, pool) / stage / job_id
+    folder.mkdir()
+    record = {
+        "id": job_id,
+        "owner": "0a1b",
+        "created_at": "2026-12-24T10:00:00Z",
+        "error": error,
+        "state": "failed" if error else "succeeded",
+        "main": "main.tex",
+    }
+    _pool.write_json(folder / "job.json", record)
+
+
+@pytest.fixture
+def jobs(spool):
+    _keep(spool, "public", "done", DONE)
+    _keep(spool, "member", "done", FAILED, PROBLEM)
+    _keep(spool, "public", "running", RUNNING)
+    return spool
+
+
+def test_every_finished_job_is_listed_and_no_other(jobs):
+    # Arrange
+    finished = {DONE, FAILED}
+    # Act
+    listed = {job["id"] for job in finished_jobs()}
+    # Assert
+    assert listed == finished
+
+
+def test_a_job_says_who_asked_when_and_what_went_wrong(jobs):
+    # Arrange
+    expected = {
+        "id": FAILED,
+        "owner": "0a1b",
+        "created_at": "2026-12-24T10:00:00Z",
+        "error": PROBLEM,
+    }
+    # Act
+    listed = finished_jobs(FAILED)
+    # Assert
+    assert listed == [expected]
+
+
+@pytest.mark.parametrize(
+    "job_id",
+    [RUNNING, "unknown-job-0123456789abc", "../done/" + DONE, "*", DONE + "\n"],
+    ids=["running", "unknown", "a path", "a pattern", "a line end"],
+)
+def test_no_other_id_finds_anything(jobs, job_id):
+    # Arrange
+    asked = job_id
+    # Act
+    listed = finished_jobs(asked)
+    # Assert
+    assert listed == []
+
+
+def test_without_a_compile_service_there_are_none(jobs):
+    # Arrange
+    with override_settings(SCITEX_WRITER_COMPILE_SPOOL=None):
+        # Act
+        listed = finished_jobs()
+    # Assert
+    assert listed == []
+

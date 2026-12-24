@@ -4,10 +4,10 @@
 
 """Project management handlers: clone, info, PDF paths, document types."""
 
-import shutil
 import subprocess
 from typing import Literal, Optional
 
+from ..._project._create import clone_writer_project
 from ..utils import resolve_project_path
 
 
@@ -17,7 +17,10 @@ def clone_project(
     branch: Optional[str] = None,
     tag: Optional[str] = None,
 ) -> dict:
-    """Create a new writer project from template."""
+    """Create a new writer project from the template of the installed package.
+
+    ``branch`` or ``tag`` clones that one from the template repository instead.
+    """
     try:
         project_path = resolve_project_path(project_dir)
 
@@ -27,37 +30,11 @@ def clone_project(
                 "error": f"Directory already exists: {project_path}",
             }
 
-        repo_url = "https://github.com/scitex-ai/scitex-writer.git"
-        cmd = ["git", "clone"]
-
-        if branch:
-            cmd.extend(["--branch", branch])
-        elif tag:
-            cmd.extend(["--branch", tag])
-
-        cmd.extend([repo_url, str(project_path)])
-        result = subprocess.run(cmd, capture_output=True, text=True)
-
-        if result.returncode != 0:
-            return {"success": False, "error": f"Git clone failed: {result.stderr}"}
-
-        if git_strategy == "none":
-            git_dir = project_path / ".git"
-            if git_dir.exists():
-                shutil.rmtree(git_dir)
-        elif git_strategy == "child":
-            git_dir = project_path / ".git"
-            if git_dir.exists():
-                shutil.rmtree(git_dir)
-            subprocess.run(["git", "init"], cwd=str(project_path), capture_output=True)
-            subprocess.run(
-                ["git", "add", "."], cwd=str(project_path), capture_output=True
-            )
-            subprocess.run(
-                ["git", "commit", "-m", "Initial commit from scitex-writer template"],
-                cwd=str(project_path),
-                capture_output=True,
-            )
+        if not clone_writer_project(str(project_path), git_strategy, branch, tag):
+            return {
+                "success": False,
+                "error": f"Could not create {project_path}: the reason is in the log.",
+            }
 
         return {
             "success": True,

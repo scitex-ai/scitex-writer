@@ -50,8 +50,8 @@ def clone(
             - "parent": Keep template history
             - "origin": Keep as clone of template
             - "none": No git initialization
-        branch: Clone specific branch.
-        tag: Clone specific tag.
+        branch: Clone this template branch instead of the installed template.
+        tag: Clone this template tag instead of the installed template.
 
     Returns:
         Dict with success status and project_path.

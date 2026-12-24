@@ -20,9 +20,10 @@ logger = getLogger(__name__)
 def find_package_root(branch: Optional[str], tag: Optional[str]) -> tuple[Path, bool]:
     """Return (source_dir, is_temp).
 
-    Finds the scitex-writer package source root. Uses importlib.metadata
-    for editable installs, falls back to navigating from __file__, and
-    clones from GitHub if a specific branch/tag is requested.
+    Finds the scitex-writer package source root: the checkout of an editable
+    install, else the template the installed wheel carries. A clone is made only
+    of another template the caller names: a branch, a tag, or a repository in
+    ``$SCITEX_WRITER_TEMPLATE_URL``.
 
     Returns
     -------
@@ -50,7 +51,12 @@ def find_package_root(branch: Optional[str], tag: Optional[str]) -> tuple[Path, 
     if is_valid_root(candidate):
         return candidate, False
 
-    return _clone_from_github(branch, tag)
+    from ...._project._create import names_another_template
+    from ...._project._template import template_root
+
+    if names_another_template():
+        return _clone_from_github(branch, tag)
+    return template_root(), False
 
 
 def is_valid_root(path: Path) -> bool:
@@ -64,7 +70,13 @@ def is_valid_root(path: Path) -> bool:
 
 
 def read_version(source_dir: Path) -> str:
-    """Read package version from pyproject.toml."""
+    """The version of the source: its pyproject.toml, or the installed package."""
+    from ...._project._template import PACKAGED
+
+    if source_dir.name == PACKAGED:
+        from .... import __version__
+
+        return __version__
     pyproject = source_dir / "pyproject.toml"
     if pyproject.exists():
         try:
