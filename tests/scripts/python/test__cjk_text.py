@@ -24,6 +24,19 @@ REAL = pytest.mark.skipif(
 )
 
 
+def has_tex_file(name):
+    if not shutil.which("kpsewhich"):
+        return False
+    return bool(subprocess.run(["kpsewhich", name], capture_output=True).stdout.strip())
+
+
+# a paper that loads xeCJK itself; ctexhook.sty is in another Debian package
+XECJK_WHOLE = pytest.mark.skipif(
+    not (has_tex_file("xeCJK.sty") and has_tex_file("ctexhook.sty")),
+    reason="xeCJK.sty and ctexhook.sty are needed (texlive-lang-chinese)",
+)
+
+
 def document(body, preamble="", class_line=r"\documentclass{article}"):
     return f"{class_line}\n{preamble}\n\\begin{{document}}\n{body}\n\\end{{document}}\n"
 
@@ -355,7 +368,9 @@ def test_a_sign_beside_japanese_words_of_an_english_paper_is_printed(tmp_path, w
 
 
 @REAL
-@pytest.mark.parametrize("package", ["xeCJK", "fontspec"])
+@pytest.mark.parametrize(
+    "package", [pytest.param("xeCJK", marks=XECJK_WHOLE), "fontspec"]
+)
 def test_a_package_without_a_font_gets_one_with_japanese_letters(tmp_path, package):
     # Arrange: xeCJK alone takes a Chinese font, fontspec alone Latin letters
     source = document("脳の骨を直す。", f"\\usepackage{{{package}}}")
