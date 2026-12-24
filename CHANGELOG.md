@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.60.0] - 2026-12-25
 
+Tagged, not published on PyPI. Its changes reach PyPI with 2.60.1.
+
 ### Added
 - `scitex_writer.claims`: `load_claims`, `add_claims` and `render_claims` for all claims of a workspace, and
   `scitex_writer.compile.finished_jobs` for the PDF compiles of the API that are still kept. A host
