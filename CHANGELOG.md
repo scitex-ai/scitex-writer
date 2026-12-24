@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   provided by SciTeX Clew vX" the box prints `github.com/scitex-ai/scitex-clew`
   (`\clewAttributionAddress`, scitex-clew 0.50.1), so it reads on paper; the
   badge and attestation links point there too (they named the old location).
+- The package icon states its source and licence (`_assets/icon.toml`); its file is
+  now `_assets/icon.svg`.
 
 ### Changed
 - A new project needs no network. The template is part of the wheel, and `create-project`,
