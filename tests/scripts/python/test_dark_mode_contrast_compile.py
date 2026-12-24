@@ -80,9 +80,18 @@ _MANUSCRIPT = r"""\UseRawInputEncoding
 \expandafter\def\csname clew@exceptions\endcsname{4}\clewVerifiedBadge
 
 \section{Highlights}
-\placeholder{placeholderword}, \hlref{nowhere}, \hl{highlightword},
-\greenhighlight{greenword}, \redhighlight{redword},
+% One word to a paragraph: at the end of a line TeX may break a word, and then the
+% line's number in the margin is printed between its two pieces.
+\placeholder{placeholderword}, \hlref{nowhere},
+
+\hl{highlightword},
+
+\greenhighlight{greenword},
+
+\redhighlight{redword},
+
 \ifdefined\darkredhighlight \darkgreenhighlight{greenword}, \darkredhighlight{redword},\fi
+
 \REDSTARTS redstart\REDENDS{}
 end, \GREENSTARTS greenstart\GREENENDS{} end.
 
@@ -233,8 +242,8 @@ def dark(tmp_path_factory):
 def test_every_box_is_in_the_document(dark, part):
     # Arrange
     texts = dark(part)
-    # Act: a word at the end of a line is printed in two pieces, "highlight-", "word"
-    printed = "".join(text for text, _contrast in texts).replace("-", "")
+    # Act
+    printed = " ".join(text for text, _contrast in texts)
     # Assert
     assert [word for word in _WORDS[part] if word not in printed] == []
 
