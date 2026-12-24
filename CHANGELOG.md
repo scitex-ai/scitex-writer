@@ -76,6 +76,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The button that shows the side panel has an icon again.
 - The menu "More display controls" closes on a click outside and on Escape.
 
+### Documentation
+
+- Skill: new page on length limits (main text 3,500 words, abstract 300, supplement as
+  short as sufficient) and on the per-project limits block that the build checks; the
+  skill's first page and the abstract page point to it.
+
 ## [2.58.0] - 2026-12-24
 
 ### Added
