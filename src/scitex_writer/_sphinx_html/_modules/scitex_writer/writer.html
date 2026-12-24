@@ -5,15 +5,16 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer.writer &mdash; SciTeX Writer v2.58.0</title>
+  <title>scitex_writer.writer &mdash; SciTeX Writer v2.59.0</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
 
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=14c2a414"></script>
+      <script src="../../_static/documentation_options.js?v=6517ee4d"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -532,7 +533,7 @@
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        track_changes : bool, optional</span>
-<span class="sd">            Enable change tracking in compiled PDF (default: False).</span>
+<span class="sd">            Accepted, without effect: the letter marks its own changes.</span>
 <span class="sd">        timeout : int, optional</span>
 <span class="sd">            Maximum compilation time in seconds (default: 300).</span>
 <span class="sd">        log_callback : callable, optional</span>
@@ -548,7 +549,7 @@
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>
 <span class="sd">        &gt;&gt;&gt; writer = Writer(Path("my_paper"))</span>
-<span class="sd">        &gt;&gt;&gt; result = writer.compile_revision(track_changes=True)</span>
+<span class="sd">        &gt;&gt;&gt; result = writer.compile_revision()</span>
 <span class="sd">        &gt;&gt;&gt; if result.success:</span>
 <span class="sd">        ...     print(f"Revision PDF: {result.output_pdf}")</span>
 
