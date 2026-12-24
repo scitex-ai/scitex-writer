@@ -326,7 +326,7 @@ class Writer:
         Parameters
         ----------
         track_changes : bool, optional
-            Enable change tracking in compiled PDF (default: False).
+            Accepted, without effect: the letter marks its own changes.
         timeout : int, optional
             Maximum compilation time in seconds (default: 300).
         log_callback : callable, optional
@@ -342,7 +342,7 @@ class Writer:
         Examples
         --------
         >>> writer = Writer(Path("my_paper"))
-        >>> result = writer.compile_revision(track_changes=True)
+        >>> result = writer.compile_revision()
         >>> if result.success:
         ...     print(f"Revision PDF: {result.output_pdf}")
 

@@ -80,7 +80,7 @@ def run_compile(
     timeout : int
         Timeout in seconds
     track_changes : bool
-        Enable change tracking (revision only)
+        Accepted, without effect: the revision marks its own changes
     no_figs : bool
         Exclude figures for quick compilation (manuscript only)
     ppt2tif : bool

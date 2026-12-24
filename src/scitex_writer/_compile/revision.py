@@ -34,7 +34,7 @@ def compile_revision(
     project_dir : Path
         Path to writer project directory
     track_changes : bool
-        Whether to enable change tracking (diff highlighting)
+        Accepted, without effect: the letter marks its own changes
     timeout : int
         Timeout in seconds
     log_callback : Optional[Callable[[str], None]]
@@ -57,10 +57,10 @@ def compile_revision(
     ...     project_dir=Path("~/my-paper")
     ... )
     >>>
-    >>> # Compilation with change tracking
+    >>> # With a longer timeout
     >>> result = compile_revision(
     ...     project_dir=Path("~/my-paper"),
-    ...     track_changes=True
+    ...     timeout=600
     ... )
 
     ``runner`` defaults to

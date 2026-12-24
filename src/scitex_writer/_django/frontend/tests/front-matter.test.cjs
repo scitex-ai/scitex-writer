@@ -85,7 +85,7 @@ test("the authors of a new project are read", () => {
 
 const TEAM = {
   authors: [
-    { name: "渡邉 裕亮", affiliations: ["東京大学", "R&D, Tokyo"], corresponding: true },
+    { name: "山田 太郎", affiliations: ["東京大学", "R&D, Tokyo"], corresponding: true },
     { name: "Ann O'Neil", affiliations: ["東京大学"], corresponding: false },
     { name: "Bo", affiliations: [], corresponding: false },
   ],

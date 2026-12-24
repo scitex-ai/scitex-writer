@@ -31,7 +31,7 @@ def bibliography(folder, author, title="Glass"):
     (folder / "refs.bib").write_text(
         f"@article{{a1,\n  author = {{{author}}},\n  title = {{{title}}},\n"
         "  journal = {J},\n  year = {2024}\n}\n\n"
-        "@article{b1,\n  author = {山田, 太郎},\n  title = {別},\n  year = {2020}\n}\n",
+        "@article{b1,\n  author = {鈴木, 一郎},\n  title = {別},\n  year = {2020}\n}\n",
         encoding="utf-8",
     )
 
@@ -53,7 +53,7 @@ def test_a_paper_without_such_letters_is_returned_unchanged(body):
     assert prepared == source
 
 
-@pytest.mark.parametrize("body", ["焼結した。", "연구", "研究", "ｱｲｳ", "Watanabe (渡邉)"])
+@pytest.mark.parametrize("body", ["焼結した。", "연구", "研究", "ｱｲｳ", "Yamada (山田)"])
 def test_such_letters_choose_xelatex(body):
     # Arrange
     source = document(body)
@@ -76,7 +76,7 @@ def test_letters_in_a_title_macro_of_the_preamble_choose_xelatex():
     ("text", "language"),
     [
         ("焼結した", "ja"),
-        ("渡邉裕亮", "ja"),
+        ("山田太郎", "ja"),
         ("实验结果", "zh-hans"),
         ("연구 결과", "ko"),
     ],
@@ -92,7 +92,7 @@ def test_the_font_follows_the_letters(text, language):
 
 def test_a_cited_reference_chooses_xelatex(tmp_path):
     # Arrange
-    bibliography(tmp_path, "渡邉, 裕亮")
+    bibliography(tmp_path, "山田, 太郎")
     source = document("Seen \\cite{a1}.\n\\bibliography{refs}")
     # Act
     prepared = prepare_cjk(source, tmp_path)
@@ -112,18 +112,18 @@ def test_a_reference_that_is_not_cited_changes_nothing(tmp_path):
 
 def test_a_name_in_such_letters_stays_whole_for_bibtex(tmp_path):
     # Arrange
-    bibliography(tmp_path, "渡邉, 裕亮 and Smith, John")
+    bibliography(tmp_path, "山田, 太郎 and Smith, John")
     source = document("Seen \\cite{a1}.\n\\bibliography{refs}")
     # Act
     prepare_cjk(source, tmp_path, document_dir=tmp_path / "01_manuscript")
     # Assert
     printed = (tmp_path / "01_manuscript/logs/refs_printed.bib").read_text("utf-8")
-    assert "author = {{渡邉 裕亮} and Smith, John}" in printed
+    assert "author = {{山田 太郎} and Smith, John}" in printed
 
 
 def test_the_authors_own_reference_file_is_not_changed(tmp_path):
     # Arrange
-    bibliography(tmp_path, "渡邉, 裕亮")
+    bibliography(tmp_path, "山田, 太郎")
     before = (tmp_path / "refs.bib").read_bytes()
     source = document("Seen \\cite{a1}.\n\\bibliography{refs}")
     # Act
