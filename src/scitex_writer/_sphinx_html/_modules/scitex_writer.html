@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer &mdash; SciTeX Writer v2.59.0</title>
+  <title>scitex_writer &mdash; SciTeX Writer v2.60.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -13,7 +13,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=6517ee4d"></script>
+      <script src="../_static/documentation_options.js?v=1bc0be70"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -53,7 +53,7 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quick Start</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="../quickstart.html#clone-a-template-project">Clone a Template Project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../quickstart.html#create-a-project">Create a Project</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../quickstart.html#project-structure">Project Structure</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../quickstart.html#compile-documents">Compile Documents</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../quickstart.html#manage-bibliography">Manage Bibliography</a></li>
@@ -87,6 +87,8 @@
 <li class="toctree-l3"><a class="reference internal" href="../api/scitex_writer.html#module-scitex_writer.compile">scitex_writer.compile</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/scitex_writer.html#scitex_writer.compile.ClaimsStore"><code class="docutils literal notranslate"><span class="pre">ClaimsStore</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/scitex_writer.html#scitex_writer.compile.claims_store_scope"><code class="docutils literal notranslate"><span class="pre">claims_store_scope()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/scitex_writer.html#scitex_writer.compile.finished_jobs"><code class="docutils literal notranslate"><span class="pre">finished_jobs()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/scitex_writer.html#scitex_writer.compile.compiling_for"><code class="docutils literal notranslate"><span class="pre">compiling_for()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/scitex_writer.html#scitex_writer.compile.manuscript"><code class="docutils literal notranslate"><span class="pre">manuscript()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/scitex_writer.html#scitex_writer.compile.supplementary"><code class="docutils literal notranslate"><span class="pre">supplementary()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/scitex_writer.html#scitex_writer.compile.revision"><code class="docutils literal notranslate"><span class="pre">revision()</span></code></a></li>
@@ -195,10 +197,11 @@
 <span class="sd">    - Python API: import scitex_writer as sw</span>
 <span class="sd">    - CLI: scitex-writer &lt;command&gt;</span>
 <span class="sd">    - GUI: scitex-writer gui (browser-based editor)</span>
-<span class="sd">    - MCP: 38 tools for AI agents</span>
+<span class="sd">    - MCP: writer_* tools for AI agents</span>
 
 <span class="sd">Modules:</span>
 <span class="sd">    - claim: Traceable scientific assertions (stats, figures, citations)</span>
+<span class="sd">    - claims: All claims of a workspace at once (for a host program)</span>
 <span class="sd">    - compile: Compile manuscripts to PDF</span>
 <span class="sd">    - export: Export manuscript for arXiv submission</span>
 <span class="sd">    - article: Render article bundles to PDF in a configurable layout profile</span>
@@ -253,6 +256,7 @@
     <span class="s2">"citation_style"</span><span class="p">:</span> <span class="s2">".citation_style"</span><span class="p">,</span>
     <span class="s2">"cleanup"</span><span class="p">:</span> <span class="s2">".cleanup"</span><span class="p">,</span>
     <span class="s2">"claim"</span><span class="p">:</span> <span class="s2">".claim"</span><span class="p">,</span>
+    <span class="s2">"claims"</span><span class="p">:</span> <span class="s2">".claims"</span><span class="p">,</span>
     <span class="s2">"compile"</span><span class="p">:</span> <span class="s2">".compile"</span><span class="p">,</span>
     <span class="s2">"count_words"</span><span class="p">:</span> <span class="s2">".count_words"</span><span class="p">,</span>
     <span class="s2">"export"</span><span class="p">:</span> <span class="s2">".export"</span><span class="p">,</span>
@@ -309,7 +313,7 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">ensure_workspace</span><span class="p">(</span><span class="n">project_dir</span><span class="p">,</span> <span class="n">git_strategy</span><span class="o">=</span><span class="s2">"child"</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Ensure writer workspace exists at {project_dir}/.scitex/writer/.</span>
 
-<span class="sd">    If the directory does not exist, clones the full scitex-writer template.</span>
+<span class="sd">    If the directory does not exist, makes it from the installed writer template.</span>
 
 <span class="sd">    If it exists and already holds manuscript content (``00_shared/`` or</span>
 <span class="sd">    ``01_manuscript/``) but not the document scaffold (no</span>
@@ -436,6 +440,7 @@
     <span class="s2">"citation_style"</span><span class="p">,</span>
     <span class="s2">"cleanup"</span><span class="p">,</span>
     <span class="s2">"claim"</span><span class="p">,</span>
+    <span class="s2">"claims"</span><span class="p">,</span>
     <span class="s2">"compile"</span><span class="p">,</span>
     <span class="s2">"count_words"</span><span class="p">,</span>
     <span class="s2">"export"</span><span class="p">,</span>

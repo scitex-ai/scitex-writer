@@ -7,6 +7,11 @@
 %% (Debian: texlive-lang-cjk and texlive-lang-chinese). Without them, fontspec
 %% and XeTeX's own character classes switch the font, and XeTeX's line breaker
 %% keeps the rules for the start and the end of a line.
+%%
+%% Signs of such a text that neither way counts as its letters (a circled
+%% figure, a Roman numeral, a horizontal bar) come from the same font when
+%% the Latin one lacks them: one \stxw@cjkuse line for each at the end.
+%% A paper whose own main font has the letters keeps that font for them.
 \usepackage{iftex}
 \makeatletter
 \def\stxw@nocjk{%
@@ -17,13 +22,17 @@
 \PassOptionsToPackage{no-math}{fontspec}
 \usepackage{fontspec}
 \makeatletter
+%% Every \newif stands before \ifstxw@owns: TeX counts them when it skips.
+\newif\ifstxw@xecjk
+\newif\ifstxw@latinquotes \stxw@latinquotes@LATINQUOTES@
+\newif\ifstxw@owns
+{\normalfont\selectfont\iffontchar\font"@FIRST@ \global\stxw@ownstrue\fi}
+\ifstxw@owns\else
 @ROMAN@
 @SANS@
   \ifx\stxwCJKroman\relax\expandafter\stxw@nocjk\fi
   \ifx\stxwCJKsans\relax\let\stxwCJKsans\stxwCJKroman\fi
-\newif\ifstxw@xecjk
 \IfFileExists{xeCJK.sty}{\IfFileExists{ctexhook.sty}{\stxw@xecjktrue}{}}{}
-\newif\ifstxw@latinquotes \stxw@latinquotes@LATINQUOTES@
 \ifstxw@xecjk
   \usepackage{xeCJK}
   \expandafter\setCJKmainfont\expandafter{\stxwCJKroman}
@@ -32,6 +41,7 @@
   \ifstxw@latinquotes
     \xeCJKDeclareCharClass{Default}{"2013,"2014,"2018,"2019,"201C,"201D,"2025,"2026}
   \fi
+  \def\stxw@cjkclass#1{\xeCJKDeclareCharClass{CJK}{"#1}}
 \else
   \expandafter\newfontfamily\expandafter\stxw@cjkrm\expandafter{\stxwCJKroman}
   \expandafter\newfontfamily\expandafter\stxw@cjksf\expandafter{\stxwCJKsans}
@@ -66,6 +76,10 @@
   \stxw@class\stxw@mark{"FF1A}{"FF20}
   \stxw@class\stxw@mark{"FF3B}{"FF40}
   \stxw@class\stxw@mark{"FF5B}{"FF65}
+  %% A variation selector picks a form of the letter before it: no class.
+  \stxw@class{4096}{"FE00}{"FE0F}
+  \stxw@class{4096}{"E0100}{"E01EF}
+  \def\stxw@cjkclass#1{\global\XeTeXcharclass"#1=\stxw@cjk}
   %% Boundary: 4095 since TeX Live 2016, the class of everything not a letter.
   \chardef\stxw@zero=0
   \mathchardef\stxw@bound=4095
@@ -84,4 +98,19 @@
   \XeTeXinterchartoks\stxw@cjk\stxw@bound={\egroup}
   \XeTeXinterchartoks\stxw@mark\stxw@bound={\egroup}
 \fi
+%% \stxw@cjkuse{<code point>}: no class yet, a Latin face lacks it, ours has it.
+\font\stxw@cjkprobe="\stxwCJKroman" at 10pt\relax
+\def\stxw@cjkuse#1{%
+  \ifnum\XeTeXcharclass"#1=\z@
+    \let\stxw@lost\relax
+    \stxw@cjklook{}{#1}\stxw@cjklook\bfseries{#1}\stxw@cjklook\itshape{#1}%
+    \stxw@cjklook\sffamily{#1}\stxw@cjklook\ttfamily{#1}%
+    \ifx\stxw@lost\@empty
+      \iffontchar\stxw@cjkprobe"#1 \stxw@cjkclass{#1}\fi
+    \fi
+  \fi}
+\def\stxw@cjklook#1#2{{\normalfont#1\selectfont
+  \iffontchar\font"#2 \else\global\let\stxw@lost\@empty\fi}}
+@SIGNS@
+\fi % \ifstxw@owns
 \makeatother

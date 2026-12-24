@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Tests for scitex_writer._project._create.clone_writer_project.
 
-clone_writer_project shells out to `git clone <template> <dir>` and, for
-the 'child' strategy, follows with `git init/add/commit`. Instead of
-mocking subprocess.run, these tests install a REAL `git` shim on PATH:
+clone_writer_project copies the installed template; it shells out to
+`git clone <template> <dir>` when a branch or tag is named, and to
+`git init/add/commit` for the 'child' strategy. Instead of mocking
+subprocess.run, these tests install a REAL `git` shim on PATH:
 
 - a success shim that materializes the target directory on `clone` and
   exits 0 for every subcommand;
@@ -172,17 +173,30 @@ class TestCloneWriterProjectFailure:
         # Arrange
         project_dir = tmp_path / "new_paper"
         # Act
-        result = clone_writer_project(str(project_dir))
+        result = clone_writer_project(str(project_dir), tag="v1.0.0")
         # Assert
         assert result is False
 
-    def test_returns_false_when_git_binary_is_absent(self, tmp_path, path_without_git):
+    def test_a_named_tag_needs_the_git_binary(self, tmp_path, path_without_git):
+        # Arrange
+        project_dir = tmp_path / "new_paper"
+        # Act
+        result = clone_writer_project(str(project_dir), tag="v1.0.0")
+        # Assert
+        assert result is False
+
+    def test_the_installed_template_needs_no_git_binary(
+        self, tmp_path, path_without_git
+    ):
         # Arrange
         project_dir = tmp_path / "new_paper"
         # Act
         result = clone_writer_project(str(project_dir))
         # Assert
-        assert result is False
+        assert (result, (project_dir / "01_manuscript/base.tex").is_file()) == (
+            True,
+            True,
+        )
 
     def test_returns_false_when_target_directory_already_exists(self, tmp_path):
         # Arrange

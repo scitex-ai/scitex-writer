@@ -6,7 +6,7 @@
 import { HttpError } from "./api";
 import type { CompileDiagnostics } from "./compile-diagnostics";
 import { diagnosticsTranslate as t } from "./compile-diagnostics-i18n";
-import { losesText, reasonText } from "./compile-reasons-i18n";
+import { losesText, onlyNoFont, reasonText } from "./compile-reasons-i18n";
 
 /** Why a compile produced no PDF, as the server words it (null on success). */
 export interface CompileFailure {
@@ -43,7 +43,7 @@ export function incompleteOutcome(
   return {
     reason: "incomplete",
     title: t("incompleteTitle"),
-    next_step: t("incompleteNextStep"),
+    next_step: onlyNoFont(diagnostics?.items ?? []) ?? t("incompleteNextStep"),
     detail: "",
   };
 }

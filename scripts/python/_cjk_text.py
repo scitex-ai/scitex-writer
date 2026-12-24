@@ -24,13 +24,16 @@ language) and, when it holds such letters:
 * raises :class:`CjkNotPossible`, before LaTeX runs, for a journal template
   that accepts only pdfLaTeX.
 
-A document without such letters is returned as it is. A document that loads a
-package for them itself is left alone, apart from the marker when that package
-needs XeLaTeX. The punctuation that ``packages.tex`` maps for pdfLaTeX does not
-count as a letter.
+A document without such letters is returned as it is. A document that sets a
+font for them itself is left alone, apart from the marker when that needs
+XeLaTeX. ``xeCJK`` alone sets none: it then takes a Chinese font that lacks
+Japanese letters, and ``fontspec`` alone has no such letter at all, so both get
+the font here, unless the paper's own main font has the letters. The punctuation
+that ``packages.tex`` maps for pdfLaTeX does not count as a letter.
 """
 
 import re
+import unicodedata
 from pathlib import Path
 from typing import Optional
 
@@ -63,6 +66,12 @@ _FIELD = re.compile(r"(?m)([A-Za-z][\w-]*)\s*=\s*(?=[{\"])")
 #: Packages that set such letters themselves; the second group needs XeLaTeX.
 _OWN_PDFTEX = {"CJK", "CJKutf8", "bxcjkjatype", "luatexja", "luatexja-fontspec", "kotex", "ctex"}
 _OWN_XETEX = {"xeCJK", "zxjatype", "fontspec", "xltxtra"}
+#: Commands by which a paper chooses a font for such letters itself.
+_OWN_FONT = re.compile(
+    r"\\(?:setCJK\w+|newCJK\w+|newfontfamily|newfontface|fontspec|XeTeXinterchar\w*|font)"
+    r"(?![A-Za-z])"
+)
+_MAIN_FONT = re.compile(r"\\set(?:main|roman|sans|mono)font(?![A-Za-z])")
 
 #: Fonts tried in this order: (roman, sans serif). Each ships with
 #: fonts-noto-cjk, fonts-ipaexfont or TeX Live's own collections. The sans serif
@@ -98,20 +107,18 @@ def language_of(text: str) -> str:
     """Which of :data:`FONTS` prints ``text``: decided by its letters.
 
     Han letters alone may be Japanese or Chinese; the one whose character set
-    holds all of them is taken, Japanese first.
+    holds most of them is taken, Japanese first. A few kana or Hangul in a
+    paper of another language (a name, a title it cites) do not decide.
     """
-    if re.search(f"[{_KANA}]", text):
-        return "ja"
-    if re.search(f"[{_HANGUL}]", text):
+    kana, hangul = (len(re.findall(f"[{s}]", text)) for s in (_KANA, _HANGUL))
+    if hangul > kana:
         return "ko"
     han = "".join(re.findall(f"[{_HAN}]", text))
-    for language, encoding in (("ja", "cp932"), ("zh-hans", "gb2312"), ("zh-hant", "big5")):
-        try:
-            han.encode(encoding)
-        except UnicodeEncodeError:
-            continue
-        return language
-    return "ja"
+    if kana * 10 >= max(len(han), 1):
+        return "ja"
+    sets = (("ja", "cp932"), ("zh-hans", "gb2312"), ("zh-hant", "big5"))
+    held = {name: len(han.encode(code, "ignore")) for name, code in sets}
+    return max(held, key=held.get)
 
 
 def _place(content: str, position: int) -> str:
@@ -128,8 +135,11 @@ def _loaded_packages(preamble: str) -> set:
 
 
 def own_set_up(text: str) -> bool:
-    """True when ``text`` loads a package for such letters itself."""
-    return bool(_loaded_packages(text) & (_OWN_PDFTEX | _OWN_XETEX))
+    """True when ``text`` may bring a font for such letters itself."""
+    packages = _loaded_packages(text)
+    return bool(packages & _OWN_PDFTEX) or bool(
+        packages & _OWN_XETEX and (_OWN_FONT.search(text) or _MAIN_FONT.search(text))
+    )
 
 
 def _pdflatex_only(preamble: str, folders) -> Optional[str]:
@@ -242,12 +252,30 @@ def _font_choice(name: str, fonts) -> str:
     return "\n".join(lines)
 
 
-def preamble_block(text: str) -> str:
+def _signs(text: str) -> str:
+    r"""The ``\stxw@cjkuse`` lines: what is not Latin and no such letter.
+
+    TeX decides about each (see ``cjk.tex``). Greek letters and mathematical
+    signs belong to ``_symbol_text``, which asks the Latin font first.
+    """
+    from _symbol_text import SYMBOLS
+
+    signs = {
+        char
+        for char in set(re.findall(r"[^\x00-\xff]", text)) - set(SYMBOLS)
+        if unicodedata.category(char)[0] in "LNPS"
+        and not re.match(f"[{_KANA}{_HANGUL}{_HAN}]", char)
+    }
+    return "\n".join(f"\\stxw@cjkuse{{{ord(char):04X}}}" for char in sorted(signs))
+
+
+def preamble_block(text: str, spoken: str = "", signs: str = "") -> str:
     r"""The preamble lines that print ``text``'s letters with XeLaTeX.
 
-    ``scripts/tex/cjk.tex`` with the fonts and the language of ``text``.
+    ``scripts/tex/cjk.tex`` with the fonts and the language of ``spoken``
+    (default: ``text``), and a line for each sign of ``signs``.
     """
-    language = language_of(text)
+    language = language_of(spoken or text)
     roman, sans = FONTS[language]
     # In a paper written mostly in Latin letters, the quotes, dashes and dots
     # both scripts use stay those of the Latin font.
@@ -260,6 +288,8 @@ def preamble_block(text: str) -> str:
         ("@ROMAN@", _font_choice("CJKroman", roman)),
         ("@SANS@", _font_choice("CJKsans", sans)),
         ("@LATINQUOTES@", "true" if latin else "false"),
+        ("@FIRST@", f"{ord(CJK.search(text).group(0)):04X}"),
+        ("@SIGNS@", _signs(signs or text)),
     ):
         block = block.replace(name, value)
     return f"{SENTINEL}\n{block}\n"
@@ -273,12 +303,16 @@ def joined_lines(body: str) -> str:
     return re.sub(f"(?m)^([^%\n]*{_LETTER})\n(?=[ \t]*{_LETTER})", r"\1%\n", body)
 
 
-def prepare_cjk(content: str, root: Path = Path("."), document_dir=None) -> str:
+def prepare_cjk(
+    content: str, root: Path = Path("."), document_dir=None, beside: str = ""
+) -> str:
     r"""``content`` ready to print its Japanese, Chinese or Korean letters.
 
     ``root`` is the folder ``\bibliography`` names are relative to;
     ``document_dir`` (``01_manuscript``) is searched for the template and gets
-    the reference file with whole names, in its ``logs`` folder.
+    the reference file with whole names, in its ``logs`` folder. ``beside`` is
+    the rest of the paper when ``content`` is one section of it: the whole
+    paper decides whether its Han letters are Japanese or Chinese.
     """
     begin = _BEGIN_DOCUMENT.search(content)
     if begin is None or SENTINEL in content:
@@ -296,7 +330,7 @@ def prepare_cjk(content: str, root: Path = Path("."), document_dir=None) -> str:
     packages = _loaded_packages(preamble)
     if packages & _OWN_PDFTEX:
         return content
-    if packages & _OWN_XETEX:
+    if packages & _OWN_XETEX and _OWN_FONT.search(text):
         return f"{PROGRAM_MARKER}\n{content}"
 
     root = Path(root)
@@ -304,15 +338,20 @@ def prepare_cjk(content: str, root: Path = Path("."), document_dir=None) -> str:
     if document_dir is not None:
         folders += [Path(document_dir), Path(document_dir) / "contents"]
     template = _pdflatex_only(preamble, folders)
+    own_text = "\n".join([body, *CJK.findall(preamble), visible(beside)])
     letters = "\n".join([body, *CJK.findall(preamble), references])
+    # What the paper says decides; a cited name does so only when alone.
+    spoken = own_text if CJK.search(own_text) else letters
     if template is not None:
         letter = CJK.search(letters).group(0)
         place = _place(content, content.find(letter)) if letter in content else ""
         where = f" in {place}" if place else " in the reference list" if not first else ""
         raise CjkNotPossible(
             f"The template '{template}' accepts only pdfLaTeX, which cannot print "
-            f"{NAMES[language_of(letters)]} letters ('{letter}'{where})"
+            f"{NAMES[language_of(spoken)]} letters ('{letter}'{where})"
         )
+
+    from _symbol_text import _cited_text
 
     if files and document_dir is not None:
         content = _use_whole_names(content, files, root, Path(document_dir))
@@ -320,7 +359,7 @@ def prepare_cjk(content: str, root: Path = Path("."), document_dir=None) -> str:
     return (
         f"{PROGRAM_MARKER}\n"
         + content[: begin.start()]
-        + preamble_block(letters)
+        + preamble_block(letters, spoken, text + _cited_text(content, root))
         + joined_lines(content[begin.start() :])
     )
 

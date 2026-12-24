@@ -21,8 +21,8 @@ SciTeX Writer - LaTeX Manuscript Compilation
 Key Features
 ------------
 
-- **Five Interfaces**: Shell/Make, Python API, CLI, GUI editor, and MCP server (44 tools)
-- **GUI Editor**: Browser-based LaTeX editor with PDF preview (``scitex-writer gui``)
+- **Five Interfaces**: Shell/Make, Python API, CLI, GUI editor, and MCP server
+- **GUI Editor**: Browser-based LaTeX editor with PDF preview (``scitex-writer gui open``)
 - **Container-based Compilation**: Consistent LaTeX compilation across environments
 - **Document Types**: Manuscript, Supplementary, and Revision documents
 - **Bibliography Management**: BibTeX handling with list, add, remove, merge operations
@@ -38,27 +38,27 @@ Python API:
 
     import scitex_writer as sw
 
-    # Clone a template project
-    sw.project.clone("template", "/path/to/new/project")
+    # Create a project; its workspace is my-paper/.scitex/writer
+    sw.ensure_workspace("my-paper")
 
     # Compile manuscript
-    result = sw.compile.manuscript("/path/to/project")
+    result = sw.compile.manuscript("my-paper")
 
     # List bibliography entries
-    entries = sw.bib.list("/path/to/project")
+    entries = sw.bib.list_entries("my-paper/.scitex/writer")
 
 CLI:
 
 .. code-block:: bash
 
-    # Clone template
-    scitex-writer clone template /path/to/new/project
+    # Create a project
+    scitex-writer create-project my-paper
 
     # Compile manuscript
-    scitex-writer compile manuscript /path/to/project
+    scitex-writer compile-manuscript -p my-paper
 
     # List bibliography entries
-    scitex-writer bib list /path/to/project
+    scitex-writer bib list-entries -p my-paper/.scitex/writer
 
 MCP Server:
 

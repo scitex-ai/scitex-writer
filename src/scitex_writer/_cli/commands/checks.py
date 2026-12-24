@@ -149,7 +149,7 @@ def check_number_literals_cmd(project, doc_type, level, as_json):
     "--level",
     type=click.Choice(["off", "warn", "error", "repair"]),
     default=None,
-    help="Severity: off (default), warn, error, or repair. Overrides env/config.",
+    help="Severity: off, warn (default), error, or repair. Overrides env/config.",
 )
 @click.option(
     "--force-after-backup",

@@ -4,6 +4,10 @@
 
 """Captions the Writer wrote itself are not printed as the author's."""
 
+from pathlib import Path
+
+import pytest
+
 from scitex_writer._ports.project_figures import _caption
 from scitex_writer._utils._unwritten_caption import without_placeholder
 
@@ -40,6 +44,46 @@ def test_a_generated_caption_says_nothing():
     result = without_placeholder(caption)
     # Assert
     assert result == "\\caption{}\n"
+
+
+CONTENTS = Path(__file__).resolve().parents[3] / "01_manuscript" / "contents"
+SAMPLES = [
+    "figures/caption_and_media/01_example_figure.tex",
+    "figures/caption_and_media/02_another_example.tex",
+    "tables/caption_and_media/01_example_table.tex",
+]
+
+
+@pytest.mark.parametrize("sample", SAMPLES)
+def test_the_templates_caption_says_nothing(sample):
+    # Arrange
+    caption = body((CONTENTS / sample).read_text(encoding="utf-8"))
+    # Act
+    result = without_placeholder(caption).split("\n\\label")[0]
+    # Assert
+    assert result == "\\caption{}"
+
+
+def test_a_written_title_stays_without_the_sample_legend():
+    # Arrange
+    sample = body((CONTENTS / SAMPLES[0]).read_text(encoding="utf-8"))
+    caption = sample.replace("Replace with your figure title", "Mice")
+    # Act
+    result = without_placeholder(caption).split("\n\\label")[0]
+    # Assert
+    assert result == "\\caption{\\textbf{Mice.}}"
+
+
+def test_a_written_legend_stays_without_the_sample_title():
+    # Arrange
+    caption = (
+        "\\caption{\\textbf{Replace with your figure title.}\\\\\n"
+        "\\smallskip\nThey ran.\n}"
+    )
+    # Act
+    result = without_placeholder(caption)
+    # Assert
+    assert result == "\\caption{They ran.\n}"
 
 
 def test_a_legend_the_author_wrote_stays():

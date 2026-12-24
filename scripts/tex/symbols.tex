@@ -1,0 +1,127 @@
+%% -*- coding: utf-8 -*-
+%% File: scripts/tex/symbols.tex
+%% Greek letters and signs typed as plain text. Added to the preamble by
+%% scripts/python/_symbol_text.py, followed by one \stxw@symuse line for each
+%% such character of the paper.
+%%
+%% A character that prints today is left alone. One that would be lost is taken,
+%% with XeLaTeX and LuaLaTeX, from New Computer Modern Math, the Unicode version
+%% of LaTeX's own font (upright, with the usual shapes of theta and kappa); a
+%% bold, italic, sans serif or typewriter Greek letter from a font that has it.
+%% With pdfLaTeX, and where these fonts are absent, it is set as mathematics. In
+%% a formula it is the command an author would write (\rho).
+\expandafter\def\csname stxw@letter\endcsname{%
+  \expandafter\edef\csname stxw@at\endcsname{\catcode64=\the\catcode64\relax}%
+  \makeatletter}
+\csname stxw@letter\endcsname
+%% \stxwsymbol{<code point>}{<command>}
+\protected\def\stxwsymbol#1#2{%
+  \ifmmode#2\else\ifvmode\leavevmode\fi
+    \relax % ends the font of a Japanese letter before it, then looks at the font
+    \stxw@symtext{#1}{#2}\fi}
+%% The same in a bookmark or the title of the file: the character alone.
+\def\stxw@symstring#1#2{\unichar{"#1}}
+%% Copied text holds the character, not the glyphs that a formula is made of.
+\def\stxw@symcopy#1#2{\stxw@symliteral{/Span<</ActualText<FEFF#1>>>BDC}%
+  #2\stxw@symliteral{EMC}}
+\ifdefined\pdfgentounicode
+  %% ---- pdfLaTeX ----
+  \def\stxw@symliteral#1{\pdfliteral page{#1}}
+  \def\stxw@symtext#1#2{\stxw@symcopy{#1}{\ensuremath{#2}}}
+  %% LaTeX knows some of them as text only, and prints another letter for them
+  %% in a formula. A raised figure would be copied as a plain one.
+  \protected\def\stxw@symknown#1#2{\ifmmode#2\else\stxw@symold{#1}\fi}
+  \def\stxw@symold#1{\@ifundefined{stxw@raised@#1}{\@firstofone}{\stxw@symcopy{#1}}%
+    {\csname stxw@old@#1\endcsname}}
+  \def\stxw@symknownstring#1#2{\csname stxw@old@#1\endcsname}
+  \@namedef{stxw@raised@00B2}{}\@namedef{stxw@raised@00B3}{}\@namedef{stxw@raised@00B9}{}
+  \def\stxw@symdefine#1#2{}
+  \def\stxw@symactivate#1{}
+  %% The other case of a letter: \MakeUppercase of a new LaTeX asks for it.
+  \def\stxw@symother{\stxw@symuse}
+  \def\stxw@symuse#1#2#3#4{%
+    \ifdefined\DeclareUnicodeCharacter
+      \@ifundefined{#3}{}{%
+        \@ifundefined{u8:\detokenize{#2}}{%
+          \DeclareUnicodeCharacter{#1}{\stxwsymbol{#1}{#4}}}{%
+          \expandafter\let\csname stxw@old@#1\expandafter\endcsname
+            \csname u8:\detokenize{#2}\endcsname
+          \DeclareUnicodeCharacter{#1}{\stxw@symknown{#1}{#4}}}}%
+    \fi}
+\else
+  %% ---- XeLaTeX and LuaLaTeX ----
+  \ifdefined\pdfextension
+    \def\stxw@symliteral#1{\pdfextension literal page{#1}}
+  \else
+    \def\stxw@symliteral#1{\special{pdf:literal direct #1}}
+  \fi
+  \def\stxw@symunicode{TU}
+  %% {<code point>}{<when the font in use has it>}{<when not>}
+  \def\stxw@symhas#1{\csname @\ifx\f@encoding\stxw@symunicode
+      \iffontchar\font"#1 first\else second\fi\else second\fi oftwo\endcsname}
+  \def\stxw@symtext#1#2{%
+    \stxw@symhas{#1}{\char"#1\relax}{\begingroup
+      \let\stxw@face\stxw@symplain
+      \ifnum"#1<"370 \else\ifnum"#1<"400 \stxw@symface\fi\fi
+      \stxw@symload\stxw@face
+      \stxw@symhas{#1}{\char"#1\relax}{\stxw@symload\stxw@symplain
+        \stxw@symhas{#1}{\char"#1\relax}{\endgroup\begingroup
+          \stxw@symcopy{#1}{\ensuremath{#2}}}}%
+      \endgroup}}
+  \def\stxw@symload#1{\suppressfontnotfounderror=1
+    \font\stxw@symfont="[#1.otf]" at \f@size pt\relax
+    \stxw@symfont\let\f@encoding\stxw@symunicode}
+  \def\stxw@symplain{NewCMMath-Regular}
+  %% The file that goes with the family, the weight and the slope in use.
+  \def\stxw@symface{%
+    \def\stxw@faces{{\stxw@symplain}{STIXTwoText-Bold}{STIXTwoText-Italic}%
+      {STIXTwoText-BoldItalic}}%
+    \stxw@symsame\f@family\sfdefault{\def\stxw@faces{{cmunss}{cmunsx}{cmunsi}{cmunso}}}{}%
+    \stxw@symsame\f@family\ttdefault{\def\stxw@faces{{cmuntt}{cmuntb}{cmunit}{cmuntx}}}{}%
+    \stxw@symsame{\expandafter\@car\f@series m\@nil}{b}{\@tempswatrue}{\@tempswafalse}%
+    \stxw@symsame\f@shape{sl}{\def\f@shape{it}}{}%
+    \expandafter\stxw@sympick\stxw@faces}
+  \def\stxw@sympick#1#2#3#4{\stxw@symsame\f@shape{it}%
+    {\edef\stxw@face{\if@tempswa#4\else#3\fi}}%
+    {\edef\stxw@face{\if@tempswa#2\else#1\fi}}}
+  \def\stxw@symsame#1#2{\edef\stxw@x{#1}\edef\stxw@y{#2}%
+    \ifx\stxw@x\stxw@y\expandafter\@firstoftwo\else\expandafter\@secondoftwo\fi}
+  %% The meaning of a character where it is active. In a label or a file name,
+  %% and in text that is moved, it stays itself.
+  \def\stxw@symmean#1#2#3{\def#1{%
+    \ifincsname\expandafter\@firstoftwo\else\expandafter\@secondoftwo\fi
+      {\string#1}%
+      {\ifx\protect\@typeset@protect
+        \expandafter\@firstoftwo\else\expandafter\@secondoftwo\fi
+        {\stxwsymbol{#2}{#3}}{\noexpand#1}}}}
+  \def\stxw@symdefine#1#2{\ifnum\catcode"#1=\active\else
+    \begingroup\lccode`\~="#1 \lowercase{\endgroup\stxw@symmean~}{#1}{#2}\fi}
+  \def\stxw@symother#1#2#3#4{\stxw@symdefine{#1}{#4}}
+  \def\stxw@symactivate#1{\ifnum\catcode"#1=\active\else
+    \catcode"#1=\active \expandafter\let\csname stxw@ours@#1\endcsname\@empty\fi}
+  \def\stxw@symcheck#1#2{{\normalfont#1\selectfont
+    \stxw@symhas{#2}{}{\global\let\stxw@symlost\@empty}}}
+  \def\stxw@symuse#1#2#3#4{%
+    \@ifundefined{#3}%
+      {\stxw@symdefine{#1}{\hbox{\char"#1\relax}}}{\stxw@symdefine{#1}{#4}}%
+    \@tempswatrue
+    \ifnum\catcode"#1=\active
+      \@ifundefined{stxw@ours@#1}{\@tempswafalse}{}\fi % the author's own
+    \if@tempswa
+      %% In a formula: no classic mathematics font has the character.
+      \@ifpackageloaded{unicode-math}{}{\mathcode"#1="8000 }%
+      %% In text: only when a font of the paper lacks it. Characters of another
+      %% class are printed by the Japanese, Chinese or Korean font.
+      \ifdefined\XeTeXcharclass\ifnum\XeTeXcharclass"#1=\z@\else\@tempswafalse\fi\fi
+      \if@tempswa
+        \global\let\stxw@symlost\relax
+        \stxw@symcheck{}{#1}\stxw@symcheck\bfseries{#1}\stxw@symcheck\itshape{#1}%
+        \stxw@symcheck\sffamily{#1}\stxw@symcheck\ttfamily{#1}%
+        \ifx\stxw@symlost\@empty\stxw@symactivate{#1}\fi
+      \fi
+    \fi}
+\fi
+\def\stxw@symbookmarks{\ifdefined\pdfstringdefDisableCommands
+  \pdfstringdefDisableCommands{\let\stxwsymbol\stxw@symstring
+    \let\stxw@symknown\stxw@symknownstring}\fi}
+\stxw@at

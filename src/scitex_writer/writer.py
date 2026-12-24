@@ -79,15 +79,15 @@ class Writer:
             - 'origin': Preserve template's original git history
             - None or 'none': Disable git initialization
         branch : str, optional
-            Specific branch of template repository to clone.
-            If None, clones the default branch. Mutually exclusive with tag.
+            Branch of the template repository to clone instead of using the
+            template of the installed package. Mutually exclusive with tag.
         tag : str, optional
-            Specific tag/release of template repository to clone.
-            If None, clones the default branch. Mutually exclusive with branch.
+            Tag/release of the template repository to clone instead.
+            Mutually exclusive with branch.
         template_url : str, optional
-            Template repository to clone when creating a new project (any URL
-            or path ``git clone`` accepts). Defaults to
-            ``$SCITEX_WRITER_TEMPLATE_URL``, then the public template.
+            Template repository to clone instead (any URL or path ``git clone``
+            accepts; also ``$SCITEX_WRITER_TEMPLATE_URL``). With none of the
+            three a new project needs no network.
         """
         self.project_name = name or Path(project_dir).name
         self.project_dir = Path(project_dir)

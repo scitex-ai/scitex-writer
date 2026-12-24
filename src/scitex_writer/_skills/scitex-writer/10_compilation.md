@@ -74,7 +74,9 @@ dark page. Submission builds should use light mode (the default).
 ## Python API
 
 ```python
-writer = sw.Writer("/path/to/project")
+import scitex_writer as sw
+
+writer = sw.Writer("./my-paper/.scitex/writer")
 
 # Main manuscript
 result = writer.compile_manuscript()
@@ -118,19 +120,21 @@ If undefined citations persist after one compile, the BibTeX pass ordering may n
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `SCITEX_WRITER_DARK_MODE` | `false` | Dark mode: black background, white text |
-| `SCITEX_WRITER_DRAFT_MODE` | `false` | Draft watermark on pages |
-| `SCITEX_WRITER_VERBOSE_BIBTEX` | `false` | Show BibTeX output |
-| `SCITEX_WRITER_VERBOSE_PDFLATEX` | `false` | Show pdflatex output |
+
+A fast single-pass build is `scitex-writer compile-manuscript --draft`; full
+pdflatex and BibTeX output is `--verbose` of the engine's `compile.sh`. The
+scripts set `SCITEX_WRITER_DRAFT_MODE` and `SCITEX_WRITER_VERBOSE_*` from these
+flags, so exporting them has no effect.
 
 ## Updating Downstream Projects
 
 Sync a downstream project with the latest scitex-writer template:
 
 ```bash
-scitex-writer update                    # update current directory
-scitex-writer update ~/proj/my-paper    # update specific project
-scitex-writer update --dry-run          # preview changes only
-scitex-writer update --tag v2.8.0       # update to specific version
+scitex-writer update-project                    # preview, current directory
+scitex-writer update-project ~/proj/my-paper    # preview, another project
+scitex-writer update-project --yes              # apply (makes a backup first)
+scitex-writer update-project --tag vX.Y.Z       # preview against one version
 ```
 
 ## SyncTeX Support
@@ -153,13 +157,11 @@ installed package, so the PDF records what built it:
   `00_shared/`) or in `~/.scitex/writer/config.yaml`, or export
   `SCITEX_WRITER_SIGNATURE_FOOTER=0`.
 
-## Word Count
-
-The compile output includes word counts with comma-separated formatting and per-section breakdown.
+The compile output includes the word counts, per section.
 
 ## Common Issues
 
-**Figures still appearing after removal**: The compile script auto-discovers `.tex` files from `caption_and_media/`. Move ALL files (`.tex`, `.jpg`, `.png`, `.mmd`) to `legacy/`, including those in `jpg_for_compilation/` and `mermaid_originals/` subdirectories. See [figures-and-tables.md](figures-and-tables.md).
+**Figures still appearing after removal**: The compile script auto-discovers `.tex` files from `caption_and_media/`. Move ALL files (`.tex`, `.jpg`, `.png`, `.mmd`) to `legacy/`, including those in `jpg_for_compilation/` and `mermaid_originals/` subdirectories. See [12_figures-and-tables.md](12_figures-and-tables.md).
 
 **Tables regenerating after removal**: Same issue — move source `.tex` and `.csv` files from `caption_and_media/` to `legacy/`.
 
@@ -178,10 +180,8 @@ pre-existing PDF is never passed off as a successful build (e.g. when the LaTeX
 container can't mount). Fix the engine availability the error names; never trust
 a stale `manuscript.pdf`.
 
-**Dependency check shows a tool as missing even though the binary exists**: the
-check probes EXECUTION (`<tool> --version`), not mere presence — an
-unmountable LaTeX container or a broken shim correctly fails here rather than
-greenlighting a non-functional engine.
+**Dependency check shows a tool as missing although the binary exists**: it runs
+`<tool> --version`; a container that cannot be mounted or a broken shim fails here.
 
 ## What is left out of the PDF
 

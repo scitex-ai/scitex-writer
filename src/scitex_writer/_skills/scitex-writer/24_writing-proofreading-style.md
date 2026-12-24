@@ -39,7 +39,7 @@ Use "was not designed to X" rather than "does not X" or "cannot X" — this ackn
 
 All statistical parameters and symbols are set in **math italic**, never upright plain text: `$p$`, `$n$`, `$r$`, `$R^2$`, Cliff's `$\delta$`, Kendall's `$W$`, ICC(3,k), `$F$`, `$\chi^2$`, 95\% CI. "R-squared" is **`$R^2$`** (superscript) — never "R2" or "R^2" as literal text. Report the sample size `$n$` explicitly, including in figure/table captions, e.g. "(primary cohort, $n=9$)".
 
-**CSV-backed tables (csv2latex):** the pipeline ESCAPES LaTeX, so column headers taken from a CSV cannot be math/italic ("r_squared" renders as "r\_squared"; "$R^2$" renders as literal text). Therefore: give CSV columns clean plain headers ("R2", "p", "Slope") AND carry the properly-formatted symbols (`$R^2$`, `$p$`, `$n$`) in the hand-authored `\caption` (which is NOT escaped). The robust fix is to extend the tables pipeline to support formatted/aliased headers.
+**CSV-backed tables:** a header or cell that contains `$` or a backslash is passed through as written, so give the header its final symbol in the CSV (`$R^2$`, `$p$`, `$n$`); any other text is escaped, and underscores in a header become spaces. See [12_figures-and-tables.md](12_figures-and-tables.md).
 
 ## Transitional Words and Paragraph Cohesion
 
@@ -160,7 +160,7 @@ Use `\placeholder{text}` (or short alias `\ph{text}`) for content not yet finali
 | `[citation needed]` | `\ph{citation needed}` |
 | `approximately N participants` | `approximately \ph{N} participants` |
 
-Before submission, run `grep placeholder` to find all unresolved items.
+Before submission, run the grep gate of [26_writing-during-exploration.md](26_writing-during-exploration.md); a plain `grep placeholder` misses `\ph{}`.
 
 ## Usage
 

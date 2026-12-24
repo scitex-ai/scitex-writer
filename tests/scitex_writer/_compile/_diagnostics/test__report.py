@@ -7,6 +7,7 @@
 import os
 from pathlib import Path
 
+import pytest
 from scitex_dev.status import Check, StatusCode
 
 from scitex_writer._compile._diagnostics import (
@@ -23,6 +24,26 @@ def _unicode_report() -> dict:
     log = (LOGS / "unicode_char_not_set_up.log").read_text(encoding="utf-8")
     diagnostics = analyse_latex_output(compile_failed=True, log_text=log)
     return diagnostics_report(diagnostics, exit_code=1, log_path="main.log")
+
+
+@pytest.mark.parametrize(
+    ("folder", "doc_type"),
+    [
+        ("01_manuscript", "manuscript"),
+        ("02_supplementary", "supplementary"),
+        ("03_revision", "revision"),
+    ],
+)
+def test_a_lost_letter_is_named_once_for_every_document(tmp_path, folder, doc_type):
+    # Arrange
+    logs = tmp_path / folder / "logs"
+    logs.mkdir(parents=True)
+    line = "Missing character: There is no 脳 (U+8133) in font [lmroman10-regular]!\n"
+    (logs / f"{doc_type}.log").write_text(line * 3, encoding="utf-8")
+    # Act
+    found = diagnose_compile(tmp_path, doc_type, exit_code=0, compile_failed=False)
+    # Assert
+    assert ["脳" in item["message"] for item in found["items"]] == [True]
 
 
 def test_report_has_one_not_ok_check_per_diagnostic():

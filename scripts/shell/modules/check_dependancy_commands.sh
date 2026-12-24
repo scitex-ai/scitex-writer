@@ -244,8 +244,10 @@ check_csv2latex() {
 }
 
 check_parallel() {
+    # No compile step uses it: only the stand-alone png2tif_all.sh and
+    # pptx2tif_all.sh do. A missing one must not stop a compile (issue #505).
     if ! command -v parallel &>/dev/null; then
-        echo "- parallel"
+        echo "- parallel (optional, for png2tif_all.sh and pptx2tif_all.sh)"
         if [ "$PKG_MANAGER" = "apt" ]; then
             echo "    - ${SUDO_PREFIX}apt install parallel"
         elif [ "$PKG_MANAGER" = "yum" ]; then
@@ -393,8 +395,8 @@ check_all_dependencies() {
         echo $? >"$temp_dir/req_csv2latex.exit"
     ) &
     (
-        check_parallel >"$temp_dir/req_parallel" 2>&1
-        echo $? >"$temp_dir/req_parallel.exit"
+        check_parallel >"$temp_dir/opt_parallel" 2>&1
+        echo $? >"$temp_dir/opt_parallel.exit"
     ) &
     (
         check_bibtexparser >"$temp_dir/req_bibtexparser" 2>&1
@@ -432,7 +434,7 @@ check_all_dependencies() {
     declare -A tool_status
     local only_slow=true
     local exit_code
-    for tool in pdflatex bibtex latexdiff texcount yq xlsx2csv csv2latex parallel bibtexparser; do
+    for tool in pdflatex bibtex latexdiff texcount yq xlsx2csv csv2latex bibtexparser; do
         exit_code=$(cat "$temp_dir/req_${tool}.exit" 2>/dev/null || echo 1)
         if [ "$exit_code" -eq 0 ]; then
             tool_status[$tool]="✓"
@@ -487,7 +489,6 @@ check_all_dependencies() {
         printf "      %-20s %s\n" "yq" "${tool_status[yq]}"
         printf "      %-20s %s\n" "xlsx2csv" "${tool_status[xlsx2csv]}"
         printf "      %-20s %s\n" "csv2latex" "${tool_status[csv2latex]}"
-        printf "      %-20s %s\n" "parallel" "${tool_status[parallel]}"
         printf "      %-20s %s\n" "bibtexparser" "${tool_status[bibtexparser]}"
     fi
 

@@ -268,12 +268,12 @@ def install_engine_from_template(
     tag: Optional[str] = None,
     template_url: Optional[str] = None,
 ) -> list[Path]:
-    """Clone the writer template to a temporary directory and install from it.
+    """Install the scaffold from the writer template.
 
-    ``template_url`` names the template as for a fresh workspace (a host's own
-    copy, so that this needs no internet).
+    The template of the installed package, unless ``branch``, ``tag`` or
+    ``template_url`` names another one, as for a fresh workspace.
 
-    The clone is the same one a fresh workspace gets
+    It is the same tree a fresh workspace gets
     (:func:`scitex_writer._project._create.clone_writer_project`), so a
     completed workspace and a freshly created one compile against the same
     engine.

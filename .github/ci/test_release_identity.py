@@ -84,6 +84,9 @@ SCRIPT_BYTES = git(
 )
 #: The compile engine's top-level files (2.49: the wheel IS the engine).
 ENGINE_BYTES = {name: git("show", SOURCE + ":" + name) for name in RELEASE.ENGINE_FILES}
+#: The file that stands for the workspace template (2.60: the wheel has it, too).
+BASE = "01_manuscript/base.tex"
+BASE_BYTES = git("show", SOURCE + ":" + BASE)
 
 
 @functools.lru_cache(maxsize=1)
@@ -95,8 +98,7 @@ def public_source_files():
         "src/scitex_writer",
         "scripts",
         "compile.sh",
-        "config/load_config.sh",
-        "README.md",
+        *RELEASE.TEMPLATE_PATHS,
         "CHANGELOG.md",
         "LICENSE",
         "pyproject.toml",
@@ -112,6 +114,8 @@ def public_source_files():
                 )
             ):
                 continue
+            if item.issym() and item.name in RELEASE.TEMPLATE_LINKS:
+                continue
             if not item.isfile():
                 raise AssertionError("unsupported tracked public fixture: " + item.name)
             files[item.name] = archive.extractfile(item).read()
@@ -119,13 +123,18 @@ def public_source_files():
 
 
 def public_wheel_files():
+    files = public_source_files().items()
     return {
         name.removeprefix("src/")
         if name.startswith("src/")
         else "scitex_writer/" + name: body
-        for name, body in public_source_files().items()
+        for name, body in files
         if name.startswith(("src/scitex_writer/", "scripts/"))
         or name in ("compile.sh", "config/load_config.sh")
+    } | {
+        RELEASE.TEMPLATE_PREFIX + name: body
+        for name, body in files
+        if RELEASE.in_template(name)
     }
 
 
@@ -231,6 +240,7 @@ def wheel(
             CONFIG: CONFIG_BYTES,
             SCRIPT: SCRIPT_BYTES,
             **{"scitex_writer/" + name: body for name, body in ENGINE_BYTES.items()},
+            RELEASE.TEMPLATE_PREFIX + BASE: BASE_BYTES,
         }
         if files is None
         else dict(files)
@@ -277,6 +287,7 @@ def sdist(
             "src/" + CONFIG: CONFIG_BYTES,
             "scripts/shell/modules/check_dependancy_commands.sh": SCRIPT_BYTES,
             **ENGINE_BYTES,
+            BASE: BASE_BYTES,
         }
         if files is None
         else dict(files)

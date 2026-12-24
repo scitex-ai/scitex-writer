@@ -164,15 +164,23 @@ class TestRunCompileCommandBuilding:
         # Assert
         assert any(arg.endswith("compile_manuscript.sh") for arg in runner.cmd)
 
-    def test_supplementary_with_figs_adds_figs_flag(self, valid_project):
+    def test_supplementary_no_figs_adds_no_figs_flag(self, valid_project):
         # Arrange
+        runner = _RecordingCommandRunner()
+        # Act
+        run_compile("supplementary", valid_project, no_figs=True, command_runner=runner)
+        # Assert
+        assert "--no_figs" in runner.cmd
+
+    def test_supplementary_with_figs_passes_no_unknown_flag(self, valid_project):
+        # Arrange: the script has no --figs; it printed its help and built nothing.
         runner = _RecordingCommandRunner()
         # Act
         run_compile(
             "supplementary", valid_project, no_figs=False, command_runner=runner
         )
         # Assert
-        assert "--figs" in runner.cmd
+        assert "--figs" not in runner.cmd
 
     def test_revision_track_changes_adds_track_changes_flag(self, valid_project):
         # Arrange

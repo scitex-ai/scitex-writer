@@ -7,6 +7,8 @@ from __future__ import annotations
 from django.http import JsonResponse
 from scitex_logging import getLogger
 
+from .compile import WHOLE_PDFS
+
 logger = getLogger(__name__)
 
 
@@ -16,8 +18,11 @@ def handle_ping(request, project):
 
 def _missing_parts(project_dir) -> list:
     """What this paper needs and the server lacks, for the editor's banner."""
+    from scitex_writer._compile._turned_off import engine_stays_out
     from scitex_writer._core._system_check import missing_for_paper
 
+    if engine_stays_out():
+        return []  # compiled elsewhere, or not at all: this machine's do not count
     try:
         return [part.to_dict() for part in missing_for_paper(project_dir)]
     except Exception:
@@ -43,6 +48,10 @@ def handle_project_info(request, project):
             "project_dir": str(project_dir),
             "project_name": _project_name(request, project_dir),
             "doc_types": doc_types,
+            # Made before: the editor opens with the whole paper (compile.ts).
+            "whole_pdfs": [
+                name for name, pdf in WHOLE_PDFS.items() if project.files.is_file(pdf)
+            ],
             # True: the editor starts no compile and says so (compile.ts).
             "compile_off": compiling_is_off(),
             "missing_parts": _missing_parts(project_dir),

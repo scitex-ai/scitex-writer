@@ -110,7 +110,8 @@ _SIGNATURE_PDF_TEXT = "Compiled by SciTeX Writer"
 # guards at the .tex level). This is the PDF-level backstop: if any literal
 # placeholder made it into the rendered text, the manuscript is citing a claim
 # that resolved to nothing, whatever the .tex-level checks believed.
-_CLAIM_PLACEHOLDER_RE = re.compile(r"\[claim:[^\]\s]{1,80}\]")
+# An id is free text: it may hold spaces, and pdftotext may break the line there.
+_CLAIM_PLACEHOLDER_RE = re.compile(r"\[claim:[^\]\s][^\]]{0,199}\]")
 
 # Raw macro dump: a preamble block whose @-macros were tokenized with @ still
 # catcode 12 does not DEFINE anything -- it TYPESETS, putting a page of LaTeX

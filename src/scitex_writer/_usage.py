@@ -19,15 +19,14 @@ Setup:
   scitex-writer create-project my-paper     # creates my-paper/.scitex/writer
   cd my-paper
 
-<SCITEX_WRITER_ROOT> = Directory where compile.sh is located
-                       (my-paper/.scitex/writer for a project created above)
+<SCITEX_WRITER_ROOT> = Workspace of the project: my-paper/.scitex/writer
+                       (the engine, compile.sh, stays in the installed package)
 
 ================================================================================
 Project Structure
 ================================================================================
 
   <SCITEX_WRITER_ROOT>/
-  ├── compile.sh           # Main compilation script
   ├── 00_shared/           # Shared metadata (title, authors, keywords, bib_files/)
   ├── 01_manuscript/       # Main manuscript
   ├── 02_supplementary/    # Supplementary materials
@@ -185,47 +184,42 @@ Python API:
   {alias}.gui("./my-paper")             # Launch GUI editor
 
 CLI:
-  scitex-writer usage                    # Show this guide
-  scitex-writer compile manuscript .     # Compile manuscript
+  scitex-writer show-usage               # Show this guide
+  scitex-writer compile-manuscript -p .  # Compile manuscript
   scitex-writer mcp list-tools           # List MCP tools
-  scitex-writer gui                      # Launch GUI editor
+  scitex-writer gui open                 # Launch GUI editor
 
 GUI (uv pip install 'scitex-writer[all]'):
-  scitex-writer gui ./my-paper           # Browser-based editor
+  scitex-writer gui open ./my-paper      # Browser-based editor
 
 MCP Tool:
-  writer_usage()                         # Returns this guide
+  get_usage()                            # Returns this guide
 
 ================================================================================
 Compilation
 ================================================================================
 
-Shell (BASH_ENV workaround for AI agents):
-  env -u BASH_ENV /bin/bash -c '<SCITEX_WRITER_ROOT>/compile.sh manuscript --draft'
+CLI:
+  scitex-writer compile-manuscript -p ./my-paper            # --draft: single pass
+  scitex-writer compile-supplementary -p ./my-paper
+  scitex-writer compile-revision -p ./my-paper
 
-Makefile (recommended):
-  make manuscript          # Compile manuscript
-  make supplementary       # Compile supplementary
-  make revision            # Compile revision
-  make all                 # Compile all documents
-  make draft               # Fast draft (skips bibliography)
+Engine script, for watch mode and the options below (run in <SCITEX_WRITER_ROOT>):
+  ENGINE=$(python -c "from scitex_writer.workspace_layout import engine_root; print(engine_root())")
+  export SCITEX_WRITER_PROJECT_ROOT=$PWD
+  env -u BASH_ENV /bin/bash "$ENGINE/compile.sh" manuscript --watch --no_figs
 
-  make manuscript-watch    # Watch manuscript
-  make supplementary-watch # Watch supplementary
-  make revision-watch      # Watch revision
-  make all-watch           # Watch all documents
-
-Watch Mode (auto-recompile on file changes):
-  ./compile.sh manuscript --watch
-  ./compile.sh -m -w --no_figs    # Watch with speed options
+Makefile (only in a checkout of the scitex-writer repository):
+  make manuscript | supplementary | revision | all
+  make manuscript-draft | manuscript-watch
 
 Options:
   --watch, -w   Auto-recompile on file changes (manuscript only)
-  --draft       Skip bibliography processing (faster)
+  --draft       Single pass (faster)
   --no_figs     Skip figure processing
   --no_tables   Skip table processing
   --no_diff     Skip diff generation
-  --dark_mode   Dark background for figures
+  --dark_mode   Dark page, light text (figures stay as they are)
   --quiet       Suppress output
 
 Output:
@@ -334,7 +328,7 @@ Journal Specifications (MUST CHECK BEFORE WRITING)
 Quality Checklist (Before Compilation)
 ================================================================================
 
-  [ ] No placeholder text remaining (\\hl{{[PLACEHOLDER:...]}})
+  [ ] No placeholder text remaining (\\hl{{[PLACEHOLDER:...]}}, \\placeholder{{}}, \\ph{{}})
   [ ] All \\hl{{[CHECK:...]}} items verified
   [ ] All figures referenced in text: Figure~\\ref{{fig:...}}
   [ ] All tables referenced in text: Table~\\ref{{tab:...}}

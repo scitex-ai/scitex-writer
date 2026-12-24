@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer.compile &mdash; SciTeX Writer v2.59.0</title>
+  <title>scitex_writer.compile &mdash; SciTeX Writer v2.60.0</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -13,7 +13,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=6517ee4d"></script>
+      <script src="../../_static/documentation_options.js?v=1bc0be70"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -53,7 +53,7 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../../quickstart.html">Quick Start</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="../../quickstart.html#clone-a-template-project">Clone a Template Project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../quickstart.html#create-a-project">Create a Project</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../quickstart.html#project-structure">Project Structure</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../quickstart.html#compile-documents">Compile Documents</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../quickstart.html#manage-bibliography">Manage Bibliography</a></li>
@@ -87,6 +87,8 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/scitex_writer.html#module-scitex_writer.compile">scitex_writer.compile</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.ClaimsStore"><code class="docutils literal notranslate"><span class="pre">ClaimsStore</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.claims_store_scope"><code class="docutils literal notranslate"><span class="pre">claims_store_scope()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.finished_jobs"><code class="docutils literal notranslate"><span class="pre">finished_jobs()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.compiling_for"><code class="docutils literal notranslate"><span class="pre">compiling_for()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.manuscript"><code class="docutils literal notranslate"><span class="pre">manuscript()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.supplementary"><code class="docutils literal notranslate"><span class="pre">supplementary()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.revision"><code class="docutils literal notranslate"><span class="pre">revision()</span></code></a></li>
@@ -223,12 +225,17 @@
 <span class="sd">    # project's own claim store; without it the environment's store is used.</span>
 <span class="sd">    store = sw.compile.ClaimsStore(dsn=access.dsn, project_scope=access.project_scope)</span>
 <span class="sd">    result = sw.compile.manuscript("./my-paper", claims_store=store)</span>
+
+<span class="sd">    # A host that serves the writer's API: the PDF compiles it finished</span>
+<span class="sd">    sw.compile.finished_jobs()          # all that are still kept</span>
+<span class="sd">    sw.compile.finished_jobs(job_id)    # that one, or []</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span> <span class="k">as</span> <span class="n">_Mapping</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Literal</span> <span class="k">as</span> <span class="n">_Literal</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optional</span> <span class="k">as</span> <span class="n">_Optional</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">._compile._slot_queue</span><span class="w"> </span><span class="kn">import</span> <span class="n">compiling_for</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">CompilationResult</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._mcp.handlers</span><span class="w"> </span><span class="kn">import</span> <span class="n">compile_manuscript</span> <span class="k">as</span> <span class="n">_compile_manuscript</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._mcp.handlers</span><span class="w"> </span><span class="kn">import</span> <span class="n">compile_revision</span> <span class="k">as</span> <span class="n">_compile_revision</span>
@@ -532,9 +539,34 @@
 
 
 
+<div class="viewcode-block" id="finished_jobs">
+<a class="viewcode-back" href="../../api/scitex_writer.html#scitex_writer.compile.finished_jobs">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">finished_jobs</span><span class="p">(</span><span class="n">job_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The finished PDF compiles of the writer's API that are still kept.</span>
+
+<span class="sd">    A finished compile is kept for 24 hours. With ``job_id`` the list holds</span>
+<span class="sd">    that job only; it is empty when the job is unknown, not finished, no longer</span>
+<span class="sd">    kept, or when the id is not one of ours. It is also empty in a process</span>
+<span class="sd">    without a compile service (``SCITEX_WRITER_COMPILE_SPOOL`` not set).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list of dict</span>
+<span class="sd">        Per job ``id``, ``owner`` (a hash of who asked, never the name),</span>
+<span class="sd">        ``created_at`` and ``error``: ``None``, or a problem with ``code`` and</span>
+<span class="sd">        ``status``.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">._rest._handlers</span><span class="w"> </span><span class="kn">import</span> <span class="n">finished_jobs</span> <span class="k">as</span> <span class="n">_finished_jobs</span>
+
+    <span class="k">return</span> <span class="n">_finished_jobs</span><span class="p">(</span><span class="n">job_id</span><span class="p">)</span></div>
+
+
+
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">"ClaimsStore"</span><span class="p">,</span>
     <span class="s2">"claims_store_scope"</span><span class="p">,</span>
+    <span class="s2">"finished_jobs"</span><span class="p">,</span>
+    <span class="s2">"compiling_for"</span><span class="p">,</span>
     <span class="s2">"manuscript"</span><span class="p">,</span>
     <span class="s2">"supplementary"</span><span class="p">,</span>
     <span class="s2">"revision"</span><span class="p">,</span>

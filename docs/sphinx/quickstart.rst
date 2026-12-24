@@ -3,32 +3,31 @@ Quick Start
 
 This guide helps you get started with SciTeX Writer.
 
-Clone a Template Project
-------------------------
+Create a Project
+----------------
 
-Start by cloning the template project:
+Create the project from the template:
 
 .. code-block:: bash
 
-    scitex-writer clone template ./my-manuscript
+    scitex-writer create-project ./my-manuscript
 
 Or using Python:
 
 .. code-block:: python
 
     import scitex_writer as sw
-    sw.project.clone("template", "./my-manuscript")
+    sw.ensure_workspace("./my-manuscript")
 
 Project Structure
 -----------------
 
-The cloned project has this structure:
+The workspace of the project has this structure:
 
 .. code-block:: text
 
-    my-manuscript/
-    ├── 00_shared/           # Shared metadata and bibliography
-    │   ├── meta/            # Title, authors, keywords
+    my-manuscript/.scitex/writer/
+    ├── 00_shared/           # Title, authors, keywords and bibliography
     │   └── bib_files/       # BibTeX files
     ├── 01_manuscript/       # Main manuscript
     │   └── contents/        # Text, figures, tables
@@ -42,13 +41,14 @@ Compile your manuscript to PDF:
 
 .. code-block:: bash
 
-    scitex-writer compile manuscript ./my-manuscript
+    scitex-writer compile-manuscript -p ./my-manuscript
 
-Or all document types:
+The other document types:
 
 .. code-block:: bash
 
-    scitex-writer compile all ./my-manuscript
+    scitex-writer compile-supplementary -p ./my-manuscript
+    scitex-writer compile-revision -p ./my-manuscript
 
 Using Python:
 
@@ -58,23 +58,20 @@ Using Python:
 
     # Compile manuscript
     result = sw.compile.manuscript("./my-manuscript")
-    print(f"PDF: {result.pdf_path}")
-
-    # Compile all documents
-    results = sw.compile.all("./my-manuscript")
+    print(f"PDF: {result['output_pdf']}")
 
 Manage Bibliography
 -------------------
 
-List, add, or remove bibliography entries:
+List or add bibliography entries (these take the workspace, not the project root):
 
 .. code-block:: bash
 
     # List entries
-    scitex-writer bib list ./my-manuscript
+    scitex-writer bib list-entries -p ./my-manuscript/.scitex/writer
 
     # Add entry
-    scitex-writer bib add ./my-manuscript --key "smith2024" --bibtex "@article{...}"
+    scitex-writer bib add entry.bib -p ./my-manuscript/.scitex/writer
 
 Using Python:
 
@@ -82,8 +79,9 @@ Using Python:
 
     import scitex_writer as sw
 
-    entries = sw.bib.list("./my-manuscript")
-    sw.bib.add("./my-manuscript", key="smith2024", bibtex="@article{...}")
+    workspace = "./my-manuscript/.scitex/writer"
+    entries = sw.bib.list_entries(workspace)
+    sw.bib.add(workspace, "@article{...}")
 
 MCP Server for AI Agents
 ------------------------
@@ -94,4 +92,5 @@ Start the MCP server for AI agent integration:
 
     scitex-writer mcp start
 
-This exposes 38 tools for manuscript management via the Model Context Protocol.
+This exposes the ``writer_*`` tools via the Model Context Protocol;
+``scitex-writer mcp list-tools`` prints them.

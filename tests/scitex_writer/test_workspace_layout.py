@@ -647,10 +647,11 @@ def test_wheel_force_includes_the_engine():
     with pyproject.open("rb") as handle:
         config = tomllib.load(handle)
     forced = config["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]
-    # Assert
-    assert forced == {
+    engine = {
         rel.as_posix(): f"scitex_writer/{rel.as_posix()}" for rel in ENGINE_RELPATHS
     }
+    # Assert
+    assert engine.items() <= forced.items()
 
 
 def test_the_sdist_ships_the_vendored_scripts():
