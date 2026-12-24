@@ -185,7 +185,7 @@ def test_a_compile_that_takes_too_long_is_ended(project, running):
 
 def test_the_longest_compile_is_limited_whatever_the_caller_asks(project, running):
     # Arrange
-    steps = "cp ../../slot/in/job-*/job.json seen.json\n"
+    steps = "cp ../../../slot/in/job-*/job.json seen.json\n"
     # Act
     _run(project, running, steps=steps, timeout=3000)
     # Assert
@@ -485,6 +485,18 @@ def test_a_source_the_user_saved_meanwhile_is_kept(project, running):
     _run(project, running, steps=steps)
     # Assert
     assert source.read_text() == "typed meanwhile\n"
+
+
+def test_a_linked_figure_the_engine_optimised_is_no_news(tmp_path, running):
+    # Arrange: the figure is a link to a file elsewhere in the project.
+    workspace = tmp_path / "study" / ".scitex" / "writer"
+    workspace.mkdir(parents=True)
+    (tmp_path / "study" / "plot.png").write_text("plot\n")
+    (workspace / "fig.png").symlink_to(tmp_path / "study" / "plot.png")
+    # Act
+    done = _run(workspace, running, steps="echo smaller > fig.png\n")
+    # Assert
+    assert (done.stderr, (workspace / "fig.png").read_text()) == ("", "plot\n")
 
 
 def test_a_file_the_engine_changed_is_replaced(project, running):

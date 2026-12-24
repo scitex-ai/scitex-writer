@@ -211,7 +211,11 @@ def take_back(project: Path, source: Path, answer: dict, before: dict) -> list:
 
 
 def write_back(project: Path, parts: tuple, source: Path, before: dict) -> bool:
-    """Replace one file of the workspace, opening no folder through a link."""
+    """Replace one file of the workspace, opening no folder through a link.
+
+    False when the user's own version was kept. A name that is a link stays one:
+    what it leads to is given back by its own name, or is not the paper's.
+    """
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     folder = os.open(project, flags)
     try:
@@ -230,6 +234,8 @@ def write_back(project: Path, parts: tuple, source: Path, before: dict) -> bool:
             now = os.stat(name, dir_fd=folder, follow_symlinks=False)
         except FileNotFoundError:
             now = None
+        if now is not None and stat.S_ISLNK(now.st_mode):
+            return True
         known = before.get("/".join(parts))
         if now is not None and (not stat.S_ISREG(now.st_mode) or known != _state(now)):
             return False
