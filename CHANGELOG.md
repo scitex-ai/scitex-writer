@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `\scitexfig` and `\scitextab` in the supplement place the supplement's own figure
+  or table. They read the manuscript's folder: the supplement showed the
+  manuscript's figure of that number, or an old copy left there after the figure
+  had moved to the supplement.
+
 ## [2.57.1] - 2026-12-24
 
 ### Fixed

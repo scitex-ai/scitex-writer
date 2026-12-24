@@ -11,6 +11,11 @@
 %% ----------------------------------------
 \input{./02_supplementary/contents/latex_styles/columns}
 \input{./02_supplementary/contents/latex_styles/packages}
+%% \scitexfig and \scitextab place the figures and tables of THIS document. Set before
+%% formatting.tex, whose default is the manuscript's folder: with it the supplement
+%% printed the manuscript's figure of that number, or an old copy left there.
+\newcommand{\scitexfigdir}{./02_supplementary/contents/figures/compiled/_placeable}
+\newcommand{\scitextabdir}{./02_supplementary/contents/tables/compiled/_placeable}
 \input{./02_supplementary/contents/latex_styles/formatting}
 
 %% ----------------------------------------
