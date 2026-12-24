@@ -19,6 +19,9 @@ PARTS = (
 )
 
 
+@pytest.mark.skipif(
+    shutil.which("yq") is None, reason="the engine reads its configuration with yq"
+)
 @pytest.mark.parametrize("kind", ["manuscript", "supplementary", "revision"])
 def test_unknown_option_ends_with_an_error(tmp_path, kind):
     # Arrange
