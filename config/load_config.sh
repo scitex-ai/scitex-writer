@@ -137,7 +137,9 @@ fi
 
 # Manuscript Type
 SCITEX_WRITER_DOC_TYPE="${1:-$SCITEX_WRITER_DOC_TYPE}"
-CONFIG_FILE="$SCITEX_WRITER_CONFIG_DIR/config_${SCITEX_WRITER_DOC_TYPE}.yaml"
+# Exported: a later step of the compile loads this file again, returns at the
+# guard above, and still reads the YAML by this name.
+export CONFIG_FILE="$SCITEX_WRITER_CONFIG_DIR/config_${SCITEX_WRITER_DOC_TYPE}.yaml"
 if [ ! -f "$CONFIG_FILE" ]; then
     echo "ERROR: Config file $CONFIG_FILE not found"
     echo "ERROR: Please check SCITEX_WRITER_DOC_TYPE is set correctly"
@@ -148,7 +150,6 @@ fi
 # Main - Use GNU parallel for speed (with fallback to sequential)
 if command -v parallel &>/dev/null; then
     # Fast path: Use GNU parallel for truly parallel yq calls
-    export CONFIG_FILE # Export so parallel subshells can access it
     eval "$(parallel -k --colsep ':' "echo \"export {1}=\\\"\$(yq -r '{2}' '$CONFIG_FILE')\\\"\"" ::: \
         'SCITEX_WRITER_VERBOSE_PDFLATEX:.verbosity.pdflatex' \
         'SCITEX_WRITER_VERBOSE_BIBTEX:.verbosity.bibtex' \

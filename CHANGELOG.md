@@ -68,6 +68,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its file, not under the macro's name (#660).
 - A compile no longer needs GNU `parallel`, which no compile step uses, and the
   quick start names the commands and places that exist (#505).
+- The PDF is made on a machine without GNU `parallel`. The step that makes it did not
+  know the settings file there and stopped.
 - The collaboration pane shows who is here on servers that keep the CSRF cookie
   from scripts: its heartbeat was refused there. When a heartbeat fails, the pane
   says so instead of staying on "Connecting…" or showing an old count.
