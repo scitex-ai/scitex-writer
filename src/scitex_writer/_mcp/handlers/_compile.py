@@ -84,8 +84,10 @@ def _auto_render_claims(project_path, claims_store=None) -> dict:
     Returns the extra engine-subprocess environment (empty without
     ``claims_store``): the store selectors of
     :func:`~._claim_clew.claims_store_engine_env` and the hash of the file
-    just rendered, under :data:`CLAIMS_PRERENDERED_ENV`.
+    just rendered, under :data:`CLAIMS_PRERENDERED_ENV`. A server that compiles
+    in separate containers always gets that hash: no store is reachable there.
     """
+    from ..._compile._turned_off import compile_places
     from ._claim_clew import active_claims_store, claims_store_engine_env
 
     if claims_store is None:
@@ -113,7 +115,7 @@ def _auto_render_claims(project_path, claims_store=None) -> dict:
             f"claim definitions; compiling now would ship a stale "
             f"claims_rendered.tex."
         )
-    if claims_store is None:
+    if claims_store is None and not compile_places():
         return engine_env
     from ._claim import CLAIMS_RENDERED
 

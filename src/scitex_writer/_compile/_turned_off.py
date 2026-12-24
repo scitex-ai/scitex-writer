@@ -13,6 +13,11 @@ and the same exit code, before any engine starts.
 An engine script that answers with that sentence is understood too
 (:func:`says_turned_off`), whatever its exit code.
 
+A server can also name *compile places* (``SCITEX_WRITER_COMPILE_SLOTS``, see
+``_slots``): folders shared with separate containers that run the engine. Then
+compiling works, but never in this process: :func:`engine_stays_out` is true
+with either setting, and everything that would start an engine asks it.
+
 STDLIB ONLY at import: the compile worker (``_rest/_pool.py``) loads this file
 without the package.
 """
@@ -23,11 +28,19 @@ import os
 
 COMPILE_OFF_ENV = "SCITEX_WRITER_COMPILE_OFF"
 
+#: The compile places of this server: folders separated by ":".
+COMPILE_SLOTS_ENV = "SCITEX_WRITER_COMPILE_SLOTS"
+
 #: The reason in results, in the event log and in the editor.
 TURNED_OFF = "turned-off"
 
 TURNED_OFF_SENTENCE = (
     "Compiling is temporarily turned off on this server. Your files are unchanged."
+)
+
+#: What a direct start of the engine is told where compile places are named.
+IN_CONTAINERS_SENTENCE = (
+    "This server compiles in separate containers, never in this process."
 )
 
 #: Exit code of a refused compile (EX_UNAVAILABLE of sysexits.h).
@@ -36,10 +49,38 @@ EXIT_COMPILE_OFF = 69
 _COMPILING_WORKS = frozenset({"", "0", "false", "no", "off"})
 
 
-def compiling_is_off() -> bool:
-    """True when an operator turned compiling off here."""
+def switched_off() -> bool:
+    """True when an operator set the switch, whether or not there are places."""
     value = os.environ.get(COMPILE_OFF_ENV, "")
     return value.strip().lower() not in _COMPILING_WORKS
+
+
+def compile_places() -> list:
+    """The folders of this server's compile places; empty when it has none."""
+    value = os.environ.get(COMPILE_SLOTS_ENV, "")
+    return [folder.strip() for folder in value.split(":") if folder.strip()]
+
+
+def compiling_is_off() -> bool:
+    """True when nothing can be compiled here: switched off, and no places."""
+    return switched_off() and not compile_places()
+
+
+def engine_stays_out() -> bool:
+    """True when no engine may start in this process or as its child."""
+    return switched_off() or bool(compile_places())
+
+
+class EngineStaysOut(RuntimeError):
+    """An engine was about to start in a process that must not run one."""
+
+
+def require_engine_allowed() -> None:
+    """The last check before an engine process; :class:`EngineStaysOut`."""
+    if compiling_is_off():
+        raise EngineStaysOut(TURNED_OFF_SENTENCE)
+    if engine_stays_out():
+        raise EngineStaysOut(IN_CONTAINERS_SENTENCE)
 
 
 def says_turned_off(stderr: str | None) -> bool:
@@ -102,11 +143,17 @@ def turned_off_answer(project_dir=None, doc_type=None, *, attempt_id=None) -> di
 
 __all__ = [
     "COMPILE_OFF_ENV",
+    "COMPILE_SLOTS_ENV",
+    "EngineStaysOut",
     "EXIT_COMPILE_OFF",
     "TURNED_OFF",
     "TURNED_OFF_SENTENCE",
+    "compile_places",
     "compiling_is_off",
+    "engine_stays_out",
+    "require_engine_allowed",
     "says_turned_off",
+    "switched_off",
     "turned_off_answer",
     "turned_off_result",
 ]

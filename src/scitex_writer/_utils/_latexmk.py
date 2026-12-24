@@ -197,6 +197,9 @@ def compile_tex(
     reported success yet produced no PDF. The caller is responsible for moving the
     PDF out of ``output_dir`` -- this function never touches anything outside it.
     """
+    from .._compile._turned_off import require_engine_allowed
+
+    require_engine_allowed()
     work_dir = Path(project_root) if project_root else Path(tex_file).parent
     if not tex_file.is_file():
         raise LatexmkFailedError(f"TeX source not found: {tex_file}")

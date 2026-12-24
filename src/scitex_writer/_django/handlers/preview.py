@@ -82,6 +82,7 @@ def _preview_failure(result, *, name, content, section_path):
     and line numbers in the wrapper document are mapped back onto the section
     the user is editing, so the log offers "jump to line" into the editor.
     """
+    from scitex_writer._compile._content_slots import place_reason
     from scitex_writer._compile._diagnostics import (
         analyse_latex_output,
         diagnostics_report,
@@ -90,6 +91,7 @@ def _preview_failure(result, *, name, content, section_path):
     from scitex_writer._compile._diagnostics._model import LatexDiagnostic
 
     timed_out = result.exit_code == 124
+    place = place_reason(result)
     log_text = ""
     if result.log_file:
         try:
@@ -124,7 +126,7 @@ def _preview_failure(result, *, name, content, section_path):
     failure = explain_failure(
         {
             "success": False,
-            "reason": "timeout" if timed_out else None,
+            "reason": place or ("timeout" if timed_out else None),
             "diagnostics": diagnostics,
             "error": result.message,
             "stderr": result.stderr,

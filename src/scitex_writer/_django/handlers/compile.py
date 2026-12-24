@@ -195,8 +195,12 @@ def handle_compile_status(request, project):
     ``failure`` is ``None`` while compiling or after a success; after a refusal
     or failure it says why in words (``reason``, ``title``, ``next_step``,
     ``detail``) so the editor can show more than a red lamp.
+
+    ``queue`` and ``preview_queue`` are ``{"place", "waiting"}`` while the paper
+    or a section preview waits for a free compile place of the server.
     """
     from scitex_writer._compile._diagnostics import explain_failure
+    from scitex_writer._compile._slots import queue_place
 
     result = project._compile_result
     failure = None if project._compiling or result is None else explain_failure(result)
@@ -206,6 +210,8 @@ def handle_compile_status(request, project):
             "result": result,
             "failure": failure,
             "log": project._compile_log,
+            "queue": queue_place(project.project_dir),
+            "preview_queue": queue_place(project.project_dir, "content"),
         }
     )
 

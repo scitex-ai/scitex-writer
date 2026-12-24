@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from typing import Mapping, Optional
 
+from .._slot_words import SLOT_EXPLANATIONS
 from .._turned_off import TURNED_OFF, says_turned_off
 
 #: Attribute a pre-engine step sets on the exception it re-raises, naming the
@@ -114,6 +115,7 @@ REASON_EXPLANATIONS: Mapping[str, tuple[str, str]] = {
         "The compile stopped with an internal error",
         _SERVER_SIDE + "; the log shows the error",
     ),
+    **SLOT_EXPLANATIONS,
     UNKNOWN_REASON: (
         "The compile failed",
         'Open the full log ("Show full log") and read the lines just above the '

@@ -15,6 +15,12 @@ import {
   disableCompileControls,
   showTurnedOffNotice,
 } from "./compile-off";
+import {
+  type QueuePlace,
+  askInTurn,
+  localizePlaceFailure,
+  showWaiting,
+} from "./compile-place";
 import type { PDFViewer } from "./pdf-viewer";
 import { controlsTranslate } from "./controls-i18n";
 
@@ -51,6 +57,9 @@ interface CompileStatusResponse {
   } | null;
   failure?: CompileFailure | null;
   log: string;
+  /** Where the paper, or a section preview, stands while it waits. */
+  queue?: QueuePlace | null;
+  preview_queue?: QueuePlace | null;
 }
 
 interface CompileOptions {
@@ -272,10 +281,15 @@ export class CompileController {
     this.setLog("");
     try {
       const { effectivePdfDarkMode } = await import("./pdf-theme");
-      const result = await apiPost<PreviewResponse>("api/preview", {
-        section_path: section.path, content: section.content,
-        dark_mode: effectivePdfDarkMode(),
-      });
+      const result = await askInTurn(
+        () => apiPost<PreviewResponse>("api/preview", {
+          section_path: section.path, content: section.content,
+          dark_mode: effectivePdfDarkMode(),
+        }),
+        async () => (await apiGet<CompileStatusResponse>("api/compile/status")).preview_queue,
+        this.opts.statusText,
+        () => sequence === this.previewSequence,
+      );
       if (sequence !== this.previewSequence || this.mode !== "preview" || this.opts.getSection()?.path !== section.path) return;
       if (result.failure?.reason === TURNED_OFF) {
         this.turnOff();
@@ -300,12 +314,12 @@ export class CompileController {
   /** The section compiled and failed: say why, from its own log. */
   private showPreviewFailure(result: PreviewResponse, openLog: boolean): void {
     const detail = result.error || "";
-    const failure: CompileFailure = result.failure ?? {
+    const failure: CompileFailure = localizePlaceFailure(result.failure ?? {
       reason: "unknown",
       title: t("compileFailed"),
       next_step: t("noDetails"),
       detail,
-    };
+    });
     this.setLog(result.log || detail);
     this.updateLamp("error");
     this.showFailure(failure);
@@ -354,6 +368,7 @@ export class CompileController {
         const status =
           await apiGet<CompileStatusResponse>("api/compile/status");
         if (status.log) this.setLog(status.log);
+        showWaiting(this.opts.statusText, status.compiling ? status.queue : null);
         if (status.compiling) {
           this.polling = window.setTimeout(tick, 800);
           return;
@@ -368,7 +383,7 @@ export class CompileController {
         if (!status.log) {
           this.setLog(status.failure?.detail || status.result?.error || "");
         }
-        const failure = success ? null : status.failure ?? genericFailure(status);
+        const failure = success ? null : localizePlaceFailure(status.failure ?? genericFailure(status));
         this.showFailure(failure);
         const diagnostics = status.result?.diagnostics;
         this.showDiagnostics(diagnostics, success, failure);
