@@ -116,6 +116,20 @@ def to_contract(verdict: dict, fields: dict | None, offline: bool = False) -> di
     resolve) is reported as not checked: no source was asked.
     """
     status = verdict.get("status")
+    manual = ((fields or {}).get("manually_verified") or "").strip()
+    has_identifier = any((fields or {}).get(name) for name in _IDENTIFIER_FIELDS)
+    if manual and not has_identifier:
+        # An author vouches by hand for a reference no lookup can find (no
+        # DOI or other identifier): a declared EXCEPTION with its reason, the
+        # same as a hand-declared analysis step in scitex-clew -- never
+        # "verified" (only a lookup verifies). An entry with an identifier is
+        # always looked up; the note is ignored there.
+        return {
+            "status": "exception",
+            "match": "manual",
+            "reason": f"Declared exception, verified by hand: {manual}",
+            "provenance": f"bib entry manually_verified; checker said {status!r}",
+        }
     if offline and not verdict.get("cached") and status not in _OFFLINE_VERDICTS:
         return _unchecked("verification ran offline, so no source was queried")
     doi = verdict.get("doi") or (fields or {}).get("doi") or None

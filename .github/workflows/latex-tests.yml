@@ -1,0 +1,69 @@
+name: latex-tests
+
+# The pytest matrix has no TeX, so every test that typesets something is skipped
+# there and a green matrix says nothing about the PDF. This job has TeX, runs the
+# test files that use it, and fails when one of them is still skipped for want of it.
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: latex-tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  latex:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install TeX
+        timeout-minutes: 15
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            texlive-latex-extra texlive-fonts-recommended texlive-fonts-extra \
+            texlive-science texlive-publishers texlive-bibtex-extra \
+            texlive-xetex texlive-lang-japanese texlive-extra-utils \
+            latexmk latexdiff cm-super fonts-noto-cjk \
+            latex-cjk-common latex-cjk-japanese latex-cjk-japanese-wadalab \
+            poppler-utils ghostscript imagemagick parallel postgresql
+
+      - name: Install the package
+        run: pip install -e ".[dev]" pypdf scitex-live-paper
+
+      # A private PostgreSQL for the store-backed tests, as in the pytest matrix (ci.yml)
+      - name: Run the tests that typeset
+        env:
+          PYTHONPATH: ${{ github.workspace }}/.github/ci
+          PYTEST_ADDOPTS: -p writer_ci_postgres
+          SCITEX_WRITER_TEST_PG_REQUIRED: "1"
+          SCITEX_WRITER_TEST_PG_DSN: postgresql://writer_ci_required@127.0.0.1:1/private_pg_plugin_required
+        run: |
+          files=$(git grep -l -E 'pdflatex|latexmk|latexdiff|xelatex|texcount|TEXLIVE_SIF' -- 'tests/**/test_*.py')
+          echo "$files"
+          python -m pytest $files -q -rs -p no:cacheprovider 2>&1 | tee "$RUNNER_TEMP/latex-tests.log"
+          exit "${PIPESTATUS[0]}"
+
+      # The two tests of the TeX container itself (apptainer and its image) are not for this job
+      - name: None of them was skipped for want of TeX
+        if: always()
+        run: |
+          if grep -E '^SKIPPED.*(pdflatex|latexmk|latexdiff|xelatex|XeLaTeX|TeX|pdftotext|pypdf|PostgreSQL)' "$RUNNER_TEMP/latex-tests.log" |
+            grep -v 'needs .*apptainer/singularity'; then
+            echo "::error::these tests need something that this job does not install"
+            exit 1
+          fi

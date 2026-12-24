@@ -19,8 +19,21 @@ make manuscript                      # Same, via the project Makefile (also -wat
 
 The compile engine (`compile.sh`, `scripts/`) is part of the installed
 package, not the project: `pip install -U scitex-writer` upgrades it, and a
-project created before 2.49 can drop its old copies with
-`scitex-writer update-project --yes` (compiles ignore them either way). To call
+project created before 2.49 can drop its old copies of the engine with
+`scitex-writer update-project --yes` (compiles ignore those engine copies
+either way).
+
+The style files in `00_shared/latex_styles/` are different: they are the
+project's, copied from the template when the project was created, and a pip
+upgrade does NOT refresh them. Compiles use the project's copies, so an
+author can adapt fonts, columns or the bibliography style. The exceptions are
+the writer-managed files whose macros print claim values and provenance marks
+(`clew_presentation.tex`, `noclaim.tex`, `sclaim.tex`): when a project copy
+differs from the installed writer's, the compile uses the installed version
+and warns, naming the file and `scitex-writer update-project --yes` (add
+`--force` if it refuses because of uncommitted changes). An outdated copy
+compiled as written could print wrong values without any error. Run
+`update-project` after upgrading to refresh every style file. To call
 the engine's `compile.sh` directly (for `builds`, `show` or `--watch`), point
 it at the project:
 
@@ -28,6 +41,24 @@ it at the project:
 ENGINE=$(python -c "from scitex_writer.workspace_layout import engine_root; print(engine_root())")
 SCITEX_WRITER_PROJECT_ROOT=$PWD bash "$ENGINE/compile.sh" manuscript --watch
 ```
+
+## XeLaTeX for manuscripts
+
+For a manuscript that uses `fontspec`, set the engine and its program in the
+project's `config/config_manuscript.yaml`.
+
+```yaml
+compilation:
+  engine: latexmk
+  engines:
+    latexmk:
+      program: xelatex
+```
+
+Install `latexmk`, XeLaTeX and the fonts named in the manuscript on the
+compilation host or in its TeX container. The same configuration is read by
+the Writer editor and the manuscript compiler. The latexmk backend defaults
+to `pdflatex` and runs either program with shell escape disabled.
 
 ## Dark mode
 

@@ -39,7 +39,16 @@ System packages for Debian/Ubuntu systems (apt-get).
 
 **Usage:**
 ```bash
-xargs sudo apt-get install -y < requirements/system-debian.txt
+awk 'NF && $1 !~ /^#/ {print $1}' scripts/installation/requirements/system-debian.txt \
+    | xargs -r sudo apt-get install -y
+```
+
+Image builds with SciTeX Dev can derive the Writer TeX packages from the
+installed Writer package.
+
+```bash
+scitex-dev ecosystem system-deps install --provider scitex-writer --dry-run
+scitex-dev ecosystem system-deps install --provider scitex-writer --yes
 ```
 
 ### `system-macos.txt`
@@ -231,5 +240,5 @@ This balances reproducibility with compatibility.
 For issues with dependencies:
 
 1. Check this README's Troubleshooting section
-2. Check GitHub Issues: https://github.com/ywatanabe1989/scitex-writer/issues
+2. Check GitHub Issues: https://github.com/scitex-ai/scitex-writer/issues
 3. Try the container-based approach for guaranteed compatibility

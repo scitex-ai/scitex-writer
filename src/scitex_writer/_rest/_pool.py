@@ -39,6 +39,8 @@ See ``docs/05_DESIGN_PUBLIC_COMPILE_POOL.md``.
 from __future__ import annotations
 
 import argparse
+import importlib
+import importlib.util
 import json
 import os
 import re
@@ -53,28 +55,25 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 
-def _load_confine():
-    """The package's one statement of how TeX is run (``_compile/_confine``).
+def _load_beside(name: str):
+    """A module of ``_compile``: ``_confine`` (how TeX is run) or ``_turned_off``.
 
     The worker is started as a FILE under ``python -I`` (no package on its
-    path), so the module is loaded from its place beside this one. It imports
+    path), so the module is loaded from its place beside this one. Both import
     the standard library only.
     """
     if __package__:
-        from .._compile import _confine as module
-
-        return module
-    import importlib.util
-
-    path = Path(__file__).resolve().parent.parent / "_compile" / "_confine.py"
-    spec = importlib.util.spec_from_file_location("_stxw_confine", path)
+        return importlib.import_module(f".._compile.{name}", __package__)
+    path = Path(__file__).resolve().parent.parent / "_compile" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"_stxw{name}", path)
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
 
 
-_confine = _load_confine()
+_confine = _load_beside("_confine")
+_turned_off = _load_beside("_turned_off")
 
 POOLS = ("public", "member")
 #: Worker pick order (API-Q003): paid before member before public, then age.
@@ -233,11 +232,15 @@ def tex_env(workdir: Path) -> dict:
     return _confine.tex_env(workdir)
 
 
-def latexmk_command(main: str) -> list:
+#: latexmk mode per TeX program a job may ask for (default pdflatex).
+PROGRAM_MODES = {"pdflatex": "-pdf", "xelatex": "-pdfxe"}
+
+
+def latexmk_command(main: str, program: str = "pdflatex") -> list:
     return [
         "latexmk",
         *_confine.LATEXMK_CONFINED_FLAGS,
-        "-pdf",
+        PROGRAM_MODES[program],
         "-interaction=nonstopmode",
         "-halt-on-error",
         "-file-line-error",
@@ -271,7 +274,7 @@ def _run_tex(job: dict, workdir: Path, heartbeat: Path) -> tuple:
     wall = float(job["wall_seconds"])
     with open(workdir / "latexmk.out", "wb") as out:
         proc = subprocess.Popen(
-            latexmk_command(job["main"]),
+            latexmk_command(job["main"], job.get("program", "pdflatex")),
             cwd=workdir / "src",
             env=tex_env(workdir),
             stdin=subprocess.DEVNULL,
@@ -313,6 +316,17 @@ def _pages(log_text: str) -> int | None:
 
 def compile_job(job_dir: Path, job: dict, heartbeat: Path) -> dict:
     """Compile the claimed job in a fresh temp dir; the finished record."""
+    if _turned_off.compiling_is_off():
+        shutil.rmtree(job_dir / "src", ignore_errors=True)
+        return _finish(
+            job,
+            error=_problem(
+                "writer.compile_unavailable",
+                _turned_off.TURNED_OFF_SENTENCE,
+                status=503,
+                retryable=True,
+            ),
+        )
     workdir = Path(tempfile.mkdtemp(prefix="stxw-compile-"))
     try:
         shutil.copytree(job_dir / "src", workdir / "src", symlinks=False)

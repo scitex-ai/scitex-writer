@@ -57,6 +57,7 @@ from typing import Optional, Tuple
 from ..._dataclasses import DiffResult
 from ..._utils import _git
 from ..._utils._latexdiff import add_signature, run_latexdiff
+from ..._compile._turned_off import compiling_is_off, turned_off_answer
 from ..._utils._latexmk import DEFAULT_TIMEOUT_SEC, compile_tex, require_latexmk
 from ..utils import resolve_project_path
 from ._engine_paths import DOC_DIRS, load_doc_config, resolve_paths
@@ -237,6 +238,9 @@ def process(
     try:
         if no_diff:
             return DiffResult(success=True, skipped=True).to_dict()
+
+        if compiling_is_off():
+            return turned_off_answer()
 
         if doc_type not in DOC_DIRS:
             return {

@@ -33,6 +33,7 @@ TIER = {
     "writer.compiles.create": {"public": True, "limits": "pdf-compile-public"},
     "writer.jobs.get": {"public": True, "limits": "light"},
     "writer.compiles.get": {"public": True, "limits": "light"},
+    "writer.articles.create": {"public": True, "limits": "pdf-compile-public"},
 }
 HELLO = b"\\documentclass{article}\n\\begin{document}\nHello, world.\n\\end{document}\n"
 

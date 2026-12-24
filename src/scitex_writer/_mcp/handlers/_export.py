@@ -15,8 +15,15 @@ def export_manuscript(
     format: str = "arxiv",
 ) -> dict:
     """Export manuscript as arXiv-ready tarball."""
+    from ..._compile._turned_off import (
+        compiling_is_off,
+        says_turned_off,
+        turned_off_answer,
+    )
     from ...workspace_layout import EngineNotFoundError, engine_env, engine_root
 
+    if compiling_is_off():
+        return turned_off_answer()
     project_path = resolve_project_path(project_dir)
     try:
         export_script = engine_root() / "scripts" / "shell" / "export_arxiv.sh"
@@ -43,6 +50,9 @@ def export_manuscript(
             text=True,
             timeout=60,
         )
+
+        if says_turned_off(result.stderr):
+            return turned_off_answer()
 
         default_output = str(project_path / "01_manuscript" / "export")
         tarball_dir = output_dir or default_output

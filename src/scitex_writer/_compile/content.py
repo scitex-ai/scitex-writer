@@ -12,13 +12,17 @@ Compiles raw LaTeX content to PDF using the shell scripts layer:
 
 from __future__ import annotations
 
+import re
 import subprocess
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Literal, Optional
 
 from .._dataclasses import CompilationResult
+from .._utils._workspace_files import UNREADABLE, WorkspaceFiles
 from ._confine import InputPathRefused, refuse_escaping_paths, tex_env
+from ._turned_off import compiling_is_off, says_turned_off, turned_off_result
 
 #: Exit code reported when a source names a path outside its directory.
 EXIT_INPUT_REFUSED = 77
@@ -28,21 +32,46 @@ EXIT_INPUT_REFUSED = 77
 #: place, so the confined compile still names nothing outside it.
 PROJECT_PREAMBLE_FILES = ("00_shared/claims_rendered.tex",)
 
+#: Documents of a writer project; a section previews in its document's preamble.
+DOCUMENT_DIRS = ("01_manuscript", "02_supplementary", "03_revision")
+
+
+def section_document(section_path: str) -> str:
+    """The document a project-relative section path belongs to.
+
+    ``02_supplementary/contents/methods.tex`` -> ``02_supplementary``; anything
+    outside a document directory previews in the manuscript's preamble.
+    """
+    head = Path(section_path).parts[:1]
+    return head[0] if head and head[0] in DOCUMENT_DIRS else DOCUMENT_DIRS[0]
+
+
+def preamble_source_files(project_dir: str, document: str) -> list[Path]:
+    """Project files the preview preamble of ``document`` is built from.
+
+    ``<document>/base.tex`` and the shared ``.tex`` it inputs (``00_shared``
+    and its ``latex_styles``), sorted; for a cache key over that preamble.
+    """
+    root = Path(project_dir)
+    files = [root / document / "base.tex"]
+    for pattern in ("00_shared/*.tex", "00_shared/latex_styles/*.tex"):
+        files.extend(sorted(root.glob(pattern)))
+    return files
+
 
 def _stage_project_preamble(project_dir: Optional[str], temp_dir: Path) -> list[Path]:
     """Copy the project's generated macro files into ``temp_dir``."""
     if not project_dir:
         return []
-    root = Path(project_dir).resolve()
+    files = WorkspaceFiles(project_dir)
     staged = []
     for index, relative in enumerate(PROJECT_PREAMBLE_FILES):
-        source = (root / relative).resolve()
-        if not source.is_file() or root not in source.parents:
+        try:
+            text = files.read_text(relative, errors="replace", inside=files.workspace)
+        except UNREADABLE:
             continue
-        target = temp_dir / f"preamble_{index}_{source.name}"
-        target.write_text(
-            source.read_text(encoding="utf-8", errors="replace"), encoding="utf-8"
-        )
+        target = temp_dir / f"preamble_{index}_{Path(relative).name}"
+        target.write_text(text, encoding="utf-8")
         staged.append(target)
     return staged
 
@@ -69,6 +98,10 @@ def compile_content(
     name: str = "content",
     timeout: int = 60,
     keep_aux: bool = False,
+    document: Optional[str] = None,
+    latex_program: Literal["pdflatex", "xelatex"] = "pdflatex",
+    *,
+    figures: Mapping[str, bytes] | None = None,
 ) -> CompilationResult:
     """Compile raw LaTeX content to PDF.
 
@@ -82,10 +115,14 @@ def compile_content(
         or body-only content (will be wrapped automatically).
     project_dir : str, optional
         Path to scitex-writer project. If provided, PDF is copied to
-        the project's .preview/ directory, and body-only content can use the
-        project's generated macros (``\\vclaim`` from
-        ``00_shared/claims_rendered.tex``). Writer macros the project does not
-        define render as placeholders instead of failing the compile.
+        the project's .preview/ directory, and body-only content is wrapped in
+        the preamble a full compile of ``document`` uses (its ``base.tex`` up
+        to ``\\begin{document}``, every ``\\input`` inlined from the
+        project), so every writer macro (``\\noclaim``, ``\\clewval``,
+        ``\\vclaim``, ...) is defined as in the PDF. A project without that
+        preamble gets a minimal one with its generated claim macros
+        (``00_shared/claims_rendered.tex``); writer macros still undefined
+        render as placeholders instead of failing the compile.
     color_mode : str
         Color theme: 'light' (default) or 'dark' (Monaco #1E1E1E).
     name : str
@@ -94,6 +131,14 @@ def compile_content(
         Compilation timeout in seconds.
     keep_aux : bool
         Keep auxiliary files after compilation.
+    document : str, optional
+        Document directory whose preamble wraps body-only content
+        (``01_manuscript`` by default; see :func:`section_document`).
+    latex_program : {"pdflatex", "xelatex"}
+        Program selected by latexmk. Use xelatex with a Unicode preamble.
+    figures : mapping of str to bytes, optional
+        Image contents indexed by plain PNG, JPEG or PDF filenames. Use
+        ``figures/<filename>`` as the path in the LaTeX source.
 
     Returns
     -------
@@ -113,6 +158,9 @@ def compile_content(
         ``dataclasses.asdict(result)`` if a dict-shaped JSON payload is
         still required on the wire.
     """
+    if compiling_is_off():
+        return turned_off_result(color_mode=color_mode)
+
     # Sanitize name: strip .tex extension if present
     if name.endswith(".tex"):
         name = name[:-4]
@@ -140,6 +188,15 @@ def compile_content(
                 texts={"content": latex_content},
                 scan_tree=False,
             )
+            if figures:
+                figure_dir = temp_dir / "figures"
+                figure_dir.mkdir()
+                for filename, data in figures.items():
+                    if not re.fullmatch(r"[A-Za-z0-9_-]+\.(?:png|jpe?g|pdf)", filename):
+                        raise InputPathRefused(
+                            [f"Invalid preview figure name: {filename!r}"]
+                        )
+                    (figure_dir / filename).write_bytes(data)
         except InputPathRefused as refusal:
             return CompilationResult(
                 success=False,
@@ -171,6 +228,15 @@ def compile_content(
         else:
             for preamble in _stage_project_preamble(project_dir, temp_dir):
                 build_cmd.extend(["--preamble-file", str(preamble)])
+            if project_dir:
+                build_cmd.extend(
+                    [
+                        "--project-root",
+                        str(Path(project_dir).resolve()),
+                        "--document",
+                        document or DOCUMENT_DIRS[0],
+                    ]
+                )
 
         build_result = subprocess.run(
             build_cmd,
@@ -205,16 +271,12 @@ def compile_content(
             name,
             "--timeout",
             str(timeout),
+            "--latex-program",
+            latex_program,
         ]
         if keep_aux:
             compile_cmd.append("--keep-aux")
         compile_cmd.append("--quiet")
-
-        # Add preview dir if project_dir is provided
-        preview_dir = None
-        if project_dir:
-            preview_dir = Path(project_dir).resolve() / ".preview"
-            compile_cmd.extend(["--preview-dir", str(preview_dir)])
 
         compile_result = subprocess.run(
             compile_cmd,
@@ -225,12 +287,17 @@ def compile_content(
             env=confined_env,
         )
 
+        if says_turned_off(compile_result.stderr):
+            return turned_off_result(color_mode=color_mode, temp_dir=temp_dir)
+
         # Determine final PDF path
         final_pdf: Optional[Path] = pdf_file if pdf_file.exists() else None
-        if compile_result.returncode == 0 and preview_dir:
-            preview_pdf = preview_dir / f"{name}.pdf"
-            if preview_pdf.exists():
-                final_pdf = preview_pdf
+        if compile_result.returncode == 0 and project_dir and final_pdf:
+            # In one step: a reader sees the earlier preview or this one.
+            files = WorkspaceFiles(project_dir)
+            preview = f".preview/{name}.pdf"
+            files.write_bytes(preview, final_pdf.read_bytes(), files.workspace)
+            final_pdf = files.workspace / preview
 
         # log_file: the on-disk log path if it exists, else None.
         log_file: Optional[Path] = log_path if log_path.exists() else None
@@ -300,6 +367,11 @@ def _truncate(text: str, limit: int = 2000) -> str:
     return text[-limit:] if len(text) > limit else text
 
 
-__all__ = ["compile_content"]
+__all__ = [
+    "DOCUMENT_DIRS",
+    "compile_content",
+    "preamble_source_files",
+    "section_document",
+]
 
 # EOF

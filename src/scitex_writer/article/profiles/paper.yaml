@@ -1,0 +1,43 @@
+# Built-in layout profile "paper" -- the DEFAULT: Writer's normal paper/report
+# format (one column, A4, 11pt). Every key is listed here, so this file is also
+# the reference for what a profile can set. Other profiles `extends:` one and
+# override only what differs (see magazine.yaml).
+schema: scitex-writer.layout-profile/v1
+name: paper
+description: One-column A4 paper/report layout (default).
+
+page:
+  paper: a4paper            # a4paper | b5paper | a5paper | letterpaper
+  columns: 1                # 1 | 2
+  font_size: 11pt           # 10pt | 11pt | 12pt
+  margins: {top: 25mm, bottom: 25mm, left: 25mm, right: 25mm}
+  column_sep: 7mm           # gutter between columns (columns: 2)
+
+fonts:                      # Japanese OpenType families (carry Latin glyphs too)
+  serif: Noto Serif CJK JP  # body
+  sans: Noto Sans CJK JP    # headings, captions, tables, header
+
+accent_color: "000000"      # hex RGB: headings, rules, header, claim markers
+
+headings:
+  numbered: true            # "1." before section heads
+  rule: false               # a rule under each section head
+
+running_header:
+  enabled: true
+  # Placeholders: {publication} {issue} {date} {title} {page}
+  left: "{publication}　{issue}"
+  right: "{date}"
+  footer: "{page}"
+
+floats:
+  full_width: true          # honour span: full (table*/figure*) in two columns;
+                            # false = every float stays in its column
+
+labels:                     # per bundle language
+  ja: {figure: 図, table: 表, source: 出典：, note: 注：, claims: 根拠一覧}
+  en: {figure: Figure, table: Table, source: "Source: ", note: "Note: ", claims: Evidence}
+
+citations:
+  marks: superscript        # superscript (1.10倍^F01) | bracket (1.10倍[F01]) | none
+  list: true                # print the evidence list (claims, sources, hashes) at the end

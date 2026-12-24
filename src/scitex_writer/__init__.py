@@ -15,6 +15,7 @@ Modules:
     - claim: Traceable scientific assertions (stats, figures, citations)
     - compile: Compile manuscripts to PDF
     - export: Export manuscript for arXiv submission
+    - article: Render article bundles to PDF in a configurable layout profile
     - migration: Import from / export to external platforms (Overleaf)
     - project: Clone, info, get_pdf
     - tables: List, add, remove, csv_to_latex
@@ -71,6 +72,7 @@ _LAZY_SUBMODULES = {
     "export": ".export",
     "figures": ".figures",
     "guidelines": ".guidelines",
+    "article": ".article",
     "migration": ".migration",
     "project": ".project",
     "prompts": ".prompts",
@@ -165,7 +167,10 @@ def ensure_workspace(project_dir, git_strategy="child", **kwargs):
 
         if holds_content(writer_path) and not has_engine(writer_path):
             install_engine_from_template(
-                writer_path, branch=kwargs.get("branch"), tag=kwargs.get("tag")
+                writer_path,
+                branch=kwargs.get("branch"),
+                tag=kwargs.get("tag"),
+                template_url=kwargs.get("template_url"),
             )
         _maybe_scaffold_paper_symlink(Path(project_dir))
         return writer_path
@@ -250,6 +255,7 @@ __all__ = [
     "figures",
     "bib",
     "guidelines",
+    "article",
     "prompts",
     "migration",
     "update",

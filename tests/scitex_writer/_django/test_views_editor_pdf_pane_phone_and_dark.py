@@ -43,7 +43,13 @@ def test_shipped_bundle_renders_the_page_at_the_device_pixel_ratio():
     # Arrange
     shipped = _shipped("index", "pdf-menu")
     # Act
-    observed = re.search(r"window\.devicePixelRatio\);[^;]*\.style\.width=", shipped)
+    observed = re.search(
+        r"\b(?P<size>\w+)=\w+\([^;]*window\.devicePixelRatio\);"
+        r"(?P<canvas>\w+)\.width=(?P=size)\.width,"
+        r"(?P=canvas)\.height=(?P=size)\.height,"
+        r'Object\.assign\((?P=canvas)\.style,\{[^}]*width:"100%",height:"100%"\}\)',
+        shipped,
+    )
     # Assert
     assert observed is not None
 

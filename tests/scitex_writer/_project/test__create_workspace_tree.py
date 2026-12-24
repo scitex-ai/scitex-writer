@@ -352,4 +352,20 @@ class TestScriptsLiveInTheEngine:
         assert valid is True
 
 
+def test_a_workspace_with_text_is_completed_from_the_given_template(template, tmp_path):
+    # Arrange: what a project template ships, the text without the scaffold.
+    from scitex_writer import ensure_workspace
+
+    project = tmp_path / "project"
+    _write(project, ".scitex/writer/01_manuscript/contents/abstract.tex")
+    expected = (tmp_path / "template-work/01_manuscript/base.tex").read_text()
+    # Act
+    workspace = ensure_workspace(
+        project, git_strategy="parent", branch="develop", template_url=str(template)
+    )
+    # Assert
+    assert (workspace / "01_manuscript/base.tex").read_text() == expected
+
+
+
 # EOF

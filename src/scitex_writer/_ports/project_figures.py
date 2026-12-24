@@ -32,11 +32,15 @@ inside the project root, which is what a compile may read
 
 from __future__ import annotations
 
+import fnmatch
 import os
 import re
 from pathlib import Path
 from typing import Iterator, Optional, Union
 
+from scitex_sdk.files_below import write_below
+
+from .._utils._workspace_files import WorkspaceFiles
 from ..workspace_layout import WORKSPACE_RELPATH
 
 PathLike = Union[str, Path]
@@ -94,14 +98,15 @@ def project_root_of(workspace: PathLike) -> Path:
     return ws
 
 
-def _media_dir(workspace: Path, doc_type: str) -> Path:
+def _media_dir(doc_type: str) -> Path:
+    """The document's media folder, relative to the workspace."""
     try:
         doc = _DOC_MAP[doc_type]
     except KeyError:
         raise ProjectFigureError(
             f"unknown doc_type {doc_type!r}; choose from {sorted(_DOC_MAP)}"
         ) from None
-    return workspace / doc / "contents" / "figures" / "caption_and_media"
+    return Path(doc) / "contents" / "figures" / "caption_and_media"
 
 
 def _iter_images(root: Path, workspace: Path) -> Iterator[Path]:
@@ -140,16 +145,12 @@ def _recipe_for(image: Path) -> Optional[Path]:
     return None
 
 
-def _added_sources(media_dir: Path) -> dict[str, tuple[str, Optional[str]]]:
+def _added_sources(
+    files: WorkspaceFiles, media_dir: Path
+) -> dict[str, tuple[str, Optional[str]]]:
     """source relpath -> (caption stem, label) for figures added from the project."""
     found: dict[str, tuple[str, Optional[str]]] = {}
-    if not media_dir.is_dir():
-        return found
-    for tex in sorted(media_dir.glob("*.tex")):
-        try:
-            text = tex.read_text(encoding="utf-8", errors="ignore")
-        except OSError:
-            continue
+    for name, text in files.texts(media_dir, "*.tex", errors="ignore"):
         source = None
         for line in text.splitlines():
             if line.startswith(SOURCE_MARKER):
@@ -158,7 +159,7 @@ def _added_sources(media_dir: Path) -> dict[str, tuple[str, Optional[str]]]:
         if not source:
             continue
         label = re.search(r"\\label\{([^}]+)\}", text)
-        found[source] = (tex.stem, label.group(1) if label else None)
+        found[source] = (Path(name).stem, label.group(1) if label else None)
     return found
 
 
@@ -188,7 +189,7 @@ def list_project_figures(
     ws = Path(workspace)
     root = Path(project_root) if project_root is not None else project_root_of(ws)
     root_r = root.resolve()
-    added = _added_sources(_media_dir(ws, doc_type))
+    added = _added_sources(WorkspaceFiles(ws), _media_dir(doc_type))
     rows = []
     for image in _iter_images(root, ws):
         rel = image.relative_to(root_r).as_posix()
@@ -237,11 +238,12 @@ def _slug(stem: str) -> str:
     return slug or "figure"
 
 
-def _next_number(media_dir: Path) -> int:
+def _next_number(folder: int) -> int:
+    """The next free figure number in the open media folder."""
     numbers = [
         int(m.group(1))
-        for p in media_dir.iterdir()
-        if (m := re.match(r"^([0-9]+)", p.name))
+        for name in os.listdir(folder)
+        if (m := re.match(r"^([0-9]+)", name))
     ]
     return max(numbers, default=0) + 1
 
@@ -265,17 +267,17 @@ def _caption(name: str, title: str, source: str, recipe: Optional[str]) -> str:
     )
 
 
-def _clear_stem(media_dir: Path, stem: str) -> None:
+def _clear_stem(folder: int, stem: str) -> None:
     """Remove every media file for ``stem`` except its caption.
 
     A stale engine-derived ``<stem>.jpg`` (or one under
     ``jpg_for_compilation/``) must not outlive the re-linked source image.
     """
-    for path in media_dir.rglob(f"{stem}.*"):
-        if path.suffix == ".tex" and path.parent == media_dir:
-            continue
-        if path.is_file() or path.is_symlink():
-            path.unlink()
+    for below, _dirs, names, opened in os.fwalk(".", dir_fd=folder):
+        for name in fnmatch.filter(names, f"{stem}.*"):
+            if below == "." and name.endswith(".tex"):
+                continue
+            os.unlink(name, dir_fd=opened)
 
 
 def add_project_figure(
@@ -319,35 +321,35 @@ def add_project_figure(
     owned = [ws_r / name for name in _DOC_DIRS] if ws_r == root.resolve() else [ws_r]
     if any(image.is_relative_to(path) for path in owned):
         raise ProjectFigureError("source is already part of the writer documents")
-    media_dir = _media_dir(ws, doc_type)
-    media_dir.mkdir(parents=True, exist_ok=True)
+    files = WorkspaceFiles(ws)
+    media_dir = _media_dir(doc_type)
     ext = _EXT_ALIASES.get(image.suffix.lower(), image.suffix.lower())
     recipe = _recipe_for(image)
     recipe_rel = recipe.relative_to(root.resolve()).as_posix() if recipe else None
 
-    existing = _added_sources(media_dir).get(rel)
-    if existing:
-        name, label = existing
-        _clear_stem(media_dir, name)
-        refreshed = True
-    else:
-        name = f"{_next_number(media_dir):02d}_{_slug(image.stem)}"
-        label = f"fig:{name}"
-        title = image.stem.replace("_", " ").strip().capitalize() or "Figure"
-        (media_dir / f"{name}.tex").write_text(
-            _caption(name, title, rel, recipe_rel), encoding="utf-8"
-        )
-        refreshed = False
-    dest = media_dir / f"{name}{ext}"
-    # Relative, so the link survives moving or cloning the whole project.
-    os.symlink(os.path.relpath(image, media_dir.resolve()), dest)
+    existing = _added_sources(files, media_dir).get(rel)
+    place = Path(*files.place(media_dir))
+    with files.open_folder(media_dir) as folder:
+        if existing:
+            name, label = existing
+            _clear_stem(folder, name)
+            refreshed = True
+        else:
+            name = f"{_next_number(folder):02d}_{_slug(image.stem)}"
+            label = f"fig:{name}"
+            title = image.stem.replace("_", " ").strip().capitalize() or "Figure"
+            caption = _caption(name, title, rel, recipe_rel)
+            write_below(folder, f"{name}.tex", caption.encode("utf-8"))
+            refreshed = False
+        # Relative, so the link survives moving or cloning the whole project.
+        os.symlink(os.path.relpath(image, place), f"{name}{ext}", dir_fd=folder)
     label = label or f"fig:{name}"
     return {
         "name": name,
         "label": label,
         "insert": f"Figure~\\ref{{{label}}}",
-        "caption_path": (media_dir / f"{name}.tex").relative_to(ws).as_posix(),
-        "image_path": dest.relative_to(ws).as_posix(),
+        "caption_path": (media_dir / f"{name}.tex").as_posix(),
+        "image_path": (media_dir / f"{name}{ext}").as_posix(),
         "source": rel,
         "recipe": recipe_rel,
         "refreshed": refreshed,

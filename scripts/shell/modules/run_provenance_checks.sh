@@ -45,6 +45,10 @@
 # converted. Reading the compiled output means it never re-flags what the auto-pad
 # already normalized; it fires exactly on the un-normalized paths. Defaults to
 # warn (a safety net; the auto-pad is the systemic prevention).
+# number_literals reports numbers typed into the text instead of cited with
+# \vclaim: such a number has no source, and nothing notices when it is wrong.
+# Opt-in (default off); numbers that are no results are allowed by kind in
+# config.yaml.
 # citation_trust is the CITATION-TRUSTWORTHINESS check: it resolves every cited
 # entry against the real bibliographic record via scitex-scholar
 # (verify_cites -> CrossRef/OpenAlex/arXiv/SemanticScholar) and flags citations
@@ -63,6 +67,16 @@
 # value-level complement of clew_verify's hash check. Claims come from the
 # scitex-clew store (no JSON fallback; an unreachable store fails loudly).
 # Defaults to error.
+# sentence_claims is the SENTENCE-CLAIM lint: every \sclaim{id}{supports}{text}
+# must rest on something (its listed supports plus the \vclaim / \cite inside
+# its text); one resting on nothing is either missing its evidence or plain
+# prose. Deterministic (sources only). Defaults to error.
+# register_sentence_claims is not a check: it registers each \sclaim sentence
+# in Clew with its supports (and withdraws removed ones) BEFORE clew_verify, so
+# the gate and this compile's provenance marks cover the sentences as written
+# now, and writes 00_shared/sclaims_rendered.tex (why a sentence fails, for
+# its tooltip). It fails only when Clew refuses a sentence (a sentence as a
+# support, a cycle) or a named store is unreachable.
 #
 # Returns the worst exit code across the checks (0 unless a check errored).
 
@@ -94,7 +108,7 @@ _summarise_failure() {
 }
 
 rc=0
-for chk in check_paper_symlink check_media_provenance check_figure_media check_ref_integrity check_caption_footnote check_table_decimals check_clew_verify check_clew_completeness check_claim_values check_citations check_citation_trust; do
+for chk in check_paper_symlink check_media_provenance check_figure_media check_ref_integrity check_caption_footnote check_table_decimals check_number_literals check_sentence_claims register_sentence_claims check_clew_verify check_clew_completeness check_claim_values check_citations check_citation_trust; do
     script="$THIS_DIR/../../python/${chk}.py"
     [ -f "$script" ] || continue
     output="$("$PY" "$script" "$PROJECT_ROOT" 2>&1)"

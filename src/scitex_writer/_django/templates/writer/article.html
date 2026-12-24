@@ -1,0 +1,32 @@
+{% extends "scitex_sdk/ui/standalone_shell.html" %}
+{% load static scitex_static %}
+{% comment %}
+One article bundle of an application (article_page.py). The article is fetched
+as data by article.js and written as text only: no part of it is in this HTML.
+{% endcomment %}
+{% block extra_css %}
+    <meta name="stx-app-scope" content="{{ app_scope }}">
+    <meta name="writer-csrf-token" content="{{ csrf_token }}">
+    <link rel="stylesheet" href="{% static 'writer/css/article.css' %}">
+    <link rel="stylesheet" href="{% app_static 'writer/css/app-header.css' %}">
+{% endblock %}
+{% block app_content %}
+    <div class="writer-app writer-article" data-project-id="{{ project_id|default:'' }}">
+        {% if not app_header_rendered %}{% include "writer/_app_header.html" %}{% endif %}
+        <main id="article" aria-busy="true">
+            <header class="article-bar">
+                <div>
+                    <h1 id="article-title"></h1>
+                    <p id="article-about"></p>
+                </div>
+                <div class="article-actions">
+                    <a id="article-pdf" target="_blank" rel="noopener" hidden></a>
+                    <button id="article-save" type="button" hidden disabled></button>
+                </div>
+            </header>
+            <div id="article-message" role="status" aria-live="polite" hidden></div>
+            <div id="article-texts"></div>
+        </main>
+    </div>
+{% endblock %}
+{% block extra_js %}<script type="module" src="{% static 'writer/js/article.js' %}"></script>{% endblock %}

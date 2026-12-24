@@ -93,13 +93,21 @@ docker run --network none --read-only --tmpfs /tmp \
 - The host must accept request bodies of at least 28 MiB on this route
   (`DATA_UPLOAD_MAX_MEMORY_SIZE`), the size of a base64-encoded 20 MB bundle.
 
+With `SCITEX_WRITER_COMPILE_OFF` set, the web process answers new compiles with
+503 `writer.compile_unavailable`, and a worker ends queued jobs with the same
+code without starting TeX. Set it for both.
+
 The member pool runs the same image with `--pool member`. Paid jobs share
 that pool and are claimed first.
 
 **Image.** Build `scripts/containers/Dockerfile.compile-worker`: Ubuntu 24.04,
 the Debian TeX Live packages, `latexmk`, `biber` and a bare `python3`.
-Nothing is installed with pip, and the worker file is copied to
-`/opt/scitex-writer/_pool.py`. Build it from the repository root:
+Nothing is installed with pip. The worker file and the two modules it loads
+from beside it are copied in the package layout, to
+`/opt/scitex-writer/_rest/_pool.py`, `/opt/scitex-writer/_compile/_confine.py`
+and `/opt/scitex-writer/_compile/_turned_off.py`,
+and the image runs `python3 -I /opt/scitex-writer/_rest/_pool.py`. Build it
+from the repository root:
 
 ```
 docker build -f scripts/containers/Dockerfile.compile-worker -t scitex-writer-compile-worker .

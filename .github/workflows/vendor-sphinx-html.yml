@@ -45,9 +45,16 @@ jobs:
           path: ${{ runner.temp }}/writer-docs-review/
           if-no-files-found: error
 
+      # A push to develop cannot be corrected any more, so it only gets a notice.
+      # Pull requests (each version bump touches pyproject.toml) and runs by hand
+      # stay strict: a stale copy never reaches a release.
       - name: Require the generated bundle to be committed through review
         run: |
           if [ -n "$(git status --porcelain --untracked-files=all -- src/scitex_writer/_sphinx_html)" ]; then
+            if [ "$GITHUB_EVENT_NAME" = push ]; then
+              echo "::notice::Offline docs differ from source. Refresh them before the next release: scripts/apply_docs_review_patch.py on the release pull request."
+              exit 0
+            fi
             echo "::error::Offline docs differ from source. Review the source-bound artifact and submit bundle.patch through a normal pull request."
             exit 1
           fi

@@ -46,6 +46,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from scitex_logging import getLogger
 
+from ..._utils._workspace_files import WorkspaceFiles
 from ._claim_clew import (  # noqa: F401  (ClewUnavailableError re-exported)
     ClewUnavailableError,
     _clew_root,
@@ -59,8 +60,13 @@ from ._claim_fields import (
     decode_envelope,
     writer_payload,
 )
-from ._claim_locate import CLAIMS_FILE, hash_mismatch, locate_in_tex
-from ._claim_paths import portable_output_file, resolve_output_file
+from ._claim_import import importable, split_rederived
+from ._claim_locate import CLAIMS_FILE, hash_mismatch, index_call_sites, locate_in_tex
+from ._claim_paths import (
+    portable_output_file,
+    resolve_output_file,
+    resolved_claim_roots,
+)
 from ._claim_scope import (
     MANUSCRIPT_KEY,
     ScopedRow,
@@ -97,6 +103,7 @@ _COMPARED = (
     "output_file",
     "source_keys",
     "tolerance",
+    "supports",
 )
 _NO_LIMIT = 10**9
 
@@ -115,8 +122,12 @@ def register(
     tex_file: Optional[str] = None,
     line_number: Optional[int] = None,
     strict_hash: bool = True,
+    call_sites: Optional[Dict[str, Tuple[Path, int]]] = None,
 ) -> List[str]:
     """Register (or overwrite) one writer claim in clew. Returns warnings.
+
+    ``call_sites`` (:func:`index_call_sites`) locates the claim in the
+    manuscript without re-reading it, when many claims are registered.
 
     Raises ValueError for a claim that contradicts its own provenance (hash or
     located value), ClewUnavailableError when clew/the store is unavailable.
@@ -155,7 +166,12 @@ def register(
         tex_path = Path(tex_file)
         tex_path = tex_path if tex_path.is_absolute() else project_path / tex_path
     else:
-        tex_path, found_line = locate_in_tex(project_path, claim_id)
+        if call_sites is None:
+            tex_path, found_line = locate_in_tex(project_path, claim_id)
+        else:
+            tex_path, found_line = call_sites.get(
+                claim_id, (project_path / CLAIMS_FILE, None)
+            )
         line_number = line_number if line_number is not None else found_line
 
     with _clew_store() as clew, warnings.catch_warnings(record=True) as w:
@@ -211,14 +227,25 @@ def _scope_rows(project_path: Path) -> Tuple[Path, List[Any]]:
     return root, rows
 
 
-def _manuscript_rows(project_path: Path) -> Tuple[Path, List[ScopedRow]]:
-    """This manuscript's writer claim rows (active and retired), with roots."""
-    root, rows = _scope_rows(project_path)
+#: ``(scope root, every claim row of the scope)`` as :func:`_scope_rows` returns.
+Scope = Tuple[Path, List[Any]]
+
+
+def _manuscript_rows(
+    project_path: Path, scope: Optional[Scope] = None
+) -> Tuple[Path, List[ScopedRow]]:
+    """This manuscript's writer claim rows (active and retired), with roots.
+
+    ``scope`` reuses rows already read from the store (see :func:`sync`).
+    """
+    root, rows = scope if scope is not None else _scope_rows(project_path)
     writer_rows = [r for r in rows if writer_payload(r) is not None]
     return root, owned_rows(writer_rows, root, manuscript_rel(project_path, root))
 
 
-def adopt_moved_checkouts(project_path: Path) -> List[str]:
+def adopt_moved_checkouts(
+    project_path: Path, scope: Optional[Scope] = None
+) -> List[str]:
     """Point claims recorded in a checkout that no longer exists at this one.
 
     The idempotent migration for rows stored with absolute paths: a moved
@@ -227,7 +254,7 @@ def adopt_moved_checkouts(project_path: Path) -> List[str]:
     checkout (the main tree, seen from a linked worktree) are left alone.
     Returns notices.
     """
-    root, owned = _manuscript_rows(project_path.resolve())
+    root, owned = _manuscript_rows(project_path.resolve(), scope)
     notices: List[str] = []
     for old in moved_checkouts(owned, root):
         with _clew_store() as clew:
@@ -239,7 +266,9 @@ def adopt_moved_checkouts(project_path: Path) -> List[str]:
     return notices
 
 
-def load_store_claims(project_path: Path) -> Dict[str, Dict[str, Any]]:
+def load_store_claims(
+    project_path: Path, scope: Optional[Scope] = None
+) -> Dict[str, Dict[str, Any]]:
     """Every active writer claim of this manuscript, straight from the clew store.
 
     Looked up by clew project scope + repo-relative manuscript directory (see
@@ -248,7 +277,8 @@ def load_store_claims(project_path: Path) -> Dict[str, Dict[str, Any]]:
     (and the derived export) is the same whichever checkout reads it.
     """
     project_path = project_path.resolve()
-    root, owned = _manuscript_rows(project_path)
+    root, owned = _manuscript_rows(project_path, scope)
+    roots = resolved_claim_roots(project_path)
     claims: Dict[str, Dict[str, Any]] = {}
     for scoped in owned:
         row = scoped.row
@@ -261,58 +291,20 @@ def load_store_claims(project_path: Path) -> Dict[str, Dict[str, Any]]:
             "context": payload.get("context"),
             "session_id": row.source_session,
             "output_file": portable_output_file(
-                project_path, scoped.rebased(row.source_file, root)
+                project_path, scoped.rebased(row.source_file, root), roots
             ),
             "output_hash": row.source_hash,
             "file_path": portable_output_file(
-                project_path, scoped.rebased(row.file_path, root)
+                project_path, scoped.rebased(row.file_path, root), roots
             ),
             "line_number": row.line_number,
             "status": row.status,
         }
-        for key in ("test", "source_keys", "tolerance"):
+        for key in ("test", "source_keys", "tolerance", "supports", "origin"):
             if payload.get(key):
                 entry[key] = payload[key]
         claims[row.claim_id] = entry
     return dict(sorted(claims.items()))
-
-
-def _importable(
-    project_path: Path,
-    file_claims: Dict[str, Any],
-    store: Dict[str, Dict[str, Any]],
-) -> Tuple[List[str], List[str]]:
-    """Ids in ``claims.json`` safe to (re-)register, and notices for the rest.
-
-    An import REGISTERS, and registering resets a claim to ``registered``. So
-    only an id the clew SCOPE has never seen is imported. An id the scope
-    holds but this manuscript does not list as active is HELD, never
-    overwritten: it is retired (re-importing would revive it) or it belongs
-    to another manuscript of the project (overwriting would steal it).
-    """
-    _, rows = _scope_rows(project_path)
-    in_scope = {row.claim_id: row for row in rows}
-    missing: List[str] = []
-    held: List[str] = []
-    for cid in file_claims:
-        if cid in store:
-            continue
-        row = in_scope.get(cid)
-        if row is None:
-            missing.append(cid)
-        elif row.status == "superseded":
-            held.append(
-                f"claim {cid!r} is in {CLAIMS_FILE} but RETIRED in the clew "
-                "store; not re-imported. Re-add it with writer_claim_add to "
-                "revive it."
-            )
-        else:
-            held.append(
-                f"claim {cid!r} is in {CLAIMS_FILE} but the clew store holds it "
-                f"for another location ({row.file_path}, status {row.status}); "
-                "not imported, so that row keeps its status and path."
-            )
-    return missing, held
 
 
 def _comparable(entry: Dict[str, Any]) -> Dict[str, Any]:
@@ -334,9 +326,13 @@ def write_export(project_path: Path, claims: Dict[str, Dict[str, Any]]) -> Path:
         },
     }
     text = json.dumps(body, indent=2, ensure_ascii=False, sort_keys=False) + "\n"
-    if not path.exists() or path.read_text(encoding="utf-8") != text:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+    files = WorkspaceFiles(project_path)
+    try:
+        written = files.read_text(CLAIMS_FILE)
+    except FileNotFoundError:
+        written = None
+    if written != text:
+        files.write_text(CLAIMS_FILE, text)
     return path
 
 
@@ -352,27 +348,39 @@ def sync(
     a migration that only shows up in a return value nobody prints is silent.
     """
     project_path = project_path.resolve()
-    notices: List[str] = adopt_moved_checkouts(project_path)
-    store = load_store_claims(project_path)
+    # The scope's rows are read ONCE and shared by every step below; they are
+    # read again only after this sync itself changed the store.
+    scope = _scope_rows(project_path)
+    notices: List[str] = adopt_moved_checkouts(project_path, scope)
+    if notices:
+        scope = _scope_rows(project_path)
+    store = load_store_claims(project_path, scope)
     path = project_path / CLAIMS_FILE
     target = claims_store_description()
 
-    if path.exists():
+    files = WorkspaceFiles(project_path)
+    try:
+        written = files.read_text(CLAIMS_FILE)
+    except FileNotFoundError:
+        written = None
+    if written is not None:
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = json.loads(written)
         except ValueError as exc:
             raise ValueError(f"{path} is not valid JSON: {exc}") from exc
         derived = data.get("_derived_from") == DERIVED_MARKER
         file_claims = data.get("claims", {}) or {}
-        missing, held = _importable(project_path, file_claims, store)
+        missing, held = importable(file_claims, store, scope[1])
         notices.extend(held)
+        if derived:
+            missing, skipped = split_rederived(missing, file_claims, target)
+            notices.extend(skipped)
 
         # A legacy file with no claims (the project template ships one) has
         # nothing to migrate: it just becomes the derived export, silently.
         if not derived and file_claims:
-            backup = project_path / LEGACY_BACKUP
-            if not backup.exists():
-                backup.write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+            if not files.exists(LEGACY_BACKUP):
+                files.write_text(LEGACY_BACKUP, written)
             notices.append(
                 f"MIGRATING legacy writer-owned {CLAIMS_FILE} into the "
                 f"scitex-clew store {target} ({len(missing)} of {len(file_claims)} "
@@ -430,7 +438,7 @@ def sync(
                     "Edit claims through writer_claim_add, not the file."
                 )
 
-    if store or path.exists():
+    if store or written is not None:
         write_export(project_path, store)
     for notice in notices:
         logger.warning("scitex-writer claims: %s", notice)
@@ -444,6 +452,7 @@ __all__ = [
     "METADATA_SCHEMA",
     "clew_fields",
     "decode_envelope",
+    "index_call_sites",
     "load_store_claims",
     "locate_in_tex",
     "register",

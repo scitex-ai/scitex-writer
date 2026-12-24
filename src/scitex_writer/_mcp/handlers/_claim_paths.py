@@ -11,6 +11,12 @@ handlers share ONE answer to "which file does this claim point at".
 from pathlib import Path
 from typing import List, Optional
 
+from ..._compile._confine import sources_confined
+
+
+class OutsideProjectError(ValueError):
+    """A claim names a source file that is not the project's."""
+
 
 def _claim_path_roots(project_path: Path) -> List[Path]:
     """Where a claim's RELATIVE output_file may legitimately be anchored.
@@ -33,6 +39,10 @@ def _claim_path_roots(project_path: Path) -> List[Path]:
         if parent.name == ".scitex":
             roots.append(parent.parent)
             break
+    if sources_confined():
+        # A host that serves its users' projects stays in the project:
+        # a repository further up may enclose every project it serves.
+        return roots
     for parent in (project_path, *project_path.parents):
         if (parent / ".git").exists():
             if parent not in roots:
@@ -52,6 +62,11 @@ def _output_file_exists(
     """
     if not output_file:
         return None
+    if sources_confined():
+        try:
+            return resolve_output_file(project_path, output_file).exists()
+        except OutsideProjectError:
+            return False
     candidate = Path(output_file)
     if candidate.is_absolute():
         return candidate.exists()
@@ -66,9 +81,22 @@ def resolve_output_file(
     The first claim root under which it exists wins; a file that exists under
     NO root is anchored at the project dir, so a dangling pointer stays
     dangling (and is reported as such) instead of silently re-anchoring.
+
+    In a host that serves its users' projects a file outside the
+    project is an :class:`OutsideProjectError`.
     """
     if not output_file:
         return None
+    if sources_confined():
+        roots = resolved_claim_roots(project_path)
+        found = _anchored(project_path, output_file).resolve()
+        if not any(found.is_relative_to(root) for root in roots):
+            raise OutsideProjectError("output_file must be a file inside this project.")
+        return found
+    return _anchored(project_path, output_file)
+
+
+def _anchored(project_path: Path, output_file: str) -> Path:
     candidate = Path(output_file)
     if candidate.is_absolute():
         return candidate
@@ -78,23 +106,36 @@ def resolve_output_file(
     return (project_path / candidate).resolve()
 
 
-def portable_output_file(project_path: Path, absolute: Optional[str]) -> Optional[str]:
+def portable_output_file(
+    project_path: Path,
+    absolute: Optional[str],
+    roots: Optional[List[Path]] = None,
+) -> Optional[str]:
     """Inverse of :func:`resolve_output_file` for display + the derived export.
 
     Relative to the first claim root that contains it (so a committed export
     stays valid on another host / clone); absolute only when no root does.
+    ``roots`` (:func:`resolved_claim_roots`) saves resolving them again when
+    many paths are made portable at once.
     """
     if not absolute:
         return None
     path = Path(absolute)
     if not path.is_absolute():
         return absolute
-    for root in _claim_path_roots(project_path.resolve()):
+    if roots is None:
+        roots = resolved_claim_roots(project_path)
+    for root in roots:
         try:
-            return str(path.relative_to(root.resolve()))
+            return str(path.relative_to(root))
         except ValueError:
             continue
     return str(path)
+
+
+def resolved_claim_roots(project_path: Path) -> List[Path]:
+    """:func:`_claim_path_roots` of the resolved project, each resolved."""
+    return [root.resolve() for root in _claim_path_roots(project_path.resolve())]
 
 
 def _dangling_output_error(

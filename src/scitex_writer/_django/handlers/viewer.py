@@ -16,6 +16,8 @@ from scitex_logging import getLogger
 
 from django.http import JsonResponse
 
+from .claim import _project_store
+
 logger = getLogger(__name__)
 
 # Verification states mirrored from scitex-scholar's schema.
@@ -24,6 +26,7 @@ _CITATION_UNVERIFIABLE = "UNVERIFIABLE"
 _CITATION_CONTRADICTED = "CONTRADICTED"
 
 
+@_project_store
 def handle_claims_metadata(request, project):
     """Return all claims with verification state (clew-aware if available)."""
     from ..._mcp.handlers._claim import list_claims
@@ -39,6 +42,7 @@ def handle_claims_metadata(request, project):
     return JsonResponse(result)
 
 
+@_project_store
 def handle_dag(request, project):
     """Return Mermaid DAG code for a target file or session."""
     target_file = request.GET.get("target")

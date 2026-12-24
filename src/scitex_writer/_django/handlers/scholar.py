@@ -67,8 +67,7 @@ def handle_scholar_enrich(request, project):
     output; any absolute path that still does is scrubbed before replying.
     """
     scope = resolve_scholar_scope(request, project)
-    bib = project.project_dir / BIB_FILE
-    if not bib.is_file():
+    if not project.files.is_file(BIB_FILE):
         return JsonResponse(
             {"ok": False, "log": "This project has no bibliography.bib yet."}
         )
@@ -109,27 +108,25 @@ def handle_scholar_add_to_manuscript(request, project):
     if md is None:
         return JsonResponse({"error": "Unknown paper"}, status=404)
 
-    bib_dir = project.project_dir / BIB_DIR
     doi = ((md.get("metadata", {}) or {}).get("id", {}) or {}).get("doi")
-    existing_key = key_for_doi(bib_dir, doi) if doi else None
+    existing_key = key_for_doi(project.files, doi) if doi else None
     if existing_key:
         return JsonResponse({"ok": True, "citation_key": existing_key, "added": False})
 
-    bib_dir.mkdir(parents=True, exist_ok=True)
-    bib_file = project.project_dir / BIB_FILE
-    existing = bib_file.read_text(encoding="utf-8") if bib_file.exists() else ""
+    try:
+        existing = project.files.read_text(BIB_FILE)
+    except FileNotFoundError:
+        existing = ""
     all_bib = existing + "".join(
-        p.read_text(encoding="utf-8")
-        for p in sorted(bib_dir.glob("*.bib"))
-        if p.name != BIB_FILE.name
+        text
+        for name, text in project.files.texts(BIB_DIR, "*.bib")
+        if name != BIB_FILE.name
     )
     citation_key = _unique_key(all_bib, derive_citation_key(md))
     entry = format_bib_entry(citation_key, md)
 
-    with open(bib_file, "a", encoding="utf-8") as f:
-        if existing and not existing.endswith("\n"):
-            f.write("\n")
-        f.write(entry + "\n")
+    separator = "\n" if existing and not existing.endswith("\n") else ""
+    project.files.append_text(BIB_FILE, separator + entry + "\n")
 
     return JsonResponse({"ok": True, "citation_key": citation_key, "added": True})
 
@@ -138,13 +135,12 @@ _ENTRY_RE = re.compile(r"@\w+\s*\{\s*([^,\s]+)\s*,", re.IGNORECASE)
 _DOI_RE = re.compile(r"\bdoi\s*=\s*[{\"]\s*([^}\"]+?)\s*[}\"]", re.IGNORECASE)
 
 
-def key_for_doi(bib_dir: Path, doi: str) -> str | None:
-    """Citation key of the first entry in ``bib_dir/*.bib`` carrying ``doi``."""
+def key_for_doi(files, doi: str) -> str | None:
+    """Citation key of the first entry in the project's ``*.bib`` carrying ``doi``."""
     want = _normalize_doi(doi)
-    if not want or not bib_dir.is_dir():
+    if not want:
         return None
-    for bib_file in sorted(bib_dir.glob("*.bib")):
-        text = bib_file.read_text(encoding="utf-8", errors="replace")
+    for _name, text in files.texts(BIB_DIR, "*.bib", errors="replace"):
         heads = list(_ENTRY_RE.finditer(text))
         for i, head in enumerate(heads):
             end = heads[i + 1].start() if i + 1 < len(heads) else len(text)

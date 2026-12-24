@@ -15,26 +15,12 @@ import { PDFViewer } from "./pdf-viewer";
 import { wireHostThemeToggle } from "./host-theme-fallback";
 import { mountPdfMenu } from "./pdf-menu";
 
-declare global {
-  interface Window {
-    mermaid?: {
-      initialize: (config: Record<string, unknown>) => void;
-      render: (
-        id: string,
-        code: string,
-      ) => Promise<{ svg: string; bindFunctions?: (el: Element) => void }>;
-    };
-  }
-}
-
 async function bootstrap(): Promise<void> {
   const root = document.querySelector<HTMLElement>(".writer-app--viewer");
   if (!root) return;
 
   // Same dead-row fallback as the editor (hub header is injected here too).
   wireHostThemeToggle();
-
-  window.mermaid?.initialize({ startOnLoad: false, theme: "dark" });
 
   const pdfContainer = root.querySelector<HTMLElement>("#pdf-container");
   const pdf = pdfContainer ? new PDFViewer({ container: pdfContainer }) : null;

@@ -17,11 +17,15 @@ provider. It treats the filesystem as the source of truth.
 from __future__ import annotations
 
 import hashlib
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Optional
 
 from scitex_logging import getLogger
+
+from .._utils._workspace_files import UNREADABLE, WorkspaceFiles
 
 logger = getLogger(__name__)
 
@@ -57,8 +61,7 @@ def thumbnail_key(source: Path) -> str:
 
 
 def thumbnail_path(project_dir: Path, kind: str, source: Path) -> Path:
-    cache_dir = project_dir / "00_shared" / "thumbnails" / kind
-    cache_dir.mkdir(parents=True, exist_ok=True)
+    cache_dir = Path(project_dir) / "00_shared" / "thumbnails" / kind
     return cache_dir / f"{thumbnail_key(source)}.png"
 
 
@@ -86,16 +89,32 @@ def find_media_for_stem(media_root: Path, stem: str) -> Optional[Path]:
 
 
 def ensure_thumbnail(project_dir: Path, kind: str, source: Path) -> Optional[Path]:
-    """Generate a thumbnail for ``source`` if missing. Returns the path or None."""
+    """Generate a thumbnail for ``source`` if missing. Returns the path or None.
+
+    ``source`` is copied into a private folder and drawn there, so the
+    renderers read that one file and write nothing into the project; the
+    finished picture is put into the cache in one step.
+    """
     target = thumbnail_path(project_dir, kind, source)
-    if target.exists() and target.stat().st_size > 0:
-        return target
+    name = target.relative_to(project_dir)
+    files = WorkspaceFiles(project_dir)
     try:
-        _render_thumbnail(source, target)
+        if files.read_bytes(name):
+            return target
+    except UNREADABLE:
+        pass
+    try:
+        with tempfile.TemporaryDirectory(prefix="scitex-writer-thumb-") as private:
+            copy = Path(private) / f"source{source.suffix.lower()}"
+            with files.open(source) as stream, copy.open("wb") as out:
+                shutil.copyfileobj(stream, out)
+            drawn = Path(private) / "thumbnail.png"
+            _render_thumbnail(copy, drawn)
+            files.write_bytes(name, drawn.read_bytes())
     except Exception as exc:
         logger.warning("Thumbnail failed for %s: %s", source, exc)
         return None
-    return target if target.exists() else None
+    return target
 
 
 def _render_thumbnail(source: Path, target: Path) -> None:
@@ -122,8 +141,6 @@ def _render_image(source: Path, target: Path) -> None:
 
 def _render_pdf(source: Path, target: Path) -> None:
     """Render the first page of a PDF via pdftoppm if available; else placeholder."""
-    import shutil
-
     if shutil.which("pdftoppm"):
         tmp_prefix = target.with_suffix("")
         subprocess.run(
@@ -149,8 +166,6 @@ def _render_pdf(source: Path, target: Path) -> None:
 
 def _render_svg(source: Path, target: Path) -> None:
     """Render SVG via rsvg-convert if available; else placeholder."""
-    import shutil
-
     if shutil.which("rsvg-convert"):
         subprocess.run(
             [

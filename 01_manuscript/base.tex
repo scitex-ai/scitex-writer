@@ -85,21 +85,31 @@
 %% ----------------------------------------
 %% TABLES
 %% ----------------------------------------
-\clearpage
-\section*{Tables}
-\label{tables}
-\pdfbookmark[1]{Tables}{tables}
-\vspace{1cm}
+%% The heading appears with the first table that is printed here, so none stands
+%% alone when every table is placed in the text or the document has none.
+\def\scitexendtables{%
+  \global\let\scitexendtables\relax
+  \clearpage%
+  \section*{Tables}%
+  \label{tables}%
+  \pdfbookmark[1]{Tables}{tables}%
+  \vspace{1cm}%
+}
 \input{./01_manuscript/contents/tables/compiled/FINAL}
 
 %% ----------------------------------------
 %% FIGURES
 %% ----------------------------------------
-\clearpage
-\section*{Figures}
-\label{figures}
-\pdfbookmark[1]{Figures}{figures}
-\vspace{1cm}
+%% The heading appears with the first figure that is printed here, so none stands
+%% alone when every figure is placed in the text or the document has none.
+\def\scitexendfigures{%
+  \global\let\scitexendfigures\relax
+  \clearpage%
+  \section*{Figures}%
+  \label{figures}%
+  \pdfbookmark[1]{Figures}{figures}%
+  \vspace{1cm}%
+}
 \input{./01_manuscript/contents/figures/compiled/FINAL}
 
 %% ----------------------------------------

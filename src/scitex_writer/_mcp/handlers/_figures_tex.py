@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import List, Optional, Tuple, Union
 
 from ..._utils._caption_footnote import split_caption_footnote
+from ..._utils._caption_title import caption_title, float_bookmark
 from ..._utils._tex_paths import tex_path
 from ._figures_media import figure_number, mains, numbered
 
@@ -117,14 +118,11 @@ def read_caption(caption_file: Path, number: str) -> Tuple[str, Optional[str], s
         return fallback, None, ""
 
     caption, footnote = split_caption_footnote(caption)
-    title = ""
-    marker = "\\textbf{"
-    start = caption.find(marker)
-    if start != -1:
-        end = caption.find("}", start + len(marker))
-        if end != -1:
-            title = caption[start + len(marker) : end].strip().rstrip(".")
-    return caption, footnote, title
+    # Brace-balanced and markup-free, as for tables: cutting at the first "}"
+    # truncated a title holding a braced macro (\noclaim{..}, \clewval{..})
+    # and left \pdfbookmark unbalanced ("File ended while scanning use of
+    # \pdfbookmark"), so no PDF was produced.
+    return caption, footnote, caption_title(caption)
 
 
 def figure_float(
@@ -141,11 +139,10 @@ def figure_float(
     ``[htbp]`` lets LaTeX place it at a nearby page top/bottom. The height is
     capped at ``max_height`` so a tall figure cannot push its caption off the page.
     """
-    bookmark = f"Figure {number} --- {title}" if title else f"Figure {number}"
     lines = [
         f"% Figure {number}",
         "\\begin{figure*}[htbp]",
-        f"    \\pdfbookmark[2]{{{bookmark}}}{{.{number}}}",
+        *(f"    {line}" for line in float_bookmark("figure", title, f".{number}")),
         "    \\centering",
         f"    \\includegraphics[width={FIGURE_WIDTH},totalheight={max_height},"
         f"keepaspectratio]{{{image_path}}}",
@@ -229,7 +226,10 @@ def compile_figure_tex_files(
         placeable_file = placeable_dir / f"{number}.tex"
         placeable_file.write_text("\n".join(float_lines) + "\n", encoding="utf-8")
 
-        lines.append(f"\\ifcsname scitexfigplaced@{number}\\endcsname\\else")
+        lines.append(
+            f"\\ifcsname scitexfigplaced@{number}\\endcsname"
+            "\\else\\csname scitexendfigures\\endcsname"
+        )
         lines += float_lines
         lines.append("\\fi")
         lines.append("")

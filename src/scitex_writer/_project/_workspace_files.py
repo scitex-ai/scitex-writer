@@ -125,19 +125,15 @@ def stamp_workspace_version(workspace: Path) -> Optional[str]:
     project, and the first compile reports the ambiguity loudly. Returns the
     stamped version, or ``None`` when nothing was stamped.
     """
-    from .._mcp.handlers._version_truth import project_stamp_tex, stamp_version
+    from .._mcp.handlers._version_truth import write_version_stamp
 
     workspace = Path(workspace)
-    target = workspace / VERSION_STAMP_RELPATH
     try:
-        version = stamp_version()
+        return write_version_stamp(workspace)
     except RuntimeError as exc:
-        target.unlink(missing_ok=True)
+        (workspace / VERSION_STAMP_RELPATH).unlink(missing_ok=True)
         logger.warning(f"Workspace created without a version stamp: {exc}")
         return None
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(project_stamp_tex(workspace, version), encoding="utf-8")
-    return version
 
 
 __all__ = [

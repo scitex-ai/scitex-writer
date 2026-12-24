@@ -1,0 +1,40 @@
+%% -*- coding: utf-8 -*-
+%% ROLE: engine-vendored — DO NOT edit here. `scitex-writer update-project`
+%% overwrites this file on every re-vendor; fix it upstream in the
+%% scitex-writer package instead (local edits are lost, and update-project
+%% may set it read-only in the consumer workspace after vendoring).
+%% File: 00_shared/latex_styles/sclaim.tex
+%%
+%% \sclaim{<id>}{<id1>,<id2>,...}{<sentence>} -- a sentence claim: an
+%% inference resting on evidence. Prints <sentence> unchanged.
+%%
+%% Before every compile the writer registers it in SciTeX Clew as a text
+%% claim whose supports are the listed entries plus every \vclaim{x} /
+%% \clewval{x} and every \cite{k} (as cite:k) written inside the sentence.
+%% An entry is a value, statistic, figure or table claim id, cite:<key>, or
+%% file:<path> (code or config, for a methods sentence). Clew verifies the
+%% sentence through them: when one fails, the sentence shows that state too,
+%% and its tooltip names the failing upstream (SUPPORT_FAILED: a -> b).
+%%
+%% Definitions, hypotheses and speculation are plain prose, not \sclaim.
+%%
+%% The sentence is marked by \clewsentence (clew_presentation.tex): with the
+%% provenance marks on, a wavy underline, neutral when its evidence is verified
+%% (Clew checks the evidence, not the conclusion) and in the verdict colour
+%% otherwise; its position
+%% is recorded in the .aux like \vclaim's, for PDF readers. The second
+%% argument only feeds the registration and prints nothing. Without the clew
+%% presentation layer the sentence is printed plain.
+
+\makeatletter
+\DeclareRobustCommand{\sclaim}[3]{%
+  \ifdefined\clewsentence
+    \clewsentence{#1}{#3}%
+  \else\ifdefined\clewmark
+    \clewmark{#1}{#3}%
+  \else
+    #3%
+  \fi\fi}
+\makeatother
+
+%%%% EOF

@@ -17,69 +17,24 @@ Usage in LaTeX (after render_claims is called before compile):
     \\vclaim[plain]{group_comparison}    % plain text
 """
 
-from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from ..utils import resolve_project_path
-from ._claim_format import (
-    CLAIM_TYPES,
-    FORMAT_STYLES,
-    _render_claim,
-    describe_sanitize_collisions,
-    find_sanitize_collisions,
+from ._claim_common import _display, _failure, _load_claims  # noqa: F401
+from ._claim_derived import (  # noqa: F401  (re-exported: public handlers)
+    CLAIMS_RENDERED,
+    check_claim_values,
+    render_claims,
 )
-from ._claim_no_store import (
-    load_unless_no_store,
-    no_store_check_result,
-    render_without_store,
-)
+from ._claim_format import CLAIM_TYPES, FORMAT_STYLES, _render_claim
 from ._claim_paths import (  # noqa: F401  (re-exported; tests + callers use them)
     _claim_path_roots,
     _dangling_output_error,
     _output_file_exists,
     resolve_output_file,
 )
-from ._claim_render import claims_rendered_tex
-from ._claim_source import check_claim_against_source
-from ._claim_store import (
-    CLAIMS_FILE,
-    ClewUnavailableError,
-    register,
-    retire,
-    sync,
-    write_export,
-)
-
-CLAIMS_RENDERED = "00_shared/claims_rendered.tex"
-
-
-# ---------------------------------------------------------------------------
-# Internal helpers
-# ---------------------------------------------------------------------------
-
-
-def _display(entry: Dict[str, Any]) -> str:
-    """The display string clew carries for a claim (LaTeX-ready, nature)."""
-    return _render_claim(entry, "nature")
-
-
-def _load_claims(project_path: Path) -> Dict:
-    """All claims of the project, FROM THE CLEW STORE (migrating claims.json).
-
-    Raises ClewUnavailableError when clew or its store is unavailable — there
-    is deliberately no fallback to reading the JSON file directly.
-    """
-    claims, notices = sync(Path(project_path), _display)
-    return {"claims": claims, "notices": notices}
-
-
-def _failure(exc: Exception) -> Dict:
-    kind = "clew_unavailable" if isinstance(exc, ClewUnavailableError) else None
-    out = {"success": False, "error": str(exc)}
-    if kind:
-        out["error_kind"] = kind
-    return out
-
+from ._claim_store import ClewUnavailableError, register, retire, sync, write_export
+from ._claim_supports import normalize_supports
 
 # ---------------------------------------------------------------------------
 # Public handler functions
@@ -100,6 +55,7 @@ def add_claim(
     tolerance: Optional[Dict[str, float]] = None,
     tex_file: Optional[str] = None,
     line_number: Optional[int] = None,
+    supports: Optional[List[str]] = None,
 ) -> Dict:
     """Register (or update) a claim in the scitex-clew store.
 
@@ -143,6 +99,15 @@ def add_claim(
     tex_file, line_number : optional
         Manuscript location of the claim; default = the first
         ``\\vclaim{claim_id}`` call site found in the project's contents.
+    supports : list of str, optional
+        What the claim rests on, handed to scitex-clew unchanged: claim ids
+        (value, statistic, figure, table claims), ``cite:<key>`` (a citation
+        claim) and ``file:<path>`` (a code or config file, hash-pinned now).
+        Clew verifies the claim through them; a claim with supports and no
+        ``output_file`` verifies when they all do. Clew refuses a text claim
+        as a support, self-support and a cycle (``success: False``). Used for
+        a ``sentence`` claim, the inference resting on its evidence (in LaTeX:
+        ``\\sclaim{id}{supports}{text}``, registered at compile time).
 
     Returns
     -------
@@ -170,6 +135,7 @@ def add_claim(
             "output_hash": output_hash,
             "source_keys": source_keys,
             "tolerance": tolerance,
+            "supports": normalize_supports(supports),
         }
         if test:
             entry["test"] = test
@@ -201,6 +167,7 @@ def add_claim(
                 "file": stored.get("file_path"),
                 "line": stored.get("line_number"),
             },
+            "supports": stored.get("supports", []),
             "previews": previews,
             "latex_usage": f"\\vclaim{{{claim_id}}}",
             "notices": notices + more,
@@ -261,6 +228,7 @@ def list_claims(project_dir: str) -> Dict:
                     ),
                     "status": claim.get("status"),
                     "has_source_keys": bool(claim.get("source_keys")),
+                    "supports": claim.get("supports", []),
                 }
             )
 
@@ -384,110 +352,6 @@ def format_claim(project_dir: str, claim_id: str, style: str = "nature") -> Dict
             "claim_id": claim_id,
             "style": style,
             "rendered": rendered,
-        }
-    except Exception as e:
-        return _failure(e)
-
-
-def check_claim_values(project_dir: str) -> Dict:
-    """Re-read every located claim value from its source and compare.
-
-    For each claim registered with ``source_keys``, the value at each locator
-    is read from the claim's ``output_file`` NOW and compared with the claim's
-    value field within the declared (or precision-implied) tolerance. This is
-    the value-level complement of clew's hash check: a hash proves the file is
-    unchanged, not that the manuscript number is the number in the file.
-
-    Returns
-    -------
-    dict
-        ``success`` (False only when the check could not run), ``ok`` (no
-        mismatches), ``mismatches`` / ``checked`` / ``unlocated`` lists.
-    """
-    try:
-        project_path = resolve_project_path(project_dir).resolve()
-        data = load_unless_no_store(project_path, _load_claims)
-        if data is None:
-            return no_store_check_result(project_path)
-        claims = data["claims"]
-        checked, mismatches, unlocated = [], [], []
-        for claim_id, claim in claims.items():
-            keys = claim.get("source_keys") or {}
-            if not keys:
-                unlocated.append(claim_id)
-                continue
-            source = resolve_output_file(project_path, claim.get("output_file"))
-            for result in check_claim_against_source(
-                claim.get("value"),
-                str(source) if source else None,
-                keys,
-                claim.get("tolerance") or {},
-            ):
-                row = {"claim_id": claim_id, **result}
-                (checked if result["ok"] else mismatches).append(row)
-        return {
-            "success": True,
-            "ok": not mismatches,
-            "checked": checked,
-            "mismatches": mismatches,
-            "unlocated": unlocated,
-        }
-    except Exception as e:
-        return _failure(e)
-
-
-def render_claims(project_dir: str) -> Dict:
-    """Render all claims to 00_shared/claims_rendered.tex.
-
-    This is called automatically before compilation when claims.json exists.
-    Values are read from the scitex-clew store, never from the JSON file.
-    The generated file defines the \\vclaim{id} LaTeX macro and all claim
-    renderings for all styles.
-
-    Parameters
-    ----------
-    project_dir : str
-        Path to the scitex-writer project directory.
-
-    Returns
-    -------
-    dict
-        Success status and path to generated file.
-    """
-    try:
-        project_path = resolve_project_path(project_dir)
-        data = load_unless_no_store(project_path, _load_claims)
-        if data is None:
-            return render_without_store(project_path, CLAIMS_RENDERED)
-        claims = data.get("claims", {})
-
-        # Two claim IDs differing only in punctuation sanitise to the SAME macro
-        # name, and \@namedef is \def -- the second definition silently replaces
-        # the first, so both \vclaim calls render the LAST claim's value. That is
-        # a wrong number in the manuscript, emitted by a renderer reporting
-        # success. Refuse before writing rather than ship it.
-        collisions = find_sanitize_collisions(claims.keys())
-        if collisions:
-            return {
-                "success": False,
-                "error": describe_sanitize_collisions(collisions),
-            }
-
-        output_path = project_path / CLAIMS_RENDERED
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_text(
-            claims_rendered_tex(
-                claims, f"scitex-clew claim store (export: {CLAIMS_FILE})"
-            ),
-            encoding="utf-8",
-        )
-
-        return {
-            "success": True,
-            "rendered_path": str(output_path),
-            "claims_count": len(claims),
-            "store": "scitex-clew",
-            "notices": data["notices"],
         }
     except Exception as e:
         return _failure(e)

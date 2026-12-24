@@ -27,6 +27,7 @@ from typing import Callable, Optional
 
 from ._confine import engine_base_env
 
+
 def _execute_with_callbacks(
     command: list,
     cwd: Path,
@@ -82,6 +83,7 @@ def _execute_with_callbacks(
 
     stdout_buffer = b""
     stderr_buffer = b""
+    timed_out = False
 
     try:
         while True:
@@ -92,6 +94,7 @@ def _execute_with_callbacks(
                 if log_callback:
                     log_callback(timeout_msg)
                 stderr_lines.append(timeout_msg)
+                timed_out = True
                 break
 
             # Check if process has finished
@@ -156,6 +159,7 @@ def _execute_with_callbacks(
         "stderr": "\n".join(stderr_lines),
         "exit_code": process.returncode,
         "success": process.returncode == 0,
+        "timed_out": timed_out,
     }
 
 
@@ -189,6 +193,7 @@ def _run_sh_command(
         return {
             "stdout": "",
             "stderr": f"Command timed out after {timeout} seconds",
+            "timed_out": True,
             "exit_code": -1,
             "success": False,
         }
@@ -199,6 +204,7 @@ def _run_sh_command(
             "exit_code": -1,
             "success": False,
         }
+
 
 __all__ = ["_execute_with_callbacks", "_run_sh_command"]
 

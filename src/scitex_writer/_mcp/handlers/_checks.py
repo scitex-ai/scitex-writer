@@ -395,6 +395,40 @@ def check_table_decimals(
     return _run_script(script, project_path, args, timeout)
 
 
+def check_number_literals(
+    project_dir: str,
+    doc_type: str = "all",
+    level: str | None = None,
+    timeout: int = 60,
+) -> dict:
+    """Report numbers typed by hand into the text instead of cited as claims.
+
+    A result belongs in the text as ``\\vclaim{<id>}``: it then comes from the
+    file that produced it and is re-checked at every compile. Scans the ``.tex``
+    sources. A number that is no result goes into ``\\noclaim{...}``, or its kind
+    is listed under ``number_literals.allow`` in ``./config.yaml``. Numbers
+    written as words, CSV tables and pictures are not seen.
+
+    Severity precedence (highest -> lowest): ``level`` arg, env
+    ``SCITEX_WRITER_NUMBER_LITERALS``, project ``./config.yaml``
+    (``number_literals.level``), user ``~/.scitex/writer/config.yaml``, default
+    ``off`` (opt-in).
+
+    Args:
+        project_dir: Project root.
+        doc_type: ``manuscript``, ``supplementary``, ``revision``, or ``all``.
+        level: One of ``off``, ``warn``, ``error``. When ``None``, env/config
+            precedence resolves the level.
+        timeout: Subprocess timeout in seconds.
+    """
+    project_path = resolve_project_path(project_dir)
+    script = _script_path(project_path, "check_number_literals.py")
+    args = ["--doc-type", doc_type]
+    if level is not None:
+        args += ["--level", level]
+    return _run_script(script, project_path, args, timeout)
+
+
 def check_citation_trust(
     project_dir: str,
     level: str | None = None,
@@ -463,6 +497,7 @@ __all__ = [
     "check_ref_integrity",
     "check_table_decimals",
     "check_citation_trust",
+    "check_number_literals",
 ]
 
 # EOF

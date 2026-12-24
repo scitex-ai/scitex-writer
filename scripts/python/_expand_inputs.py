@@ -10,13 +10,14 @@ r"""Recursive ``\input`` expansion: the flattener's inlining step."""
 
 import os
 import re
+from collections import deque
 from pathlib import Path
 from typing import Optional, Set, Tuple
 
-from _input_sites import brace_depth, collapse_guarded_inputs
-from _shown_path import shown_path as _shown
-
 from _confine_rule import load as _load_confine_rule
+from _input_sites import brace_depth, collapse_guarded_inputs, in_comment
+from _managed_styles import managed_content
+from _shown_path import shown_path as _shown
 
 _rule = _load_confine_rule()
 confinement_root = _rule.confinement_root
@@ -77,9 +78,7 @@ def _resolve_input(input_file: str, file_path: Path) -> Tuple[str, Path]:
     return input_file, input_path
 
 
-def _runtime_input(
-    line: str, match: "re.Match", file_path: Path, root: Path
-) -> str:
+def _runtime_input(line: str, match: "re.Match", file_path: Path, root: Path) -> str:
     r"""``line`` with its ``\input`` kept, its path made compile-dir relative.
 
     Used for an ``\input`` inside an open brace group, which the flattener
@@ -154,16 +153,21 @@ def expand_inputs(
     except Exception as e:
         return f"% ERROR: Could not read {_shown(file_path)}: {e}\n"
 
+    # A writer-managed style file (its macros print claim values) is compiled
+    # as the installed writer ships it, never from a stale project copy.
+    content = managed_content(file_path, content)
+
     # A legacy \IfFileExists{F}{\input{F}}{} guard (old vendored packages.tex)
     # is a plain \input: inlining F inside that argument broke its catcodes.
     content = collapse_guarded_inputs(content)
 
     # Find all \input{} commands (but not commented lines)
-    lines = content.split("\n")
+    lines = deque(content.split("\n"))
     result_lines = []
     braces = 0  # brace depth of this file's text before the current line
 
-    for line in lines:
+    while lines:
+        line = lines.popleft()
         # Skip commented lines
         if re.match(r"^\s*%", line):
             result_lines.append(line)
@@ -171,8 +175,23 @@ def expand_inputs(
 
         # Check for \input{} command
         match = re.search(r"\\input\{([^}]+)\}", line)
+        if match and in_comment(line, match.start()):
+            match = None
         site_depth = brace_depth(line[: match.start()], braces) if match else 0
-        braces = brace_depth(line, braces)
+        beside = False  # is there text beside the \input on its line?
+        if match and site_depth == 0:
+            # Keep what stands around the \input on its line: a guard such as
+            # \ifcsname ... \else\input{F}\fi was dropped, and with it the
+            # choice it makes. The rest may hold another \input, so it is
+            # looked at as a line of its own.
+            before, rest = line[: match.start()], line[match.end() :]
+            beside = bool(before.strip() or rest.strip())
+            if before.strip():
+                # "%": the line end that is new here must not become a space
+                result_lines.append(before + "%")
+            braces = 0
+        else:
+            braces = brace_depth(line, braces)
 
         if match and site_depth > 0:
             # Inside an open group (a macro argument): inlining would tokenize
@@ -183,8 +202,10 @@ def expand_inputs(
         if match:
             input_file, input_path = _resolve_input(match.group(1), file_path)
 
-            # Add header comment
-            result_lines.append("")
+            # Add header comment. An empty line is a new paragraph: none where
+            # the file stands in a sentence ("was \input{acc} percent").
+            if not beside:
+                result_lines.append("")
             result_lines.append("% " + "=" * 70)
             result_lines.append(f"% File: {_shown(input_file)}")
             result_lines.append("% " + "=" * 70)
@@ -198,6 +219,15 @@ def expand_inputs(
                     errors=errors,
                     root=root,
                 )
+                # Beside other text, the end of the file is one line end, as in
+                # TeX: a space, and not a new paragraph.
+                if beside:
+                    expanded = expanded.removesuffix("\n")
+                    last = expanded.rsplit("\n", 1)[-1]
+                    if in_comment(last, len(last)) and not rest[:1].strip():
+                        # The file ends in "%", so the space comes from this
+                        # line; at a line start TeX would skip it without "{}".
+                        rest = "{}" + rest
                 result_lines.append(expanded)
             elif _is_style_input(input_file):
                 # FAIL LOUD: a missing PREAMBLE STYLE input silently yields a
@@ -212,7 +242,10 @@ def expand_inputs(
                 result_lines.append(
                     f"% SKIPPED: \\input{{{input_file}}} (file not found)"
                 )
-            result_lines.append("")
+            if not beside:
+                result_lines.append("")
+            elif rest.strip():
+                lines.appendleft(rest)
 
         else:
             # No \input command, keep line as-is

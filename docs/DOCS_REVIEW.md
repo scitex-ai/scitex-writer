@@ -15,6 +15,12 @@ The `vendor-sphinx-html` workflow uses Python 3.11 and prepares a review artifac
 on relevant pull requests and `develop` pushes. It has read-only repository
 access: it cannot commit or push generated files to protected branches.
 
+A copy that differs from the source fails the check on pull requests and on runs
+started by hand. On a push to `develop` it is only a notice: that push cannot be
+corrected any more. Every version bump changes `pyproject.toml` and so runs the
+strict check, which means a release needs a current copy; refresh it with
+`scripts/apply_docs_review_patch.py` on the release pull request.
+
 To prepare the same proposal, start from clean, committed source and a new or
 empty output directory outside the checkout. The command runs the strict build
 itself; it is separate from the local preview command above:

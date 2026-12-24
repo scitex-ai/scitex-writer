@@ -9,34 +9,56 @@ from pathlib import Path
 
 from django.http import FileResponse, JsonResponse
 
-from .files import _resolve_safe
+from scitex_writer._utils._workspace_files import UNREADABLE, AccessError
 
 _PREVIEW_ID = re.compile(r"[a-f0-9]{32}")
 
 
 def _artifact(project, preview_id):
+    """The workspace-relative PDF of a preview, ``None`` when it may not be used."""
     if not isinstance(preview_id, str) or not _PREVIEW_ID.fullmatch(preview_id):
         return None
-    return _resolve_safe(project.project_dir, f".preview/section-{preview_id}.pdf")
+    name = f".preview/section-{preview_id}.pdf"
+    return name if _allowed(project, name) else None
 
 
-def _preamble_fingerprint(project):
+def _allowed(project, name):
+    """Whether ``name`` is a place inside the workspace."""
+    try:
+        project.files.place(name, project.files.workspace)
+    except AccessError:
+        return False
+    return True
+
+
+def _preamble_fingerprint(project, document="01_manuscript"):
     """Digest of the project files the section compile reads besides its text.
 
-    The section preview stages ``PROJECT_PREAMBLE_FILES`` (the generated
-    ``\\vclaim`` values) into its compile, so they are part of what the PDF
-    shows. A preview cached on the section text alone kept showing
-    ``[claim:<id>]`` after the values were recorded, for as long as the text
-    was unchanged.
+    The section preview compiles in its document's preamble (``base.tex`` and
+    the shared styles and generated macros it inputs, such as the
+    ``\\vclaim`` values), so those files are part of what the PDF shows. A
+    preview cached on the section text alone kept showing ``[claim:<id>]``
+    after the values were recorded, for as long as the text was unchanged.
     """
-    from scitex_writer._compile.content import PROJECT_PREAMBLE_FILES
+    from scitex_writer._compile.content import (
+        PROJECT_PREAMBLE_FILES,
+        preamble_source_files,
+    )
 
+    root = Path(project.project_dir)
+    relatives = list(PROJECT_PREAMBLE_FILES) + [
+        path.relative_to(root).as_posix()
+        for path in preamble_source_files(str(root), document)
+    ]
     digest = hashlib.sha256()
-    for relative in PROJECT_PREAMBLE_FILES:
-        source = _resolve_safe(project.project_dir, relative)
+    for relative in relatives:
         digest.update(relative.encode() + b"\0")
-        if source is not None and source.is_file():
-            digest.update(source.read_bytes())
+        try:
+            digest.update(
+                project.files.read_bytes(relative, project.files.workspace)
+            )
+        except UNREADABLE:
+            pass
         digest.update(b"\0")
     return digest.hexdigest()
 
@@ -105,6 +127,7 @@ def _preview_failure(result, *, name, content, section_path):
             "reason": "timeout" if timed_out else None,
             "diagnostics": diagnostics,
             "error": result.message,
+            "stderr": result.stderr,
         }
     )
     return diagnostics, failure
@@ -114,6 +137,7 @@ def handle_section_preview(request, project):
     """Compile the current buffer without saving or overwriting manuscript PDF."""
     from scitex_writer import __version__
     from scitex_writer import compile as writer_compile
+    from scitex_writer._compile.content import section_document
 
     try:
         data = json.loads(request.body)
@@ -127,24 +151,30 @@ def handle_section_preview(request, project):
         return JsonResponse(
             {"error": "Section path and content are required"}, status=400
         )
-    section = _resolve_safe(project.project_dir, path)
-    if section is None or _resolve_safe(project.project_dir, ".preview") is None:
+    if not _allowed(project, path) or not _allowed(project, ".preview"):
         return JsonResponse({"error": "Access denied"}, status=403)
-    if not section.is_file() or section.suffix != ".tex":
+    if not project.files.is_file(path) or Path(path).suffix != ".tex":
         return JsonResponse({"error": "Section is not a TeX file"}, status=400)
     if len(content.encode("utf-8")) > 1_000_000:
         return JsonResponse({"error": "Section preview is too large"}, status=413)
     color = "dark" if data.get("dark_mode") else "light"
+    document = section_document(path)
     preview_id = hashlib.sha256(
         json.dumps(
-            [path, content, color, __version__, _preamble_fingerprint(project)],
+            [
+                path,
+                content,
+                color,
+                __version__,
+                _preamble_fingerprint(project, document),
+            ],
             ensure_ascii=False,
         ).encode()
     ).hexdigest()[:32]
     artifact = _artifact(project, preview_id)
     if artifact is None:
         return JsonResponse({"error": "Access denied"}, status=403)
-    if artifact.is_file():
+    if project.files.is_file(artifact):
         return JsonResponse(
             {
                 "success": True,
@@ -153,15 +183,19 @@ def handle_section_preview(request, project):
                 "cached": True,
             }
         )
+    if data.get("existing_only"):
+        # Asked by the editor while compiling is turned off: never compile.
+        return JsonResponse({"success": False, "section_path": path})
     result = writer_compile.content(
         content,
         project_dir=str(project.project_dir),
         color_mode=color,
         name=f"section-{preview_id}",
         timeout=60,
+        document=document,
     )
     try:
-        if not result.success or not artifact.is_file():
+        if not result.success or not project.files.is_file(artifact):
             diagnostics, failure = _preview_failure(
                 result,
                 name=f"section-{preview_id}",
@@ -204,10 +238,12 @@ def handle_section_pdf(request, project):
     artifact = _artifact(project, preview_id)
     if artifact is None:
         return JsonResponse({"error": "Access denied"}, status=403)
-    if not artifact.is_file():
+    try:
+        pdf = project.files.open(artifact, project.files.workspace)
+    except FileNotFoundError:
         return JsonResponse({"error": "Section preview not found"}, status=404)
     return FileResponse(
-        artifact.open("rb"),
+        pdf,
         content_type="application/pdf",
         as_attachment=request.GET.get("download") == "1",
         filename="section.pdf",

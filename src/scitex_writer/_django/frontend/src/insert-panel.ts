@@ -194,7 +194,7 @@ export class InsertPanel {
     const rows = figures
       .map((figure, index) => {
         const thumb = figure.thumbnail_url
-          ? `<img class="insert-item-thumb" src="${escapeAttr(resourceUrl(figure.thumbnail_url.replace(/^\//, "")))}" alt="" loading="lazy" />`
+          ? `<img class="insert-item-thumb" src="${escapeAttr(resourceUrl(figure.thumbnail_url))}" alt="" loading="lazy" />`
           : `<div class="insert-item-thumb insert-item-thumb--empty">${escapeHtml(figure.ext.toUpperCase().replace(".", ""))}</div>`;
         const status = figure.label
           ? `<div class="insert-item-sub">In manuscript as \\ref{${escapeHtml(figure.label)}}</div>`
@@ -317,7 +317,7 @@ export class InsertPanel {
   private setError(msg: string): void {
     this.opts.panel.innerHTML = `
       <div class="insert-panel-header">Error</div>
-      <div class="insert-panel-body"><p class="insert-panel-error">${msg}</p></div>
+      <div class="insert-panel-body"><p class="insert-panel-error">${escapeHtml(msg)}</p></div>
     `;
   }
 
@@ -345,7 +345,7 @@ export class InsertPanel {
     const listHtml = items
       .map((item, index) => {
         const thumb = item.thumbnail_url
-          ? `<img class="insert-item-thumb" src="${escapeAttr(resourceUrl(item.thumbnail_url.replace(/^\//, "")))}" alt="" loading="lazy" />`
+          ? `<img class="insert-item-thumb" src="${escapeAttr(resourceUrl(item.thumbnail_url))}" alt="" loading="lazy" />`
           : anyThumbnail
             ? `<div class="insert-item-thumb insert-item-thumb--empty">${escapeHtml((item.media_ext || "").toUpperCase().replace(".", ""))}</div>`
             : "";

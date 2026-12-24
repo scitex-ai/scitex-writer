@@ -2593,7 +2593,9 @@ if os.environ['STUBBORN']=='1':
    held.write('fixture');held.flush()
    identity=metadata()
    (base/'grandchild.identity').write_text(str(identity['pid'])+' '+identity['fixture_birth']+'\n')
-   (base/'grandchild.json').write_text(json.dumps(identity))
+   # Complete before it has its name: the readers wait for the name only.
+   (base/'grandchild.json.part').write_text(json.dumps(identity))
+   os.replace(base/'grandchild.json.part',base/'grandchild.json')
    time.sleep(20)
   os._exit(0)
  while not (base/'grandchild.json').exists():time.sleep(.005)

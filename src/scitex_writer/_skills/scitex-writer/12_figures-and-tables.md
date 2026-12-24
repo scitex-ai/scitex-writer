@@ -71,6 +71,10 @@ file is absent. Empty lists and missing/unavailable figure previews display
 separate guidance. Listing never creates captions or copies images; only an
 explicit Insert does. Compilation is a separate operation.
 
+A listed `thumbnail_url` is an app-relative endpoint (`api/thumbnail?kind=...&path=...`),
+like every other Writer endpoint: the client resolves it against the page's API base
+and adds the project selector, so it works mounted (`/apps/writer/`) and standalone (`/`).
+
 The owning sources are `_django/handlers/media.py::_list_media`,
 `_ports/thumbnails.py::find_media_for_stem`,
 `_ports/project_figures.py` (project figures), and

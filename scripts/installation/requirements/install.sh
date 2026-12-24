@@ -62,7 +62,8 @@ install_debian_deps() {
     # Install from file
     if [ -f "$SCRIPT_DIR/system-debian.txt" ]; then
         log_info "Installing packages from system-debian.txt..."
-        xargs sudo apt-get install -y < "$SCRIPT_DIR/system-debian.txt"
+        awk 'NF && $1 !~ /^#/ {print $1}' "$SCRIPT_DIR/system-debian.txt" \
+            | xargs -r sudo apt-get install -y
     else
         log_error "system-debian.txt not found!"
         return 1

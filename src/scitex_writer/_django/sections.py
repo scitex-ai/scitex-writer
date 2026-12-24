@@ -21,6 +21,7 @@ from scitex_writer.workspace_layout import (
     workspace_dir,
 )
 
+from .._utils._workspace_files import WorkspaceFiles
 from ._host_boundary import project_boundary, standalone
 
 logger = getLogger(__name__)
@@ -140,7 +141,8 @@ def section_content(request, project_id, section_name):
         )
     try:
         workspace = _workspace(request)
-        target = _within(workspace, f"{_DOCUMENT_DIRS[doc_type]}/{name}.tex")
+        relative = f"{_DOCUMENT_DIRS[doc_type]}/{name}.tex"
+        target = _within(workspace, relative)
         if not _ready(workspace):
             if request.method == "POST":
                 return JsonResponse(
@@ -153,11 +155,13 @@ def section_content(request, project_id, section_name):
                 )
             return JsonResponse(_payload(section_name, name, doc_type))
         missing = not target.exists()
+        if target.is_dir():
+            raise IsADirectoryError(relative)
+        files = WorkspaceFiles(workspace)
         if request.method == "GET":
-            content = "" if missing else target.read_text(encoding="utf-8")
+            content = "" if missing else files.read_text(relative, inside=workspace)
         else:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(content, encoding="utf-8")
+            files.write_text(relative, content, inside=workspace)
             missing = False
         return JsonResponse(
             _payload(

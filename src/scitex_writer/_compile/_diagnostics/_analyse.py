@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 from typing import Iterable, Optional
 
+from ..._utils._workspace_files import UNREADABLE, WorkspaceFiles
 from ._model import (
     CITATION_UNDEFINED,
     ENGINE_NOT_FOUND,
@@ -124,13 +125,10 @@ def map_flattened_location(
     """
     if project_dir is None or not diagnostic.file or not diagnostic.line:
         return diagnostic
+    files = WorkspaceFiles(project_dir)
     try:
-        flattened = (
-            (project_dir / diagnostic.file)
-            .read_text(encoding="utf-8", errors="replace")
-            .splitlines()
-        )
-    except OSError:
+        flattened = files.read_text(diagnostic.file, errors="replace").splitlines()
+    except UNREADABLE:
         return diagnostic
     target = diagnostic.line - 1
     if target >= len(flattened):
@@ -145,12 +143,8 @@ def map_flattened_location(
         source_path = clean_path(banner.group("path"))
         source_line = target - body_start + 1
         try:
-            source = (
-                (project_dir / source_path)
-                .read_text(encoding="utf-8", errors="replace")
-                .splitlines()
-            )
-        except OSError:
+            source = files.read_text(source_path, errors="replace").splitlines()
+        except UNREADABLE:
             return diagnostic
         if (
             1 <= source_line <= len(source)

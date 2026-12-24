@@ -23,6 +23,8 @@ from __future__ import annotations
 
 from typing import Mapping, Optional
 
+from .._turned_off import TURNED_OFF, says_turned_off
+
 #: Attribute a pre-engine step sets on the exception it re-raises, naming the
 #: refusal reason it already recorded. Callers read it with ``getattr`` so the
 #: exception type and message stay exactly what the lower layer raised.
@@ -68,6 +70,10 @@ REASON_EXPLANATIONS: Mapping[str, tuple[str, str]] = {
     "unknown-doc-type": (
         "Unknown document type",
         "Choose Manuscript, Supplementary or Revision and compile again",
+    ),
+    TURNED_OFF: (
+        "Compiling is turned off on this server for now",
+        "Your files are unchanged, and you can go on writing",
     ),
     "busy": (
         "A compile is already running",
@@ -131,6 +137,8 @@ def failure_reason(result: Optional[Mapping]) -> Optional[str]:
     if not isinstance(result, Mapping) or result.get("success"):
         return None
     reason = result.get("reason")
+    if reason in (None, "engine-nonzero") and says_turned_off(result.get("stderr")):
+        return TURNED_OFF
     if result.get("error_kind") == "claims_store_unavailable":
         reason = reason or "claims-render-failed"
     diagnostics = result.get("diagnostics") or {}

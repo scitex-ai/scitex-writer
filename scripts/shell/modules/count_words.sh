@@ -80,6 +80,26 @@ _count_elements() {
     fi
 }
 
+# How texcount reads the claim macros. Without these rules it counts the ids
+# in \sclaim{<id>}{<supports>}{<sentence>} as words of the text (an abstract
+# of 232 words was printed as 305). A value counts as one word, a sentence as
+# its own words. Written into the word-count folder because a containerised
+# texcount sees the project only; removed again by main.
+TEXCOUNT_RULES=""
+write_texcount_rules() {
+    # texcount finds an option file by its absolute path only
+    TEXCOUNT_RULES="$(realpath "$SCITEX_WRITER_WORDCOUNT_DIR")/.texcount-rules"
+    cat >"$TEXCOUNT_RULES" <<'EOF_RULES'
+%macro \sclaim [ignore,ignore,text]
+%macro \clewmark [ignore,text]
+%macro \noclaim [text]
+%macro \vclaim [ignore]
+%macroword \vclaim [1]
+%macro \clewval [ignore]
+%macroword \clewval [1]
+EOF_RULES
+}
+
 # Cache texcount command (resolved once, used multiple times)
 TEXCOUNT_CMD=""
 
@@ -100,7 +120,7 @@ _count_words() {
     # to 0 when texcount printed nothing (empty section / warning-only output /
     # texcount hiccup). Fail-safe, never fatal.
     local _raw _count
-    _raw=$(eval "$TEXCOUNT_CMD \"$input_file\" -inc -1 -sum 2> >(grep -v 'gocryptfs not found' >&2)")
+    _raw=$(eval "$TEXCOUNT_CMD -opt=\"$TEXCOUNT_RULES\" \"$input_file\" -inc -1 -sum 2> >(grep -v 'gocryptfs not found' >&2)")
     _count=$(printf '%s' "$_raw" | grep -oE '[0-9]+' | head -1)
     echo "${_count:-0}" >"$output_file"
 }
@@ -149,9 +169,11 @@ main() {
     fi
 
     init
+    write_texcount_rules
     count_tables
     count_figures
     count_IMRaD
+    rm -f "$TEXCOUNT_RULES"
     display_counts
 }
 

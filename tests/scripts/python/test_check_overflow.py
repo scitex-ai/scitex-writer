@@ -200,3 +200,30 @@ def test_check_overflow_nonstrict_reports_too_wide(tmp_path):
     proc = _run(project)
     # Assert
     assert "too wide" in proc.stdout
+
+
+_FLOAT_LOG = (
+    "LaTeX Warning: Float too large for page by 25.78133pt on input line 6932.\n"
+)
+
+
+def test_parse_overflows_reports_a_float_taller_than_its_page():
+    """LaTeX prints no Overfull box for it, but its last lines are cut off."""
+    # Arrange
+    log = _FLOAT_LOG * 2  # repeated by the second pass
+    # Act
+    boxes = parse_overflows(log, 5.0)
+    # Assert
+    assert [(b["context"], b["pts"], b["lines"]) for b in boxes] == [
+        ("float", 25.78133, "6932")
+    ]
+
+
+def test_parse_overflows_skips_a_float_below_the_threshold():
+    """A float that is too tall by less than min_pt loses nothing visible."""
+    # Arrange
+    log = _FLOAT_LOG
+    # Act
+    boxes = parse_overflows(log, 30.0)
+    # Assert
+    assert boxes == []

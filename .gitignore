@@ -742,3 +742,7 @@ Python-*.tgz
 !src/scitex_writer/_assets/*.svg
 !src/scitex_writer/_assets/*.pdf
 !src/scitex_writer/_assets/*.txt
+
+# Article example bundles ship with the package (sw.article examples); their
+# data and figures must not fall to the **/*.csv / **/*.png patterns above.
+!/src/scitex_writer/article/examples/**

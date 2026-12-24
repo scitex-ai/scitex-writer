@@ -13,7 +13,13 @@ operation              REST                                       answer
 writer.compiles.create POST /api/v1/writer/compiles               202 {job}
 writer.jobs.get        GET  /api/v1/writer/jobs/{job_id}          200 Job
 writer.compiles.get    GET  /api/v1/writer/compiles/{compile_id}  200 PDF+log
+writer.articles.create POST /api/v1/writer/articles               202 {job}
 =====================  =========================================  ============
+
+``writer.articles.create`` takes an article bundle (``scitex-writer.
+article-bundle/v1``) and a layout profile (``profile``: a built-in name, or
+``profile_spec``: an inline profile), builds the XeLaTeX source in-process
+and queues it like a compile (:mod:`._articles`).
 
 A compile is a Job executed OUT OF PROCESS by a sandboxed worker pool
 (:mod:`._pool`, ``scitex-writer api serve-compiles``); the web process only
@@ -26,31 +32,26 @@ from __future__ import annotations
 from scitex_sdk.app.api_ops import ApiOperation, build_plugin
 from scitex_sdk.app.api_plugin import ApiError, ApiField, ApiSchema
 
-
-JOB = ApiSchema(
-    "Job",
-    (
-        ApiField("id"),
-        ApiField(
-            "state", enum=("queued", "running", "succeeded", "failed", "canceled")
-        ),
-        ApiField("percent", "number", False),
-        ApiField("message", "string", False),
-        ApiField(
-            "result",
-            "object",
-            False,
-            "On success: compile_id, pages, pdf_bytes, expires_at",
-        ),
-        ApiField("error", "object", False, "On failure: a problem (RFC 9457)"),
-        ApiField("created_at"),
-        ApiField("updated_at"),
-        ApiField("priority_class", enum=("paid", "member", "public")),
-        ApiField("queued_seconds", "integer"),
-        ApiField("queue_position", "integer", False, "While queued"),
-        ApiField("links", "object"),
+JOB_FIELDS = (
+    ApiField("id"),
+    ApiField("state", enum=("queued", "running", "succeeded", "failed", "canceled")),
+    ApiField("percent", "number", False),
+    ApiField("message", "string", False),
+    ApiField(
+        "result",
+        "object",
+        False,
+        "On success: compile_id, pages, pdf_bytes, expires_at",
     ),
+    ApiField("error", "object", False, "On failure: a problem (RFC 9457)"),
+    ApiField("created_at"),
+    ApiField("updated_at"),
+    ApiField("priority_class", enum=("paid", "member", "public")),
+    ApiField("queued_seconds", "integer"),
+    ApiField("queue_position", "integer", False, "While queued"),
+    ApiField("links", "object"),
 )
+JOB = ApiSchema("Job", JOB_FIELDS)
 COMPILE = ApiSchema(
     "Compile",
     (
@@ -73,7 +74,9 @@ FORBIDDEN = ApiError(
     "writer.forbidden_primitive", 422, "A source runs programs or opens pipes"
 )
 UNAVAILABLE = ApiError(
-    "writer.compile_unavailable", 503, "No compile worker; retry after Retry-After"
+    "writer.compile_unavailable",
+    503,
+    "No compile worker, or compiling is turned off; retry after Retry-After",
 )
 QUEUE_FULL = ApiError("writer.queue_full", 503, "The compile queue is full")
 LIMITS = ApiError(
@@ -82,6 +85,9 @@ LIMITS = ApiError(
 FAILED = ApiError("writer.compile_failed", 422, "Job error: TeX did not produce a PDF")
 INTERNAL = ApiError("writer.internal_error", 500, "Job error: the worker failed")
 PENDING = ApiError("writer.compile_pending", 409, "The compile has not finished")
+
+#: The same Job, named apart: the SDK keys response schemas by name per route.
+ARTICLE_JOB = ApiSchema("ArticleJob", JOB_FIELDS)
 
 OPERATIONS = (
     ApiOperation(
@@ -113,7 +119,7 @@ OPERATIONS = (
         "get",
         "scitex_writer._rest._handlers:get_job",
         summary="Progress and result of a compile job",
-        errors=(LIMITS, FAILED, INTERNAL),
+        errors=(LIMITS, FAILED, INTERNAL, UNAVAILABLE),
         exposure="public_eligible",
     ),
     ApiOperation(
@@ -124,6 +130,48 @@ OPERATIONS = (
         summary="A finished compile: the PDF (on success) and the TeX log tail",
         response=COMPILE,
         errors=(PENDING,),
+        exposure="public_eligible",
+    ),
+    ApiOperation(
+        "writer",
+        "articles",
+        "create",
+        "scitex_writer._rest._articles:create_article",
+        summary=(
+            "Typeset an article bundle in a layout profile to PDF (background "
+            "job; same sandboxed pool and results as compiles)"
+        ),
+        params=(
+            ApiField(
+                "bundle",
+                "object",
+                True,
+                "Article bundle, scitex-writer.article-bundle/v1",
+            ),
+            ApiField(
+                "files",
+                "array",
+                False,
+                "Figure files the bundle names: [{path, content_base64}]",
+            ),
+            ApiField(
+                "profile",
+                "string",
+                False,
+                "Built-in layout profile (paper, magazine); default: the "
+                "bundle's profile, else paper",
+            ),
+            ApiField(
+                "profile_spec",
+                "object",
+                False,
+                "Inline layout profile (scitex-writer.layout-profile/v1); may "
+                "extend a built-in. Overrides profile",
+            ),
+        ),
+        response=ARTICLE_JOB,
+        errors=(INVALID, TOO_LARGE, FORBIDDEN, UNAVAILABLE, QUEUE_FULL, LIMITS, FAILED),
+        compute_cost="heavy",
         exposure="public_eligible",
     ),
 )

@@ -4,7 +4,7 @@
 
 from django.urls import path
 
-from . import views
+from . import article_page, views
 from .sections import manuscript_status, section_content
 
 app_name = "writer"
@@ -12,6 +12,9 @@ app_name = "writer"
 urlpatterns = [
     path("", views.editor_page, name="editor"),
     path("viewer/", views.viewer_page, name="viewer"),
+    path("article/", article_page.article_page, name="article"),
+    path("article/data/", article_page.article_data, name="article_data"),
+    path("article/save/", article_page.article_save, name="article_save"),
     path("editor-v2/", views.editor_v2_page, name="writer_v2_editor"),
     path("viewer-v2/", views.viewer_v2_page, name="writer_v2_viewer"),
     path(

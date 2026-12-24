@@ -74,24 +74,37 @@
 %% ----------------------------------------
 %% TABLES
 %% ----------------------------------------
-\clearpage
-\section*{Tables}
-\label{tables}
-\pdfbookmark[1]{Tables}{tables}
+%% The heading appears with the first table that is printed here, so none stands
+%% alone when every table is placed in the text or the document has none.
+\def\scitexendtables{%
+  \global\let\scitexendtables\relax
+  \clearpage%
+  \section*{Tables}%
+  \label{tables}%
+  \pdfbookmark[1]{Tables}{tables}%
+}
 \input{./02_supplementary/contents/tables/compiled/FINAL}
 
 %% ----------------------------------------
 %% FIGURES
 %% ----------------------------------------
-\clearpage
-\section*{Figures}
-\label{figures}
-\pdfbookmark[1]{Figures}{figures}
+%% The heading appears with the first figure that is printed here, so none stands
+%% alone when every figure is placed in the text or the document has none.
+\def\scitexendfigures{%
+  \global\let\scitexendfigures\relax
+  \clearpage%
+  \section*{Figures}%
+  \label{figures}%
+  \pdfbookmark[1]{Figures}{figures}%
+}
 \input{./02_supplementary/contents/figures/compiled/FINAL}
 
 %% ----------------------------------------
 %% REFERENCE STYLES
 %% ----------------------------------------
+%% Flush the deferred figure floats first: otherwise figures land after the
+%% reference list and their outline entries nest under "References".
+\clearpage
 \pdfbookmark[1]{References}{references}
 \bibliography{./02_supplementary/contents/bibliography}
 \input{./02_supplementary/contents/latex_styles/bibliography}

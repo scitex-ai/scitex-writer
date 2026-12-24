@@ -25,6 +25,8 @@ import re
 from pathlib import Path
 from typing import Mapping, Optional
 
+from ..._utils._workspace_files import UNREADABLE, WorkspaceFiles
+
 REMEDY = (
     "Remove the stale distribution so the version is unambiguous:\n"
     "    pip uninstall -y scitex-writer && pip install 'scitex-writer[all]'"
@@ -174,13 +176,16 @@ def place_writer_icon(workspace: Path) -> Optional[str]:
     ``\\includegraphics`` resolves. None when the file cannot be placed (the
     footer is then drawn without it).
     """
-    target = Path(workspace) / WRITER_ICON_RELPATH
+    files = WorkspaceFiles(workspace)
     try:
         data = WRITER_ICON_PDF.read_bytes()
-        if not target.is_file() or target.read_bytes() != data:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(data)
-    except OSError:
+        try:
+            placed = files.read_bytes(WRITER_ICON_RELPATH)
+        except FileNotFoundError:
+            placed = None
+        if placed != data:
+            files.write_bytes(WRITER_ICON_RELPATH, data)
+    except UNREADABLE:
         return None
     return WRITER_ICON_RELPATH.as_posix()
 
@@ -333,3 +338,29 @@ def stamp_version(name: str = "scitex-writer") -> str:
     return (
         _source_tree_version(scitex_writer.__file__, name) or scitex_writer.__version__
     )
+
+
+#: The stamp every compile writes, relative to the writer workspace.
+VERSION_STAMP_FILE = Path("00_shared") / "scitex_writer_version.tex"
+
+
+def write_version_stamp(workspace: Path, version: Optional[str] = None) -> str:
+    """Write the workspace's provenance stamp: THE one writer of that file.
+
+    Every compile path calls this before LaTeX runs -- the Python API, CLI and
+    MCP (``_compile._inject_version_stamp``) and the shell engine
+    (``compile_*.sh`` via ``scripts/python/stamp_version.py``, which
+    ``make compile`` runs). The shell path used not to, so a PDF built by
+    2.51.18 still said "v2.51.15" until someone ran ``update-project``.
+
+    ``version`` defaults to :func:`stamp_version` (what is running); the
+    re-vendor path passes what it vendored. Fails loud: a stamp naming a
+    version that did not build the PDF is worse than no PDF. Returns the
+    version stamped.
+    """
+    workspace = Path(workspace)
+    version = version or stamp_version()
+    WorkspaceFiles(workspace).write_text(
+        VERSION_STAMP_FILE, project_stamp_tex(workspace, version)
+    )
+    return version
