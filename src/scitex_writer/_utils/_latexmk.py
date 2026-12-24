@@ -42,6 +42,7 @@ import subprocess
 from pathlib import Path
 from typing import Mapping, Optional
 
+from .._utils._git_run import run_git
 from .._compile._confine import (
     LATEXMK_CONFINED_FLAGS,
     NO_SHELL_ESCAPE_FLAG,
@@ -91,8 +92,9 @@ def container_bind_dir(work_dir: Path) -> Path:
     into the producing repo, so binding only the project left them dangling
     inside the container (issue #535).
     """
-    proc = subprocess.run(
-        ["git", "-C", str(work_dir), "rev-parse", "--show-toplevel"],
+    proc = run_git(
+        ["rev-parse", "--show-toplevel"],
+        work_dir,
         capture_output=True,
         text=True,
         check=False,
@@ -180,7 +182,9 @@ def _main_argument(tex_file: Path, work_dir: Path) -> str:
     """
     resolved = tex_file.resolve()
     try:
-        return str(resolved.relative_to(Path(work_dir).resolve()))
+        name = str(resolved.relative_to(Path(work_dir).resolve()))
+        # A name that begins with a dash would be read as an option.
+        return f"./{name}" if name.startswith("-") else name
     except ValueError:
         return str(resolved)
 

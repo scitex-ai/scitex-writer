@@ -17,10 +17,12 @@ SECONDS = 3
 YQ = """import sys, yaml
 if sys.argv[1] == "--version":
     raise SystemExit(print("yq 4.0"))
-value = yaml.safe_load(open(sys.argv[3]))
-for key in sys.argv[2].strip(".").split("."):
-    value = value.get(key) if isinstance(value, dict) else None
-print({None: "null", True: "true", False: "false"}.get(value, value) if not isinstance(value, (dict, list)) else "null")
+settings = yaml.safe_load(open(sys.argv[3]))
+for path in sys.argv[2].split(", "):
+    value = settings
+    for key in path.strip(".").split("."):
+        value = value.get(key) if isinstance(value, dict) else None
+    print({None: "null", True: "true", False: "false"}.get(value, value) if not isinstance(value, (dict, list)) else "null")
 """
 # As much of GNU parallel: parallel -k --colsep : 'COMMAND {1} {2}' ::: A:B ...
 PARALLEL = """import subprocess, sys

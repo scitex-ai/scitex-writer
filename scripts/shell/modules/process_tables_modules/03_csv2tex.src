@@ -21,7 +21,7 @@ function csv2tex() {
         use_method="csv2latex"
         echo_info "    Using csv2latex for table processing"
     # Check if Python and pandas are available (second best)
-    elif command -v python3 >/dev/null 2>&1 && python3 -c "import pandas" 2>/dev/null; then
+    elif command -v python3 >/dev/null 2>&1 && stxw_run_installed python3 --has pandas 2>/dev/null; then
         use_method="python"
         echo_info "    Using Python with pandas for table processing"
     # Check if Python is available without pandas

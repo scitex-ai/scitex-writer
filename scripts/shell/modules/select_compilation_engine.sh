@@ -89,7 +89,7 @@ get_engine_version() {
         local cmd
         cmd=$(get_cmd_latexmk)
         if [ -n "$cmd" ]; then
-            $cmd -version 2>&1 | head -1 | grep -oP '\d+\.\d+'
+            $cmd -norc -version 2>&1 | head -1 | grep -oP '\d+\.\d+'
         fi
         ;;
     3pass)

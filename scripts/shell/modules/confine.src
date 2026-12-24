@@ -38,4 +38,100 @@ stxw_confine_preflight() {
 }
 export -f stxw_confine_preflight
 
+# The folder of the person's project: a workspace <project>/.scitex/writer
+# belongs to <project>.
+stxw_project_folder() {
+    printf '%s\n' "${1%/.scitex/writer}"
+}
+export -f stxw_project_folder
+
+# Python finds installed modules only. PYTHONPATH keeps absolute folders
+# outside the project (all, where the engine's own repository is the project);
+# a relative or empty entry means the working directory: the project's folder.
+_stxw_keep_pythonpath() {
+    [ -n "${PYTHONPATH+set}" ] || return 0
+    local project engine entry kept=""
+    project="$(stxw_project_folder "${SCITEX_WRITER_PROJECT_ROOT:-${PROJECT_ROOT:-$PWD}}")"
+    engine="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+    local -a entries
+    IFS=: read -ra entries <<<"$PYTHONPATH"
+    for entry in "${entries[@]}"; do
+        case "$entry" in
+        "$project" | "$project"/*) [ "$project" = "$engine" ] || continue ;;
+        /*) ;;
+        *) continue ;;
+        esac
+        kept="${kept:+$kept:}$entry"
+    done
+    if [ -n "$kept" ]; then
+        export PYTHONPATH="$kept"
+    else
+        unset PYTHONPATH
+    fi
+}
+_stxw_keep_pythonpath
+
+# stxw_run_installed PYTHON MODULE [ARGS...]: `python -m` for an installed
+# module; see scripts/python/_run_installed.py.
+STXW_RUN_INSTALLED="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../python" && pwd)/_run_installed.py"
+export STXW_RUN_INSTALLED
+stxw_run_installed() {
+    local python="$1"
+    shift
+    "$python" "$STXW_RUN_INSTALLED" "$@"
+}
+export -f stxw_run_installed
+
+# Whether this compile is one of a server for its users: links are refused, and
+# it is not the standalone editor of the person at this machine.
+stxw_on_a_server() {
+    [ "${SCITEX_WRITER_CONFINE_LINKS:-}" = refuse ] &&
+        [ "${SCITEX_WRITER_LIBRARY_LINK:-}" != own ]
+}
+export -f stxw_on_a_server
+
+# git as scitex_writer/_utils/_git_run.py starts it (a test keeps both lists
+# equal). A comparison is git's own: stxw_git. On a server, git works with the
+# server's settings and without a filter that the project names.
+stxw_git() {
+    local command="$1"
+    shift
+    case "$command" in
+    diff | log | show) git "$command" --no-ext-diff --no-textconv "$@" ;;
+    *) git "$command" "$@" ;;
+    esac
+}
+export -f stxw_git
+_stxw_git_setting() {
+    local n="${GIT_CONFIG_COUNT:-0}"
+    export "GIT_CONFIG_KEY_$n=$1" "GIT_CONFIG_VALUE_$n=$2"
+    export GIT_CONFIG_COUNT=$((n + 1))
+}
+_stxw_git_settings() {
+    stxw_on_a_server || return 0
+    [ -z "${STXW_GIT_SETTINGS_DONE:-}" ] || return 0
+    command -v git >/dev/null 2>&1 || return 0
+    export STXW_GIT_SETTINGS_DONE=true
+    _stxw_git_setting safe.bareRepository explicit
+    _stxw_git_setting core.fsmonitor false
+    _stxw_git_setting core.hooksPath /dev/null
+    _stxw_git_setting core.sshCommand false
+    _stxw_git_setting core.askPass ""
+    _stxw_git_setting core.editor true
+    _stxw_git_setting core.pager cat
+    _stxw_git_setting log.showSignature false
+    _stxw_git_setting commit.gpgSign false
+    _stxw_git_setting tag.gpgSign false
+    _stxw_git_setting credential.helper ""
+    local key project="${SCITEX_WRITER_PROJECT_ROOT:-${PROJECT_ROOT:-$PWD}}"
+    while IFS= read -r -d '' key; do
+        case "$key" in
+        *.required) _stxw_git_setting "$key" false ;;
+        *) _stxw_git_setting "$key" "" ;;
+        esac
+    done < <(git -C "$project" config -z --name-only --get-regexp \
+        '^filter\..*\.(clean|smudge|process|required)$' 2>/dev/null)
+}
+_stxw_git_settings
+
 # EOF

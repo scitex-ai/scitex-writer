@@ -53,7 +53,7 @@ is_git_clean() {
         return 1 # No commits yet
     fi
     # Check for uncommitted changes (staged or unstaged)
-    git diff --quiet HEAD -- 2>/dev/null && git diff --cached --quiet HEAD -- 2>/dev/null
+    stxw_git diff --quiet HEAD -- 2>/dev/null && stxw_git diff --cached --quiet HEAD -- 2>/dev/null
 }
 
 # Get git-based identifier: YYYYMMDD-HHMMSS_abc1234

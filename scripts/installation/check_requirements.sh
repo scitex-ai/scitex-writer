@@ -108,7 +108,7 @@ check_python_package() {
     local description=$2
     local install_hint=$3
 
-    if python3 -c "import $package" &> /dev/null; then
+    if python3 "$(dirname "${BASH_SOURCE[0]}")/../python/_run_installed.py" --has "$package" &> /dev/null; then
         echo_success "✓ $description ($package)"
     else
         echo_warning "○ $description ($package not found)"
