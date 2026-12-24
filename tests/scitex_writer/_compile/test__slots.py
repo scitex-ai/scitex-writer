@@ -334,8 +334,8 @@ def test_a_waiting_compile_knows_its_place(project, named, others):
     # Assert
     assert places == [
         None,
-        {"place": 1, "waiting": 2, "behind_own": False},
-        {"place": 2, "waiting": 2, "behind_own": False},
+        {"place": 1, "waiting": 2, "behind_own": False, "coming_back": False},
+        {"place": 2, "waiting": 2, "behind_own": False, "coming_back": False},
     ]
 
 

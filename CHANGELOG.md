@@ -43,6 +43,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A host names the person with `scitex_writer.compile.compiling_for`.
   A project may bring 20,000 files, 5,000 folders and 400 MB, 40 levels deep; a
   link to a folder elsewhere in the project is left out and named in the log.
+  `SCITEX_WRITER_COMPILE_AT_ONCE` below the number of folders leaves spare places, so
+  nobody waits until a container is back. While all of them come back the editor says
+  so; every answer that names the server as the reason leaves a line in the log.
 
 ### Changed
 - A new project needs no network. The template is part of the wheel, and `create-project`,

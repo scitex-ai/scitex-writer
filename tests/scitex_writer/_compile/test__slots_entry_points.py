@@ -314,7 +314,7 @@ def test_the_status_tells_the_place_in_the_queue(
     status = json.loads(handle_compile_status(request, ProjectState(project)).content)
     # Assert
     assert (status["queue"], status["preview_queue"]) == (
-        {"place": 2, "waiting": 2, "behind_own": False},
+        {"place": 2, "waiting": 2, "behind_own": False, "coming_back": True},
         None,
     )
 
