@@ -28,10 +28,9 @@ def test_an_option_of_the_callers_is_known(tmp_path, option):
         timeout=120,
     )
     # Assert: the made-up option is the only one refused
-    refused = [
-        line for line in result.stdout.splitlines() if line.startswith("Unknown option")
-    ]
-    assert refused == ["Unknown option: --unheard"], result.stdout + result.stderr
+    said = result.stdout + result.stderr
+    refused = [line for line in said.splitlines() if "Unknown option" in line]
+    assert refused == ["ERROR: Unknown option: --unheard (see --help)"], said
 
 
 # EOF
