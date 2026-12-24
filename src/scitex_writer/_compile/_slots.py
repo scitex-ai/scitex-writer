@@ -57,8 +57,9 @@ from ._turned_off import compile_places
 
 #: A worker that has not said "ready" for this long is not there.
 FRESH_SECONDS = 15.0
-#: No worker at all for this long: the compile places are down, not busy.
-DOWN_SECONDS = 60.0
+#: No worker at all for this long: the compile places are down, not busy. A
+#: machine under load takes many seconds to start a container again.
+DOWN_SECONDS = 120.0
 #: A worker that has a job and gives no sign for this long is gone.
 LOST_SECONDS = 45.0
 #: How long a compile waits for its turn: a paper; a preview, whose request must
@@ -260,15 +261,24 @@ def _ready(slot: Path) -> Optional[str]:
     return None if (slot / "in" / f"job-{said[0]}").exists() else said[0]
 
 
-def _alive(slot: Path) -> bool:
-    """Whether the slot's worker, waiting or at work, gave a sign lately."""
-    signs = (_said(slot, READY), _said(slot, ALIVE))
-    return any(sign and time.time() - sign[1] <= FRESH_SECONDS for sign in signs)
+def _silent_for(slot: Path) -> float:
+    """Seconds since the slot's worker, waiting or at work, last gave a sign.
+
+    A worker of another version is no worker. Before the first sign, the slot's
+    own age counts: its worker may be starting.
+    """
+    out = slot / "out"
+    signs = [sign for sign in (_said(slot, READY), _said(slot, ALIVE)) if sign]
+    if signs:
+        return time.time() - max(at for _, at in signs)
+    if not out.is_dir() or ((out / READY).exists() and not _said(slot, READY)):
+        return float("inf")
+    return time.time() - out.stat().st_mtime
 
 
 def _submit(job: dict, fill, slots: list, ticket, queue_seconds: float) -> tuple:
     """Put the job into a slot when its turn has come: ``(slot, name)``."""
-    started = alive = time.monotonic()
+    started = time.monotonic()
     while True:
         place = ticket.place()
         ready = [(slot, name) for slot in slots if (name := _ready(slot))]
@@ -279,12 +289,9 @@ def _submit(job: dict, fill, slots: list, ticket, queue_seconds: float) -> tuple
                 ticket.refresh(queue.RUNNING)
                 return slot, name
             continue
-        now = time.monotonic()
-        if any(_alive(slot) for slot in slots):
-            alive = now
-        if now - alive >= min(DOWN_SECONDS, queue_seconds):
+        if min(_silent_for(slot) for slot in slots) >= DOWN_SECONDS:
             raise SlotUnavailable(PLACE_DOWN)
-        if now - started >= queue_seconds:
+        if time.monotonic() - started >= queue_seconds:
             raise SlotUnavailable(SERVER_BUSY)
         time.sleep(POLL_SECONDS * 2)
 

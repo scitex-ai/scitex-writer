@@ -215,8 +215,29 @@ def test_the_slot_works_again_after_its_worker_ended(project, slot, life):
     assert done.stdout.endswith("again\n")
 
 
+def test_a_slot_whose_worker_is_just_starting_is_not_down(project, slot):
+    # Arrange: a new life has emptied `out` and written nothing yet.
+    # Act
+    reason = _refusal(_run, project, slot, queue_seconds=0.5)
+    # Assert
+    assert reason == words.SERVER_BUSY
+
+
+def test_a_slot_silent_for_a_moment_is_not_down(project, slot):
+    # Arrange
+    last = time.time() - slots.DOWN_SECONDS / 2
+    sign = {"name": "a" * 32, "at": last, "format": worker.FORMAT}
+    worker.write_json(slot / "out" / worker.ALIVE, sign)
+    # Act
+    reason = _refusal(_run, project, slot, queue_seconds=0.5)
+    # Assert
+    assert reason == words.SERVER_BUSY
+
+
 def test_without_a_worker_the_places_are_down_not_busy(project, slot):
     # Arrange
+    long_ago = time.time() - slots.DOWN_SECONDS - 1
+    os.utime(slot / "out", (long_ago, long_ago))
     # Act
     reason = _refusal(_run, project, slot, queue_seconds=0.5)
     # Assert

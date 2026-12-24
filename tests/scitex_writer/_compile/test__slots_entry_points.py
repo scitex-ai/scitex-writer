@@ -243,8 +243,9 @@ def test_a_preview_nobody_took_says_whose_fault_it_is(
     tmp_path_factory,
     environ,  # noqa: F811
 ):
-    # Arrange: a place without a worker.
+    # Arrange: a place without a worker, for long.
     slot = new_slot(tmp_path_factory.mktemp("empty") / "slot")
+    os.utime(slot / "out", (0, 0))
     environ[COMPILE_SLOTS_ENV] = str(slot)
     # Act
     answer = ENTRY_POINTS["editor-preview"](project)
