@@ -154,8 +154,9 @@ parse_arguments() {
         --force) do_force=true ;;
         --clew-overlay) clew_overlay=true ;;
         *)
-            echo "Unknown option: $1"
-            usage
+            # Not usage(): it ends with success, and no PDF would be made without a word.
+            echo "ERROR: Unknown option: $1 (see --help)" >&2
+            exit 2
             ;;
         esac
         shift

@@ -137,8 +137,9 @@ parse_arguments() {
         -v | --verbose) do_verbose=true ;;
         -q | --quiet) do_verbose=false ;;
         *)
-            echo "Unknown option: $1"
-            usage
+            # Not usage(): it ends with success, and no PDF would be made without a word.
+            echo "ERROR: Unknown option: $1 (see --help)" >&2
+            exit 2
             ;;
         esac
         shift

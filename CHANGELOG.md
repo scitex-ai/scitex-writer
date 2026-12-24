@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.59.0] - 2026-12-24
+
 ### Added
 
 - Japanese, Chinese and Korean text is printed, in the whole paper, in the
@@ -24,26 +26,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   simple fields: title, names, affiliations, corresponding author and e-mail.
   "Edit as LaTeX" shows the text of the file. Section names are in Japanese on a
   Japanese page.
-- The editor never silently overwrites what somebody else (a person, a program
-  or the AI) changed meanwhile. If the open file changed, saving stops, the own
-  text stays on the screen and is kept in the browser, and a line above the text
-  offers three things: compare the two texts and put them together, keep the own
-  text as a copy (`introduction (2).tex`, marked as a copy in the list of
-  sections), or take the other text. If nothing was typed, the newer text is
-  shown by itself, and a line says so. In English and Japanese, also on a phone.
-- Text that could not be saved is kept in the browser and shown again when the
-  same account opens the section the next time. Another account on the same
-  browser never sees it. It is removed after 7 days. When a host does not say
-  who is signed in, nothing is kept, and the line above the text says so.
-- `GET api/file` and the section address give the `version` of the file, and a
-  save that sends it back is refused with 409 (`file_changed`) when the file has
-  another one now, or with 503 (`file_busy`) when another save does not end. The
-  answer to a save has the new version. A save without a version still replaces
-  the file, and the server log says so once.
-- `tables.add` and `figures.add` (also as MCP tools) take a `version`: what was
-  changed meanwhile is not replaced, and `"none"` refuses a taken name. Their
-  answer says whether something was `replaced`. `tables.list` gives the versions.
-
 - Above the PDF, one line names the sections that are not in the finished PDF
   because nothing is written there yet. A click on a name opens the place to
   write. New address `GET api/left-out`. The lists of figures and tables mark
@@ -67,14 +49,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A caption nobody wrote ("Replace with your figure legend", "FIGURE TITLE
   HERE") is not printed. The figure has its number, and its title if it has one.
 - With no citation in the text, the empty list of references is left out.
-- Needs scitex-sdk 0.5.37.
 - The light beside "Compile" is yellow, not green, when the PDF lacks something:
   a letter, a reference, a number, or when LaTeX reported an error. The list
   says what is missing and where.
 - An error in the text no longer costs the reference list and all numbers: the
   compile goes on after it and still reports it.
-- `bib.merge` keeps entries that are only in the merged file, as the merge of
-  the compile does. The editor adds papers there, and they were lost.
 
 ### Fixed
 
@@ -87,6 +66,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The engine runs when its files were copied without the right to execute.
 - A preview with Japanese text ended in an error 500: LaTeX cuts a letter in its
   messages, and the answer could not be read.
+
+## [2.58.0] - 2026-12-24
+
+### Added
+
+- The editor never silently overwrites what somebody else (a person, a program
+  or the AI) changed meanwhile. If the open file changed, saving stops, the own
+  text stays on the screen and is kept in the browser, and a line above the text
+  offers three things: compare the two texts and put them together, keep the own
+  text as a copy (`introduction (2).tex`, marked as a copy in the list of
+  sections), or take the other text. If nothing was typed, the newer text is
+  shown by itself, and a line says so. In English and Japanese, also on a phone.
+- Text that could not be saved is kept in the browser and shown again when the
+  same account opens the section the next time. Another account on the same
+  browser never sees it. It is removed after 7 days. When a host does not say
+  who is signed in, nothing is kept, and the line above the text says so.
+- `GET api/file` and the section address give the `version` of the file, and a
+  save that sends it back is refused with 409 (`file_changed`) when the file has
+  another one now, or with 503 (`file_busy`) when another save does not end. The
+  answer to a save has the new version. A save without a version still replaces
+  the file, and the server log says so once.
+- `tables.add` and `figures.add` (also as MCP tools) take a `version`: what was
+  changed meanwhile is not replaced, and `"none"` refuses a taken name. Their
+  answer says whether something was `replaced`. `tables.list` gives the versions.
+
+### Changed
+
+- Needs scitex-sdk 0.5.37.
+- `bib.merge` keeps entries that are only in the merged file, as the merge of
+  the compile does. The editor adds papers there, and they were lost.
+
+### Fixed
+
+- An unknown option stops a compile with exit code 2. It printed the help and ended
+  with success, so a host reported a finished compile without a PDF.
+- The revision gets its PDF from the editor, the Python API and MCP again. It was
+  started with an option that its script does not have.
 - Several programs can add to the bibliography at the same moment. Entries were
   lost, although each program was told that its entry was added.
 - The MCP tool `writer_bib_add` works again. With current FastMCP versions it
