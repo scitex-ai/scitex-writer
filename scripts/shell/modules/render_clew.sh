@@ -49,6 +49,11 @@ if command -v "$CLEW_BIN" >/dev/null 2>&1; then
     if ! (cd "$PROJECT_ROOT" && "$PY" "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/register_figure_claims.py" --refresh); then
         echo "WARN: figure claims not refreshed; a redrawn figure's mark may be stale until the next compile" >&2
     fi
+    # Citation claims (scripts/python/register_citation_claims.py): one
+    # per cited entry, checked against the work its DOI names, so the box's
+    # citation line below counts this compile's citations. Never fatal.
+    "$PY" "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/register_citation_claims.py" "$PROJECT_ROOT" ||
+        echo "WARN: citation claims were not registered (see above)." >&2
     CLEW_TEX="$PROJECT_ROOT/00_shared/clew_rendered.tex"
     if "$CLEW_BIN" export-tex --help >/dev/null 2>&1; then
         if _clew_err="$(cd "$PROJECT_ROOT" && "$CLEW_BIN" export-tex --path "$CLEW_TEX" 2>&1 >/dev/null)"; then

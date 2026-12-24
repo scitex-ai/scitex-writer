@@ -60,6 +60,7 @@ CSV-to-LaTeX), and verifiable claims linked to session hashes.
 - [18_mounted-editor.md](18_mounted-editor.md) — mounted GUI project context, presence, preview rail, and interaction checks
 - [19_provenance-marks.md](19_provenance-marks.md) — Clew "Provenance marks" box, badge and underlines: turn on/off, what each colour means
 - [27_sentence-claims.md](27_sentence-claims.md) — `\sclaim{id}{supports}{sentence}`: a sentence verified through the claims, citations and files it rests on (`SUPPORT_FAILED`)
+- [37_citation-claims.md](37_citation-claims.md) — one Clew citation claim per cited entry, at every compile
 - [28_statistic-claims.md](28_statistic-claims.md) — statistic claims: fields or a `template` (any test, any effect size; `p_fmt`)
 
 ## Scientific writing standards

@@ -166,6 +166,8 @@ says `"checker": {"state": "unchecked", "reason": ...}` and every citation is
 `unknown`. scitex-clew's `export_live_paper_bundle` copies both files into the
 bundle.
 
+See [citations](37_citation-claims.md).
+
 ## Many claims at once
 
 Registering a manuscript's claims one `sw.claim.add` call at a time repeats

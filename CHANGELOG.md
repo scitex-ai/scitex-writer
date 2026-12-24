@@ -11,6 +11,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `scitex_writer.claims`: `load_claims`, `add_claims` and `render_claims` for all claims of a workspace, and
   `scitex_writer.compile.finished_jobs` for the PDF compiles of the API that are still kept. A host
   program needs no private module for either any more.
+- **Every cited entry is a Clew citation claim.** Before `clew export-tex`,
+  the compile registers one citation claim per key the document cites
+  (`scripts/python/register_citation_claims.py`, its own sources and
+  `00_shared`, in reading order with the file and line of the first
+  citation). Clew checks each entry against the work its DOI names, in the
+  installed offline corpora only (`SCITEX_CLEW_CITATION_RESOLVER=auto` also asks
+  web services), and records the entry's file and hash. A key no longer
+  cited is withdrawn. Needs scitex-clew 0.50.0; skipped with a notice without
+  it or without a claim store.
+- **The anchors file says where each citation mark is printed.**
+  `<pdf>-anchors.json` gains `citations[<bib key>]` (`kind: "citation"`,
+  `page`, `bbox`, `occurrences`), read from hyperref's `cite.<key>` link
+  annotations in the compiled PDF (new dependency: `pypdf`).
+- **The "Provenance marks" box counts citations on one line of their own**
+  under the statuses ("K citations, M checked against their source"), worded
+  by Clew (`\clewCitationSummary`); nothing is drawn with an older Clew.
+- **The credit line shows Clew's short address.** After "Provenance marks
+  provided by SciTeX Clew vX" the box prints `github.com/scitex-ai/scitex-clew`
+  (`\clewAttributionAddress`, scitex-clew 0.50.1), so it reads on paper; the
+  badge and attestation links point there too (they named the old location).
 
 ### Changed
 - A new project needs no network. The template is part of the wheel, and `create-project`,

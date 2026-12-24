@@ -93,6 +93,10 @@ dependencies = [
     # The claim value-vs-source check (_mcp/handlers/_claim_source.py) reads a
     # claim's .yaml/.yml source to compare the manuscript value with it.
     "pyyaml>=6.0",
+    # The anchors file says where each citation mark is printed
+    # (scripts/python/_citation_anchors.py reads hyperref's cite.<key> link
+    # annotations back from the compiled PDF). Pure Python.
+    "pypdf>=4.0",
     # The article bundle (magazine/) is validated against its JSON Schema
     # (magazine/schema/article-bundle.v1.schema.json, draft 2020-12).
     "jsonschema>=4.18",
