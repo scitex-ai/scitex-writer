@@ -129,10 +129,12 @@ class Ticket:
         temp.write_text(json.dumps({**self.data, "seen": time.time()}), "utf-8")
         os.replace(temp, self.path)
 
-    def take(self, free: list) -> Optional[int]:
+    def take(self, free: list, at_once: Optional[int] = None) -> Optional[int]:
         """The index of the slot in *free* whose turn it is for, else ``None``.
 
-        *free* names the slots with a waiting worker. The look at the queue and
+        *free* names the slots with a waiting worker, the one to take first in
+        front. No more than *at_once* compiles run together, however many slots
+        are free: the others are spare. The look at the queue and
         the claim are one step: two compiles can neither take one slot, nor two
         compiles of one person two.
         """
@@ -143,7 +145,10 @@ class Ticket:
             open_slots = [i for i, slot in enumerate(free) if slot not in taken]
             next_ones = [t["id"] for t in _in_order(every) if not t["behind_own"]]
             turn = next_ones.index(self.id) if self.id in next_ones else None
-            if turn is None or turn >= len(open_slots):
+            room = len(open_slots)
+            if at_once is not None:
+                room = min(room, at_once - running(every))
+            if turn is None or turn >= room:
                 return None
             index = open_slots[turn]
             self.refresh(state=RUNNING, slot=free[index])
@@ -206,9 +211,14 @@ def tickets(folder: Path) -> list:
     return found
 
 
+def running(every: list) -> int:
+    """How many of these tickets have a slot."""
+    return sum(ticket["state"] == RUNNING for ticket in every)
+
+
 def _in_order(every: list) -> list:
     """The waiting tickets, the next one first, each with ``behind_own``."""
-    running = {ticket["person"] for ticket in every if ticket["state"] == RUNNING}
+    at_work = {ticket["person"] for ticket in every if ticket["state"] == RUNNING}
     people: dict = {}
     for ticket in every:
         if ticket["state"] != RUNNING:
@@ -217,7 +227,7 @@ def _in_order(every: list) -> list:
     for person, own in people.items():
         own.sort(key=lambda ticket: (ticket["asked"], ticket["id"]))
         previews = [ticket for ticket in own if ticket["kind"] == PREVIEW]
-        first = 1 if person in running else 0
+        first = 1 if person in at_work else 0
         for turn, place in enumerate(own, start=first):
             # The newest preview stands where the person's oldest one stood.
             ticket = previews.pop() if place["kind"] == PREVIEW else place
@@ -258,6 +268,7 @@ __all__ = [
     "current_person",
     "person_name",
     "place_of",
+    "running",
     "tickets",
     "waiting",
 ]
