@@ -344,7 +344,7 @@ class TestTheTemplatesExamples:
         # Act
         result = _tables_pipeline.process(str(project), "manuscript")
         # Assert
-        assert result["table_count"] == 1
+        assert result["tables_compiled"] == 1
 
     def test_an_example_with_own_data_is_printed(self, tmp_path):
         # Arrange
@@ -354,7 +354,7 @@ class TestTheTemplatesExamples:
         # Act
         result = _tables_pipeline.process(str(project), "manuscript")
         # Assert
-        assert result["table_count"] == 1
+        assert result["tables_compiled"] == 1
 
 
 if __name__ == "__main__":

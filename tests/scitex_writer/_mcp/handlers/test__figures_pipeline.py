@@ -359,7 +359,7 @@ class TestTheTemplatesExamples:
         # Act
         result = _figures_pipeline.process(str(project), "manuscript")
         # Assert
-        assert result["figure_count"] == 1
+        assert result["figures_compiled"] == 1
 
     def test_no_grey_picture_is_made_for_an_example(self, tmp_path):
         # Arrange
@@ -381,7 +381,7 @@ class TestTheTemplatesExamples:
         # Act
         result = _figures_pipeline.process(str(project), "manuscript")
         # Assert
-        assert result["figure_count"] == 0
+        assert result["figures_compiled"] == 0
 
     def test_an_example_with_a_picture_is_printed(self, tmp_path):
         # Arrange
@@ -391,7 +391,7 @@ class TestTheTemplatesExamples:
         # Act
         result = _figures_pipeline.process(str(project), "manuscript")
         # Assert
-        assert result["figure_count"] == 1
+        assert result["figures_compiled"] == 1
 
 
 if __name__ == "__main__":
