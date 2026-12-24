@@ -14,10 +14,12 @@ import re
 from pathlib import Path
 
 from django.http import JsonResponse
+from scitex_sdk.file_versions import FileBusy
 
 from scitex_writer._ports import scholar as _scholar
 from scitex_writer._ports import scholar_cli as _scholar_cli
 
+from .._saving import refused_save
 from ..scholar_scope import resolve_scholar_scope
 
 BIB_DIR = Path("00_shared") / "bib_files"
@@ -91,6 +93,7 @@ def handle_scholar_add_to_manuscript(request, project):
 
     Idempotent per paper: when any project ``*.bib`` already holds an entry
     with the paper's DOI, that entry's key is returned and nothing is written.
+    Looking and adding are one step, so two requests at once add it once.
     """
     try:
         body = json.loads(request.body.decode() or "{}")
@@ -109,26 +112,38 @@ def handle_scholar_add_to_manuscript(request, project):
         return JsonResponse({"error": "Unknown paper"}, status=404)
 
     doi = ((md.get("metadata", {}) or {}).get("id", {}) or {}).get("doi")
-    existing_key = key_for_doi(project.files, doi) if doi else None
-    if existing_key:
-        return JsonResponse({"ok": True, "citation_key": existing_key, "added": False})
+    added = {}
+
+    def with_entry(old: bytes | None) -> bytes:
+        existing_key = key_for_doi(project.files, doi) if doi else None
+        if existing_key:
+            raise _Present(existing_key)
+        existing = old or b""
+        all_bib = existing.decode("utf-8") + "".join(
+            text
+            for name, text in project.files.texts(BIB_DIR, "*.bib")
+            if name != BIB_FILE.name
+        )
+        added["key"] = _unique_key(all_bib, derive_citation_key(md))
+        separator = b"\n" if existing and not existing.endswith(b"\n") else b""
+        entry = format_bib_entry(added["key"], md) + "\n"
+        return existing + separator + entry.encode("utf-8")
 
     try:
-        existing = project.files.read_text(BIB_FILE)
-    except FileNotFoundError:
-        existing = ""
-    all_bib = existing + "".join(
-        text
-        for name, text in project.files.texts(BIB_DIR, "*.bib")
-        if name != BIB_FILE.name
-    )
-    citation_key = _unique_key(all_bib, derive_citation_key(md))
-    entry = format_bib_entry(citation_key, md)
+        project.files.change(BIB_FILE, with_entry)
+    except _Present as present:
+        return JsonResponse({"ok": True, "citation_key": present.key, "added": False})
+    except FileBusy as busy:
+        return refused_save(busy)
+    return JsonResponse({"ok": True, "citation_key": added["key"], "added": True})
 
-    separator = "\n" if existing and not existing.endswith("\n") else ""
-    project.files.append_text(BIB_FILE, separator + entry + "\n")
 
-    return JsonResponse({"ok": True, "citation_key": citation_key, "added": True})
+class _Present(Exception):
+    """The paper has an entry already."""
+
+    def __init__(self, key: str):
+        super().__init__(key)
+        self.key = key
 
 
 _ENTRY_RE = re.compile(r"@\w+\s*\{\s*([^,\s]+)\s*,", re.IGNORECASE)

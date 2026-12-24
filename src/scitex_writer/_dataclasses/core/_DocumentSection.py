@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Optional
 
 from scitex_logging import getLogger
+from scitex_sdk.file_versions import file_version
 
 logger = getLogger(__name__)
 
@@ -99,15 +100,28 @@ class DocumentSection:
             logger.error(f"Failed to read {self.path} as text: {e}")
             return None
 
-    def write(self, content) -> bool:
-        """Write content to file."""
+    def version(self) -> str:
+        """The version of the file now, for ``write``; ``"none"`` without one."""
+        return file_version(self.path.resolve())
+
+    def write(self, content, version: Optional[str] = None) -> bool:
+        """Write content to file.
+
+        With the ``version`` it is based on, nothing is written (``False``)
+        when somebody else changed the file since.
+        """
         try:
             if isinstance(content, (list, tuple)):
                 # Join lines if content is a list
                 text = "\n".join(str(line) for line in content)
             else:
                 text = str(content)
-            self.path.write_text(text)
+            # Here, not above: the package `_utils` imports the dataclasses.
+            from ..._utils._workspace_files import WorkspaceFiles
+
+            WorkspaceFiles(self.path.parent).save(
+                self.path.name, text.encode("utf-8"), expected=version
+            )
             return True
         except Exception as e:
             logger.error(f"Failed to write {self.path}: {e}")

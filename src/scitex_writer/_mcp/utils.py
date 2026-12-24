@@ -164,7 +164,7 @@ def run_compile_script(
         cmd.append("--no_figs")
     if no_tables:
         cmd.append("--no_tables")
-    # The revision's script compares no versions and has no such option.
+    # The revision compares nothing, so its script has no such option.
     if no_diff and doc_type != "revision":
         cmd.append("--no_diff")
     if draft:

@@ -38,7 +38,7 @@ import re
 from pathlib import Path
 from typing import Iterator, Optional, Union
 
-from scitex_sdk.files_below import write_below
+from scitex_sdk.file_versions import NO_FILE, FileChanged, save_below
 
 from .._utils._workspace_files import WorkspaceFiles
 from ..workspace_layout import WORKSPACE_RELPATH
@@ -335,11 +335,16 @@ def add_project_figure(
             _clear_stem(folder, name)
             refreshed = True
         else:
-            name = f"{_next_number(folder):02d}_{_slug(image.stem)}"
-            label = f"fig:{name}"
             title = image.stem.replace("_", " ").strip().capitalize() or "Figure"
-            caption = _caption(name, title, rel, recipe_rel)
-            write_below(folder, f"{name}.tex", caption.encode("utf-8"))
+            while True:
+                name = f"{_next_number(folder):02d}_{_slug(image.stem)}"
+                caption = _caption(name, title, rel, recipe_rel).encode("utf-8")
+                try:
+                    save_below(folder, f"{name}.tex", caption, expected=NO_FILE)
+                    break
+                except FileChanged:  # somebody took the name just now
+                    continue
+            label = f"fig:{name}"
             refreshed = False
         # Relative, so the link survives moving or cloning the whole project.
         os.symlink(os.path.relpath(image, place), f"{name}{ext}", dir_fd=folder)

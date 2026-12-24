@@ -19,6 +19,8 @@ from pathlib import Path
 from typing import Optional
 
 from ..._dataclasses import CitationStyleResult
+from ..._utils._saving import refused
+from ..._utils._workspace_files import WorkspaceFiles
 from ..utils import resolve_project_path
 
 BIB_REL = "00_shared/latex_styles/bibliography.tex"
@@ -112,7 +114,9 @@ def apply(
                 ),
             }
 
-        lines = bib.read_text(encoding="utf-8").splitlines(keepends=True)
+        files = WorkspaceFiles(project_path)
+        text, version = files.read_versioned(BIB_REL)
+        lines = text.splitlines(keepends=True)
 
         current = None
         for ln in lines:
@@ -162,7 +166,8 @@ def apply(
             else:
                 new_lines.insert(insert_at, newline)
 
-        bib.write_text("".join(new_lines), encoding="utf-8")
+        # Refused when somebody changed the file since it was read above.
+        files.save(BIB_REL, "".join(new_lines).encode("utf-8"), expected=version)
 
         result = CitationStyleResult(
             success=True,
@@ -175,7 +180,7 @@ def apply(
         result.validate()
         return result.to_dict()
     except Exception as e:
-        return {"success": False, "error": str(e)}
+        return refused(e)
 
 
 __all__ = ["apply"]

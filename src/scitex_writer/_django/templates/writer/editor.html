@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="{% app_static 'writer/css/annotations.css' %}">
     <link rel="stylesheet" href="{% static 'writer/css/compile-diagnostics.css' %}">
     <link rel="stylesheet" href="{% static 'writer/css/link-source.css' %}">
+    <link rel="stylesheet" href="{% static 'writer/css/changed-file.css' %}">
     {% comment %}
        Generic version metadata: the leaf states which package and version is
        serving this page, so a host can read it without knowing writer's slug or
@@ -29,6 +30,7 @@
          data-app-mode="{{ writer_app_mode }}"
          data-api-base="{{ api_base|default:'/' }}"
          data-project-id="{{ project_id|default:'' }}"
+         data-person="{{ person|default:'' }}"
          data-project-dir="{{ project_dir|default:'' }}">
         {% if not app_header_rendered %}
             {% comment %}

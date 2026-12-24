@@ -88,7 +88,7 @@ def test_compile_mode_options_follow_the_open_section():
     # Assert
     assert (
         ("updateCompileModeLabels(root, section)" in source)
-        and ("humanize(section.name)" in source)
+        and ("preview.textContent = sectionLabel(section)" in source)
         and ('option[value="preview"]' in source)
         and ('option[value="full"]' in source)
     )
