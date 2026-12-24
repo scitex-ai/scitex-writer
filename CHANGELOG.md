@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   queue, and the editor shows the place in it, in English and Japanese. One
   person holds one place at most: a second PDF is made after the first one.
   A host names the person with `scitex_writer.compile.compiling_for`.
+  A project may bring 20,000 files, 5,000 folders and 400 MB, 40 levels deep; a
+  link to a folder elsewhere in the project is left out and named in the log.
 
 ## [2.59.0] - 2026-12-24
 

@@ -478,7 +478,11 @@ def test_history_does_not_reach_the_slot(project, running, folder):
     assert "absent" in done.stdout
 
 
-@pytest.mark.parametrize("limits", [(1, 10**6), (100, 1)], ids=["files", "bytes"])
+@pytest.mark.parametrize(
+    "limits",
+    [(1, 10**6, 100), (100, 1, 100), (100, 10**6, 0)],
+    ids=["files", "bytes", "folders"],
+)
 def test_a_project_over_a_limit_is_refused(project, tmp_path, limits):
     # Arrange
     target = tmp_path / "copy"
@@ -486,6 +490,90 @@ def test_a_project_over_a_limit_is_refused(project, tmp_path, limits):
     reason = _refusal(files.copy_in, project, target, limits=limits)
     # Assert
     assert reason == words.TOO_LARGE
+
+
+def test_folders_too_deep_are_refused(project, tmp_path):
+    # Arrange
+    (project / "/".join(["d"] * (worker.MAX_DEPTH + 1))).mkdir(parents=True)
+    # Act
+    reason = _refusal(files.copy_in, project, tmp_path / "copy")
+    # Assert
+    assert reason == words.TOO_LARGE
+
+
+def test_links_count_as_files(project, tmp_path):
+    # Arrange
+    for number in range(5):
+        (project / f"link{number}").symlink_to("01_manuscript")
+    # Act
+    reason = _refusal(files.copy_in, project, tmp_path / "c", limits=(4, 10**6, 9))
+    # Assert
+    assert reason == words.TOO_LARGE
+
+
+@pytest.fixture
+def workspace_in_a_study(tmp_path):
+    """A workspace whose links lead to folders of the study around it."""
+    study = tmp_path / "study"
+    workspace = study / ".scitex" / "writer"
+    workspace.mkdir(parents=True)
+    return study, workspace
+
+
+def test_folder_links_that_lead_to_each_other_make_no_folders(
+    workspace_in_a_study, tmp_path
+):
+    # Arrange: followed, twenty steps with two links each were a million folders.
+    study, workspace = workspace_in_a_study
+    for step in range(20):
+        (study / f"s{step}").mkdir()
+        for name in ("a", "b"):
+            (study / f"s{step}" / name).symlink_to(study / f"s{step + 1}")
+    (workspace / "start").symlink_to(study / "s0")
+    # Act
+    files.copy_in(workspace, tmp_path / "copy")
+    # Assert
+    assert list((tmp_path / "copy").rglob("*")) == []
+
+
+def test_a_folder_link_that_is_not_followed_is_named_in_the_log(
+    workspace_in_a_study, running
+):
+    # Arrange: as a paper of ours has it, for its records.
+    study, workspace = workspace_in_a_study
+    (study / "clew").mkdir()
+    (workspace / "clew").symlink_to(study / "clew")
+    # Act
+    done = _run(workspace, running, steps="echo made > out.txt\n")
+    # Assert
+    assert ("not followed here: clew." in done.stderr, done.returncode) == (True, 0)
+
+
+def test_a_folder_link_inside_the_workspace_stays_a_link(project, running):
+    # Arrange: as contents/latex_styles.
+    (project / "styles").mkdir()
+    (project / "styles" / "a.tex").write_text("style\n")
+    (project / "01_manuscript" / "styles").symlink_to("../styles")
+    # Act
+    _run(project, running, steps="cp 01_manuscript/styles/a.tex seen.tex\n")
+    # Assert
+    assert (project / "seen.tex").read_text() == "style\n"
+
+
+def test_very_deep_folders_of_the_engine_do_not_stop_the_slot(project, running):
+    # Arrange
+    steps = (
+        'python3 -c "import os\n'
+        "for _ in range(60): os.mkdir('d'); os.chdir('d')\n"
+        'open(\'deep.txt\', \'w\').close()"\necho x > flat.txt\n'
+    )
+    # Act
+    done = _run(project, running, steps=steps)
+    # Assert
+    assert ("deep are not given back" in done.stderr, (project / "flat.txt").exists()) == (
+        True,
+        True,
+    )
 
 
 def test_the_copy_keeps_the_age_of_the_files(project, tmp_path):

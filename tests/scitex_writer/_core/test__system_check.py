@@ -174,6 +174,43 @@ def test_a_snippet_is_refused_with_the_same_words(paper_on_a_poor_machine):
     assert result.message == expected
 
 
+@pytest.fixture
+def compiled_elsewhere(paper_on_a_poor_machine, tmp_path):
+    """The same machine, but its papers are compiled in a place that is down now."""
+    os.environ["SCITEX_WRITER_COMPILE_SLOTS"] = str(tmp_path / "no-place")
+    return paper_on_a_poor_machine
+
+
+def test_a_paper_compiled_elsewhere_is_not_refused_for_this_machine(compiled_elsewhere):
+    # Arrange
+    from scitex_writer._mcp.handlers._compile import compile_manuscript
+
+    # Act
+    answer = compile_manuscript(str(compiled_elsewhere))
+    # Assert
+    assert answer["reason"] == "compile-place-down", answer
+
+
+def test_a_snippet_compiled_elsewhere_is_not_refused_either(compiled_elsewhere):
+    # Arrange
+    from scitex_writer._compile.content import compile_content
+
+    # Act
+    result = compile_content(JAPANESE)
+    # Assert
+    assert "packages are missing" not in result.message
+
+
+def test_the_editor_names_nothing_that_only_this_machine_lacks(compiled_elsewhere):
+    # Arrange
+    from scitex_writer._django.handlers.core import _missing_parts
+
+    # Act
+    named = _missing_parts(compiled_elsewhere)
+    # Assert
+    assert named == []
+
+
 def test_the_command_exits_1_and_names_the_packages(paper_on_a_poor_machine):
     # Arrange
     from click.testing import CliRunner

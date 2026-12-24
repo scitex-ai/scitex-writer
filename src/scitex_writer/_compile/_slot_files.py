@@ -5,10 +5,13 @@
 """Files on their way into a compile slot, and back.
 
 In: a link inside the workspace stays a link (the engine writes one name and
-reads the other: ``contents/bibliography.bib``); one to a file elsewhere in the
-project becomes that file; one that leads out of the project refuses the
-compile. ``.git`` stays out. Every file is checked by where it really is AFTER it was opened: the
-project's owner may exchange files while they are copied.
+reads the other: ``contents/bibliography.bib``, ``contents/latex_styles``); one
+to a file elsewhere in the project becomes that file; one that leads out of the
+project refuses the compile. A link to a FOLDER elsewhere in the project is left
+out, and the log says so: no paper reads one, and a few that lead to each other
+would become any number of folders. ``.git`` stays out. Every file is checked by
+where it really is AFTER it was opened: the project's owner may exchange files
+while they are copied.
 
 Back: what a compile made is data from a stranger. It is written into the
 workspace only as regular files, by plain relative names, never through a link,
@@ -31,11 +34,13 @@ from ._confine import (
     outside_target,
 )
 from ._slot_words import SLOT_EXPLANATIONS, TOO_LARGE
-from ._slot_worker import MAX_FILES
+from ._slot_worker import MAX_DEPTH, MAX_FILES
 
 #: What is copied into a slot at most (its /tmp holds it and all it makes).
 COPY_FILES = 20_000
 COPY_BYTES = 400 * 1024**2
+#: The largest paper workspace known to us has 832 folders.
+COPY_FOLDERS = 5_000
 #: Folders of a workspace no compile reads: history, and copies of results.
 LEFT_OUT = frozenset({".git", ".preview", "archive", "node_modules", "__pycache__"})
 #: What the preamble of a preview is made of.
@@ -72,20 +77,35 @@ class _Copy:
         self, project: Path, target: Path, suffixes: Optional[frozenset], limits, beat
     ):
         self.beat = beat
+        self.left_out: list = []
         self.project, self.target, self.suffixes = project, target, suffixes
-        self.max_files, self.max_bytes = limits
+        self.max_files, self.max_bytes, self.max_folders = limits
         # Strict whatever this machine allows a person's own compiles.
         self.root = confinement_root(
             project, {**os.environ, CONFINE_LINKS_ENV: "refuse"}
         )
         self.state: dict = {}
-        self.bytes = self.files = 0
+        self.bytes = self.files = self.folders = 0
 
     def refuse(self, path: Path):
         shown = path.relative_to(self.project)
         raise InputPathRefused([f"{shown} is a link out of the project"])
 
-    def folder(self, source: Path, target: Path, trail: tuple) -> None:
+    def count(self, *, files: int = 0, size: int = 0, folders: int = 0) -> None:
+        """One more thing to make in the slot; refuses the first one too many."""
+        self.beat()
+        self.files, self.bytes = self.files + files, self.bytes + size
+        self.folders += folders
+        if self.files > self.max_files or self.bytes > self.max_bytes:
+            limit = f"{self.max_files} files and {self.max_bytes // 1024**2} MB"
+            raise SlotUnavailable(TOO_LARGE, f"the limit is {limit}")
+        if self.folders > self.max_folders:
+            raise SlotUnavailable(TOO_LARGE, f"the limit is {self.max_folders} folders")
+
+    def folder(self, source: Path, target: Path, depth: int = 0) -> None:
+        if depth > MAX_DEPTH:
+            shown = f"folders in folders, more than {MAX_DEPTH} deep"
+            raise SlotUnavailable(TOO_LARGE, shown)
         for entry in sorted(os.scandir(source), key=lambda e: e.name):
             if entry.name in LEFT_OUT:
                 continue
@@ -100,14 +120,16 @@ class _Copy:
                     continue  # leads nowhere: the engine reports what misses it
                 if outside_target(path, self.root) is not None:
                     self.refuse(path)
+                if path.is_dir():
+                    self.left_out.append(path.relative_to(self.project).as_posix())
+                    continue
             try:
-                mode = path.stat().st_mode
-                if stat.S_ISDIR(mode):
-                    real = path.resolve()
-                    if real not in trail:  # else a link to a folder it lies in
-                        (target / entry.name).mkdir(mode=0o755)
-                        self.folder(path, target / entry.name, (*trail, real))
-                elif stat.S_ISREG(mode) and wanted:
+                # A folder exchanged for a link meanwhile is no folder here.
+                if entry.is_dir(follow_symlinks=False) and not path.is_symlink():
+                    self.count(folders=1)
+                    (target / entry.name).mkdir(mode=0o755)
+                    self.folder(path, target / entry.name, depth + 1)
+                elif stat.S_ISREG(path.stat().st_mode) and wanted:
                     self.file(path, target / entry.name, entry.is_symlink())
             except FileNotFoundError:
                 continue  # removed while this was copied
@@ -118,6 +140,7 @@ class _Copy:
             inside = Path(os.path.realpath(path)).relative_to(self.project)
         except ValueError:
             return False
+        self.count(files=1)
         os.symlink(os.path.relpath(self.target / inside, target.parent), target)
         return True
 
@@ -130,10 +153,7 @@ class _Copy:
             info = os.fstat(reader.fileno())
             if not stat.S_ISREG(info.st_mode):
                 return
-            self.bytes, self.files = self.bytes + info.st_size, self.files + 1
-            if self.files > self.max_files or self.bytes > self.max_bytes:
-                limit = f"{self.max_files} files and {self.max_bytes // 1024**2} MB"
-                raise SlotUnavailable(TOO_LARGE, f"the limit is {limit}")
+            self.count(files=1, size=info.st_size)
             with open(target, "xb") as writer:
                 left = info.st_size  # no more than was counted, should it grow
                 while left > 0 and (chunk := reader.read(min(left, 1024**2))):
@@ -151,19 +171,29 @@ def copy_in(
     project: Path,
     target: Path,
     suffixes: Optional[frozenset] = None,
-    limits: tuple = (COPY_FILES, COPY_BYTES),
+    limits: tuple = (COPY_FILES, COPY_BYTES, COPY_FOLDERS),
     beat=lambda: None,
+    notes: Optional[list] = None,
 ) -> dict:
     """Copy the workspace to *target*; ``{relative path: state}`` of its files.
 
     *suffixes* takes only files with one of these endings, *limits* is
-    ``(files, bytes)``, *beat* is called while it copies. Raises ``InputPathRefused`` for a link out of the
-    project around the workspace and :class:`SlotUnavailable` for a project
+    ``(files, bytes, folders)``, *beat* is called while it copies, *notes* takes
+    what was left out, in words. Raises ``InputPathRefused`` for a link out of
+    the project around the workspace and :class:`SlotUnavailable` for a project
     over the limits.
     """
     target.mkdir(mode=0o755)
     copy = _Copy(project, target, suffixes, limits, beat)
-    copy.folder(project, target, (project,))
+    copy.folder(project, target)
+    if copy.left_out and notes is not None:
+        shown = ", ".join(copy.left_out[:5])
+        more = len(copy.left_out) - 5
+        notes.append(
+            f"Left out, for a link to a folder is not followed here: {shown}"
+            + (f" and {more} more" if more > 0 else "")
+            + ". If the paper needs it, put the folder itself there."
+        )
     return copy.state
 
 

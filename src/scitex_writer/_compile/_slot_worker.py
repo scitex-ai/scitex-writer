@@ -74,6 +74,8 @@ OUTPUT_BYTES = 2_000_000
 #: What a compile may give back.
 MAX_FILES = 5000
 MAX_BYTES = 300 * 1024**2
+#: How deep folders may lie in folders, on the way in and back.
+MAX_DEPTH = 40
 LIMITS = {
     "RLIMIT_CORE": 0,
     "RLIMIT_FSIZE": 512 * 1024**2,
@@ -130,13 +132,19 @@ def copied(source: Path, destination: Path) -> str:
     return seen.hexdigest()
 
 
-def regular_files(root: Path):
+def regular_files(root: Path, too_deep: list = None):
     """``(relative path, lstat)`` of the regular files below *root*.
 
-    Links are neither followed nor reported, and ``.git`` is not entered.
+    Links are neither followed nor reported, and ``.git`` is not entered, nor a
+    folder more than ``MAX_DEPTH`` deep: *too_deep* takes those.
     """
+    base = len(Path(root).parts)
     for folder, names, files in os.walk(root, followlinks=False):
         names[:] = sorted(n for n in names if n != ".git")
+        if names and len(Path(folder).parts) - base >= MAX_DEPTH:
+            if too_deep is not None:
+                too_deep.append(folder)
+            names[:] = []
         for name in sorted(files):
             path = Path(folder, name)
             try:
@@ -337,7 +345,8 @@ def give_back(made: Path, before: dict, target: Path, beat) -> tuple:
     the limits; anything else is left out and said.
     """
     given, total, note = [], 0, ""
-    for relative, info in regular_files(made):
+    too_deep: list = []
+    for relative, info in regular_files(made, too_deep):
         beat()
         name = relative.as_posix()
         if before.get(name) == _state(info):
@@ -354,6 +363,8 @@ def give_back(made: Path, before: dict, target: Path, beat) -> tuple:
             continue
         total += info.st_size
         given.append({"path": name, "sha256": sha256})
+    if too_deep and not note:
+        note = f"Folders more than {MAX_DEPTH} deep are not given back."
     return given, note
 
 
@@ -429,7 +440,7 @@ def _open_up(base: Path, uid) -> None:
                         open_to_all(os.path.join(folder, entry), 0o755)
                     for entry in files:
                         open_to_all(os.path.join(folder, entry), 0o644)
-        except OSError:
+        except (OSError, RecursionError):
             pass  # what stays closed is left out, and said (give_back)
         finally:
             os._exit(0)
@@ -475,7 +486,7 @@ def serve_one(slot: Path, engine: Path, work: Path, uid=ENGINE_ID, wait=None) ->
         )
         files, note = give_back(made, before, outbox / f"files-{name}", beat)
         answer.update(files=files, note=note)
-    except (OSError, ValueError, KeyError) as exc:
+    except (OSError, ValueError, KeyError, RecursionError) as exc:
         end_every_process_of(uid)
         answer = {"error": f"{type(exc).__name__}: {exc}"[:500]}
     write_json(outbox / f"done-{name}.json", answer)

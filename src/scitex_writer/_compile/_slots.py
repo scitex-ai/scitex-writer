@@ -123,13 +123,16 @@ def run_in_slot(
         "timeout": timeout,
     }
     before: dict = {}
+    left_out: list = []
 
     def fill(staging: Path, beat) -> None:
         before.clear()
-        before.update(copy_in(project, staging / PROJECT, beat=beat))
+        left_out.clear()
+        copied = copy_in(project, staging / PROJECT, beat=beat, notes=left_out)
+        before.update(copied)
 
     def take(source: Path, answer: dict, beat) -> list:
-        return take_back(project, source, answer, before, beat)
+        return left_out + take_back(project, source, answer, before, beat)
 
     asked = (project, doc_type)
     answer, notes = _run_job(job, fill, take, asked, slots, queue_seconds)
@@ -176,9 +179,7 @@ def compile_content_in_slot(
 
     def fill(staging: Path, beat) -> None:
         if project is not None:
-            copy_in(
-                project, staging / PROJECT, PREAMBLE_SUFFIXES, beat=beat
-            )
+            copy_in(project, staging / PROJECT, PREAMBLE_SUFFIXES, beat=beat)
         snippet = staging / SNIPPET
         snippet.mkdir()
         shutil.copyfile(build / "body.tex", snippet / "body.tex")
