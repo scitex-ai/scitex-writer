@@ -311,8 +311,8 @@ def run_compile(
             cmd.append("--force")
 
     elif doc_type == "supplementary":
-        if not no_figs:  # For supplementary, --figs means include figures (default)
-            cmd.append("--figs")
+        if no_figs:
+            cmd.append("--no_figs")
         if ppt2tif:
             cmd.append("--ppt2tif")
         if crop_tif:

@@ -509,6 +509,19 @@ def test_claim_placeholder_in_pdf_text_names_the_id(tmp_path):
     )
 
 
+def test_claim_placeholder_with_a_space_in_the_id_fails(tmp_path):
+    """An id is free text; pdftotext may break the line at its space."""
+    # Arrange
+    _write(tmp_path, "compiled.tex", _TEX_0)
+    _write(tmp_path, "out.pdf", "%PDF-1.5\n")
+    # Act
+    proc = _run(tmp_path, "--compiled-tex", str(tmp_path / "compiled.tex"),
+                "--pdf", str(tmp_path / "out.pdf"), rows=0,
+                pdf_text="value [claim:cohort 2\nmean] more text")
+    # Assert
+    assert proc.returncode == 1
+
+
 def test_signature_unverifiable_without_pdftotext_rc0(tmp_path):
     """Sentinel present but poppler absent -> WARN-skip (exit 0), never a
     false fail."""

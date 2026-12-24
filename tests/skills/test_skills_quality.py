@@ -18,5 +18,5 @@ sq = pytest.importorskip(
 # test body (make_skill_quality_tests returns a test function); this file
 # only wires it to the package root.
 test_skills_quality = sq.make_skill_quality_tests(
-    package_root=Path(__file__).resolve().parents[1]
+    package_root=Path(__file__).resolve().parents[2]
 )

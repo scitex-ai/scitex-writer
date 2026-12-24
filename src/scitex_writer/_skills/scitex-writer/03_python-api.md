@@ -42,6 +42,12 @@ Top-level public surface re-exported from `scitex_writer`.
 | `guidelines` | IMRAD writing tips                                     |
 | `prompts`    | AI2 Asta prompts for manuscript workflows              |
 | `export`     | Export for arXiv submission                            |
+| `checks`     | Pre-submission checks (references, limits, overflow …) |
+| `article`    | Render article bundles in a layout profile             |
+| `update`     | Sync template files from the installed package         |
+| `count_words` | Words, figures and tables per section                 |
+| `citation_style` | Set the active `\bibliographystyle`               |
+| `cleanup`    | Sweep LaTeX build artefacts                            |
 
 ## Example
 
