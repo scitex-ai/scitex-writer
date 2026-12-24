@@ -56,6 +56,9 @@ export function mountToolbar(
     callbacks.onTheme(next);
   });
 
+  const more = root.querySelector<HTMLDetailsElement>(".writer-toolbar-overflow");
+  if (more) closeLikeAMenu(more);
+
   const saved = root.querySelector<HTMLElement>("#save-status");
   const wordCount = root.querySelector<HTMLElement>("#word-count");
 
@@ -118,4 +121,16 @@ section: SectionEntry,
   );
   if (preview) preview.textContent = sectionLabel(section);
   if (full) full.textContent = docLabel;
+}
+
+/** A click outside or Escape closes an open <details>, as for any menu. */
+function closeLikeAMenu(menu: HTMLDetailsElement): void {
+  document.addEventListener("click", (event) => {
+    if (menu.open && !menu.contains(event.target as Node)) menu.open = false;
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !menu.open) return;
+    menu.open = false;
+    menu.querySelector("summary")?.focus();
+  });
 }

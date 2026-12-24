@@ -22,6 +22,10 @@ supplementary materials, and revisions with tracked changes. Manages
 bibliography (BibTeX merge, DOI dedup), figures/tables (auto-discovery,
 CSV-to-LaTeX), and verifiable claims linked to session hashes.
 
+> **Before writing any manuscript text:** set the length limits of the paper, see
+> [09_length-limits.md](09_length-limits.md). House default: main text 3,500 words, abstract
+> 300, supplement only what a reviewer needs.
+
 ## Install & import
 
 `pip install scitex-writer` gives `import scitex_writer as sw`. Also
@@ -43,6 +47,7 @@ CSV-to-LaTeX), and verifiable claims linked to session hashes.
 
 ## Workflows
 
+- [09_length-limits.md](09_length-limits.md) — word limits per project, checked by the build
 - [10_compilation.md](10_compilation.md) — compile manuscript/supp/revision
 - [11_bibliography.md](11_bibliography.md) — BibTeX add/merge/dedup
 - [12_figures-and-tables.md](12_figures-and-tables.md) — figure/table lifecycle

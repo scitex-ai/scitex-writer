@@ -4,9 +4,14 @@
 
 """Tests for the word-count handler (pure-Python count_words engine)."""
 
+import shutil
 from pathlib import Path
 
+import pytest
+
 from scitex_writer._mcp.handlers import _wordcount
+
+REPO = Path(__file__).resolve().parents[4]
 
 
 class TestCountWordsErrors:
@@ -74,10 +79,20 @@ class TestCountWordsTexcountHelper:
         assert n == 0
 
 
+@pytest.mark.skipif(not shutil.which("texcount"), reason="needs texcount")
+class TestUnwrittenSections:
+    def test_a_sample_text_counts_as_no_words(self, tmp_path):
+        # Arrange
+        for name in ("config", "00_shared", "01_manuscript"):
+            shutil.copytree(REPO / name, tmp_path / name, symlinks=True)
+        # Act
+        result = _wordcount.count_words(str(tmp_path), "manuscript")
+        # Assert
+        assert result["total"] == 0
+
+
 if __name__ == "__main__":
     import sys
-
-    import pytest
 
     sys.exit(pytest.main([__file__, "-v"]))
 

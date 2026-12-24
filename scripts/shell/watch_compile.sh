@@ -201,7 +201,7 @@ compile_with_lock() {
         # Pass dark mode flag if env var is set
         local dm_flag=""
         [ "${SCITEX_WRITER_DARK_MODE}" = "true" ] && dm_flag="--dark-mode"
-        ./compile.sh -m "$dm_flag"
+        bash "$SCITEX_WRITER_ENGINE_ROOT/compile.sh" -m ${dm_flag:+"$dm_flag"}
         local status=$?
         release_lock
         rm -f "$compilation_start_file"

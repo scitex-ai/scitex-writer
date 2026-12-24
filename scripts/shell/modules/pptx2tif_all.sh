@@ -47,7 +47,7 @@ export total
 # shellcheck disable=SC2016  # $total is expanded by GNU parallel's child shell
 find "$SCITEX_WRITER_FIGURE_CAPTION_MEDIA_DIR" -maxdepth 1 -name '.*.pptx' |
     parallel --no-notice --silent \
-        '"$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/pptx2tif_single.sh -i "$(realpath {})" -o "$(realpath {.}.tif)"; \
+        'bash "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/pptx2tif_single.sh -i "$(realpath {})" -o "$(realpath {.}.tif)"; \
     echo "Processed: {#}/$total"'
 
 # EOF

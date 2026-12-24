@@ -23,13 +23,16 @@ from _build_id import (  # noqa: E402
     inject_build_metadata,
     register_build,
 )
+from _cjk_text import CjkNotPossible, prepare_cjk  # noqa: E402
 from _engine_macros import inject_engine_macros  # noqa: E402
 from _expand_inputs import (  # noqa: E402,F401  (re-exported)
     _is_style_input,
     _style_fallback,
     expand_inputs,
+    runtime_text,
 )
 from _figure_anchors import inject_recorder as inject_figure_recorder  # noqa: E402
+from _printed_claims import count_printed_claims  # noqa: E402
 from _signature_footer import (  # noqa: E402
     build_footer_injection,
     footer_already_present,
@@ -40,6 +43,8 @@ from _tectonic_compat import apply_tectonic_compat  # noqa: E402
 from _tex_signature import generate_signature  # noqa: E402
 from _theme import read_config_theme as _read_config_theme  # noqa: E402,F401
 from _theme import resolve_dark_mode as _resolve_dark_mode  # noqa: E402
+from _unwritten_rule import leave_out_unwritten  # noqa: E402
+from _verification_box import drop_box_without_marks  # noqa: E402
 
 # Unique marker for the inlined dark-mode block; also used as the idempotency
 # sentinel so a repeated flatten does not stack a second copy.
@@ -121,6 +126,13 @@ def compile_tex_structure(
             file=sys.stderr,
         )
         return False
+
+    # A new paper starts from sample text; what nobody wrote is not printed.
+    runtime = runtime_text(expanded_content, base_tex)
+    if base_tex.resolve().parent.name != "03_revision":
+        expanded_content = leave_out_unwritten(expanded_content, runtime)
+    expanded_content = drop_box_without_marks(expanded_content, runtime)
+    expanded_content = count_printed_claims(expanded_content, runtime)
 
     # Inject PDF metadata + \scitexBuildID macro (+ the LIVE \writer@version for
     # the clew colophon "Compiled by SciTeX Writer vX.Y.Z") before \begin{document}
@@ -286,6 +298,16 @@ def compile_tex_structure(
             expanded_content,
             count=1,
         )
+
+    # Japanese, Chinese or Korean letters: XeLaTeX and a font for them, or one
+    # sentence now instead of a PDF without them.
+    try:
+        expanded_content = prepare_cjk(
+            expanded_content, Path.cwd(), document_dir=base_tex.parent
+        )
+    except CjkNotPossible as refusal:
+        print(f"CJK-NOT-POSSIBLE: {refusal}", file=sys.stderr)
+        return False
 
     # Write output
     try:

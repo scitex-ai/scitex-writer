@@ -1311,6 +1311,9 @@ select:focus {
 .writer-lamp.lamp-ok {
   background: var(--success);
 }
+.writer-lamp.lamp-warning {
+  background: var(--warning);
+}
 .writer-lamp.lamp-error {
   background: var(--danger);
 }

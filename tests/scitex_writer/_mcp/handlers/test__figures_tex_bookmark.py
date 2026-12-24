@@ -38,7 +38,7 @@ def _float(tmp_path):
     caption_file.write_text(CAPTION + "\n", encoding="utf-8")
     image = tmp_path / "01_overview.jpg"
     Image.new("RGB", (40, 30), (200, 30, 30)).save(image, "JPEG")
-    caption, footnote, title = _figures_tex.read_caption(caption_file, "01")
+    caption, footnote, title = _figures_tex.read_caption(caption_file)
     lines = _figures_tex.figure_float(
         "01", "01_overview", image, caption, footnote, title, "0.78\\textheight"
     )

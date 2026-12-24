@@ -14,7 +14,7 @@ export const DIAGNOSTICS_STRINGS = {
     panelTitle: "Compilation Log",
     compileFailed: "Compilation failed",
     compiledWithWarnings: "Compiled with warnings",
-    compiledWithErrors: "PDF produced, but LaTeX reported errors",
+    compiledWithErrors: "The PDF was made, but LaTeX reported errors",
     errorCount: "{n} error(s)",
     warningCount: "{n} warning(s)",
     error: "Error",
@@ -29,6 +29,9 @@ export const DIAGNOSTICS_STRINGS = {
     requestFailedHint: "The server could not finish the request. Compile again in a moment",
     requestSignedOutHint: "You are signed out. Reload the page, then compile again",
     requestOfflineHint: "The server could not be reached. Check your connection, then compile again",
+    detailsForSupport: "Details for support",
+    incompleteTitle: "The PDF was made, but something is missing in it",
+    incompleteNextStep: "Look at the list, correct the text, then make the PDF again",
     turnedOffTitle: "Compiling is turned off on this server for now",
     turnedOffNextStep: "Your files are unchanged, and you can go on writing",
   },
@@ -51,6 +54,9 @@ export const DIAGNOSTICS_STRINGS = {
     requestFailedHint: "サーバーが要求を完了できませんでした。少し待ってからもう一度コンパイルしてください",
     requestSignedOutHint: "サインアウトしています。ページを再読み込みしてからコンパイルしてください",
     requestOfflineHint: "サーバーに接続できません。接続を確認してからコンパイルしてください",
+    detailsForSupport: "お問い合わせ用の詳細",
+    incompleteTitle: "PDFはできましたが、欠けているところがあります",
+    incompleteNextStep: "一覧を見て文章を直し、もう一度PDFを作ってください",
     turnedOffTitle: "このサーバーでは、いま PDF の作成を止めています",
     turnedOffNextStep: "ファイルはそのままです。原稿は続けて書けます",
   },
@@ -61,6 +67,11 @@ export type DiagnosticsStringKey = keyof (typeof DIAGNOSTICS_STRINGS)["en"];
 function normalize(lang: string | null | undefined): DiagnosticsLanguage {
   const code = (lang || "").trim().toLowerCase();
   return code === "ja" || code.startsWith("ja-") ? "ja" : "en";
+}
+
+/** True when the page is in Japanese. */
+export function isJapanese(): boolean {
+  return normalize(document?.documentElement?.lang) === "ja";
 }
 
 export function diagnosticsTranslate(

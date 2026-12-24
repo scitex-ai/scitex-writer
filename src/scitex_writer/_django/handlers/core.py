@@ -5,10 +5,24 @@
 from __future__ import annotations
 
 from django.http import JsonResponse
+from scitex_logging import getLogger
+
+logger = getLogger(__name__)
 
 
 def handle_ping(request, project):
     return JsonResponse({"status": "ok"})
+
+
+def _missing_parts(project_dir) -> list:
+    """What this paper needs and the server lacks, for the editor's banner."""
+    from scitex_writer._core._system_check import missing_for_paper
+
+    try:
+        return [part.to_dict() for part in missing_for_paper(project_dir)]
+    except Exception:
+        logger.exception("The check of the server's LaTeX parts failed")
+        return []
 
 
 def handle_project_info(request, project):
@@ -27,10 +41,23 @@ def handle_project_info(request, project):
     return JsonResponse(
         {
             "project_dir": str(project_dir),
-            "project_name": project_dir.name,
+            "project_name": _project_name(request, project_dir),
             "doc_types": doc_types,
             # True: the editor starts no compile and says so (compile.ts).
             "compile_off": compiling_is_off(),
+            "missing_parts": _missing_parts(project_dir),
             "has_shared": (project_dir / "00_shared").exists(),
         }
     )
+
+
+def _project_name(request, project_dir) -> str:
+    """The host's name for the project, else the project's folder.
+
+    The workspace is often ``<project>/.scitex/writer``: its own folder name
+    ("writer") says nothing.
+    """
+    from scitex_writer._ports.project_figures import project_root_of
+
+    access = getattr(request, "writer_project_access", None)
+    return getattr(access, "name", "") or project_root_of(project_dir).name

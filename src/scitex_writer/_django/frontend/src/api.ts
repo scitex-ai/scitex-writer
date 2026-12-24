@@ -133,6 +133,15 @@ export interface SectionsResponse {
   sections: SectionEntry[];
 }
 
+/** Something this server lacks and the paper needs for its PDF. */
+export interface MissingPart {
+  key: "pdf" | "letters";
+  language: string;
+  missing: string[];
+  packages: string[];
+  message: string;
+}
+
 export interface ProjectInfo {
   project_dir: string;
   project_name: string;
@@ -140,6 +149,7 @@ export interface ProjectInfo {
   has_shared: boolean;
   /** An operator turned compiling off on this server. */
   compile_off?: boolean;
+  missing_parts?: MissingPart[];
 }
 
 export function getFile(path: string, signal?: AbortSignal): Promise<FileContent> {
@@ -262,6 +272,8 @@ export interface MediaEntry {
   media_ext?: string | null;
   /** App-relative endpoint ("api/thumbnail?..."); resolve with resourceUrl. */
   thumbnail_url?: string | null;
+  /** The template's own, not touched yet: it is not in the PDF. */
+  example?: boolean;
 }
 export interface FiguresResponse {
   doc_type: string;
@@ -341,6 +353,16 @@ export interface HintsFeed {
     by_kind: Record<string, number>;
   };
   hints: Hint[];
+}
+/** A section that is not in the PDF, because nobody wrote it yet. */
+export interface LeftOutSection {
+  title: string;
+  file: string;
+}
+export function leftOutSections(
+  docType: string,
+): Promise<{ doc_type: string; sections: LeftOutSection[] }> {
+  return apiGet(`api/left-out?doc_type=${encodeURIComponent(docType)}`);
 }
 export function manuscriptHints(): Promise<HintsFeed> {
   return apiGet<HintsFeed>("api/hints");

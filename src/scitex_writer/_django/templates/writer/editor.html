@@ -12,8 +12,10 @@
     <link rel="stylesheet" href="{% static 'writer/css/editor-narrow-and-dock.css' %}">
     <link rel="stylesheet" href="{% static 'writer/css/editor-mobile.css' %}">
     <link rel="stylesheet" href="{% app_static 'writer/css/annotations.css' %}">
+    <link rel="stylesheet" href="{% static 'writer/css/left-out-line.css' %}">
     <link rel="stylesheet" href="{% static 'writer/css/compile-diagnostics.css' %}">
     <link rel="stylesheet" href="{% static 'writer/css/link-source.css' %}">
+    <link rel="stylesheet" href="{% static 'writer/css/front-matter.css' %}">
     {% comment %}
        Generic version metadata: the leaf states which package and version is
        serving this page, so a host can read it without knowing writer's slug or
@@ -96,7 +98,7 @@
                         <button id="btn-toggle-panel"
                                 class="btn btn-icon"
                                 title="Toggle side panel (hints, compilation, import/export, project info)">
-                            <i class="fas fa-panel-right"></i>
+                            <i class="fas fa-table-columns"></i>
                         </button>
                         <button id="btn-show-shortcuts"
                                 class="btn btn-icon"

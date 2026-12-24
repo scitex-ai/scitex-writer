@@ -17,6 +17,8 @@ from urllib.parse import urlencode
 
 from django.http import FileResponse, Http404, JsonResponse
 
+from scitex_writer._compile._unwritten import example_tables
+from scitex_writer._mcp.handlers._figures_media import untouched_examples
 from scitex_writer._ports.project_figures import (
     ProjectFigureError,
     add_project_figure,
@@ -54,6 +56,12 @@ def _list_media(
     doc_root = project_dir / doc_map.get(doc_type, "01_manuscript")
     media_dir = doc_root / "contents" / kind / "caption_and_media"
 
+    # The template's own figures and tables: shown here, not in the PDF.
+    examples = (
+        untouched_examples(media_dir, media_dir / "jpg_for_compilation")
+        if kind == "figures"
+        else example_tables(media_dir)
+    )
     entries = []
     for name in files.names(media_dir, "*.tex"):
         tex = media_dir / name
@@ -79,6 +87,7 @@ def _list_media(
                 "media_path": str(media.relative_to(project_dir)) if media else None,
                 "media_ext": media.suffix.lower() if media else None,
                 "thumbnail_url": thumb_url,
+                "example": tex.stem in examples,
             }
         )
     return entries

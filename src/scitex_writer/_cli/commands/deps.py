@@ -79,4 +79,37 @@ def list_deps_cmd(as_apt, as_json):
     return 0
 
 
+@main_group.command("check-deps")
+@click.option(
+    "-p",
+    "--project",
+    default=None,
+    help="Writer workspace: also check what its paper needs.",
+)
+@click.option("--json", "as_json", is_flag=True, default=False, help="Emit JSON.")
+def check_deps_cmd(project, as_json):
+    """Check what this machine lacks to make a PDF.
+
+    Looks for the programs, TeX files and fonts themselves, so it does not
+    matter where TeX was installed from. Without ``--project``, Japanese
+    letters are checked too. Exits 1 when something is missing.
+
+    \b
+    Example:
+        $ scitex-writer check-deps
+        $ scitex-writer check-deps --project .scitex/writer --json
+    """
+    from ..._core._system_check import missing_for_paper, missing_parts
+
+    parts = missing_for_paper(project) if project else missing_parts("\u65e5\u672c")
+    if as_json:
+        _emit_json({"ok": not parts, "missing": [part.to_dict() for part in parts]})
+    elif not parts:
+        click.echo("Nothing is missing.")
+    for part in [] if as_json else parts:
+        click.echo(part.message)
+        click.echo(f"  Debian/Ubuntu packages: {' '.join(part.packages)}")
+    return 1 if parts else 0
+
+
 # EOF

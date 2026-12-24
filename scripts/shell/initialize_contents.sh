@@ -200,6 +200,8 @@ LATEX
 
     cat >"$D/data_availability.tex" <<'LATEX'
 %% -*- coding: utf-8 -*-
+%% A sample text is not printed until you change it.
+%% To print one as it is, add the line "%% keep" under its heading.
 \pdfbookmark[1]{Data Availability Statement}{data_availability}
 
 \section*{Data Availability Statement}
@@ -213,6 +215,8 @@ LATEX
 
     cat >"$D/additional_info.tex" <<'LATEX'
 %% -*- coding: utf-8 -*-
+%% A sample text is not printed until you change it.
+%% To print one as it is, add the line "%% keep" under its heading.
 
 \pdfbookmark[1]{Additional Information}{additional_information}
 
