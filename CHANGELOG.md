@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A new paper starts with length limits: abstract 300 words, main text 3,500 words. Being
+  over them is a warning; `limits.strict: true` makes it an error. Existing papers keep
+  their own `config/config_manuscript.yaml`.
+
 ## [2.59.0] - 2026-12-24
 
 ### Added
@@ -79,7 +85,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Documentation
 
 - Skill: new page on length limits (main text 3,500 words, abstract 300, supplement as
-  short as sufficient) and on the per-project limits block that the build checks; the
+  short as sufficient) and on the per-project limits block that the build checks, for the supplement and for revisions; the
   skill's first page and the abstract page point to it.
 
 ## [2.58.0] - 2026-12-24
