@@ -62,6 +62,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   their own `config/config_manuscript.yaml`.
 
 ### Fixed
+- **The main text cites the current numbers of the supplement.** After a table or figure was
+  added there, "Table S3" stayed where the supplement said S4, and a new one was "??",
+  however often one compiled: the clean-up put the numbers of the compile before back.
 - **The page footer of `--signature-footer` compiles on TeX Live 2025.** It used a package
   that hyperref no longer loads, and the compile stopped.
 - **Greek letters and mathematical signs typed as plain text are printed.** "ρ = −0.52"
