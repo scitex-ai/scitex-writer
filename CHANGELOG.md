@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.60.1] - 2026-12-25
+
 ### Changed
 - **Settings are read as data.** The engine takes a fixed list of settings from `config/config_*.yaml`
   and uses each value as it is written. A value that cannot be used (a path that begins with `-` or holds
