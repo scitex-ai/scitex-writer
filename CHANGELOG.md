@@ -58,6 +58,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its file, not under the macro's name (#660).
 - A compile no longer needs GNU `parallel`, which no compile step uses, and the
   quick start names the commands and places that exist (#505).
+- The collaboration pane shows who is here on servers that keep the CSRF cookie
+  from scripts: its heartbeat was refused there. When a heartbeat fails, the pane
+  says so instead of staying on "Connecting…" or showing an old count.
+- `scripts/build_frontend.py` removes the files of older builds. Each build left about 150
+  behind, and the package shipped them. The build before the new one is kept for editors
+  that are open during an update.
 
 ## [2.59.0] - 2026-12-24
 
