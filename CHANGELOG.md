@@ -52,7 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Clew badge counts the claims printed in the document, not all claims of the
   project: "Clew Verified" and "5 claims, 1 unverified" speak of what the reader
   sees. A printed claim that Clew does not know counts as not verified.
-- A caption nobody wrote ("Replace with your figure legend", "FIGURE TITLE
+- A caption nobody wrote ("Replace with your figure title", "FIGURE TITLE
   HERE") is not printed. The figure has its number, and its title if it has one.
 - With no citation in the text, the empty list of references is left out.
 - Needs scitex-sdk 0.5.37.
