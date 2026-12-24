@@ -7,6 +7,7 @@ The block under test is the one of the shipped ``base.tex`` and the shipped
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pymupdf
@@ -58,6 +59,11 @@ def _pages(tmp_path, body, preamble=""):
         "\\input{./01_manuscript/contents/figures/compiled/_placeable/#1}}\n"
         f"{preamble}\n\\begin{{document}}\nBody text.\n{body}\n\\end{{document}}\n"
     )
+    return _pages_of(tmp_path)
+
+
+def _pages_of(tmp_path):
+    """Typeset t.tex; the text of each page."""
     run = subprocess.run(
         ["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "t.tex"],
         cwd=tmp_path,
@@ -166,3 +172,117 @@ def test_links_have_a_frame_without_the_setting(tmp_path):
     frames = _link_frames(tmp_path, setting)
     # Assert
     assert len(frames) == 1
+
+
+PLACE = {"figures": "\\scitexfig{01}", "tables": "\\scitextab{01}"}
+CONTENT = {"figures": "A title.", "tables": "TABLE-ROW"}
+
+
+def _table_list(tmp_path):
+    compiled = tmp_path / "01_manuscript/contents/tables/compiled"
+    compiled.mkdir(parents=True)
+    (compiled / "01_demo.tex").write_text("TABLE-ROW\\par\n")
+    script = (
+        'export SCITEX_WRITER_TABLE_COMPILED_DIR="./01_manuscript/contents/tables/compiled";'
+        f'export SCITEX_WRITER_TABLE_COMPILED_FILE="{compiled}/FINAL.tex";'
+        "echo_info() { :; }; echo_success() { :; }; echo_warning() { :; };"
+        f"source '{ROOT}/scripts/shell/modules/process_tables_modules/04_gather.src';"
+        "gather_table_tex_files"
+    )
+    subprocess.run(["bash", "-c", script], cwd=tmp_path, capture_output=True, check=True)
+
+
+def _document(tmp_path, kind, placed):
+    """01_manuscript/base.tex with one figure or table: in the text, or left to the end."""
+    (_figure_list if kind == "figures" else _table_list)(tmp_path)
+    macro, name = PLACE[kind].split("{")[0], kind[:3]
+    (tmp_path / "01_manuscript/base.tex").write_text(
+        "\\documentclass{article}\\usepackage{graphicx,hyperref}\\pagestyle{empty}\n"
+        f"\\newcommand{{{macro}}}[1]{{\\expandafter\\gdef\\csname scitex{name}placed@#1\\endcsname{{}}"
+        f"\\input{{./01_manuscript/contents/{kind}/compiled/_placeable/#1}}}}\n"
+        f"\\begin{{document}}\nBody text.\n{PLACE[kind] if placed else ''}\n{_end_block(kind)}\n\\end{{document}}\n"
+    )
+
+
+def _joined(tmp_path):
+    """The pages when the engine joins all files into one, as every compile does."""
+    code = (
+        "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]);"
+        "from _expand_inputs import expand_inputs;"
+        "Path('t.tex').write_text(expand_inputs(Path('01_manuscript/base.tex')))"
+    )
+    subprocess.run([sys.executable, "-c", code, str(ROOT / "scripts/python")], cwd=tmp_path, check=True)
+    return _pages_of(tmp_path)
+
+
+def _read_by_tex(tmp_path):
+    """The pages when TeX itself reads the files."""
+    shutil.copyfile(tmp_path / "01_manuscript/base.tex", tmp_path / "t.tex")
+    return _pages_of(tmp_path)
+
+
+def _lines(pages):
+    """The printed lines of each page: a new paragraph shows, the width of a space does not."""
+    return [[" ".join(line.split()) for line in p.splitlines() if line.strip()] for p in pages]
+
+
+CASES = [(k, p) for k in ("figures", "tables") for p in (False, True)]
+
+
+@pytest.mark.parametrize(("kind", "placed"), CASES)
+def test_joined_files_give_the_pages_that_tex_gives(tmp_path, kind, placed):
+    # Arrange
+    _document(tmp_path, kind, placed)
+    expected = _lines(_read_by_tex(tmp_path))
+    # Act
+    lines = _lines(_joined(tmp_path))
+    # Assert
+    assert lines == expected
+
+
+SENTENCES = [
+    "The accuracy was \\input{./value} percent, higher than before.",
+    "The accuracy was \\input{./value}.",
+    "The accuracy (\\input{./value}) was higher than before.",
+    "The accuracy was \\input{./value}\nand higher than before.",
+    "\\input{./value} percent was the accuracy.",
+    "From \\input{./value} to \\input{./other} percent.",
+]
+
+
+@pytest.mark.parametrize("value", ["93", "93\n", "93%\n", "93\n\n"], ids=["no-end", "end", "comment-end", "empty-line"])
+@pytest.mark.parametrize("sentence", SENTENCES)
+def test_a_file_in_a_sentence_reads_as_in_tex(tmp_path, sentence, value):
+    # Arrange
+    (tmp_path / "01_manuscript").mkdir()
+    (tmp_path / "value.tex").write_text(value)
+    (tmp_path / "other.tex").write_text("95\n")
+    (tmp_path / "01_manuscript/base.tex").write_text(
+        "\\documentclass{article}\\pagestyle{empty}\\begin{document}\n"
+        f"First paragraph.\n\n{sentence}\n\nLast paragraph.\n\\end{{document}}\n"
+    )
+    expected = _lines(_read_by_tex(tmp_path))
+    # Act
+    lines = _lines(_joined(tmp_path))
+    # Assert
+    assert lines == expected
+
+
+@pytest.mark.parametrize(("kind", "placed"), CASES)
+def test_the_heading_stands_only_before_something(tmp_path, kind, placed):
+    # Arrange
+    _document(tmp_path, kind, placed)
+    # Act
+    text = "\n".join(_joined(tmp_path))
+    # Assert
+    assert len(re.findall(rf"^\s*{kind.capitalize()}\s*$", text, re.M)) == (0 if placed else 1)
+
+
+@pytest.mark.parametrize(("kind", "placed"), CASES)
+def test_each_figure_or_table_is_printed_once(tmp_path, kind, placed):
+    # Arrange
+    _document(tmp_path, kind, placed)
+    # Act
+    text = "\n".join(_joined(tmp_path))
+    # Assert
+    assert text.count(CONTENT[kind]) == 1

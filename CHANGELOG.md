@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.57.1] - 2026-12-24
+
+### Fixed
+
+- The heading "Tables" is printed again before the tables at the end, and a
+  table placed in the text (`\scitextab`) is no longer printed a second time
+  there. Joining the files to one dropped everything that stood beside an
+  `\input` on its line; it is kept now, and a value read from a file in the
+  middle of a sentence stays in the sentence. A second `\input` on a line is
+  read, and one behind a `%` is not.
+- The 3-pass engine adds up to three passes while the last one still changed the
+  `.aux` file. A document that grew by a page kept the page numbers of the pass
+  before: cross-references could be one page off, and the "Compiled with" line stood
+  on the last page but one. If the numbers never settle, the compile says so.
+
 ## [2.57.0] - 2026-12-24
 
 With the changes of 2.56.5, which was tagged but not published.
