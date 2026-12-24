@@ -40,19 +40,64 @@ def make_manuscript(root: Path) -> Path:
     return section
 
 
+#: A host with accounts: who is signed in stands in a cookie.
+ACCOUNTS = """
+from types import SimpleNamespace
+from scitex_sdk.ui import project_scope
+from scitex_writer._django.settings import *
+
+SCITEX_APP_MODE = "hub"
+SCITEX_PROJECT_PROVIDER = "accounts_host.projects"
+SCITEX_PROJECT_STORAGE = "accounts_host.storage"
+MIDDLEWARE = [*MIDDLEWARE, "accounts_host.SignedIn"]
+
+
+class SignedIn:
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        account = request.COOKIES.get("account")
+        request.user = SimpleNamespace(is_authenticated=bool(account), pk=account)
+        return self.get_response(request)
+
+
+class Projects:
+    def list_projects(self, request):
+        return [project_scope.ProjectEntry("17", "Shared project")]
+
+    def last_visited(self, request):
+        return "17"
+
+    def remember(self, request, project_id):
+        pass
+
+
+class Storage:
+    def project_path(self, project_id, request):
+        return ROOT
+
+    def can_write(self, project_id, request):
+        return True
+
+
+projects, storage = Projects(), Storage()
+"""
+
+
 @contextmanager
-def writer_server(root: Path):
-    """The standalone editor for the manuscript at ``root``; gives its address."""
+def writer_server(root: Path, settings="scitex_writer._django.settings", path=""):
+    """The editor for the manuscript at ``root``, its own process; its address."""
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
     env = {
         **os.environ,
-        "DJANGO_SETTINGS_MODULE": "scitex_writer._django.settings",
+        "DJANGO_SETTINGS_MODULE": settings,
         "SCITEX_WRITER_WORKING_DIR": str(root),
         "SCITEX_WRITER_COMPILE_OFF": "1",
         "PYTHONPATH": os.pathsep.join(
-            [str(REPO / "src"), os.environ.get("PYTHONPATH", "")]
+            [str(REPO / "src"), path, os.environ.get("PYTHONPATH", "")]
         ),
     }
     command = [sys.executable, "-m", "django", "runserver", f"127.0.0.1:{port}"]
@@ -66,6 +111,8 @@ def writer_server(root: Path):
             try:
                 urllib.request.urlopen(address, timeout=30).close()
                 break
+            except urllib.error.HTTPError:
+                break  # it answers: sign in first
             except (urllib.error.URLError, OSError):
                 assert process.poll() is None, (root.parent / "server.log").read_text()
                 time.sleep(0.25)
@@ -271,6 +318,72 @@ def test_a_newer_text_is_shown_when_nothing_was_typed(two_editors):
     wait_line(b, "close")
     # Assert
     assert "Written by a program." in shown(b)
+
+
+@pytest.fixture
+def shared_browser(tmp_path, browser):
+    """A shared project, and one browser profile that two people use in turn."""
+    project = tmp_path / "project"
+    section = make_manuscript(project / ".scitex" / "writer")
+    (tmp_path / "accounts_host.py").write_text(
+        f"from pathlib import Path\nROOT = Path({str(project)!r})\n{ACCOUNTS}"
+    )
+    context = browser.new_context(locale="en-US")
+
+    def sign_in(account):
+        """Signing in replaces the cookies; the browser's storage stays."""
+        context.clear_cookies()
+        context.add_cookies([{"name": "account", "value": account, "url": address}])
+        page = context.new_page()
+        page.set_default_timeout(PATIENCE_MS)
+        page.goto(address + "?project=17")
+        page.wait_for_function(
+            "() => document.querySelector('.view-lines')?.textContent"
+            ".includes('Introduction')"
+        )
+        return page
+
+    with writer_server(project, "accounts_host", str(tmp_path)) as address:
+        # The first person types while the network is gone, and leaves.
+        page = sign_in("1")
+        context.set_offline(True)
+        write(page, "Private words of the first person.")
+        page.wait_for_function(
+            "() => document.querySelector('#save-status').textContent === 'Save failed'"
+        )
+        page.close()
+        context.set_offline(False)
+        yield SimpleNamespace(sign_in=sign_in, section=section)
+        context.close()
+
+
+def test_the_next_person_on_a_shared_browser_does_not_see_the_text(shared_browser):
+    # Arrange
+    second = shared_browser.sign_in("2")
+    # Act
+    second.wait_for_timeout(2000)
+    # Assert
+    assert "Private words" not in shown(second)
+
+
+def test_the_text_is_not_saved_in_the_next_persons_name(shared_browser):
+    # Arrange
+    second = shared_browser.sign_in("2")
+    # Act
+    write(second, "Words of the second.")
+    wait_saved(second)
+    # Assert
+    assert shared_browser.section.read_text() == TEXT + "Words of the second."
+
+
+def test_the_first_person_finds_the_own_text_again(shared_browser):
+    # Arrange
+    shared_browser.sign_in("2").close()
+    # Act
+    first = shared_browser.sign_in("1")
+    wait_saved(first)
+    # Assert
+    assert "Private words of the first person." in shown(first)
 
 
 def test_a_single_author_on_a_slow_line_is_never_refused(tmp_path, browser):

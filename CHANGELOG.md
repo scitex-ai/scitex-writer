@@ -17,7 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sections), or take the other text. If nothing was typed, the newer text is
   shown by itself, and a line says so. In English and Japanese, also on a phone.
 - Text that could not be saved is kept in the browser and shown again when the
-  section is opened the next time.
+  same account opens the section the next time. Another account on the same
+  browser never sees it. It is removed after 7 days. When a host does not say
+  who is signed in, nothing is kept, and the line above the text says so.
 - `GET api/file` and the section address give the `version` of the file, and a
   save that sends it back is refused with 409 (`file_changed`) when the file has
   another one now, or with 503 (`file_busy`) when another save does not end. The

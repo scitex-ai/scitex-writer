@@ -13,6 +13,9 @@ export const PROJECT_DIR: string =
 // not redirect this page's in-flight resources to its newly selected project.
 export const PROJECT_ID: string = root?.dataset.projectId || "";
 
+/** Who is signed in, as an opaque word; empty when the page does not know. */
+export const PERSON: string = root?.dataset.person || "";
+
 /**
  * Resolve an app-relative endpoint ("api/...") against this page's mount and
  * add its project selector. The one place the client builds Writer URLs.

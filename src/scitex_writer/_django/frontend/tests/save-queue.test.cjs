@@ -20,7 +20,7 @@ function load(name, context = {}) {
   return sandbox.exports;
 }
 const { SaveQueue, FileChangedError, FileBusyError, copyPath } = load("save-queue.ts");
-const { BrowserDrafts } = load("draft-store.ts");
+const { BrowserDrafts, removeOldDrafts } = load("draft-store.ts");
 
 const FILE = "a/introduction.tex";
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -97,11 +97,11 @@ class Storage {
   }
 }
 
-async function page(server, storage = new Storage()) {
+async function page(server, storage = new Storage(), person = "A") {
   const seen = { states: [], conflicts: [], newer: [] };
   const queue = new SaveQueue(
     server,
-    new BrowserDrafts("project", () => storage),
+    new BrowserDrafts(person, "project", () => storage),
     {
       onState: (state) => seen.states.push(state),
       onConflict: (conflict) => seen.conflicts.push(conflict),
@@ -344,6 +344,115 @@ test("two pages of one browser do not lose each other's kept text", async () => 
   await b.queue.flush();
   // Assert
   assert.equal((await page(server, a.storage)).opened.content, "mine");
+});
+
+/** A types, nothing is saved, and the text is left in the browser. */
+async function leftBy(person, server = new Server()) {
+  const { queue, storage } = await page(server, new Storage(), person);
+  queue.typed(`unsaved text of ${person}`);
+  queue.keepUnsaved();
+  return { server, storage };
+}
+
+test("another person is not shown the text", async () => {
+  // Arrange
+  const { server, storage } = await leftBy("A");
+  // Act
+  const { opened } = await page(server, storage, "B");
+  // Assert
+  assert.deepEqual({ ...opened }, { content: "base", restored: false, conflict: false });
+});
+
+test("another person does not save the text", async () => {
+  // Arrange
+  const { server, storage } = await leftBy("A");
+  const { queue } = await page(server, storage, "B");
+  // Act
+  await queue.flush();
+  // Assert
+  assert.deepEqual([server.text(), server.saves.length], ["base", 0]);
+});
+
+test("the text is still there after another person wrote, was refused and decided", async () => {
+  // Arrange
+  const { server, storage } = await leftBy("A");
+  const b = await page(server, storage, "B");
+  b.queue.typed("one");
+  await b.queue.flush();
+  server.write(FILE, "theirs");
+  b.queue.typed("two");
+  await b.queue.flush();
+  await b.queue.takeTheirs();
+  // Act
+  const { opened } = await page(server, storage, "A");
+  // Assert
+  assert.equal(opened.content, "unsaved text of A");
+});
+
+test("without knowing who is signed in nothing is kept", async () => {
+  // Arrange
+  const server = new Server();
+  const { queue, seen, storage } = await page(server, new Storage(), "");
+  server.write(FILE, "theirs");
+  // Act
+  queue.typed("mine");
+  await queue.flush();
+  // Assert
+  assert.deepEqual([seen.conflicts[0].kept, storage.length], [false, 0]);
+});
+
+test("without knowing who is signed in nothing is shown", async () => {
+  // Arrange
+  const { server, storage } = await leftBy("A");
+  storage.setItem(
+    'writer-unsaved:["","project","a/introduction.tex"]:x',
+    JSON.stringify({ text: "somebody's", version: "v0", sent: [], at: 1 }),
+  );
+  // Act
+  const { opened } = await page(server, storage, "");
+  // Assert
+  assert.equal(opened.content, "base");
+});
+
+const DAY = 24 * 60 * 60 * 1000;
+
+test("texts older than seven days go, whoever they belong to", () => {
+  // Arrange
+  const storage = new Storage();
+  const age = (days) => ({ text: "x", sent: [], at: 100 * DAY - days * DAY });
+  for (const person of ["A", "B"]) {
+    const drafts = new BrowserDrafts(person, "project", () => storage);
+    drafts.keep("old.tex", age(7.1));
+    drafts.keep("new.tex", age(6.9));
+  }
+  // Act
+  removeOldDrafts(() => storage, () => 100 * DAY);
+  // Assert
+  const left = [...storage.items.keys()].map((key) => key.split('"').filter((_, i) => i % 2));
+  assert.deepEqual(left, [["A", "project", "new.tex"], ["B", "project", "new.tex"]]);
+});
+
+test("a text stored without a person goes at once, and other settings stay", () => {
+  // Arrange
+  const storage = new Storage();
+  const text = JSON.stringify({ text: "x", sent: [], at: 100 * DAY });
+  storage.setItem('writer-unsaved:["project","a/introduction.tex"]:x', text);
+  storage.setItem("stx-theme", "light");
+  // Act
+  removeOldDrafts(() => storage, () => 100 * DAY);
+  // Assert
+  assert.deepEqual([...storage.items.keys()], ["stx-theme"]);
+});
+
+test("a browser that allows no storage does not stop the editor", () => {
+  // Arrange
+  const refused = () => {
+    throw new Error("denied");
+  };
+  // Act
+  const clean = () => removeOldDrafts(refused);
+  // Assert
+  assert.doesNotThrow(clean);
 });
 
 test("text left unsaved is shown again and can be saved", async () => {

@@ -9,16 +9,17 @@ import fcntl
 import json
 import os
 from contextlib import contextmanager
+from types import SimpleNamespace
 
 import pytest
 
 pytest.importorskip("django")
 
-from django.test import RequestFactory
+from django.test import RequestFactory, override_settings
 from scitex_sdk.file_versions import file_version
 from scitex_sdk.testing.saving import assert_second_save_is_refused
 
-from scitex_writer._django import _saving
+from scitex_writer._django import _saving, views
 from scitex_writer._django.handlers.files import handle_file, handle_sections
 from scitex_writer._django.services import ProjectState
 
@@ -195,6 +196,60 @@ def test_a_busy_folder_is_answered_with_busy(workspace):
         response = save(workspace, "mine", version=version)
     # Assert
     assert (response.status_code, answer(response)["code"]) == (503, "file_busy")
+
+
+def person(key):
+    return views._person(SimpleNamespace(user=SimpleNamespace(pk=key)))
+
+
+@override_settings(SCITEX_APP_MODE="hub")
+def test_two_accounts_are_two_persons_for_the_page():
+    # Arrange
+    first = person(1)
+    # Act
+    second = person(2)
+    # Assert
+    assert first != second
+
+
+@override_settings(SCITEX_APP_MODE="hub")
+def test_one_account_is_the_same_person_on_every_visit():
+    # Arrange
+    first = person(1)
+    # Act
+    again = person(1)
+    # Assert
+    assert first == again
+
+
+@override_settings(SCITEX_APP_MODE="hub")
+def test_the_page_does_not_tell_the_account(workspace):
+    # Arrange
+    key = "account-4711"
+    # Act
+    word = person(key)
+    # Assert
+    assert len(word) >= 32 and key not in word
+
+
+@override_settings(SCITEX_APP_MODE="hub")
+@pytest.mark.parametrize("user", [None, SimpleNamespace(), SimpleNamespace(pk=None)])
+def test_an_account_without_a_key_is_nobody_for_the_page(user):
+    # Arrange
+    request = SimpleNamespace(user=user)
+    # Act
+    word = views._person(request)
+    # Assert
+    assert word == ""
+
+
+def test_the_app_alone_has_one_local_person(workspace):
+    # Arrange
+    request = RequestFactory().get("/", {"working_dir": str(workspace)})
+    # Act
+    page = views.editor_page(request).content.decode()
+    # Assert
+    assert 'data-person="local"' in page
 
 
 def test_copies_are_listed_after_their_section_and_marked(workspace):

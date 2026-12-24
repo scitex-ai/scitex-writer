@@ -4,11 +4,11 @@
  */
 
 import type { MonacoEditor } from "@scitex/sdk/ui/monaco-editor";
-import { PROJECT_DIR, PROJECT_ID } from "./api";
+import { PERSON, PROJECT_DIR, PROJECT_ID } from "./api";
 import { changedFileText as text } from "./changed-file-i18n";
 import { ChangedFileLine } from "./changed-file-line";
 import { compareTexts } from "./compare-texts";
-import { BrowserDrafts } from "./draft-store";
+import { BrowserDrafts, removeOldDrafts } from "./draft-store";
 import { fileServer } from "./file-server";
 import { SaveQueue, type SaveState } from "./save-queue";
 
@@ -46,9 +46,10 @@ export class FileSaving {
       saveAgain: () => this.saveAgain(),
     });
     deps.before.before(this.line.element);
+    removeOldDrafts();
     this.queue = new SaveQueue(
       fileServer,
-      new BrowserDrafts(PROJECT_ID || PROJECT_DIR),
+      new BrowserDrafts(PERSON, PROJECT_ID || PROJECT_DIR),
       {
         onState: (state) => deps.onState(state),
         onConflict: (conflict) => {
