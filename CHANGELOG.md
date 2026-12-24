@@ -29,8 +29,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   changed meanwhile is not replaced, and `"none"` refuses a taken name. Their
   answer says whether something was `replaced`. `tables.list` gives the versions.
 
+- Above the PDF, one line names the sections that are not in the finished PDF
+  because nothing is written there yet. A click on a name opens the place to
+  write. New address `GET api/left-out`. The lists of figures and tables mark
+  the template's examples.
+
 ### Changed
 
+- The PDF holds only what the author wrote. A section is left out, with its
+  heading, while it is empty or still equal to a sample text of the template,
+  this release's or an earlier one's: abstract, keywords, the main sections,
+  data availability, and all declarations. Above all, no paper says any more
+  "The authors declare that they have no competing interests" when nobody
+  wrote it. One changed word is enough to print a section. To print a sample
+  text as it is, add the line `%% keep` under its heading. The words of a
+  section that is left out are not counted.
+- The example figures and tables of the template are not printed and take no
+  number while their caption is unchanged and they have no picture or data.
+- The box "Provenance marks" with the Clew badge, and the closing line of Clew,
+  are printed only when the text marks something (`\vclaim`, `\sclaim`,
+  `\clewval` and the like). Bars beside figures stay.
+- A caption nobody wrote ("Replace with your figure legend", "FIGURE TITLE
+  HERE") is not printed. The figure has its number, and its title if it has one.
+- With no citation in the text, the empty list of references is left out.
 - Needs scitex-sdk 0.5.37.
 - `bib.merge` keeps entries that are only in the merged file, as the merge of
   the compile does. The editor adds papers there, and they were lost.
