@@ -10,6 +10,8 @@ THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Source command switching for command detection
 source "${THIS_DIR}/../command_switching.src"
+# shellcheck source=/dev/null
+source "${THIS_DIR}/../latex_program.src"
 
 compile_with_latexmk() {
     local tex_file="$1"
@@ -41,12 +43,23 @@ compile_with_latexmk() {
         -synctex=1
         -interaction=nonstopmode
         -file-line-error
+        # Go on after an error in the text: without it, one wrong command also
+        # cost the reference list and every number. The exit code stays non-zero.
+        -f
         "-output-directory=$LOG_DIR"
     )
     local latex_program
     if ! latex_program=$(yq -r '.compilation.engines.latexmk.program // "pdflatex"' "$CONFIG_FILE"); then
         echo_error "    Could not read the latexmk program from $CONFIG_FILE"
         return 1
+    fi
+    if stxw_needs_xelatex "$tex_file"; then
+        latex_program=xelatex
+        echo_info "    The text needs XeLaTeX (Japanese, Chinese or Korean letters)"
+        if [ "$latexmk_cmd" = latexmk ] && ! command -v xelatex >/dev/null 2>&1; then
+            echo_error "    xelatex: not found"
+            return 1
+        fi
     fi
     case "$latex_program" in
         pdflatex)

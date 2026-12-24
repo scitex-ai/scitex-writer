@@ -197,7 +197,7 @@ def test_unrecognised_error_is_unknown_with_its_location():
     )
 
 
-def test_failure_without_any_error_yields_unknown_with_the_log_tail_as_context():
+def test_failure_without_any_error_keeps_the_log_tail_as_context():
     # Arrange
     log = _log("overfull_only_warning.log")
     # Act
@@ -221,7 +221,7 @@ def test_failure_with_no_output_at_all_still_yields_a_diagnostic():
     # Act
     diagnostics = analyse_latex_output(compile_failed=True, log_text=empty)
     # Assert
-    assert _first(diagnostics).cause == "unknown"
+    assert _first(diagnostics).cause == "engine-failed"
 
 
 def test_successful_clean_compile_yields_no_diagnostics():

@@ -120,6 +120,8 @@ FRONTMATTER_ENVS = ("abstract", "keyword", "highlights", "graphicalabstract")
 _OPENS_FRONTMATTER_ENV = re.compile(
     r"\\begin\{(?:" + "|".join(FRONTMATTER_ENVS) + r")\}"
 )
+#: A title or an author: printed by ``frontmatter``, else by ``\\maketitle``.
+_GIVES_TITLE = re.compile(r"(?m)^[ \t]*\\(?:title|author)\s*[\[{]")
 
 #: Opens/closes ``frontmatter`` only when the document class defines it.
 FRONTMATTER_SWITCH = r"""\makeatletter
@@ -128,6 +130,15 @@ FRONTMATTER_SWITCH = r"""\makeatletter
   \def\stxwPreviewFrontOpen{\begin{frontmatter}}%
   \def\stxwPreviewFrontClose{\end{frontmatter}}}
 \makeatother"""
+
+
+def _front_matter_switch(gives_title: bool) -> str:
+    """:data:`FRONTMATTER_SWITCH`; a title needs ``\\maketitle`` without it."""
+    if not gives_title:
+        return FRONTMATTER_SWITCH
+    return FRONTMATTER_SWITCH.replace(
+        r"\let\stxwPreviewFrontClose\relax", r"\let\stxwPreviewFrontClose\maketitle"
+    )
 
 
 def in_frontmatter(body_content: str) -> str:
@@ -139,12 +150,13 @@ def in_frontmatter(body_content: str) -> str:
     wrapped: only when it opens one of :data:`FRONTMATTER_ENVS`, does not open
     ``frontmatter`` itself, and (decided by TeX) the class defines it.
     """
-    if not _OPENS_FRONTMATTER_ENV.search(body_content):
+    gives_title = bool(_GIVES_TITLE.search(body_content))
+    if not gives_title and not _OPENS_FRONTMATTER_ENV.search(body_content):
         return body_content
     if "\\begin{frontmatter}" in body_content:
         return body_content
     return (
-        f"{FRONTMATTER_SWITCH}\n\\stxwPreviewFrontOpen\n"
+        f"{_front_matter_switch(gives_title)}\n\\stxwPreviewFrontOpen\n"
         f"{body_content}\n\\stxwPreviewFrontClose\n"
     )
 
@@ -207,6 +219,11 @@ def wrap_body_content(body_content: str, color_mode: str, preamble: str = "") ->
         preamble=preamble,
         engine_macros=ENGINE_MACRO_FALLBACKS,
     )
+
+
+def body_root(args) -> Path:
+    """The folder a snippet without a project resolves its files from."""
+    return Path(args.output).resolve().parent
 
 
 def main():
@@ -278,6 +295,16 @@ def main():
         from _engine_macros import inject_engine_macros
 
         result = inject_engine_macros(result)
+
+    # Japanese, Chinese or Korean letters, by the rule of the full compile.
+    from _cjk_text import CjkNotPossible, prepare_cjk
+
+    root = Path(args.project_root) if args.project_root else body_root(args)
+    try:
+        result = prepare_cjk(result, root)
+    except CjkNotPossible as refusal:
+        print(f"CJK-NOT-POSSIBLE: {refusal}", file=sys.stderr)
+        sys.exit(1)
 
     # Write output
     output_path = Path(args.output)

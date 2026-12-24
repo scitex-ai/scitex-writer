@@ -10,6 +10,8 @@ THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Source command switching for command detection
 source "${THIS_DIR}/../command_switching.src"
+# shellcheck source=/dev/null
+source "${THIS_DIR}/../latex_program.src"
 
 # Portable file mtime (epoch seconds); prints 0 if absent/unsupported.
 _file_mtime() {
@@ -38,6 +40,15 @@ compile_with_3pass() {
     if [ -z "$pdf_cmd" ] || [ -z "$bib_cmd" ]; then
         echo_error "    No LaTeX installation found (native, module, or container)"
         return 1
+    fi
+
+    if stxw_needs_xelatex "$tex_file"; then
+        echo_info "    The text needs XeLaTeX (Japanese, Chinese or Korean letters)"
+        if [ "$pdf_cmd" = pdflatex ] && ! command -v xelatex >/dev/null 2>&1; then
+            echo_error "    xelatex: not found"
+            return 1
+        fi
+        pdf_cmd="${pdf_cmd%pdflatex}xelatex"
     fi
 
     # Add compilation options (use configured LOG_DIR for clean separation)

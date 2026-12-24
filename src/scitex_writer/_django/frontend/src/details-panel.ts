@@ -113,6 +113,7 @@ export class DetailsPanel {
         idle: "#888",
         compiling: "var(--warning, #d97706)",
         ok: "var(--success, #16a34a)",
+        warning: "var(--warning, #d97706)",
         error: "var(--danger, #dc2626)",
       };
       return `<span class="details-dot" style="background:${colors[state] || colors.idle}" title="${state}"></span>`;

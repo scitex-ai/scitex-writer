@@ -144,6 +144,12 @@ done
 # shellcheck source=/dev/null
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/modules/turned_off.src"
 
+# A text with Japanese, Chinese or Korean letters needs XeLaTeX, as in the
+# full compile.
+# shellcheck source=/dev/null
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/modules/latex_program.src"
+if stxw_needs_xelatex "$TEX_FILE"; then LATEX_PROGRAM=xelatex; fi
+
 case "$LATEX_PROGRAM" in
     pdflatex) LATEXMK_PDF_MODE=-pdf ;;
     xelatex) LATEXMK_PDF_MODE=-pdfxe ;;

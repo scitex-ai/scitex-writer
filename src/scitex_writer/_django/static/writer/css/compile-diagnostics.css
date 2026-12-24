@@ -182,6 +182,21 @@ a.compile-diag-jump {
   cursor: pointer;
 }
 
+/* The PDF exists but lacks something of the text. */
+.compile-status-text.compile-status-warning {
+  color: var(--warning, #c69026);
+}
+
+/* The server failed, not the text: no red. */
+.compile-diag-summary.compile-diag-ours {
+  color: var(--text-primary);
+}
+
+.compile-diag-support summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+}
+
 /* Compiling is turned off on this server: a notice, not a failure. */
 .compile-status-text.compile-status-notice {
   color: var(--text-secondary);

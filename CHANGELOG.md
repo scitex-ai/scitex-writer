@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Japanese, Chinese and Korean text is printed, in the whole paper, in the
+  preview of a section, in the title, the authors, the captions and the
+  references. The engine chooses by the text: a paper with such letters is made
+  with XeLaTeX and a font for them, every other paper as before. A journal
+  template that allows only pdfLaTeX is named before the compile, and no PDF
+  without the letters is made.
+- The writer looks for what a server lacks for the paper: a line above the text
+  in the editor, a refusal in plain words before the compile, the same words
+  from the CLI and the MCP tools, and `scitex-writer check-deps`. The declared
+  system packages now include `fonts-noto-cjk`, `texlive-lang-cjk`,
+  `texlive-lang-chinese` and `csv2latex`.
+- The title and the authors are the first two sections of the manuscript, as
+  simple fields: title, names, affiliations, corresponding author and e-mail.
+  "Edit as LaTeX" shows the text of the file. Section names are in Japanese on a
+  Japanese page.
 - The editor never silently overwrites what somebody else (a person, a program
   or the AI) changed meanwhile. If the open file changed, saving stops, the own
   text stays on the screen and is kept in the browser, and a line above the text
@@ -32,11 +47,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Needs scitex-sdk 0.5.37.
+- The light beside "Compile" is yellow, not green, when the PDF lacks something:
+  a letter, a reference, a number, or when LaTeX reported an error. The list
+  says what is missing and where.
+- An error in the text no longer costs the reference list and all numbers: the
+  compile goes on after it and still reports it.
 - `bib.merge` keeps entries that are only in the merged file, as the merge of
   the compile does. The editor adds papers there, and they were lost.
 
 ### Fixed
 
+- When the server fails (a script without the right to run, a missing program, a
+  full disk, a container that does not start), the page says that it is our
+  fault and that the text is saved. It told the author to fix a LaTeX error.
+- The engine runs when its files were copied without the right to execute.
+- A preview with Japanese text ended in an error 500: LaTeX cuts a letter in its
+  messages, and the answer could not be read.
 - Several programs can add to the bibliography at the same moment. Entries were
   lost, although each program was told that its entry was added.
 - The MCP tool `writer_bib_add` works again. With current FastMCP versions it

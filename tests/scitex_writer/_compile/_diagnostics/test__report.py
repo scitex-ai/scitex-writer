@@ -93,7 +93,7 @@ def test_diagnose_compile_ignores_a_log_left_by_an_earlier_run(tmp_path):
         tmp_path, "manuscript", exit_code=1, compile_failed=True, started_at=2_000_000
     )
     # Assert
-    assert report["items"][0]["cause"] == "unknown"
+    assert report["items"][0]["cause"] == "engine-failed"
 
 
 def test_diagnose_exception_carries_the_error_text():

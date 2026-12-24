@@ -5,11 +5,15 @@
 from __future__ import annotations
 
 import json
+import logging
 import threading
 
 from django.http import FileResponse, JsonResponse
 
 from scitex_writer._utils._workspace_files import UNREADABLE
+
+
+logger = logging.getLogger(__name__)
 
 
 def _refuse(project, reason: str, doc_type, detail: str) -> None:
@@ -82,6 +86,7 @@ def _do_compile(
     from scitex_writer._compile._diagnostics import (
         REFUSAL_REASON_ATTR,
         diagnose_exception,
+        explain_failure,
         explain_reason,
     )
     from scitex_writer._compile._event_log import EVENT_FAILURE, record_event
@@ -120,6 +125,10 @@ def _do_compile(
             project._compile_log = result.get("log") or _full_log_text(project, result)
         else:
             project._compile_log = str(result)
+        failure = explain_failure(result) if isinstance(result, dict) else None
+        if failure and failure["server_side"]:
+            detail = project._compile_log[-4000:]
+            logger.error("Full compile failed on the server: %s\n%s", failure["reason"], detail)
     except Exception as exc:
         # The compile layer records its own outcomes; this catches what
         # escaped it. Claims render / version stamp raise BEFORE the engine,
@@ -137,6 +146,7 @@ def _do_compile(
                 entry_point="django",
                 detail=f"{type(exc).__name__}: {exc}",
             )
+        logger.error("Full compile failed: %s", reason, exc_info=exc)
         cause = reason if reason != "exception" else "unknown"
         project._compile_result = {
             "success": False,
