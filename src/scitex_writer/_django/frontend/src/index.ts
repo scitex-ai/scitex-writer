@@ -31,6 +31,8 @@ import { wireInsertDrop } from "./editor-insert-drop";
 import { mountLinkToSource, revealClaim } from "./editor-claims";
 import { wirePdfControls } from "./pdf-controls";
 import { FileSaving } from "./file-saving";
+import { showMissingParts } from "./missing-parts-banner";
+import { FrontMatterForm } from "./front-matter-form";
 
 async function bootstrap(): Promise<void> {
   const root = document.querySelector<HTMLElement>(".writer-app");
@@ -172,6 +174,7 @@ async function bootstrap(): Promise<void> {
         getDocType: () =>
           root.querySelector<HTMLSelectElement>("#doc-type-select")?.value ||
           "manuscript",
+        beforeCompile: () => saving.settled(),
         onStatusChange: (mode, status) => {
           details?.setCompileStatus(mode, status);
         },
@@ -353,6 +356,7 @@ async function bootstrap(): Promise<void> {
   let currentSection: SectionEntry | null = null;
   let currentDocType = documentType?.value || "manuscript";
   let sectionLoadSequence = 0;
+  const frontMatter = new FrontMatterForm(editor, host);
   const saving = new FileSaving({
     editor,
     before: editorContainer,
@@ -414,6 +418,7 @@ async function bootstrap(): Promise<void> {
       return;
     }
   if (info.compile_off) compile?.turnOff();
+  showMissingParts(editorContainer, info.missing_parts);
   const initialDocType = info.doc_types[0] || "manuscript";
   const docSelect = root.querySelector<HTMLSelectElement>("#doc-type-select");
   if (docSelect) docSelect.value = initialDocType;
@@ -440,6 +445,7 @@ async function bootstrap(): Promise<void> {
       if (sequence !== sectionLoadSequence) return false;
       currentPath = section.path;
       currentSection = section;
+      frontMatter.opened(section.path);
       updateWordCount();
       const currentFileEl = root?.querySelector<HTMLElement>("#current-file");
       if (currentFileEl) currentFileEl.textContent = section.filename;
