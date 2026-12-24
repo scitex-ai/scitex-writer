@@ -27,10 +27,22 @@ def handle_project_info(request, project):
     return JsonResponse(
         {
             "project_dir": str(project_dir),
-            "project_name": project_dir.name,
+            "project_name": _project_name(request, project_dir),
             "doc_types": doc_types,
             # True: the editor starts no compile and says so (compile.ts).
             "compile_off": compiling_is_off(),
             "has_shared": (project_dir / "00_shared").exists(),
         }
     )
+
+
+def _project_name(request, project_dir) -> str:
+    """The host's name for the project, else the project's folder.
+
+    The workspace is often ``<project>/.scitex/writer``: its own folder name
+    ("writer") says nothing.
+    """
+    from scitex_writer._ports.project_figures import project_root_of
+
+    access = getattr(request, "writer_project_access", None)
+    return getattr(access, "name", "") or project_root_of(project_dir).name
