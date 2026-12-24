@@ -59,6 +59,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   their own `config/config_manuscript.yaml`.
 
 ### Fixed
+- The dark PDF: the "Provenance marks" box printed pale text on white. It takes the dark page's colour
+  now, and the marks, the placeholder, the highlights, the revision letter's colours and boxes and the
+  footer can be read as well (at least 4.5 to 1). `\hl` shows its highlight again. The light PDF is unchanged.
+- The standalone editor reaches the bottom of the window; 65 px stayed empty.
+- The line above the PDF that names the sections not in it is no longer half covered by the bar with
+  the menu button.
+- The side panel shows "Import / Export" only when it offers something. It held two notes about
+  things to come.
 - The standalone editor compiles the whole paper again.
 - "Link to source" takes the whole number when only a part of it is selected: a double-click on
   31.9 selects "31". When the chosen value and the text differ, the dialog says what will change.
