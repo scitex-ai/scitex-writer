@@ -9,9 +9,13 @@
 #          change.
 
 import os
+import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _engine_version import engine_version  # noqa: E402
 
 
 def generate_signature(source_file: Path = None, build_id: Optional[str] = None) -> str:
@@ -24,18 +28,7 @@ def generate_signature(source_file: Path = None, build_id: Optional[str] = None)
     Returns:
         Formatted signature as a LaTeX comment block.
     """
-    # Read version from pyproject.toml (single source of truth). This module
-    # lives in scripts/python/, so parent.parent.parent is the repo root.
-    version = "unknown"
-    pyproject_path = Path(__file__).parent.parent.parent / "pyproject.toml"
-    try:
-        with open(pyproject_path, "r") as f:
-            for line in f:
-                if line.startswith("version"):
-                    version = line.split("=")[1].strip().strip('"')
-                    break
-    except Exception:
-        pass
+    version = engine_version()
 
     engine = (
         os.getenv("SCITEX_WRITER_SELECTED_ENGINE", "")

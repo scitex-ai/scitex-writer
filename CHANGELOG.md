@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The header of the compiled `.tex` and the signature footer name the version
+  that compiled the file, found the same way as the PDF's own stamp. They read
+  whatever `pyproject.toml` or `VERSION` lay beside the scripts: an old version
+  in a workspace made from the template, `unknown` in an installed package (#564).
+- The icons of the footer, the credit line and the badge are no longer listed as
+  figures in the anchors file. A figure included through a macro is listed under
+  its file, not under the macro's name (#660).
+- A compile no longer needs GNU `parallel`, which no compile step uses, and the
+  quick start names the commands and places that exist (#505).
+
 ## [2.57.1] - 2026-12-24
 
 ### Fixed

@@ -1,29 +1,31 @@
 ---
 description: |
   [TOPIC] scitex-writer Quick Start
-  [DETAILS] Smallest useful example — clone a project template and compile a manuscript via the CLI.
+  [DETAILS] Smallest useful example — create a project and compile a manuscript via the CLI.
 tags: [scitex-writer-quick-start]
 ---
 
 # Quick Start
 
-## Clone a project template and compile
+## Create a project and compile
 
 ```bash
-scitex-writer migration clone my-paper
+scitex-writer create-project my-paper
 cd my-paper
 scitex-writer compile-manuscript
 ```
 
-The compiled PDF lands under `out/manuscript.pdf`. Re-running the same
-command picks up edits to `manuscript.tex`, figures under `figures/`,
-and BibTeX entries under `bib/`.
+The workspace is `my-paper/.scitex/writer/`, and the compiled PDF is
+`.scitex/writer/01_manuscript/manuscript.pdf`. Write in
+`01_manuscript/contents/*.tex`; re-running the command picks up edits.
+Without TeX on the machine, `scitex-writer containers install texlive -y`
+installs it in a container (`scitex-writer list-engines` shows what is found).
 
 ## Add a figure / table / bib entry
 
 ```bash
-scitex-writer figures add results.png --caption "Main result" --label fig:main
-scitex-writer tables  add stats.csv  --caption "Test stats" --label tab:stats
+scitex-writer figures add main results.png "Main result"    # label fig:main
+scitex-writer tables  add stats stats.csv "Test statistics" # label tab:stats
 scitex-writer bib     add citation.bib
 ```
 
@@ -34,7 +36,7 @@ import scitex_writer as sw
 
 w = sw.Writer(project_dir="./my-paper")
 result = w.compile_manuscript()
-print(result.pdf_path)
+print(result.output_pdf)
 ```
 
 ## Next steps

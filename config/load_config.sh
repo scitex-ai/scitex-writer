@@ -120,8 +120,6 @@ fi
 VERSION_FILE=""
 if [ -f "${THIS_DIR}/../VERSION" ]; then
     VERSION_FILE="${THIS_DIR}/../VERSION"
-elif [ -f "./VERSION" ]; then
-    VERSION_FILE="./VERSION"
 fi
 
 if [ -n "$VERSION_FILE" ] && [ -f "$VERSION_FILE" ]; then
