@@ -55,6 +55,16 @@
   display: none !important;
 }
 
+/* The findings are words of the page, in its colours; the raw log keeps the dark
+   ground its own text colour is made for. */
+.writer-app .log-panel {
+  background: var(--bg-primary);
+}
+
+.log-body .log-content:not(:empty) {
+  background: var(--log-bg);
+}
+
 .compile-diagnostics {
   padding: 8px 12px;
   font-size: 13px;
