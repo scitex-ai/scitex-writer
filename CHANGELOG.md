@@ -68,6 +68,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the help says that they change nothing: the letter marks its own changes.
 - On a light page the findings under the text were dark on dark.
 - The revision was reported as failed for one missing figure when it had none.
+- The project panel shows the project's name; it showed the folder "writer". The
+  line "Shared: yes" is gone, it said nothing about who can see the project.
+- The button that shows the side panel has an icon again.
+- The menu "More display controls" closes on a click outside and on Escape.
 
 ## [2.58.0] - 2026-12-24
 
@@ -113,11 +117,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   keys with special characters such as `+` are found.
 - `figures.add` over a figure that is a link replaces the link. It wrote into the
   file of the project the link pointed at.
-
-- The project panel shows the project's name; it showed the folder "writer". The
-  line "Shared: yes" is gone, it said nothing about who can see the project.
-- The button that shows the side panel has an icon again.
-- The menu "More display controls" closes on a click outside and on Escape.
 
 ## [2.57.1] - 2026-12-24
 
