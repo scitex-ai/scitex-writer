@@ -4,11 +4,10 @@
 
 from __future__ import annotations
 
-import logging
-
 from django.http import JsonResponse
+from scitex_logging import getLogger
 
-logger = logging.getLogger(__name__)
+logger = getLogger(__name__)
 
 
 def handle_ping(request, project):

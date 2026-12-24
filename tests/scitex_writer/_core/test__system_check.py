@@ -117,6 +117,25 @@ def test_the_whole_paper_is_read(tmp_path, name):
     assert _system_check.letters_in(text) == "ja"
 
 
+def test_an_engine_without_the_rule_is_left_to_say_so(tmp_path):
+    # Arrange
+    from scitex_writer.workspace_layout import ENGINE_ROOT_ENV
+
+    before = os.environ.get(ENGINE_ROOT_ENV)
+    (tmp_path / "engine/scripts/shell").mkdir(parents=True)
+    (tmp_path / "engine/compile.sh").write_text("")
+    os.environ[ENGINE_ROOT_ENV] = str(tmp_path / "engine")
+    # Act
+    try:
+        parts = missing_parts(JAPANESE, machine(tmp_path, TEX))
+    finally:
+        os.environ.pop(ENGINE_ROOT_ENV)
+        if before is not None:
+            os.environ[ENGINE_ROOT_ENV] = before
+    # Assert
+    assert parts == []
+
+
 @pytest.fixture
 def paper_on_a_poor_machine(tmp_path):
     """A Japanese paper; the test's own process sees a machine without a font."""

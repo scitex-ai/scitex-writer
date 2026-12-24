@@ -319,8 +319,8 @@ def test_a_section_previewed_before_its_values_existed_is_recompiled_after(tmp_p
 # --- Japanese, and the title and the authors ----------------------------------
 
 _REQUIRES_XELATEX = pytest.mark.skipif(
-    not (shutil.which("latexmk") and shutil.which("xelatex")),
-    reason="latexmk and xelatex are needed",
+    not all(shutil.which(tool) for tool in ("latexmk", "xelatex", "yq")),
+    reason="latexmk, xelatex and yq are needed",
 )
 TITLE = "\\newcommand{\\scitexmanuscripttitle}{%\n焼結の研究\n}\n\\title{\\scitexmanuscripttitle}\n"
 AUTHORS = "\\author[1]{山田 太郎}\n\\address[1]{Tokyo}\n"

@@ -2,17 +2,17 @@
 
 import hashlib
 import json
-import logging
 import re
 import shutil
 import tempfile
 from pathlib import Path
 
 from django.http import FileResponse, JsonResponse
+from scitex_logging import getLogger
 
 from scitex_writer._utils._workspace_files import UNREADABLE, AccessError
 
-logger = logging.getLogger(__name__)
+logger = getLogger(__name__)
 
 _PREVIEW_ID = re.compile(r"[a-f0-9]{32}")
 
