@@ -70,7 +70,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   references, in the whole paper and in the preview of a section. Copied text holds the
   character. A character that printed before is printed as before, and one that the author
   has declared keeps the author's meaning. No new system package.
-- The warning for a character that is still lost says what to write instead.
+- The warning for a character that is still lost says what to write instead. For a letter that no
+  command writes (kanji, kana, Hangul and others) it says that no font there can show it, that the
+  paper is not wrong, and whom to tell or, on the author's own computer, what to install.
+- **No sign of a Japanese, Chinese or Korean paper is lost.** `①`, `☆`, `◎`, `―`, `Ⅲ` and `ⅲ` were
+  missing in the PDF, also beside a few Japanese words in an English paper. Any sign that the
+  Latin font lacks and the Japanese font has is printed now.
+- A paper that loads `xeCJK` or `fontspec` and names no font gets one with its letters. `xeCJK`
+  alone took a Chinese font, and 脳 vanished; `fontspec` alone printed no kanji. A font that the
+  author has named is kept.
+- The preview of a section with kanji only has the letter shapes of the whole paper, and a few
+  Chinese or Japanese words among the references no longer change the font of the text.
+- Every lost character is named once, for all fonts and places, however many there are. The list
+  stopped after 20 lines, and one character could fill them.
 - **Writer opens with the whole paper when it was made before.** It opened with a preview of
   the first section: one page with the title, the authors and "Journal Name Here", and
   Download gave that page. The menu now says whether Download gives the whole PDF or only a

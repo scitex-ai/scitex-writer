@@ -1,5 +1,6 @@
 """Japanese, Chinese and Korean letters: chosen by the text, printed for real."""
 
+import re
 import shutil
 import subprocess
 import sys
@@ -79,6 +80,10 @@ def test_letters_in_a_title_macro_of_the_preamble_choose_xelatex():
         ("山田太郎", "ja"),
         ("实验结果", "zh-hans"),
         ("연구 결과", "ko"),
+        ("髙﨑辻𠮷", "ja"),
+        ("脳骨直海の测", "ja"),
+        ("脑骨直海实验结果说明书の", "zh-hans"),
+        ("연구 결과를 보고한다 の", "ko"),
     ],
 )
 def test_the_font_follows_the_letters(text, language):
@@ -88,6 +93,41 @@ def test_the_font_follows_the_letters(text, language):
     found = language_of(letters)
     # Assert
     assert found == language
+
+
+def test_a_cited_chinese_name_leaves_a_kanji_paper_japanese(tmp_path):
+    # Arrange
+    bibliography(tmp_path, "张, 伟说")
+    source = document("測定結果 \\cite{a1}.\n\\bibliography{refs}")
+    # Act
+    prepared = prepare_cjk(source, tmp_path)
+    # Assert
+    assert "Noto Serif CJK JP" in prepared
+
+
+def test_the_rest_of_the_paper_decides_for_one_section():
+    # Arrange
+    section = document("\\section{直海}")
+    # Act
+    prepared = prepare_cjk(section, beside="实验结果说明")
+    # Assert
+    assert "Noto Serif CJK SC" in prepared
+
+
+@pytest.mark.parametrize(
+    "preamble",
+    [
+        "\\usepackage{xeCJK}\n\\setCJKmainfont{Mine}",
+        "\\usepackage{fontspec}\n\\newfontfamily\\jp{Mine}",
+    ],
+)
+def test_a_font_of_the_authors_own_is_kept(preamble):
+    # Arrange
+    source = document("焼結した。", preamble)
+    # Act
+    prepared = prepare_cjk(source)
+    # Assert
+    assert prepared == f"{PROGRAM_MARKER}\n{source}"
 
 
 def test_a_cited_reference_chooses_xelatex(tmp_path):
@@ -206,6 +246,148 @@ def compiled(folder, source, block=None):
         ).stdout.decode()
     log = (folder / "paper.log").read_text("utf-8", errors="replace")
     return result.returncode, text, log
+
+
+def lost(log):
+    """The characters that TeX says it did not print; a selector is none."""
+    return set(re.findall(r"Missing character: There is no (\S+)", log)) - {"\U000e0100"}
+
+
+def as_it_is(prepared):
+    return prepared
+
+
+def without_xecjk(prepared):
+    """The way of a machine that has no xeCJK.sty."""
+    return prepared.replace("\\IfFileExists{xeCJK.sty}", "\\IfFileExists{absent.sty}")
+
+
+BOTH_WAYS = pytest.mark.parametrize("way", [as_it_is, without_xecjk])
+WORDS = {
+    "ja": "脳の骨直海辻𠮷髙﨑葛\U000e0100城～①㎎㎡℃「」—―…ｱ々〆ヶＡＢ１２Ⅲⅲ☆◎◆♪〒か\u3099",
+    "zh-hans": "脑骨直海实验结果“引号”——……《书名》，①Ⅲ☆℃",
+    "ko": "연구 결과를 보고한다 “인용” ①Ⅲ☆℃",
+}
+EVERYWHERE = r"""\title{T1 @ T2}\author{A1 @ A2}\maketitle
+\section{H1 @ H2}
+@ {\bfseries @} {\itshape @} {\sffamily @} {\ttfamily @} {\bfseries\itshape @}
+\begin{table}[h]\caption{C1 @ C2}\begin{tabular}{l}@\end{tabular}\end{table}
+\cite{a1}
+\bibliographystyle{plain}\bibliography{refs}"""
+
+
+@REAL
+@BOTH_WAYS
+@pytest.mark.parametrize("language", sorted(WORDS))
+def test_no_character_is_lost_at_any_place_of_a_paper(tmp_path, language, way):
+    # Arrange
+    words = WORDS[language]
+    bibliography(tmp_path, "Smith, J.", title=f"{{{words}}}")
+    source = document(EVERYWHERE.replace("@", words))
+    # Act
+    _, _, log = compiled(tmp_path, source, block=way)
+    # Assert
+    assert lost(log) == set()
+
+
+def workspace(folder):
+    for name in ("00_shared", "01_manuscript", "02_supplementary", "03_revision"):
+        shutil.copytree(ROOT / name, folder / name, symlinks=True)
+    # The template's figures are made by a step of the compile that this skips.
+    for collected in folder.glob("*/contents/*/compiled/FINAL.tex"):
+        collected.write_text("\n")
+    return folder
+
+
+@REAL
+@pytest.mark.parametrize(
+    ("folder", "section", "name"),
+    [
+        ("01_manuscript", "results.tex", "manuscript"),
+        ("02_supplementary", "results.tex", "supplementary"),
+        ("03_revision", "introduction.tex", "revision"),
+    ],
+)
+def test_no_document_of_a_paper_loses_a_character(tmp_path, folder, section, name):
+    # Arrange
+    paper = workspace(tmp_path)
+    (paper / folder / "contents" / section).write_text(WORDS["ja"], encoding="utf-8")
+    script = ROOT / "scripts" / "python" / "compile_tex_structure.py"
+    source = f"{folder}/{name}.tex"
+    subprocess.run(
+        [sys.executable, str(script), f"{folder}/base.tex", source, "-q"], cwd=paper
+    )
+    # Act
+    subprocess.run(
+        ["xelatex", "-interaction=nonstopmode", source], cwd=paper, capture_output=True
+    )
+    # Assert
+    log = (paper / f"{name}.log").read_text("utf-8", errors="replace")
+    assert ("Output written" in log, lost(log)) == (True, set())
+
+
+def test_a_section_preview_has_the_font_of_its_paper(tmp_path):
+    # Arrange
+    paper = workspace(tmp_path)
+    contents = paper / "01_manuscript" / "contents"
+    (contents / "methods.tex").write_text("实验结果说明", encoding="utf-8")
+    made = tmp_path / "preview.tex"
+    script = ROOT / "scripts" / "python" / "tex_snippet2full.py"
+    # Act
+    subprocess.run(
+        [sys.executable, str(script), "--body-text", "直海", "--output", str(made)]
+        + ["--project-root", str(paper), "--document", "01_manuscript"],
+        check=True,
+    )
+    # Assert
+    assert "Noto Serif CJK SC" in made.read_text("utf-8")
+
+
+@REAL
+@BOTH_WAYS
+def test_a_sign_beside_japanese_words_of_an_english_paper_is_printed(tmp_path, way):
+    # Arrange
+    source = document("Most of this paper is English, with ① 脳 ― and Ⅲ.")
+    # Act
+    _, _, log = compiled(tmp_path, source, block=way)
+    # Assert
+    assert lost(log) == set()
+
+
+@REAL
+@pytest.mark.parametrize("package", ["xeCJK", "fontspec"])
+def test_a_package_without_a_font_gets_one_with_japanese_letters(tmp_path, package):
+    # Arrange: xeCJK alone takes a Chinese font, fontspec alone Latin letters
+    source = document("脳の骨を直す。", f"\\usepackage{{{package}}}")
+    # Act
+    _, text, _ = compiled(tmp_path, source)
+    # Assert
+    assert "脳の骨を直す。" in "".join(text.split())
+
+
+@REAL
+def test_a_main_font_that_has_the_letters_is_used_for_them(tmp_path):
+    # Arrange
+    preamble = "\\usepackage{fontspec}\n\\setmainfont{Noto Sans CJK JP}"
+    # Act
+    compiled(tmp_path, document("脳の骨を直す。", preamble))
+    fonts = subprocess.run(
+        ["pdffonts", "paper.pdf"], cwd=tmp_path, capture_output=True, text=True
+    ).stdout
+    # Assert
+    assert ("NotoSansCJK" in fonts, "NotoSerifCJK" in fonts) == (True, False)
+
+
+@REAL
+def test_a_letter_that_the_authors_font_lacks_is_named_in_the_log(tmp_path):
+    # Arrange
+    preamble = (
+        "\\usepackage{fontspec}\n\\newfontfamily\\jp{lmroman10-regular.otf}"
+    )
+    # Act
+    _, _, log = compiled(tmp_path, document("{\\jp 脳}", preamble))
+    # Assert
+    assert lost(log) == {"脳"}
 
 
 @REAL

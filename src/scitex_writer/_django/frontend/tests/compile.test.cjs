@@ -40,8 +40,8 @@ const REFUSED_STATUS = {
   log: CLAIMS_DETAIL,
 };
 
-function loadController(statusPayload, { respond = null, section = null, lang = "en", pdfs = [] } = {}) {
-  const dom = new JSDOM(EDITOR_DOM.replace('lang="en"', `lang="${lang}"`), { url: "http://testserver/apps/writer/" });
+function loadController(statusPayload, { respond = null, section = null, lang = "en", mode = "hub", pdfs = [] } = {}) {
+  const dom = new JSDOM(EDITOR_DOM.replace('lang="en"', `lang="${lang}"`).replace('data-app-mode="hub"', `data-app-mode="${mode}"`), { url: "http://testserver/apps/writer/" });
   const { document } = dom.window;
   const requests = [];
   const globals = {
@@ -319,7 +319,7 @@ test("a lost letter is named with its place", async (t) => {
   t.after(() => fixture.dom.window.close());
   assert.match(
     fixture.document.querySelector("#log-diagnostics").textContent,
-    /abstract\.tex:3.*“焼” is not in the PDF/s,
+    /abstract\.tex:3.*“焼”/s,
   );
 });
 
@@ -331,6 +331,53 @@ test("a lost letter comes with what to write instead", async (t) => {
     /write its LaTeX command between dollar signs, such as \$\\star\$ for ☆/,
   );
 });
+
+for (const [mode, lang, words] of [
+  ["standalone", "en", /Install the packages fonts-noto-cjk, texlive-xetex/],
+  ["standalone", "ja", /パッケージ fonts-noto-cjk、texlive-xetex/],
+  ["hub", "ja", /私たちが入れますので、ご連絡ください/],
+]) {
+  test(`a machine without the letters says what to do (${mode}, ${lang})`, async (t) => {
+    const reason = "letters-not-installed";
+    const refused = {
+      compiling: false, log: "",
+      result: { success: false, reason, error: "x" },
+      failure: { reason, title: "T", next_step: "N", detail: "" },
+    };
+    const fixture = await fullCompile(refused, { lang, mode });
+    t.after(() => fixture.dom.window.close());
+    assert.match(fixture.document.querySelector("#log-diagnostics").textContent, words);
+  });
+}
+
+const NO_FONT = [
+  ["hub", "en", "脳", /This server has no font that can show “脳”\. Your paper is not wrong\. Please tell us/],
+  ["hub", "ja", "脳", /「脳」を表示できる書体がサーバーにありません。論文の間違いではありません。お知らせください。/],
+  ["standalone", "en", "脳", /not wrong\. Install a font that has it on this computer \(package fonts-noto-cjk\)/],
+  ["standalone", "ja", "脳", /間違いではありません。この文字のある書体（パッケージ fonts-noto-cjk）をこのパソコンに入れて/],
+  ["standalone", "en", "ก", /Install a font that has it on this computer, then/],
+  ["hub", "en", "한", /no font that can show “한”/],
+  ["hub", "en", "𠮷", /no font that can show “𠮷”/],
+  ["hub", "en", "ρ", /“ρ” is not in the PDF: write its LaTeX command/],
+  ["hub", "ja", "①", /LaTeXの命令を「\$」ではさんで/],
+];
+for (const [mode, lang, letter, words] of NO_FONT) {
+  test(`a lost ${letter} says what is true and possible (${mode}, ${lang})`, async (t) => {
+    const item = warning("missing-character", `Missing character: There is no ${letter} (U+0) in font x!`);
+    const fixture = await fullCompile(lost(item), { lang, mode });
+    t.after(() => fixture.dom.window.close());
+    assert.match(fixture.document.querySelector("#log-diagnostics").textContent, words);
+  });
+}
+
+for (const [letter, corrected] of [["脳", false], ["☆", true]]) {
+  test(`the line beside the light asks to correct the text for ${letter}: ${corrected}`, async (t) => {
+    const item = warning("missing-character", `Missing character: There is no ${letter} (U+0) in font x!`);
+    const fixture = await fullCompile(lost(item));
+    t.after(() => fixture.dom.window.close());
+    assert.equal(/correct/i.test(fixture.document.querySelector("#compile-status-text").title), corrected);
+  });
+}
 
 test("a server error says that it is our fault", async (t) => {
   const fixture = loadController(null, { respond: () => answer(500, {}), section: SECTION });
