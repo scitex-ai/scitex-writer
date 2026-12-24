@@ -87,6 +87,20 @@ def test_preview_download_cannot_follow_a_foreign_artifact_symlink(tmp_path):
     assert response.status_code == 403
 
 
+def test_a_downloaded_section_is_named_a_preview(tmp_path):
+    # Arrange
+    artifact_id = "a" * 32
+    (tmp_path / ".preview").mkdir()
+    (tmp_path / ".preview" / f"section-{artifact_id}.pdf").write_bytes(b"%PDF-1.5")
+    request = RequestFactory().get(
+        "/api/preview/pdf", {"preview_id": artifact_id, "download": "1"}
+    )
+    # Act
+    response = handle_section_pdf(request, ProjectState(tmp_path))
+    # Assert
+    assert 'filename="section-preview.pdf"' in response["Content-Disposition"]
+
+
 # --- a failed section compile explains itself ---------------------------------
 
 WRAPPER_HEAD = "\\documentclass{article}\n\\begin{document}\n"

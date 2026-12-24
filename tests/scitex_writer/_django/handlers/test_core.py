@@ -7,6 +7,7 @@ import pytest
 from django.test import RequestFactory
 from scitex_sdk.host import ProjectAccess
 
+from scitex_writer._django.handlers.compile import WHOLE_PDFS
 from scitex_writer._django.handlers.core import handle_project_info
 from scitex_writer._django.services import ProjectState
 
@@ -46,3 +47,17 @@ def test_without_a_host_the_projects_folder_is_shown(tmp_path, workspace):
     name = _named(folder)
     # Assert
     assert name == "mice"
+
+
+@pytest.mark.parametrize("made", [[], ["manuscript"], ["manuscript", "revision"]])
+def test_the_whole_pdfs_made_before_are_named(tmp_path, made):
+    # Arrange
+    for name in made:
+        pdf = tmp_path / WHOLE_PDFS[name]
+        pdf.parent.mkdir(parents=True)
+        pdf.write_bytes(b"%PDF-1.5")
+    request = RequestFactory().get("/api/project-info")
+    # Act
+    response = handle_project_info(request, ProjectState(project_dir=tmp_path))
+    # Assert
+    assert json.loads(response.content)["whole_pdfs"] == made

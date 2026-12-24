@@ -185,6 +185,15 @@ export class CompileController {
     this.updateLamp("idle");
   }
 
+  /**
+   * The whole paper was made before: Writer opens with it. The preview of the
+   * first section is only the title page, which looks like a lost paper.
+   */
+  openWithWholePaper(): void {
+    this.mode = "full";
+    this.updateModeButton();
+  }
+
   async compile(): Promise<void> {
     if (this.off) return;
     if (this.mode === "preview") { await this.compilePreview(false); return; }
@@ -224,9 +233,14 @@ export class CompileController {
     else await this.opts.pdf.load(this.opts.getDocType());
   }
 
-  /** The section's PDF from an earlier compile, else the document's, else the notice. */
+  /**
+   * What an earlier compile left: the whole paper where that is the choice,
+   * else the section's PDF, else the whole paper, else the notice.
+   */
   private async showExistingPdf(): Promise<void> {
     const sequence = ++this.previewSequence;
+    if (this.mode === "full" && (await this.opts.pdf.load(this.opts.getDocType()))) return;
+    if (sequence !== this.previewSequence) return;
     const section = this.opts.getSection();
     if (section) {
       const { effectivePdfDarkMode } = await import("./pdf-theme");

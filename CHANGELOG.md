@@ -71,6 +71,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   character. A character that printed before is printed as before, and one that the author
   has declared keeps the author's meaning. No new system package.
 - The warning for a character that is still lost says what to write instead.
+- **Writer opens with the whole paper when it was made before.** It opened with a preview of
+  the first section: one page with the title, the authors and "Journal Name Here", and
+  Download gave that page. The menu now says whether Download gives the whole PDF or only a
+  preview of the section, and the file of a preview is named so.
 - The dark PDF: the "Provenance marks" box printed pale text on white. It takes the dark page's colour
   now, and the marks, the placeholder, the highlights, the revision letter's colours and boxes and the
   footer can be read as well (at least 4.5 to 1). `\hl` shows its highlight again. The light PDF is unchanged.

@@ -341,5 +341,5 @@ def handle_section_pdf(request, project):
         pdf,
         content_type="application/pdf",
         as_attachment=request.GET.get("download") == "1",
-        filename="section.pdf",
+        filename="section-preview.pdf",
     )

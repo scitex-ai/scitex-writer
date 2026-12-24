@@ -7,6 +7,7 @@ const STRINGS = {
     fullHint: "Build the whole manuscript, draft mode off. Slower, complete.",
     documentType: "Document type", section: "Section", hints: "Hints",
     importExport: "Import / Export", project: "Project Info", shortcuts: "Shortcuts",
+    downloadWhole: "Download the whole PDF", downloadSection: "Download this section only (preview)",
     exampleNotInPdf: "Example, not in the PDF. Change its text or its file to use it.",
   },
   ja: {
@@ -16,6 +17,7 @@ const STRINGS = {
     fullHint: "選択した文書をドラフトモードを無効にしてコンパイルします。",
     documentType: "文書の種類", section: "節", hints: "ヒント",
     importExport: "インポート / エクスポート", project: "プロジェクト情報", shortcuts: "ショートカット",
+    downloadWhole: "全文のPDFをダウンロード", downloadSection: "この節だけをダウンロード（プレビュー）",
     exampleNotInPdf: "見本です。PDFには入りません。文か図表のファイルを変えると入ります。",
   },
 } as const;

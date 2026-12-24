@@ -3,6 +3,7 @@
  */
 
 import type { CompileController } from "./compile";
+import { controlsTranslate } from "./controls-i18n";
 import type { PDFViewer } from "./pdf-viewer";
 import {
   cyclePdfThemeMode,
@@ -22,7 +23,16 @@ export function wirePdfControls(
   options: PdfControlsOptions,
 ): void {
   const { pdf, compile } = options;
-  // Download PDF
+  // Download PDF. The menu says which one it gives: a section is not the paper.
+  root
+    .querySelector<HTMLElement>("#btn-pdf-menu")
+    ?.addEventListener("click", () => {
+      const label = root.querySelector<HTMLElement>("#btn-pdf-download span");
+      if (label)
+        label.textContent = controlsTranslate(
+          compile?.isSectionPreview ? "downloadSection" : "downloadWhole",
+        );
+    });
   root
     .querySelector<HTMLElement>("#btn-pdf-download")
     ?.addEventListener("click", () => {
@@ -33,7 +43,7 @@ export function wirePdfControls(
       if (!pdf?.downloadUrl) return;
       a.href = pdf.downloadUrl;
       a.download = compile?.isSectionPreview
-        ? `${options.getCurrentPath()?.split("/").pop()?.replace(/\.tex$/, "") || "section"}.pdf`
+        ? `${options.getCurrentPath()?.split("/").pop()?.replace(/\.tex$/, "") || "section"}-preview.pdf`
         : `${docType}.pdf`;
       document.body.appendChild(a);
       a.click();

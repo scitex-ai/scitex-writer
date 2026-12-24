@@ -247,14 +247,17 @@ def handle_compile_status(request, project):
     )
 
 
+#: The PDF of each whole document, in the workspace.
+WHOLE_PDFS = {
+    "manuscript": "01_manuscript/manuscript.pdf",
+    "supplementary": "02_supplementary/supplementary.pdf",
+    "revision": "03_revision/revision.pdf",
+}
+
+
 def handle_pdf(request, project):
     doc_type = request.GET.get("doc_type", "manuscript")
-    pdf_map = {
-        "manuscript": "01_manuscript/manuscript.pdf",
-        "supplementary": "02_supplementary/supplementary.pdf",
-        "revision": "03_revision/revision.pdf",
-    }
-    rel_path = pdf_map.get(doc_type)
+    rel_path = WHOLE_PDFS.get(doc_type)
     if not rel_path:
         return JsonResponse({"error": f"Unknown doc_type: {doc_type}"}, status=400)
 

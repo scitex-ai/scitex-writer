@@ -564,3 +564,35 @@ for (const [lang, title] of [
     assert.deepEqual(toolbarNotice(fixture), { text: title, hidden: false, neutral: false, lamp: "writer-lamp lamp-error" });
   });
 }
+
+/** Writer opened again: `whole` says whether the server has a whole PDF. */
+async function openedAgain(whole, { off = false } = {}) {
+  const pdfs = whole ? ["manuscript", "title-page"] : ["title-page"];
+  const fixture = loadController(null, {
+    respond: () => answer(200, { success: true, preview_id: "title-page", section_path: SECTION.path }),
+    section: SECTION, pdfs,
+  });
+  if (off) fixture.controller.turnOff();
+  if (whole) fixture.controller.openWithWholePaper();
+  fixture.controller.sectionPending();
+  await fixture.controller.sectionChanged();
+  return fixture;
+}
+
+for (const [name, whole, options, shown] of [
+  ["the whole paper made before, not the title page", true, {}, "manuscript"],
+  ["the whole paper where compiling is turned off", true, { off: true }, "manuscript"],
+  ["the preview of the section when no whole paper was made", false, {}, "title-page"],
+]) {
+  test(`opening Writer again shows ${name}`, async (t) => {
+    const fixture = await openedAgain(whole, options);
+    t.after(() => fixture.dom.window.close());
+    assert.equal(fixture.pane.shown, shown);
+  });
+}
+
+test("opening Writer again with the whole paper says Full", async (t) => {
+  const fixture = await openedAgain(true);
+  t.after(() => fixture.dom.window.close());
+  assert.equal(fixture.root.querySelector("#compile-mode-select").value, "full");
+});
