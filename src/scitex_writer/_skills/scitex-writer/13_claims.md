@@ -170,9 +170,8 @@ See [citations](37_citation-claims.md).
 
 ## Many claims at once
 
-Registering a manuscript's claims one `sw.claim.add` call at a time repeats
-the store sync, the manuscript scan and both exports for every claim. Pass
-the whole list instead:
+One `sw.claim.add` call per claim repeats the store sync, the scan and both exports.
+Pass the whole list instead:
 
 ```python
 sw.claim.add_many("./my-paper", [
@@ -185,8 +184,7 @@ sw.claim.add_many("./my-paper", [
 ```
 
 A refused claim (e.g. a value that disagrees with its source) is listed in
-`failed` and the rest are still registered. Progress (count, rate, ETA) is
-logged at INFO every 100 claims.
+`failed`; the rest are still registered. Progress is logged every 100 claims.
 
 ## MCP Tools
 

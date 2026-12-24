@@ -105,10 +105,3 @@ exits non-zero.
 - **opt-in:** `SCITEX_WRITER_DRAFT_MODE=true`, `SCITEX_WRITER_DARK_MODE=true`,
   `SCITEX_WRITER_VERBOSE_PDFLATEX=true`, `SCITEX_WRITER_VERBOSE_BIBTEX=true`
   — all off by default to keep production compilation clean.
-- No opt-out flags.
-
-## Audit
-
-```bash
-grep -rhoE 'SCITEX_[A-Z0-9_]+' $HOME/proj/scitex-writer/src/ | sort -u
-```

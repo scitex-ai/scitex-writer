@@ -155,9 +155,7 @@ installed package, so the PDF records what built it:
   `00_shared/`) or in `~/.scitex/writer/config.yaml`, or export
   `SCITEX_WRITER_SIGNATURE_FOOTER=0`.
 
-## Word Count
-
-The compile output includes word counts with comma-separated formatting and per-section breakdown.
+The compile output includes the word counts, per section.
 
 ## Common Issues
 
@@ -180,10 +178,8 @@ pre-existing PDF is never passed off as a successful build (e.g. when the LaTeX
 container can't mount). Fix the engine availability the error names; never trust
 a stale `manuscript.pdf`.
 
-**Dependency check shows a tool as missing even though the binary exists**: the
-check probes EXECUTION (`<tool> --version`), not mere presence — an
-unmountable LaTeX container or a broken shim correctly fails here rather than
-greenlighting a non-functional engine.
+**Dependency check shows a tool as missing although the binary exists**: it runs
+`<tool> --version`; a container that cannot be mounted or a broken shim fails here.
 
 ## What is left out of the PDF
 
