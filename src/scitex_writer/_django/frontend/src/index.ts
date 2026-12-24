@@ -31,6 +31,7 @@ import { wireInsertDrop } from "./editor-insert-drop";
 import { mountLinkToSource, revealClaim } from "./editor-claims";
 import { wirePdfControls } from "./pdf-controls";
 import { FileSaving } from "./file-saving";
+import { LeftOutLine } from "./left-out-line";
 
 async function bootstrap(): Promise<void> {
   const root = document.querySelector<HTMLElement>(".writer-app");
@@ -232,6 +233,7 @@ async function bootstrap(): Promise<void> {
       currentDocType = docType;
       if (!(await sections?.load(docType))) saving.stay();
       insert?.invalidate(docType);
+      void leftOut?.refresh(docType);
     },
     onFontSize: (size) => {
       editor.getEditor()?.updateOptions({ fontSize: size });
@@ -367,6 +369,11 @@ async function bootstrap(): Promise<void> {
     },
   });
 
+  // The sections that are not in the PDF yet, each a way to its text.
+  const leftOut = pdfContainer
+    ? new LeftOutLine(pdfContainer, (file) => void openFile(file))
+    : null;
+
   // Claims tab (Living Paper #133): render claim cards with verification
   // badges + DAG; clicking "Find in source" searches the current file for
   // \vclaim{<id>} and reveals that Monaco line. Assigned into the pair
@@ -384,6 +391,8 @@ async function bootstrap(): Promise<void> {
   compile?.onAfterCompile?.(() => {
     if (claimsLoaded) void claimsTab?.refresh();
     void details?.refreshHints();
+    insert?.invalidate(currentDocType);
+    void leftOut?.refresh(currentDocType);
   });
 
   // Select a number -> right-click "Link to source" -> it becomes a claim.
@@ -418,6 +427,7 @@ async function bootstrap(): Promise<void> {
   const docSelect = root.querySelector<HTMLSelectElement>("#doc-type-select");
   if (docSelect) docSelect.value = initialDocType;
   currentDocType = initialDocType;
+  void leftOut?.refresh(initialDocType);
   await sections?.load(initialDocType);
   // The selected section loads its own isolated preview through loadSection.
   }
@@ -469,6 +479,16 @@ async function bootstrap(): Promise<void> {
     mEditor.revealLineInCenter(line);
     mEditor.setPosition({ lineNumber: line, column: 1 });
     mEditor.focus();
+  }
+
+  async function openFile(file: string): Promise<void> {
+    const section = sections?.findByFile(file);
+    if (!section) return;
+    if (section.path !== currentPath && (await loadSection(section))) {
+      sections?.markActive(section);
+    }
+    if (isMobileViewport()) mobile.setPane("editor");
+    editor.getEditor()?.focus();
   }
 
   function updateWordCount(): void {

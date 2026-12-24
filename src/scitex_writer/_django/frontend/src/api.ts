@@ -262,6 +262,8 @@ export interface MediaEntry {
   media_ext?: string | null;
   /** App-relative endpoint ("api/thumbnail?..."); resolve with resourceUrl. */
   thumbnail_url?: string | null;
+  /** The template's own, not touched yet: it is not in the PDF. */
+  example?: boolean;
 }
 export interface FiguresResponse {
   doc_type: string;
@@ -341,6 +343,16 @@ export interface HintsFeed {
     by_kind: Record<string, number>;
   };
   hints: Hint[];
+}
+/** A section that is not in the PDF, because nobody wrote it yet. */
+export interface LeftOutSection {
+  title: string;
+  file: string;
+}
+export function leftOutSections(
+  docType: string,
+): Promise<{ doc_type: string; sections: LeftOutSection[] }> {
+  return apiGet(`api/left-out?doc_type=${encodeURIComponent(docType)}`);
 }
 export function manuscriptHints(): Promise<HintsFeed> {
   return apiGet<HintsFeed>("api/hints");
