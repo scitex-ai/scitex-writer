@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 # Add scripts/python to path for imports
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent.parent
@@ -145,3 +146,17 @@ def test_check_limits_nonstrict_exits_zero_when_over(tmp_path):
     )
     # Assert
     assert proc.returncode == 0 and "over by" in proc.stdout
+
+
+def test_a_new_paper_starts_with_the_default_limits():
+    """The template ships the default lengths, as warnings."""
+    # Arrange
+    template = Path(__file__).resolve().parents[3] / "config/config_manuscript.yaml"
+    # Act
+    limits = yaml.safe_load(template.read_text(encoding="utf-8"))["limits"]
+    # Assert
+    assert (
+        limits["strict"],
+        limits["words"]["abstract"],
+        limits["words"]["main_text"],
+    ) == (False, 300, 3500)
