@@ -365,7 +365,9 @@ def run_compile_script(
             "success": False,
             "reason": reason,
             "error": str(refused),
-            "diagnostics": diagnose_exception(refused, hint=explain_reason(reason)[1]),
+            "diagnostics": diagnose_exception(
+                str(refused), hint=explain_reason(reason)[1]
+            ),
         }
     except Exception as e:
         record_event(

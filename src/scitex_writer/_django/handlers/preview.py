@@ -115,6 +115,8 @@ def _preview_failure(result, *, name, content, section_path):
         else LatexDiagnostic(**{**item.to_dict(), "file": None, "line": None})
         for item in items
     ]
+    if place:
+        items = []  # no engine ran, so there is no error of the text
     try:
         diagnostics = diagnostics_report(
             items,

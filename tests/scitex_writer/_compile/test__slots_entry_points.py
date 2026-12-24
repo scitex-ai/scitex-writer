@@ -259,6 +259,21 @@ def test_a_preview_nobody_took_says_whose_fault_it_is(
     )
 
 
+def test_a_preview_no_engine_saw_lists_no_error_of_the_text(
+    project,  # noqa: F811
+    tmp_path_factory,
+    environ,  # noqa: F811
+):
+    # Arrange
+    slot = new_slot(tmp_path_factory.mktemp("empty") / "slot")
+    os.utime(slot / "out", (0, 0))
+    environ[COMPILE_SLOTS_ENV] = str(slot)
+    # Act
+    answer = ENTRY_POINTS["editor-preview"](project)
+    # Assert
+    assert answer["diagnostics"]["items"] == []
+
+
 def test_the_place_is_told_that_the_claims_are_rendered(
     project,  # noqa: F811
     placed,
