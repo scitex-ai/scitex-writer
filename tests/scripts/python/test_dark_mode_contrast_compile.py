@@ -233,8 +233,8 @@ def dark(tmp_path_factory):
 def test_every_box_is_in_the_document(dark, part):
     # Arrange
     texts = dark(part)
-    # Act
-    printed = " ".join(text for text, _contrast in texts)
+    # Act: a word at the end of a line is printed in two pieces, "highlight-", "word"
+    printed = "".join(text for text, _contrast in texts).replace("-", "")
     # Assert
     assert [word for word in _WORDS[part] if word not in printed] == []
 
