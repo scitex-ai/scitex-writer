@@ -46,6 +46,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The box "Provenance marks" with the Clew badge, and the closing line of Clew,
   are printed only when the text marks something (`\vclaim`, `\sclaim`,
   `\clewval` and the like). Bars beside figures stay.
+- The Clew badge counts the claims printed in the document, not all claims of the
+  project: "Clew Verified" and "5 claims, 1 unverified" speak of what the reader
+  sees. A printed claim that Clew does not know counts as not verified.
 - A caption nobody wrote ("Replace with your figure legend", "FIGURE TITLE
   HERE") is not printed. The figure has its number, and its title if it has one.
 - With no citation in the text, the empty list of references is left out.
