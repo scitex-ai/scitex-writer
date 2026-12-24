@@ -298,10 +298,11 @@ def main():
 
     # Japanese, Chinese or Korean letters, by the rule of the full compile.
     from _cjk_text import CjkNotPossible, prepare_cjk
+    from _symbol_text import prepare_symbols
 
     root = Path(args.project_root) if args.project_root else body_root(args)
     try:
-        result = prepare_cjk(result, root)
+        result = prepare_symbols(prepare_cjk(result, root), root)
     except CjkNotPossible as refusal:
         print(f"CJK-NOT-POSSIBLE: {refusal}", file=sys.stderr)
         sys.exit(1)

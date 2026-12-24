@@ -39,6 +39,7 @@ from _signature_footer import (  # noqa: E402
     resolve_signature_footer_enabled,
     resolve_writer_version,
 )
+from _symbol_text import prepare_symbols  # noqa: E402
 from _tectonic_compat import apply_tectonic_compat  # noqa: E402
 from _tex_signature import generate_signature  # noqa: E402
 from _theme import read_config_theme as _read_config_theme  # noqa: E402,F401
@@ -308,6 +309,8 @@ def compile_tex_structure(
     except CjkNotPossible as refusal:
         print(f"CJK-NOT-POSSIBLE: {refusal}", file=sys.stderr)
         return False
+    # Greek letters and signs typed as text, which LaTeX's fonts do not have.
+    expanded_content = prepare_symbols(expanded_content, Path.cwd())
 
     # Write output
     try:

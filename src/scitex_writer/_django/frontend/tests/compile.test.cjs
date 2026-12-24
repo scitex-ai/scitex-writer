@@ -323,6 +323,15 @@ test("a lost letter is named with its place", async (t) => {
   );
 });
 
+test("a lost letter comes with what to write instead", async (t) => {
+  const fixture = await fullCompile(lost(warning("missing-character", "Missing character: There is no ☆ (U+2606) in font x!")));
+  t.after(() => fixture.dom.window.close());
+  assert.match(
+    fixture.document.querySelector("#log-diagnostics").textContent,
+    /write its LaTeX command between dollar signs, such as \$\\star\$ for ☆/,
+  );
+});
+
 test("a server error says that it is our fault", async (t) => {
   const fixture = loadController(null, { respond: () => answer(500, {}), section: SECTION });
   t.after(() => fixture.dom.window.close());

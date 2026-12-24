@@ -95,15 +95,14 @@ interface CauseText {
   hint: string;
 }
 
+const LOST_CHARACTER: { en: CauseText; ja: CauseText } = {
+  en: { name: "A letter is missing", hint: "“{x}” is not in the PDF: write its LaTeX command between dollar signs, such as $\\star$ for ☆, or say it in words" },
+  ja: { name: "文字が抜けています", hint: "「{x}」はPDFに出ていないので、$\\star$（☆）のようにLaTeXの命令を「$」ではさんで書くか、言葉に置き換えてください" },
+};
+
 const CAUSES: Record<string, { en: CauseText; ja: CauseText }> = {
-  "missing-character": {
-    en: { name: "A letter is missing", hint: "“{x}” is not in the PDF, because the font has no such letter. Write it in another way" },
-    ja: { name: "文字が抜けています", hint: "「{x}」は、使っている書体にないためPDFに出ていません。別の書き方にしてください" },
-  },
-  "unicode-char-not-set-up": {
-    en: { name: "A letter is missing", hint: "“{x}” is not in the PDF, because LaTeX does not know this letter. Write it in another way" },
-    ja: { name: "文字が抜けています", hint: "「{x}」は、LaTeXにない文字のためPDFに出ていません。別の書き方にしてください" },
-  },
+  "missing-character": LOST_CHARACTER,
+  "unicode-char-not-set-up": LOST_CHARACTER,
   "citation-undefined": {
     en: { name: "A reference is missing", hint: "“{x}” is not in your reference list, so the PDF shows [?]. Add the paper, or correct its key" },
     ja: { name: "引用文献がありません", hint: "「{x}」が文献リストにないため、PDFでは [?] になっています。文献を追加するか、キーを直してください" },

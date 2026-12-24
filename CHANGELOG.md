@@ -59,6 +59,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   their own `config/config_manuscript.yaml`.
 
 ### Fixed
+- **Greek letters and mathematical signs typed as plain text are printed.** "ρ = −0.52"
+  lost its symbol in Japanese papers (the letters α to ω, `≤`, `≥`, `≠`, `≈`) and in English
+  ones (those, the minus sign `−`, raised and lowered figures, `⇒`, `∞`). In a formula,
+  an English paper even printed another letter: `$5 ± 2$` read "5 ś 2". About 170
+  characters are covered, in the text, the title, tables, captions, formulas and the cited
+  references, in the whole paper and in the preview of a section. Copied text holds the
+  character. A character that printed before is printed as before, and one that the author
+  has declared keeps the author's meaning. No new system package.
+- The warning for a character that is still lost says what to write instead.
 - The header of the compiled `.tex` and the signature footer name the version
   that compiled the file, found the same way as the PDF's own stamp. They read
   whatever `pyproject.toml` or `VERSION` lay beside the scripts: an old version

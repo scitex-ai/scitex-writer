@@ -4,6 +4,8 @@
 
 """The rule tables: ordering and coverage of the closed cause set."""
 
+import pytest
+
 from scitex_writer._compile._diagnostics._model import CAUSE_CLASSES
 from scitex_writer._compile._diagnostics._rules import (
     BIBLIOGRAPHY_RULES,
@@ -38,6 +40,22 @@ def test_every_rule_cause_belongs_to_the_closed_set():
     outside = {rule.cause for rule in rules} - set(CAUSE_CLASSES)
     # Assert
     assert outside == set()
+
+
+@pytest.mark.parametrize(
+    "message, rules",
+    [
+        ("Missing character: There is no ☆ (U+2606) in font x!", WARNING_RULES),
+        ("LaTeX Error: Unicode character ☆ (U+2606)", ERROR_RULES),
+    ],
+)
+def test_a_lost_character_comes_with_what_to_write_instead(message, rules):
+    # Arrange
+    rule, groups = classify(message, rules)
+    # Act
+    hint = rule.fill_hint(groups)
+    # Assert
+    assert "write its LaTeX command between dollar signs, such as $\\star$" in hint
 
 
 def test_unmatched_text_classifies_as_nothing():

@@ -39,6 +39,12 @@ MISSING_CITATION_HINT = (
     ".bib file or fix the key"
 )
 
+#: What an author writes in place of a character that no font has.
+WRITE_INSTEAD = (
+    "write its LaTeX command between dollar signs, such as $\\star$ for \u2606, "
+    "or say it in words"
+)
+
 ERROR_RULES: tuple[Rule, ...] = (
     Rule(
         LETTERS_NOT_INSTALLED,
@@ -51,8 +57,7 @@ ERROR_RULES: tuple[Rule, ...] = (
         re.compile(
             r"Unicode character (?P<char>.+?) \((?P<codepoint>U\+[0-9A-Fa-f]+)\)"
         ),
-        "{char} ({codepoint}) is not in the PDF: pdfLaTeX has no such letter. "
-        "Write it in another way, or as a LaTeX command",
+        "{char} ({codepoint}) is not in the PDF: " + WRITE_INSTEAD,
     ),
     Rule(
         MISSING_PACKAGE,
@@ -98,8 +103,7 @@ WARNING_RULES: tuple[Rule, ...] = (
     Rule(
         MISSING_CHARACTER,
         MISSING_CHARACTER_PATTERN,
-        "{char} is not in the PDF: the font has no such letter. Write it in "
-        "another way",
+        "{char} is not in the PDF: " + WRITE_INSTEAD,
     ),
     Rule(
         CITATION_UNDEFINED,
