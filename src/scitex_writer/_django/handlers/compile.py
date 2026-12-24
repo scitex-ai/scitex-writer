@@ -5,15 +5,15 @@
 from __future__ import annotations
 
 import json
-import logging
 import threading
 
 from django.http import FileResponse, JsonResponse
+from scitex_logging import getLogger
 
 from scitex_writer._utils._workspace_files import UNREADABLE
 
 
-logger = logging.getLogger(__name__)
+logger = getLogger(__name__)
 
 
 def _refuse(project, reason: str, doc_type, detail: str) -> None:

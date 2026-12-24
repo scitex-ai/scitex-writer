@@ -55,6 +55,7 @@ def sourced(engine_root, script, project):
 ENGINES = ["compile_latexmk.sh", "compile_3pass.sh"]
 
 
+@pytest.mark.skipif(not shutil.which("yq"), reason="yq reads the configuration")
 @pytest.mark.parametrize("name", ENGINES)
 def test_an_engine_knows_the_rule_whatever_else_it_loads(tmp_path, name):
     # Arrange: the configuration it loads sets THIS_DIR to another folder

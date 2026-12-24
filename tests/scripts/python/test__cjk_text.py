@@ -143,6 +143,15 @@ def test_a_paper_with_its_own_set_up_is_left_alone():
     assert prepared == source
 
 
+def refusal(source, root=Path(".")):
+    """The sentence of the refusal; empty when the paper is accepted."""
+    try:
+        prepare_cjk(source, root)
+    except CjkNotPossible as refused:
+        return str(refused)
+    return ""
+
+
 @pytest.mark.parametrize("option", ["pdflatex", "sn-nature,pdftex"])
 def test_a_template_for_pdflatex_only_is_refused_with_the_place(option):
     # Arrange
@@ -151,12 +160,12 @@ def test_a_template_for_pdflatex_only_is_refused_with_the_place(option):
         class_line=f"\\documentclass[{option}]{{sn-jnl}}",
     )
     # Act
-    with pytest.raises(CjkNotPossible) as refused:
-        prepare_cjk(source)
+    said = refusal(source)
     # Assert
-    assert "'sn-jnl' accepts only pdfLaTeX, which cannot print Japanese" in str(
-        refused.value
-    ) and "01_manuscript/contents/introduction.tex" in str(refused.value)
+    assert (
+        "'sn-jnl' accepts only pdfLaTeX, which cannot print Japanese" in said
+        and "01_manuscript/contents/introduction.tex" in said
+    )
 
 
 def test_a_class_file_that_requires_pdftex_is_refused(tmp_path):
@@ -164,9 +173,9 @@ def test_a_class_file_that_requires_pdftex_is_refused(tmp_path):
     (tmp_path / "journal.cls").write_text("\\RequirePackage{iftex}\n\\RequirePDFTeX\n")
     source = document("焼結", class_line="\\documentclass{journal}")
     # Act
-    refused = pytest.raises(CjkNotPossible, prepare_cjk, source, tmp_path)
+    said = refusal(source, tmp_path)
     # Assert
-    assert "journal" in str(refused.value)
+    assert "'journal'" in said
 
 
 def test_a_line_end_between_two_such_letters_prints_no_space():

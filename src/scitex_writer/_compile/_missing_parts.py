@@ -11,7 +11,7 @@ the engine, which knows more ways to find one.
 
 from __future__ import annotations
 
-import logging
+from scitex_logging import getLogger
 
 from .._core._system_check import LETTERS, missing_for_paper, missing_parts
 from ._turned_off import compiling_is_off
@@ -20,7 +20,7 @@ LETTERS_NOT_INSTALLED = "letters-not-installed"
 #: Exit code of the refusal (EX_UNAVAILABLE of sysexits.h).
 EXIT_PARTS_MISSING = 69
 
-logger = logging.getLogger(__name__)
+logger = getLogger(__name__)
 
 
 def _sentence(parts) -> str | None:

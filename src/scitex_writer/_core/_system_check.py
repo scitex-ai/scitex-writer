@@ -62,12 +62,19 @@ class MissingPart:
         }
 
 
-@lru_cache(maxsize=1)
 def _letters():
-    """``scripts/python/_cjk_text.py``: the rule the compile itself uses."""
+    """``scripts/python/_cjk_text.py``: the rule the compile itself uses.
+
+    ``None`` when the engine lacks it: the engine then says what it lacks.
+    """
     from ..workspace_layout import package_scripts_dir
 
     path = Path(package_scripts_dir()) / "python" / "_cjk_text.py"
+    return _loaded(path) if path.is_file() else None
+
+
+@lru_cache(maxsize=4)
+def _loaded(path: Path):
     spec = importlib.util.spec_from_file_location("_writer_cjk_text", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -118,6 +125,8 @@ def letters_in(text: str) -> Optional[str]:
     ``None`` too for a text that brings its own packages for them.
     """
     rule = _letters()
+    if rule is None:
+        return None
     printed = rule.visible(text)
     if not rule.CJK.search(printed) or rule.own_set_up(printed):
         return None
@@ -147,7 +156,10 @@ def paper_text(workspace: Path, doc_type: Optional[str] = None) -> str:
             except UNREADABLE:
                 continue
     text = "\n".join(parts)
-    references, _ = _letters().printed_references(
+    rule = _letters()
+    if rule is None:
+        return text
+    references, _ = rule.printed_references(
         f"{text}\n\\bibliography{{00_shared/bib_files/bibliography}}", Path(workspace)
     )
     return f"{text}\n{references}"
