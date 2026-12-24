@@ -6,7 +6,9 @@
 
 Only for letters (Japanese, Chinese, Korean) the paper really uses: without
 their parts the PDF would lack them. A machine without any LaTeX is refused by
-the engine, which knows more ways to find one.
+the engine, which knows more ways to find one. Where the engine stays out of
+this process nothing is looked up here: the compile place has its own programs,
+and this process may not even have the right to run them.
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ from __future__ import annotations
 from scitex_logging import getLogger
 
 from .._core._system_check import LETTERS, missing_for_paper, missing_parts
-from ._turned_off import compiling_is_off
+from ._turned_off import engine_stays_out
 
 LETTERS_NOT_INSTALLED = "letters-not-installed"
 #: Exit code of the refusal (EX_UNAVAILABLE of sysexits.h).
@@ -33,7 +35,7 @@ def missing_parts_answer(project_dir, doc_type) -> dict | None:
     from ._diagnostics import diagnose_exception, explain_reason
     from ._event_log import EVENT_REFUSAL, record_event
 
-    if doc_type not in DOC_TYPE_DIRS or compiling_is_off():
+    if doc_type not in DOC_TYPE_DIRS or engine_stays_out():
         return None
     sentence = _sentence(missing_for_paper(project_dir, doc_type))
     if sentence is None:
@@ -68,6 +70,8 @@ def missing_parts_result(text=None, *, project_dir=None, doc_type=None, **fields
     if project_dir is not None:
         answer = missing_parts_answer(project_dir, doc_type)
         sentence = answer and answer["error"]
+    elif engine_stays_out():
+        return None
     else:
         sentence = _sentence(missing_parts(text or ""))
     if not sentence:

@@ -16,8 +16,11 @@ def handle_ping(request, project):
 
 def _missing_parts(project_dir) -> list:
     """What this paper needs and the server lacks, for the editor's banner."""
+    from scitex_writer._compile._turned_off import engine_stays_out
     from scitex_writer._core._system_check import missing_for_paper
 
+    if engine_stays_out():
+        return []  # compiled elsewhere, or not at all: this machine's do not count
     try:
         return [part.to_dict() for part in missing_for_paper(project_dir)]
     except Exception:

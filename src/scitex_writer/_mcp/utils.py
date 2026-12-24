@@ -68,7 +68,12 @@ def run_compile_script(
     the subprocess launches is a failure or a success.
     """
     from .._compile._artifacts import _doc_latex_log
-    from .._compile._diagnostics import diagnose_compile, diagnose_exception
+    from .._compile._confine import InputPathRefused
+    from .._compile._diagnostics import (
+        diagnose_compile,
+        diagnose_exception,
+        explain_reason,
+    )
     from .._compile._diagnostics._rules import MISSING_COMPILE_SCRIPT_HINT
     from .._compile._event_log import (
         EVENT_ATTEMPT,
@@ -77,6 +82,14 @@ def run_compile_script(
         EVENT_SUCCESS,
         new_attempt_id,
         record_event,
+    )
+    from .._compile._slot_words import LINK_OUTSIDE, PLACE_LOST
+    from .._compile._slots import (
+        NO_HISTORY_NOTE,
+        SLOT_SECONDS,
+        SlotUnavailable,
+        configured_slots,
+        run_in_slot,
     )
     from .._compile._timeout import resolve_timeout
     from .._compile._turned_off import (
@@ -89,9 +102,13 @@ def run_compile_script(
 
     if compiling_is_off():
         return turned_off_answer(project_dir, doc_type)
+    # A server's compile places run the engine outside this process (_slots).
+    slots = configured_slots()
 
     # None: scaled to the manuscript's claim count (_compile/_timeout.py).
     timeout = resolve_timeout(project_dir, timeout)
+    if slots:
+        timeout = min(timeout, int(SLOT_SECONDS))
     attempt_id = new_attempt_id()
     record_event(
         project_dir,
@@ -140,7 +157,8 @@ def run_compile_script(
         }
 
     # Build command
-    cmd = ["env", "-u", "BASH_ENV", "/bin/bash", str(compile_script), doc_type]
+    start = ["env", "-u", "BASH_ENV", "/bin/bash", str(compile_script), doc_type]
+    cmd = list(start)
 
     if no_figs:
         cmd.append("--no_figs")
@@ -167,16 +185,28 @@ def run_compile_script(
     # One second of slack: some filesystems store mtimes at 1 s resolution.
     started_at = time.time() - 1.0
     try:
-        result = subprocess.run(
-            cmd,
-            cwd=str(project_dir),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout,
-            env=env,
-        )
+        if slots:
+            # The project's history stays outside, so there is no earlier
+            # version in the slot to compare with.
+            flags = cmd[len(start) :]
+            if doc_type != "revision" and not no_diff:
+                flags = [*flags, "--no_diff"]
+            result = run_in_slot(
+                project_dir, doc_type, flags, env, timeout, slots=slots
+            )
+            if not no_diff:
+                result.stdout = f"{result.stdout}\n{NO_HISTORY_NOTE}\n"
+        else:
+            result = subprocess.run(
+                cmd,
+                cwd=str(project_dir),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout,
+                env=env,
+            )
 
         if says_turned_off(result.stderr):
             return turned_off_answer(project_dir, doc_type, attempt_id=attempt_id)
@@ -320,6 +350,25 @@ def run_compile_script(
                 stderr=_as_text(expired.stderr),
                 started_at=started_at,
                 timed_out_after_seconds=timeout,
+            ),
+        }
+    except (SlotUnavailable, InputPathRefused) as refused:
+        reason = getattr(refused, "reason", LINK_OUTSIDE)
+        record_event(
+            project_dir,
+            EVENT_FAILURE if reason == PLACE_LOST else EVENT_REFUSAL,
+            reason=reason,
+            doc_type=doc_type,
+            entry_point="mcp",
+            attempt_id=attempt_id,
+            detail=str(refused),
+        )
+        return {
+            "success": False,
+            "reason": reason,
+            "error": str(refused),
+            "diagnostics": diagnose_exception(
+                str(refused), hint=explain_reason(reason)[1]
             ),
         }
     except Exception as e:

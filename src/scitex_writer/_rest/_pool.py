@@ -330,7 +330,7 @@ def _pages(log_text: str) -> int | None:
 
 def compile_job(job_dir: Path, job: dict, heartbeat: Path) -> dict:
     """Compile the claimed job in a fresh temp dir; the finished record."""
-    if _turned_off.compiling_is_off():
+    if _turned_off.switched_off():
         shutil.rmtree(job_dir / "src", ignore_errors=True)
         return _finish(
             job,

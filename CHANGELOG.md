@@ -33,6 +33,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   badge and attestation links point there too (they named the old location).
 - The package icon states its source and licence (`_assets/icon.toml`); its file is
   now `_assets/icon.svg`.
+- A server can compile in separate containers: `SCITEX_WRITER_COMPILE_SLOTS`
+  names folders shared with worker containers. Papers, supplementary material,
+  revisions and section previews are made there. Several people wait in a fair
+  queue, and the editor shows the place in it, in English and Japanese. One
+  person holds one place at most: a second PDF is made after the first one.
+  A host names the person with `scitex_writer.compile.compiling_for`.
+  A project may bring 20,000 files, 5,000 folders and 400 MB, 40 levels deep; a
+  link to a folder elsewhere in the project is left out and named in the log.
 
 ### Changed
 - A new project needs no network. The template is part of the wheel, and `create-project`,

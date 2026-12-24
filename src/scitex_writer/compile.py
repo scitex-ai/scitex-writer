@@ -46,6 +46,7 @@ from collections.abc import Mapping as _Mapping
 from typing import Literal as _Literal
 from typing import Optional as _Optional
 
+from ._compile._slot_queue import compiling_for
 from ._dataclasses import CompilationResult
 from ._mcp.handlers import compile_manuscript as _compile_manuscript
 from ._mcp.handlers import compile_revision as _compile_revision
@@ -355,6 +356,7 @@ __all__ = [
     "ClaimsStore",
     "claims_store_scope",
     "finished_jobs",
+    "compiling_for",
     "manuscript",
     "supplementary",
     "revision",

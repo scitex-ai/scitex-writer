@@ -41,6 +41,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+from ..._compile._slot_words import not_in_a_place
+from ..._compile._turned_off import compile_places
 from ..._dataclasses import ArchiveResult
 from ..._utils import _git
 from ..utils import resolve_project_path
@@ -140,6 +142,9 @@ def process(
             return ArchiveResult(
                 success=True, skipped=True, skip_reason="no_archive requested"
             ).to_dict()
+
+        if compile_places():
+            return not_in_a_place("keeping a dated copy of the paper")
 
         if doc_type not in DOC_DIRS:
             return {

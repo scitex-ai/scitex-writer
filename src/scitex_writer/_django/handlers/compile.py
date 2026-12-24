@@ -80,8 +80,20 @@ def _claims_store(request):
 
 
 def _do_compile(
-    project, doc_type: str, draft: bool, dark_mode: bool, claims_store=None
+    project,
+    doc_type: str,
+    draft: bool,
+    dark_mode: bool,
+    claims_store=None,
+    person=None,
 ) -> None:
+    from scitex_writer.compile import compiling_for
+
+    with compiling_for(person):  # a thread starts without the request's
+        _compile_now(project, doc_type, draft, dark_mode, claims_store)
+
+
+def _compile_now(project, doc_type, draft, dark_mode, claims_store) -> None:
     from scitex_writer import compile as sw_compile
     from scitex_writer._compile._diagnostics import (
         REFUSAL_REASON_ATTR,
@@ -181,6 +193,8 @@ def handle_compile(request, project):
     dark_mode = bool(data.get("dark_mode", project.dark_mode))
     project.dark_mode = dark_mode
 
+    from scitex_writer._compile._slot_queue import current_person
+
     claims_store = _claims_store(request)
 
     project._compiling = True
@@ -189,7 +203,14 @@ def handle_compile(request, project):
 
     thread = threading.Thread(
         target=_do_compile,
-        args=(project, doc_type, draft, dark_mode, claims_store),
+        args=(
+            project,
+            doc_type,
+            draft,
+            dark_mode,
+            claims_store,
+            current_person(),
+        ),
         daemon=True,
     )
     thread.start()
@@ -205,8 +226,12 @@ def handle_compile_status(request, project):
     ``failure`` is ``None`` while compiling or after a success; after a refusal
     or failure it says why in words (``reason``, ``title``, ``next_step``,
     ``detail``) so the editor can show more than a red lamp.
+
+    ``queue`` and ``preview_queue`` are ``{"place", "waiting", "behind_own"}`` while the paper
+    or a section preview waits for a free compile place of the server.
     """
     from scitex_writer._compile._diagnostics import explain_failure
+    from scitex_writer._compile._slots import queue_place
 
     result = project._compile_result
     failure = None if project._compiling or result is None else explain_failure(result)
@@ -216,6 +241,8 @@ def handle_compile_status(request, project):
             "result": result,
             "failure": failure,
             "log": project._compile_log,
+            "queue": queue_place(project.project_dir),
+            "preview_queue": queue_place(project.project_dir, "content"),
         }
     )
 

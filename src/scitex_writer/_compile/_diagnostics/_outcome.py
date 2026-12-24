@@ -26,6 +26,7 @@ from __future__ import annotations
 
 from typing import Mapping, Optional
 
+from .._slot_words import PLACE_DOWN, PLACE_LOST, SLOT_EXPLANATIONS
 from .._turned_off import TURNED_OFF, says_turned_off
 from ._model import (
     CHECK_FAILED,
@@ -59,6 +60,8 @@ SERVER_SIDE_REASONS = frozenset(
         ENGINE_FAILED,
         DISK_FULL,
         LETTERS_NOT_INSTALLED,
+        PLACE_DOWN,
+        PLACE_LOST,
         "engine-not-found",
         "engine-nonzero",
         "promoted-without-pdf",
@@ -156,6 +159,7 @@ REASON_EXPLANATIONS: Mapping[str, tuple[str, str]] = {
     ),
     "engine-not-found": (_OUR_FAULT, _SERVER_SIDE),
     "exception": (_OUR_FAULT, _SERVER_SIDE),
+    **SLOT_EXPLANATIONS,
     UNKNOWN_REASON: (
         "The compile failed",
         'Open the full log ("Show full log") and read the lines just above the '
