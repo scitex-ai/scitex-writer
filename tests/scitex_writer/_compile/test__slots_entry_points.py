@@ -12,6 +12,8 @@ plainly that it is not available.
 import json
 import os
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -46,6 +48,24 @@ REFUSED = {
 #: The public API has its own workers; they follow the switch alone.
 OWN_WORKERS = {"rest-worker"}
 PLACED = sorted(set(ENTRY_POINTS) - REFUSED - OWN_WORKERS)
+
+#: These start the package in a Python of their own that reads no PYTHONPATH.
+#: Where only PYTHONPATH holds what the package needs, they cannot run.
+OWN_PYTHON = {"cli-content", "mcp-content", "python-content", "python-article"}
+OWN_PYTHON |= {"editor-preview"}
+
+
+def _alone_it_finds_the_package() -> bool:
+    code = "import sys; sys.path.insert(0, sys.argv[1]); import scitex_writer._compile"
+    package = Path(scitex_writer.__file__).parents[1]
+    command = [sys.executable, "-I", "-c", code, str(package)]
+    return subprocess.run(command, capture_output=True).returncode == 0
+
+
+needs_own_python = pytest.mark.skipif(
+    not _alone_it_finds_the_package(),
+    reason="what the package needs is only on PYTHONPATH here",
+)
 
 PDF = b"%PDF-1.4\n1 0 obj<</Type/Page>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n"
 COMPILE = """#!/bin/bash
@@ -90,7 +110,13 @@ def placed(tmp_path_factory, started, environ):  # noqa: F811
         yield record
 
 
-@pytest.mark.parametrize("name", PLACED)
+@pytest.mark.parametrize(
+    "name",
+    [
+        pytest.param(name, marks=needs_own_python) if name in OWN_PYTHON else name
+        for name in PLACED
+    ],
+)
 @pytest.mark.parametrize("switch", ["", "1"], ids=["switch-unset", "switch-set"])
 def test_the_engine_runs_in_the_place_and_never_here(
     name,
@@ -208,6 +234,7 @@ def test_the_paper_has_its_pdf(name, project, placed):  # noqa: F811
     assert made.read_bytes() == PDF
 
 
+@needs_own_python
 def test_the_preview_has_its_pdf(project, placed):  # noqa: F811
     # Arrange
     # Act
