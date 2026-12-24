@@ -20,6 +20,7 @@ anchor. A PDF without hyperref links (or a missing ``pypdf``) yields ``{}``.
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 PREFIX = "cite."
@@ -59,10 +60,17 @@ def build_citations(pdf: Path) -> dict:
     try:
         from pypdf import PdfReader
     except ImportError:
+        print(
+            "WARN:     citation anchors: not written, pypdf is not installed",
+            file=sys.stderr,
+        )
         return {}
     try:
         reader = PdfReader(str(pdf))
-    except Exception:  # noqa: BLE001 - an unreadable PDF has no citation anchors
+    except Exception as exc:  # noqa: BLE001 - reported; the PDF itself is fine
+        print(
+            f"WARN:     citation anchors: {pdf} cannot be read: {exc}", file=sys.stderr
+        )
         return {}
     found: dict[str, list] = {}
     for number, page in enumerate(reader.pages, 1):
