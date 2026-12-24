@@ -79,12 +79,15 @@ function isBalanced(text: string): boolean {
 
 /** The TeX of a field, as a person reads it. LaTeX commands stay as they are. */
 export function fromTex(tex: string): string {
-  return uncommented(tex)
+  const value = uncommented(tex)
     .replace(/\\textbackslash\{\}/g, "\\")
     .replace(/\\([\^~])\{\}/g, "$1")
     .replace(/\\([&%#_])/g, "$1")
     .replace(/\s+/g, " ")
     .trim();
+  // A lone "$" or brace, where it would be written with its backslash again.
+  const plain = value.replace(/\\([${}])/g, "$1");
+  return toTex(plain) === toTex(value) ? plain : value;
 }
 
 function titlePlace(text: string): [number, number] | null {

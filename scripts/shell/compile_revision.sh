@@ -108,6 +108,7 @@ set -o pipefail
 # Default values for arguments
 no_figs=false
 no_tables=false
+track_changes=false
 do_verbose=false
 draft_mode=false
 dark_mode=${SCITEX_WRITER_DARK_MODE:-false}
@@ -127,6 +128,9 @@ parse_arguments() {
         -h | --help) usage ;;
         -nf | --no-figs) no_figs=true ;;
         -nt | --no-tables) no_tables=true ;;
+        -tc | --track-changes) track_changes=true ;;
+        # No diff is the default here; the callers of all documents send it.
+        -nd | --no-diff) ;;
         -d | --draft) draft_mode=true ;;
         -dm | --dark-mode) dark_mode=true ;;
         --clew-overlay) clew_overlay=true ;;
@@ -148,6 +152,7 @@ parse_arguments() {
     options_display=""
     $no_figs && options_display="${options_display} --no_figs"
     $no_tables && options_display="${options_display} --no_tables"
+    $track_changes && options_display="${options_display} --track_changes"
     $draft_mode && options_display="${options_display} --draft"
     $dark_mode && options_display="${options_display} --dark_mode"
     $do_verbose && options_display="${options_display} --verbose"
@@ -380,8 +385,17 @@ parse_arguments() {
     fi
     log_stage_end "Overflow Check"
 
-    # Skip diff generation for revision (revision document already shows changes inline)
-    echo_info "Skipping diff generation (revision document shows changes inline)"
+    # Diff only when asked for: the response letter itself quotes the changes. A
+    # failing diff is loud but never aborts the compile.
+    if [ "$track_changes" = true ]; then
+        log_stage_start "Diff Generation"
+        if ! bash "$SCITEX_WRITER_ENGINE_ROOT"/scripts/shell/modules/run_python_pipeline.sh diff; then
+            echo_warning "Diff generation failed (above); PDF unaffected."
+        fi
+        log_stage_end "Diff Generation"
+    else
+        echo_info "Skipping diff generation (use --track_changes for a PDF of the changes)"
+    fi
 
     # Archive (Python archive engine; a dirty tree is skipped, not archived)
     log_stage_start "Archive/Versioning"

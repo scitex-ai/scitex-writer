@@ -1,6 +1,7 @@
 """Preview validation stops confined-path failures before any compiler runs."""
 
 import json
+import shutil
 
 import pytest
 from django.test import RequestFactory

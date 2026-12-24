@@ -49,7 +49,7 @@ def test_report_checks_parse_as_scitex_dev_checks():
     # Act
     check = Check.from_dict(report["report"]["checks"][0])
     # Assert
-    assert check.hint.startswith("U+300D")
+    assert "U+300D" in check.hint
 
 
 def test_report_status_is_the_process_exit_code():

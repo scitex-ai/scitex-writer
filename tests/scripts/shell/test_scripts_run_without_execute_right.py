@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS = [ROOT / "compile.sh", *sorted((ROOT / "scripts/shell").rglob("*.sh"))]
 #: A script of the engine as the command itself, not an argument of bash.
 DIRECT = re.compile(
-    r"""^\s*(?:if\s+|!\s+|exec\s+|then\s+)*["']?(?:\$\{?SCITEX_WRITER_ENGINE_ROOT\}?|\.)"""
+    r"""^\s*(?:if\s+|!\s+|exec\s+|then\s+)*["']?\$\{?(?:SCITEX_WRITER_ENGINE_ROOT|THIS_DIR|SCRIPT_DIR)\}?"""
     r"""["']?/[\w/.-]+\.sh\b"""
 )
 

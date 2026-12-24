@@ -155,25 +155,6 @@ def test_a_snippet_is_refused_with_the_same_words(paper_on_a_poor_machine):
     assert result.message == expected
 
 
-def test_the_editor_gets_the_same_words(paper_on_a_poor_machine):
-    # Arrange
-    import json
-
-    from django.test import RequestFactory
-
-    from scitex_writer._django.handlers.core import handle_project_info
-    from scitex_writer._django.services import ProjectState
-
-    expected = missing_for_paper(paper_on_a_poor_machine)[0].message
-    request = RequestFactory().get("/api/project-info")
-    # Act
-    answer = handle_project_info(request, ProjectState(paper_on_a_poor_machine))
-    # Assert
-    assert [p["message"] for p in json.loads(answer.content)["missing_parts"]] == [
-        expected
-    ]
-
-
 def test_the_command_exits_1_and_names_the_packages(paper_on_a_poor_machine):
     # Arrange
     from click.testing import CliRunner

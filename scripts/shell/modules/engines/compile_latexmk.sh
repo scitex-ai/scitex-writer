@@ -8,10 +8,16 @@
 
 THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Source command switching for command detection
-source "${THIS_DIR}/../command_switching.src"
+# Not THIS_DIR: the files sourced below set that name themselves.
+STXW_MODULES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Which program prints this text; without it Japanese would be lost silently.
 # shellcheck source=/dev/null
-source "${THIS_DIR}/../latex_program.src"
+source "$STXW_MODULES_DIR/latex_program.src" || {
+    echo "ERRO: The writer is not installed completely: latex_program.src is missing" >&2
+    exit 1
+}
+# Source command switching for command detection
+source "$STXW_MODULES_DIR/command_switching.src"
 
 compile_with_latexmk() {
     local tex_file="$1"

@@ -61,7 +61,7 @@ _ENGINE_BROKEN = re.compile(
     r"|FATAL: +\S.*(?:container|image|\.sif)"
     r"|Cannot connect to the Docker daemon"
     r"|Cannot allocate memory|Out of memory|ModuleNotFoundError"
-    r"|Missing required tools|No LaTeX installation found|latexmk not available"
+    r"|not installed completely|Missing required tools|No LaTeX installation found|latexmk not available"
     r"|^(?:.*: line \d+: +\d+ )?Killed\b"
 )
 

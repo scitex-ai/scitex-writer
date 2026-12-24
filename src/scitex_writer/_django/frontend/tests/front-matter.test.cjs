@@ -19,9 +19,31 @@ function load() {
 
 const { readTitle, writeTitle, readAuthors, writeAuthors } = load();
 const plain = (value) => JSON.parse(JSON.stringify(value));
-const shared = path.join(__dirname, "../../../../../00_shared");
-const TITLE = fs.readFileSync(path.join(shared, "title.tex"), "utf8");
-const AUTHORS = fs.readFileSync(path.join(shared, "authors.tex"), "utf8");
+// The two files of a new project, copied: the browser files are built and tested
+// from this folder alone.
+const TITLE = String.raw`%% -*- coding: utf-8 -*-
+%% it can never drift between outputs. Set the real title in \scitexmanuscripttitle.
+\newcommand{\scitexmanuscripttitle}{%
+Your Manuscript Title Here
+}
+\title{\scitexmanuscripttitle}
+
+%%%% EOF
+`;
+const AUTHORS = String.raw`%% -*- coding: utf-8 -*-
+%% \input this file, so the author list can never drift between outputs.
+\author[1]{First Author\corref{cor1}}
+\author[2]{Second Author}
+\author[3]{Third Author}
+
+\address[1]{First Institution, Department, City, Country}
+\address[2]{Second Institution, Department, City, Country}
+\address[3]{Third Institution, Department, City, Country}
+
+\cortext[cor1]{Corresponding author. Email: your.email@institution.edu}
+
+%%%% EOF
+`;
 
 test("the title of a new project is read", () => {
   assert.equal(readTitle(TITLE), "Your Manuscript Title Here");
@@ -33,9 +55,11 @@ for (const title of [
   "Growth of $x_1$ in H_2 at \\textit{low} pressure",
   "A {b and c",
   "Costs $5 a kilo",
+  "Between $5 and $6 {a b}",
+  "A {\\it set} \\{a, b\\} of two",
 ]) {
   test(`a title is read back as typed: ${title}`, () => {
-    assert.equal(readTitle(writeTitle(TITLE, title)), title.replace("H_2", "H_2"));
+    assert.equal(readTitle(writeTitle(TITLE, title)), title);
   });
 }
 

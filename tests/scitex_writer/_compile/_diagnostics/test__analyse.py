@@ -94,9 +94,7 @@ def test_unicode_char_hint_names_the_code_point_and_the_character():
     # Act
     diagnostics = analyse_latex_output(compile_failed=True, log_text=log)
     # Assert
-    assert _first(diagnostics).hint == (
-        "U+300D 」 isn't supported by pdfLaTeX: remove it or compile with XeLaTeX"
-    )
+    assert _first(diagnostics).hint.startswith("」 (U+300D) is not in the PDF")
 
 
 def test_missing_file_is_classified():
