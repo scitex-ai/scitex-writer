@@ -41,6 +41,7 @@ import { importExportEntries } from "./import-export";
 import { importPaperText } from "./import-paper-i18n";
 import { showMissingParts } from "./missing-parts-banner";
 import { FrontMatterForm } from "./front-matter-form";
+import { PlainSection } from "./plain-section";
 
 async function bootstrap(): Promise<void> {
   const root = document.querySelector<HTMLElement>(".writer-app");
@@ -83,11 +84,19 @@ async function bootstrap(): Promise<void> {
     tabSize: 2,
   });
   await editor.initialize();
+  let plain: PlainSection | null = null;
   // The shared editor starts with Emacs keys, where Ctrl+A goes to the start of
   // the line. In a text people expect it to select everything.
   editor.addKeybinding(monaco.KeyMod.CtrlCmd, monaco.KeyCode.KeyA, () => {
     const model = editor.getEditor()?.getModel();
-    if (model) editor.getEditor()?.setSelection(model.getFullModelRange());
+    if (!model) return;
+    // Not the LaTeX lines around the text while they are hidden.
+    const own = plain?.shown;
+    editor.getEditor()?.setSelection(
+      own
+        ? new monaco.Range(own.first, 1, own.last, model.getLineMaxColumn(own.last))
+        : model.getFullModelRange(),
+    );
   });
 
   // Force layout once after the shell has stabilised — automaticLayout
@@ -379,6 +388,9 @@ async function bootstrap(): Promise<void> {
   let currentDocType = documentType?.value || "manuscript";
   let sectionLoadSequence = 0;
   const frontMatter = new FrontMatterForm(editor, host);
+  plain = new PlainSection(editor, host);
+  /** Sections somebody has changed since the page was opened. */
+  const written = new Set<string>();
   let lastState = "";
   const saving = new FileSaving({
     editor,
@@ -393,7 +405,10 @@ async function bootstrap(): Promise<void> {
     container: root,
     onState: (state) => {
       toolbar.setSavedStatus(state);
-      if (state === "saved" && lastState === "saving") compile?.textSaved();
+      if (state === "saved" && lastState === "saving") {
+        if (currentPath) written.add(currentPath);
+        compile?.textSaved();
+      }
       lastState = state;
     },
     onCopied: async (path, open) => {
@@ -506,7 +521,7 @@ async function bootstrap(): Promise<void> {
   const docSelect = root.querySelector<HTMLSelectElement>("#doc-type-select");
   if (docSelect) docSelect.value = initialDocType;
   currentDocType = initialDocType;
-  void leftOut?.refresh(initialDocType);
+  void leftOut?.refresh(initialDocType).then(tellSample);
   if (info.whole_pdfs?.includes(initialDocType)) compile?.openWithWholePaper();
   await sections?.load(initialDocType);
   // loadSection shows the whole paper, or a preview of the section when no
@@ -532,6 +547,8 @@ async function bootstrap(): Promise<void> {
       currentPath = section.path;
       currentSection = section;
       frontMatter.opened(section.path);
+      plain?.opened();
+      tellSample();
       updateWordCount();
       const currentFileEl = root?.querySelector<HTMLElement>("#current-file");
       if (currentFileEl) currentFileEl.textContent = section.filename;
@@ -542,6 +559,14 @@ async function bootstrap(): Promise<void> {
       toolbar.setSavedStatus("error");
       return false;
     }
+  }
+
+  /** Says that the open text is only a sample, until somebody changes it. */
+  function tellSample(): void {
+    if (!currentPath || written.has(currentPath)) return;
+    const open = currentPath;
+    if (leftOut?.files.some((file) => sections?.findByFile(file)?.path === open))
+      plain?.markSample();
   }
 
   // Reveal a hint's source location: switch to the section that owns the file
@@ -558,6 +583,7 @@ async function bootstrap(): Promise<void> {
       if (!(await loadSection(match))) return;
       sections?.markActive(match);
     }
+    plain?.reveal(line);
     mEditor.revealLineInCenter(line);
     mEditor.setPosition({ lineNumber: line, column: 1 });
     mEditor.focus();

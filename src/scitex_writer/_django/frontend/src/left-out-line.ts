@@ -23,6 +23,8 @@ const STRINGS = {
 export class LeftOutLine {
   private readonly element: HTMLElement;
   private asked = 0;
+  /** The files of the sections that nobody has written yet. */
+  files: string[] = [];
 
   constructor(
     before: HTMLElement,
@@ -43,7 +45,9 @@ export class LeftOutLine {
     } catch (error) {
       console.error("[writer] left-out sections", error);
     }
-    if (asked === this.asked) this.show(sections);
+    if (asked !== this.asked) return;
+    this.files = sections.map((section) => section.file);
+    this.show(sections);
   }
 
   private show(sections: LeftOutSection[]): void {

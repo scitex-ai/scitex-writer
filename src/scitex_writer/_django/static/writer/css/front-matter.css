@@ -8,6 +8,7 @@
 }
 .front-matter-form[hidden],
 .front-matter-toggle[hidden],
+.section-sample[hidden],
 .front-matter-field[hidden] {
   display: none;
 }
@@ -15,6 +16,14 @@
   flex: 0 0 auto;
   align-self: flex-end;
   margin: 8px 12px 0;
+}
+/* Above a section that still holds the sample text (plain-section.ts). */
+.section-sample {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 4px 12px 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
 }
 .front-matter-heading {
   margin: 0 0 4px;
