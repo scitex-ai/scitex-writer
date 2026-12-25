@@ -16,10 +16,7 @@ from pathlib import Path
 import pytest
 
 from scitex_writer import bib, figures, tables
-from scitex_writer.workspace_layout import (
-    NotAWriterWorkspaceError,
-    resolve_workspace,
-)
+from scitex_writer.workspace_layout import resolve_workspace
 
 _SRC = Path(__file__).resolve().parents[2] / "src"
 _TABLES = "01_manuscript/contents/tables/caption_and_media"
@@ -225,6 +222,16 @@ def test_a_project_with_its_paper_at_the_top_keeps_it(project):
     assert found == project
 
 
+def test_a_folder_of_run_data_is_not_taken_for_the_paper(tmp_path):
+    # Arrange: a paper at the top, and what a compile noted under .scitex/writer
+    _put(tmp_path / "01_manuscript/base.tex", "Text.\n")
+    _put(tmp_path / ".scitex/writer/runtime/builds/builds.json", "{}")
+    # Act
+    found = resolve_workspace(tmp_path)
+    # Assert
+    assert found == tmp_path
+
+
 def test_a_command_names_the_left_over_files_once(project):
     # Arrange
     _left_over(project)
@@ -295,10 +302,9 @@ def test_an_empty_folder_says_which_command_makes_a_project(tmp_path):
     # Arrange
     folder = tmp_path
     # Act
-    with pytest.raises(NotAWriterWorkspaceError) as refused:
-        resolve_workspace(folder)
+    answer = tables.add(str(folder), "01_new", _CSV, "New.")
     # Assert
-    assert "scitex-writer create-project" in str(refused.value)
+    assert "scitex-writer create-project" in answer["error"]
 
 
 # --- what is added passes the compile ------------------------------------------------
