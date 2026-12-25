@@ -44,6 +44,11 @@ READINESS_BOUND_S = 60
 #: workers exported the same commit at once.
 HANG_BOUND_S = 120
 
+#: How long the children of the ShellCancellation fixtures live unless they are
+#: ended. Clearly longer than all waits of one test together (two readiness waits,
+#: the 4 s fence and 125 s for the driver), so a child never ends by itself first.
+CHILD_LIFETIME_S = 600
+
 HERE = Path(__file__).parent
 REPOSITORY = HERE.parent.parent
 HELPER = HERE / "release-identity.py"
@@ -2613,15 +2618,15 @@ if os.environ['STUBBORN']=='1':
    # Complete before it has its name: the readers wait for the name only.
    (base/'grandchild.json.part').write_text(json.dumps(identity))
    os.replace(base/'grandchild.json.part',base/'grandchild.json')
-   time.sleep(20)
+   time.sleep(CHILD_LIFETIME_S)
   os._exit(0)
  while not (base/'grandchild.json').exists():time.sleep(.005)
 (base/'ready').write_text('ready')
 if os.environ.get('LEAK_SUCCESS')=='1':
  while not (base/'release-normal').exists():time.sleep(.005)
  sys.exit(0)
-time.sleep(20)
-"""
+time.sleep(CHILD_LIFETIME_S)
+""".replace("CHILD_LIFETIME_S", str(CHILD_LIFETIME_S))
 DRIVER_REMOVER = r"""set -euo pipefail
 base="${FIXTURE_PARENT:?}"
 live=false
@@ -2888,7 +2893,7 @@ class ShellCancellation(unittest.TestCase):
             if signum is None:
                 env["LEAK_SUCCESS"] = "1"
             unrelated = subprocess.Popen(
-                ["/usr/bin/sleep", "20"], start_new_session=True
+                ["/usr/bin/sleep", str(CHILD_LIFETIME_S)], start_new_session=True
             )
             owner = subprocess.Popen(
                 ["/bin/bash", str(script)],
@@ -3019,7 +3024,7 @@ class ShellCancellation(unittest.TestCase):
                             "elapsed": extinction_elapsed,
                         }
                     if hold_cleanup:
-                        cleanup_deadline = time.monotonic() + 2
+                        cleanup_deadline = time.monotonic() + READINESS_BOUND_S
                         while (
                             not (fixture / "cleanup-open").exists()
                             and time.monotonic() < cleanup_deadline
@@ -3033,10 +3038,13 @@ class ShellCancellation(unittest.TestCase):
                         while time.monotonic() - signalled_at < 4.1:
                             time.sleep(0.005)
                         (fixture / "cleanup-release").write_text("release")
+                # Actual driver cleanup: group-drain 2s + rm 120s/kill-after2s.
+                # Payload death is checked above. Without a signal the driver looks
+                # for the live group for about 2 s and refuses; that wait only
+                # catches a hang.
+                driver_bound = 125 if signum else HANG_BOUND_S
                 try:
-                    # Actual driver cleanup: group-drain 2s + rm 120s/kill-after2s.
-                    # Payload death is checked above.
-                    stdout, stderr = owner.communicate(timeout=125 if signum else 4)
+                    stdout, stderr = owner.communicate(timeout=driver_bound)
                 except subprocess.TimeoutExpired:
                     # Record only owned fixture identities, before forced fixture
                     # cleanup can hide a live holder or an already-gone leader.
@@ -3081,7 +3089,8 @@ class ShellCancellation(unittest.TestCase):
                         stdout, stderr = owner.communicate(timeout=2)
                     except subprocess.TimeoutExpired as exc:
                         raise AssertionError(
-                            "fixture teardown exceeded bound: " + json.dumps(stalled)
+                            f"driver not finished in {driver_bound} s, nor 2 s after "
+                            "its children were ended: " + json.dumps(stalled)
                         ) from exc
                 deadline = time.monotonic() + 1
                 while time.monotonic() < deadline:
@@ -3091,6 +3100,12 @@ class ShellCancellation(unittest.TestCase):
                         break
                     time.sleep(0.01)
                 if signum is None:
+                    # Its children were ended above, so its exit status says nothing.
+                    if stalled:
+                        self.fail(
+                            f"driver not finished in {driver_bound} s: "
+                            + json.dumps(stalled)
+                        )
                     self.assertEqual(owner.returncode, 1)
                     self.assertIn(b"owned child group remains", stderr)
                     self.assertFalse(
