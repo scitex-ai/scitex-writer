@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# File: tests/scitex_writer/_mcp/handlers/test_figures_show_their_sources.py
+# File: tests/scitex_writer/_mcp/handlers/test__figures_show_their_sources.py
 
 """The printed figure shows the author's pictures, and leaves them as they are."""
 

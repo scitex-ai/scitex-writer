@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# File: tests/scitex_writer/_mcp/handlers/test_two_with_one_number.py
+# File: tests/scitex_writer/_mcp/handlers/test__tables_two_with_one_number.py
 
 """Two tables or two figures with the same number are both printed."""
 
