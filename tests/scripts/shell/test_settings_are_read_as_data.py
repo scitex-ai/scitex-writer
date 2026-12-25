@@ -280,6 +280,65 @@ def test_on_a_server_the_image_is_the_servers(project):
     assert done.stdout == "/srv/texlive.sif"
 
 
+# -- an image named in the environment -----------------------------------------
+
+
+IMAGES = [
+    "SCITEX_WRITER_TEXLIVE_APPTAINER_SIF",
+    "SCITEX_WRITER_MERMAID_APPTAINER_SIF",
+]
+
+
+@needs_yq
+@pytest.mark.parametrize("name", IMAGES)
+def test_an_image_named_in_the_environment_wins(project, name):
+    # Arrange
+    _set(project, "texlive_apptainer_sif", "/opt/project.sif")
+    _set(project, "mermaid_apptainer_sif", "/opt/project.sif")
+    image = project.parent / "mine.sif"
+    image.touch()
+    # Act
+    done = _load(project, name, **{name: str(image)})
+    # Assert
+    assert done.stdout == str(image), done.stderr[-2000:]
+
+
+@needs_yq
+@pytest.mark.parametrize("name", IMAGES)
+def test_without_a_variable_the_image_is_the_projects(project, name):
+    # Arrange
+    _set(project, "texlive_apptainer_sif", "/opt/project.sif")
+    _set(project, "mermaid_apptainer_sif", "/opt/project.sif")
+    # Act
+    done = _load(project, name, **{name: ""})
+    # Assert
+    assert done.stdout == "/opt/project.sif", done.stderr[-2000:]
+
+
+@needs_yq
+@pytest.mark.parametrize("name", IMAGES)
+def test_an_image_variable_without_its_file_is_named(project, name):
+    # Arrange
+    missing = str(project.parent / "typo.sif")
+    # Act
+    done = _load(project, name, **{name: missing})
+    # Assert
+    assert f"{name} names no file: {missing}" in done.stderr
+
+
+@needs_yq
+@pytest.mark.parametrize("name", IMAGES)
+def test_a_mistyped_image_is_not_replaced_by_the_projects(project, name):
+    # Arrange
+    _set(project, "texlive_apptainer_sif", "/opt/project.sif")
+    _set(project, "mermaid_apptainer_sif", "/opt/project.sif")
+    missing = str(project.parent / "typo.sif")
+    # Act
+    done = _load(project, name, **{name: missing})
+    # Assert
+    assert done.stdout == missing, done.stderr[-2000:]
+
+
 # -- file names ---------------------------------------------------------------
 
 
