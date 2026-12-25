@@ -233,6 +233,8 @@ def resolve_workspace(project_dir: PathLike) -> Path:
     candidate = workspace_dir(base)
     if is_workspace(base) and not _is_left_over(base, candidate):
         return base
+    if _has_paper(base) and not (candidate / "00_shared").is_dir():
+        return base  # .scitex/writer holds only what runs left there
     if candidate.exists() or (base / WORKSPACE_RELPATH).exists():
         return candidate
     if base.exists():
@@ -254,8 +256,13 @@ def _is_left_over(root: Path, workspace: Path) -> bool:
     """Whether ``root/00_shared`` holds left-overs and the paper is in ``workspace``."""
     if not (workspace / "00_shared").is_dir():
         return False
+    return not _has_paper(root)
+
+
+def _has_paper(root: Path) -> bool:
+    """Whether the documents of a paper lie in ``root`` itself."""
     own = (root / "01_manuscript" / "base.tex", root / "config" / "config_manuscript.yaml")
-    return not any(path.is_file() for path in own)
+    return any(path.is_file() for path in own)
 
 
 #: What ``tables add``, ``figures add`` and ``bib add`` of writer up to 2.63.0
