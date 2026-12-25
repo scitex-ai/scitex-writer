@@ -86,7 +86,25 @@ def test_a_slow_tool_is_reported_as_slow(tmp_path):
     # Act
     _, report = _report(tmp_path, limit)
     # Assert
-    assert "- pdflatex: installed, but no answer within 1 s" in report
+    assert "- pdflatex: the check took longer than 1 s" in report
+
+
+def test_slow_tools_do_not_stand_under_missing_tools(tmp_path):
+    # Arrange
+    limit = 1
+    # Act
+    _, report = _report(tmp_path, limit, everything=True)
+    # Assert
+    assert "Missing required tools" not in report
+
+
+def test_a_slow_tool_comes_with_what_to_do(tmp_path):
+    # Arrange
+    limit = 1
+    # Act
+    _, report = _report(tmp_path, limit)
+    # Assert
+    assert "give the check more time: SCITEX_WRITER_TOOL_PROBE_SECONDS" in report
 
 
 def test_a_slow_tool_gets_no_advice_to_install_it(tmp_path):
@@ -137,7 +155,7 @@ def test_the_limit_holds_when_a_process_is_left_behind(tmp_path):
     _, report = _report(tmp_path, 1, answer)
     # Assert
     assert (
-        "no answer within 1 s" in report,
+        "took longer than 1 s" in report,
         (tmp_path / "bin/pdflatex.left").exists(),
     ) == (True, False)
 
