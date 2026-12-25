@@ -13,7 +13,7 @@ import pytest
 _REPO = Path(__file__).resolve().parents[3]
 _OLD = "\\sisetup{round-mode=figures,round-precision=3}"
 _STYLE = "00_shared/latex_styles/packages.tex"
-_SAID = "numbers in \\num, \\SI, \\qty and S columns are printed with three figures"
+_SAID = "This PDF shows numbers differently from your text"
 
 
 def _compile(tmp_path, results, line=_OLD, preamble=""):
@@ -40,23 +40,52 @@ def _compile(tmp_path, results, line=_OLD, preamble=""):
     return done.stderr
 
 
-@pytest.mark.parametrize(
-    "results",
-    [
-        "We saw \\num{12345} mice.",
-        "They got \\SI{1234.5}{mg}.",
-        "They got \\qty[per-mode=symbol]{1234.5}{\\mg}.",
-        "\\begin{tabular}{@{}l S[table-format=2.3] r@{}} a & {1} & b \\\\ \\end{tabular}",
-        "\\begin{tabular}{\\textwidth}{lS} a & 1 \\\\ \\end{tabular}",
-    ],
-)
-def test_a_paper_whose_numbers_are_rounded_is_told(tmp_path, results):
+def test_a_changed_number_is_named_with_the_repair(tmp_path):
     # Arrange
-    expected = [_SAID, _STYLE, "scitex-writer update-project --yes"]
+    results = "We saw \\num{12345} mice."
     # Act
     said = _compile(tmp_path, results)
     # Assert
-    assert said.count(_SAID) == 1 and all(part in said for part in expected)
+    expected = [
+        _SAID, "contents/results.tex:2  12345 is printed as 12 300",
+        f"{_STYLE} is of an older writer", "scitex-writer update-project --yes",
+    ]  # fmt: skip
+    assert [part for part in expected if part not in said] == []
+
+
+def test_ten_numbers_are_named_and_all_are_in_a_file(tmp_path):
+    # Arrange
+    results = "\n".join(f"\\num{{{number}}}" for number in range(12341, 12356))
+    # Act
+    said = _compile(tmp_path, results)
+    # Assert
+    everything = (tmp_path / "01_manuscript/logs/printed_numbers.txt").read_text()
+    named = [text.count(" is printed as ") for text in (said, everything)]
+    assert (named, "and 5 more" in said, "check-printed-numbers" in said) == (
+        [10, 15], True, True,
+    )  # fmt: skip
+
+
+def test_added_zeros_alone_are_one_line(tmp_path):
+    # Arrange
+    results = "\\num{5} and \\num{7}"
+    # Act
+    said = _compile(tmp_path, results)
+    # Assert
+    (line,) = [line for line in said.splitlines() if "WARN: 2 number(s)" in line]
+    assert "(5 as 5.00)" in line and _SAID not in said
+
+
+def test_a_comma_for_thousands_is_named_in_a_new_project(tmp_path):
+    # Arrange
+    current = "\\sisetup{round-mode=none}"
+    # Act
+    said = _compile(tmp_path, "\\num{1,234}", line=current)
+    # Assert
+    assert (
+        "1,234 is printed as 1.234: siunitx reads the comma as a decimal point. "
+        "Write \\num{1234}." in said
+    ) and "older writer" not in said
 
 
 @pytest.mark.parametrize(

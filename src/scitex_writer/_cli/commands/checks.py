@@ -145,6 +145,38 @@ def check_number_literals_cmd(project, doc_type, level, as_json):
     return result.get("exit_code", 0)
 
 
+@main_group.command("check-printed-numbers")
+@click.option("-p", "--project", default=".", help="Project path.")
+@click.option(
+    "--strict",
+    is_flag=True,
+    default=False,
+    help="Another value in the PDF is an error (non-zero exit).",
+)
+@click.option("--json", "as_json", is_flag=True, default=False, help="Emit JSON.")
+def check_printed_numbers_cmd(project, strict, as_json):
+    """List the numbers that the PDF shows differently from your text.
+
+    The template of 1.0.0 to 2.61 rounded \\num, \\SI, \\qty and S columns to
+    three figures: 12345 was printed as 12 300, and 5 as 5.00. Use this on a
+    paper that is already sent. It also names numbers such as 1,234, which
+    siunitx reads as 1.234. Nothing is changed; no LaTeX is needed.
+
+    \b
+    Example:
+        $ scitex-writer check-printed-numbers
+        $ scitex-writer check-printed-numbers -p ~/proj/my-paper --json
+    """
+    from ... import checks
+
+    result = checks.printed_numbers(project, strict=strict)
+    if as_json:
+        _emit_json(result)
+    else:
+        click.echo(result["stdout"])
+    return result["exit_code"]
+
+
 @main_group.command("check-paper-symlink")
 @click.option("-p", "--project", default=".", help="Project path.")
 @click.option(

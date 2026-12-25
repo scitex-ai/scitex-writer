@@ -37,6 +37,7 @@ from ._mcp.handlers import check_media_provenance as _check_media_provenance
 from ._mcp.handlers import check_number_literals as _check_number_literals
 from ._mcp.handlers import check_overflow as _check_overflow
 from ._mcp.handlers import check_paper_symlink as _check_paper_symlink
+from ._mcp.handlers import check_printed_numbers as _check_printed_numbers
 from ._mcp.handlers import check_ref_integrity as _check_ref_integrity
 from ._mcp.handlers import check_references as _check_references
 from ._mcp.handlers import check_table_decimals as _check_table_decimals
@@ -467,6 +468,27 @@ def number_literals(
     return handler(project_dir, doc_type, level)
 
 
+@_supports_return_as
+def printed_numbers(
+    project_dir: str,
+    strict: bool = False,
+    handler: _Optional[_Callable[..., dict]] = None,
+) -> dict:
+    """List the numbers that the PDF shows differently from the text.
+
+    The template of 1.0.0 to 2.61 rounded ``\\num``, ``\\SI``, ``\\qty`` and
+    ``S`` columns to three figures (12345 as 12 300). Works on a paper that is
+    already sent; reads only. ``changed``, ``zeros`` and ``commas`` hold file,
+    line, the number as written and as printed; ``value_changed``,
+    ``zeros_added`` and ``comma_misread`` are the plain answers.
+
+    ``handler`` is the underlying check implementation; it defaults to
+    :func:`scitex_writer._mcp.handlers.check_printed_numbers`.
+    """
+    handler = handler or _check_printed_numbers
+    return handler(project_dir, strict)
+
+
 __all__ = [
     "references",
     "float_order",
@@ -479,6 +501,7 @@ __all__ = [
     "table_decimals",
     "citation_trust",
     "number_literals",
+    "printed_numbers",
 ]
 
 # EOF

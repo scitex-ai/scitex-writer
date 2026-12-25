@@ -22,7 +22,7 @@ scitex-writer mcp install       # Show Claude Desktop config guide
 | `writer_bib_merge` | Merge all .bib files into one, with optional deduplication |
 | `writer_bib_remove` | Remove a BibTeX entry by citation key |
 
-### checks (9 tools)
+### checks (10 tools)
 | Tool | Description |
 |------|-------------|
 | `writer_checks_caption_footnote` | Lint: flag `\footnote`/`\footnotetext` inside a `\caption{}` |
@@ -30,6 +30,7 @@ scitex-writer mcp install       # Show Claude Desktop config guide
 | `writer_checks_limits` | Validate per-section length limits (words; characters for a Japanese text) + the reference cap (`limits:` block) |
 | `writer_checks_media_provenance` | Verify manuscript media are symlinks chained to the producing code |
 | `writer_checks_number_literals` | Report numbers typed by hand into the manuscript text |
+| `writer_checks_printed_numbers` | List numbers that the PDF shows differently from the text |
 | `writer_checks_overflow` | Detect off-page content (wide tables/figures, over-tall pages) |
 | `writer_checks_paper_symlink` | Detect / repair drift in the `paper` -> `.scitex/writer` symlink |
 | `writer_checks_ref_integrity` | Pre-compile reference-integrity gate over all four reference classes |

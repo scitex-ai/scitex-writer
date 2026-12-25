@@ -430,6 +430,40 @@ def check_number_literals(
     return _run_script(script, project_path, args, timeout)
 
 
+def check_printed_numbers(project_dir: str, strict: bool = False) -> dict:
+    """List the numbers that the PDF shows differently from the text.
+
+    See :func:`scitex_writer.rounding.printed_numbers`; its report is in the
+    result, with ``stdout`` for a person. ``strict`` makes another value an
+    error (exit code 1); other zeros never are.
+    """
+    from ... import rounding
+
+    project = resolve_project_path(project_dir)
+    report = rounding.printed_numbers(project)
+    lines = rounding.as_lines(report)
+    if report["changed"] or report["zeros"]:
+        lines.append(
+            f"{', '.join(report['old_line_in'])} is of an older writer and rounds to "
+            "three figures.\nTo print the numbers as they are written: "
+            "scitex-writer update-project --yes"
+        )
+    wrong = len(report["changed"]) + len(report["commas"])
+    failed = strict and wrong > 0
+    return {
+        "success": not failed,
+        "exit_code": int(failed),
+        "stdout": "\n".join(lines or ["All numbers are printed as they are written."]),
+        "stderr": "",
+        "summary": {
+            "passed": int(not wrong),
+            "warnings": 0 if strict else wrong,
+            "errors": wrong if strict else 0,
+        },
+        **report,
+    }
+
+
 def check_citation_trust(
     project_dir: str,
     level: str | None = None,
@@ -499,6 +533,7 @@ __all__ = [
     "check_table_decimals",
     "check_citation_trust",
     "check_number_literals",
+    "check_printed_numbers",
 ]
 
 # EOF

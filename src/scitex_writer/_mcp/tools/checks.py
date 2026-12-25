@@ -11,6 +11,7 @@
 #   - writer_checks_caption_footnote
 #   - writer_checks_ref_integrity
 #   - writer_checks_number_literals
+#   - writer_checks_printed_numbers
 
 """Pre-compilation check MCP tools.
 
@@ -44,6 +45,9 @@ from ..handlers import (
 )
 from ..handlers import (
     check_paper_symlink as _check_paper_symlink,
+)
+from ..handlers import (
+    check_printed_numbers as _check_printed_numbers,
 )
 from ..handlers import (
     check_ref_integrity as _check_ref_integrity,
@@ -211,6 +215,16 @@ def register_tools(mcp: FastMCP) -> None:
         tables and pictures are not seen.
         """
         return _check_number_literals(project_dir, doc_type, level)
+
+    @mcp.tool()
+    def writer_checks_printed_numbers(project_dir: str, strict: bool = False) -> dict:
+        """List numbers that the PDF shows differently from the text.
+
+        The template of 1.0.0 to 2.61 rounded ``\\num``, ``\\SI``, ``\\qty`` and
+        ``S`` columns to three figures (12345 as 12 300, 5 as 5.00). Also names
+        numbers such as 1,234, which siunitx reads as 1.234. Reads only.
+        """
+        return _check_printed_numbers(project_dir, strict)
 
 
 # EOF

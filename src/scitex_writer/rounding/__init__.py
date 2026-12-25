@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+# File: src/scitex_writer/rounding/__init__.py
+
+r"""Which numbers of a paper the PDF shows differently from the text.
+
+From 1.0.0 to 2.61 the template held ``\sisetup{round-mode=figures,
+round-precision=3}``: every number of ``\num``, ``\SI``, ``\qty`` and their
+relatives and of ``S`` columns was printed with three figures. A project keeps
+its own ``packages.tex``, so its author has to know which numbers that hit,
+also in a paper that is already sent::
+
+    from scitex_writer import rounding
+
+    report = rounding.printed_numbers("./my-paper")
+    report["value_changed"]   # True: at least one number has another value
+    report["zeros_added"]     # True: 5 is printed as 5.00
+    report["changed"][0]      # {"file": "01_manuscript/contents/results.tex",
+                              #  "line": 12, "written": "12345",
+                              #  "printed": "12 300", "command": "\\num"}
+
+Only reads, starts no program, needs no LaTeX, and follows no link out of the
+project. Standard library only: the compile loads this folder by its path.
+"""
+
+from pathlib import Path
+from typing import Iterable, Optional, Union
+
+from ._reader import OLD_LINE, Reader
+
+DOCUMENTS = {
+    "manuscript": "01_manuscript",
+    "supplementary": "02_supplementary",
+    "revision": "03_revision",
+}
+
+_COMMA = "siunitx reads the comma as a decimal point. Write {right}."
+
+
+def _workspace(project: Path) -> tuple[Path, Path]:
+    """The folder of the documents, and the folder no link may leave."""
+    project = project.resolve()
+    inner = project / ".scitex" / "writer"
+    if not (project / "00_shared").is_dir() and (inner / "00_shared").is_dir():
+        return inner.resolve(), project
+    if project.parts[-2:] == (".scitex", "writer"):
+        return project, project.parents[1]
+    return project, project
+
+
+def _comma_remark(entry: dict) -> str:
+    right = entry["written"].replace(",", "")
+    if entry["command"] != "S":
+        right = f"{entry['command']}{{{right}}}"
+    return _COMMA.format(right=right)
+
+
+def printed_numbers(
+    project_dir: Union[str, Path], documents: Optional[Iterable[str]] = None
+) -> dict:
+    r"""The author's numbers that are printed differently from the text.
+
+    Parameters
+    ----------
+    project_dir : str or Path
+        The project, or its writer folder (``.scitex/writer``).
+    documents : iterable of str, optional
+        Of ``manuscript``, ``supplementary``, ``revision``; default all.
+
+    Returns
+    -------
+    dict
+        ``value_changed``, ``zeros_added``, ``comma_misread`` : the plain
+        yes or no for each list below.
+
+        ``changed`` : another value is printed because of the template's line
+        (12345 as 12 300). An entry has ``file``, ``line``, ``written``,
+        ``printed``, ``command``, and ``remark`` where there is more to say.
+
+        ``zeros`` : the same value with other zeros (5 as 5.00).
+
+        ``commas`` : numbers such as 1,234, which siunitx reads as 1.234,
+        whatever the rounding. Not listed when the paper sets how a comma is
+        read or printed, or has a number that can only be a decimal comma
+        (0,123 or 1,23). ``printed`` is None when siunitx refuses the number.
+
+        ``relying`` : places where the author set either the kind of rounding
+        or the number of figures, and the template's line sets the other.
+
+        ``unread`` : arguments this function cannot read as a number.
+
+        ``old_line_in`` : the files that hold the template's line.
+
+        ``documents`` : the documents that were read. Without one, no answer
+        above means anything: the folder is no project, or one of a writer
+        before 2.0, which had other folders.
+
+    Numbers rounded by the author's own setting are not listed.
+    """
+    root, inside = _workspace(Path(project_dir))
+    reader = Reader(root, inside)
+    for name in documents or DOCUMENTS:
+        reader.document(DOCUMENTS[name])
+    commas = [] if reader.decimal_commas else reader.thousands
+    misread = {(e["file"], e["line"], e["written"]) for e in commas}
+    for entry in commas:
+        entry["remark"] = _comma_remark(entry)
+    changed, zeros = [], []
+    for entry in reader.numbers:
+        if entry.pop("changed"):
+            if (entry["file"], entry["line"], entry["written"]) in misread:
+                entry["remark"] = _comma_remark(entry)
+            changed.append(entry)
+        else:
+            zeros.append(entry)
+    return {
+        "value_changed": bool(changed),
+        "zeros_added": bool(zeros),
+        "comma_misread": bool(commas),
+        "changed": changed,
+        "zeros": zeros,
+        "commas": commas,
+        "relying": reader.relying,
+        "unread": reader.unread,
+        "old_line_in": reader.old_line,
+        "documents": reader.documents,
+    }
+
+
+def value_changed(project_dir: Union[str, Path]) -> bool:
+    """Does the PDF show another value for a number of the author?"""
+    return printed_numbers(project_dir)["value_changed"]
+
+
+def zeros_added(project_dir: Union[str, Path]) -> bool:
+    """Does the PDF show more (or fewer) zeros than the author wrote?"""
+    return printed_numbers(project_dir)["zeros_added"]
+
+
+def as_lines(
+    report: dict, most: Optional[int] = None, most_zeros: Optional[int] = None
+) -> list[str]:
+    """The report for a person; ``most`` entries of a list, then the count."""
+
+    def listed(entries, sentence, most=most):
+        shown = entries if most is None else entries[:most]
+        lines = [f"  {e['file']}:{e['line']}  {sentence(e)}" for e in shown]
+        if len(entries) > len(shown):
+            lines.append(f"  and {len(entries) - len(shown)} more")
+        return lines
+
+    def is_printed(entry):
+        remark = f" ({entry['remark']})" if entry.get("remark") else ""
+        return f"{entry['written']} is printed as {entry['printed']}{remark}"
+
+    def misread(entry):
+        if entry["printed"] is None:
+            start = f"{entry['written']} stops LaTeX"
+        else:
+            start = f"{entry['written']} is printed as {entry['printed']}"
+        return f"{start}: {entry['remark']}"
+
+    if not report["documents"]:
+        return ["Nothing was checked: there is no 01_manuscript/base.tex here."]
+    lines = []
+    if report["changed"]:
+        lines.append(
+            f"{len(report['changed'])} number(s) are printed with another value:"
+        )
+        lines += listed(report["changed"], is_printed)
+    if report["zeros"]:
+        lines.append(f"{len(report['zeros'])} number(s) are printed with other zeros:")
+        lines += listed(report["zeros"], is_printed, most_zeros or most)
+    named = {(e["file"], e["line"], e["written"]) for e in report["changed"]}
+    commas = [
+        e for e in report["commas"] if (e["file"], e["line"], e["written"]) not in named
+    ]
+    if commas:
+        lines.append(f"{len(commas)} number(s) with a comma are misread:")
+        lines += listed(commas, misread)
+    if report["unread"]:
+        lines.append(f"{len(report['unread'])} number(s) could not be checked:")
+        lines += listed(report["unread"], lambda e: e["written"])
+    return lines
+
+
+__all__ = [
+    "DOCUMENTS",
+    "OLD_LINE",
+    "as_lines",
+    "printed_numbers",
+    "value_changed",
+    "zeros_added",
+]
+
+# EOF
