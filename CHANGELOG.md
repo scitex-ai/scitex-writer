@@ -86,6 +86,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   files. Two pictures `04A_x.png` and `04a_x.png` both stay; the first was renamed over the second.
 - Import of a Word paper: a citation number now means the reference with that number, also when one was deleted from the list. Two numbers that are a result ("IQR [2, 5]", "95% CI [2, 4]") and powers ("χ²", "R²") stay as they are. The import lists every number that became a citation, and every number in brackets that did not, for you to check.
 - Import of a Word paper: text that was moved while changes were tracked is imported at its new place (it was missing) and counts as a tracked change.
+- LaTeX table to CSV: the header, the first and the last row of a table with `\toprule`, `\midrule` and `\bottomrule` are kept (they were dropped and the second row became the header). Merged cells, colours and `\&` are read as well.
 
 ## [2.61.0] - 2026-12-25
 
