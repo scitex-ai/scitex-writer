@@ -84,6 +84,8 @@ interface CompileOptions {
   /** Quiet dropdown replacing the radiogroup (declutter mandate 2026-10-16). */
   modeSelect?: HTMLSelectElement | null;
   pdf: PDFViewer;
+  /** Brings the PDF into view, whatever stands there. */
+  showPdf?: () => void;
   getDocType: () => string;
   /** Saves what was typed; a compile of the whole paper waits for it. */
   beforeCompile?: () => Promise<void>;
@@ -194,11 +196,16 @@ export class CompileController {
     this.updateModeButton();
   }
 
+  /** "Compile" makes the whole paper, whatever was shown before. */
   async compile(): Promise<void> {
     if (this.off) return;
-    if (this.mode === "preview") { await this.compilePreview(false); return; }
-    if (this.status === "compiling") return;
+    if (this.status === "compiling" && this.mode === "full") return;
     const docType = this.opts.getDocType();
+    // The preview of a section that is still being made is not waited for.
+    this.previewSequence += 1;
+    const fromSection = this.mode === "preview";
+    this.mode = "full";
+    this.opts.showPdf?.();
     this.updateLamp("compiling");
     this.setLog("");
     this.showDiagnostics(null, true);
@@ -210,10 +217,17 @@ export class CompileController {
         draft: false,
         dark_mode: effectivePdfDarkMode(),
       });
-      this.pollStatus(docType);
+      this.pollStatus(docType, fromSection);
     } catch (err) {
       this.showRequestFailure(err);
     }
+  }
+
+  /** Makes again what is shown: the section, or the whole paper. */
+  async remake(): Promise<void> {
+    if (this.off) return;
+    if (this.mode === "preview") await this.compilePreview(false);
+    else await this.compile();
   }
 
   sectionPending(): void {
@@ -334,7 +348,7 @@ export class CompileController {
     return missing !== null;
   }
 
-  private pollStatus(docType: string): void {
+  private pollStatus(docType: string, fromSection: boolean): void {
     if (this.polling) window.clearTimeout(this.polling);
     const tick = async () => {
       try {
@@ -367,7 +381,10 @@ export class CompileController {
           this.showDiagnostics(diagnostics, false, failure);
           this.setLogOpen(true);
         }
-        if (success && this.mode === "full" && this.opts.getDocType() === docType) await this.opts.pdf.load(docType);
+        if ((success || fromSection) && this.opts.getDocType() === docType) {
+          const shown = await this.opts.pdf.load(docType);
+          if (success && shown && this.status === "ok") this.showReady();
+        }
         for (const cb of this.afterCompileListeners) {
           try {
             cb(success);
@@ -403,6 +420,15 @@ export class CompileController {
     this.opts.onStatusChange?.(this.mode, status);
   }
 
+  /** The whole PDF is there and stands beside the text. */
+  private showReady(): void {
+    const el = this.opts.statusText;
+    if (!el) return;
+    el.textContent = t("ready");
+    el.classList.add("compile-status-ready");
+    el.classList.remove("u-hidden");
+  }
+
   /**
    * Show (or clear) the persistent outcome line beside the lamp: the failure
    * title stays visible after the log panel is closed, so a red lamp is never
@@ -414,7 +440,7 @@ export class CompileController {
       showTurnedOffNotice(this.opts.lamp, el ?? null);
       return;
     }
-    el?.classList.remove("compile-status-notice");
+    el?.classList.remove("compile-status-notice", "compile-status-ready");
     if (failure) {
       if (this.opts.lamp) {
         this.opts.lamp.title = warning ? failure.title : `${t("compileFailed")}: ${failure.title}`;

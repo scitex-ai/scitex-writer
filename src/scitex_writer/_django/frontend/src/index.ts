@@ -184,6 +184,7 @@ async function bootstrap(): Promise<void> {
           root.querySelector<HTMLSelectElement>("#doc-type-select")?.value ||
           "manuscript",
         beforeCompile: () => saving.settled(),
+        showPdf: () => showPreviewView("pdf"),
         onStatusChange: (mode, status) => {
           details?.setCompileStatus(mode, status);
         },

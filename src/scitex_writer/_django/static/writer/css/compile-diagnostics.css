@@ -197,6 +197,11 @@ a.compile-diag-jump {
   color: var(--warning, #c69026);
 }
 
+.compile-status-text.compile-status-ready {
+  color: var(--success, #2da44e);
+  text-decoration: none;
+}
+
 /* The server failed, not the text: no red. */
 .compile-diag-summary.compile-diag-ours {
   color: var(--text-primary);

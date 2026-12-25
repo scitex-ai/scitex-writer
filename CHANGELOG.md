@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   compile and for the preview of a section.
 
 ### Changed
+- "Compile" makes the whole paper and shows it, also when a section was shown before. A message
+  says when the PDF is ready. The choice beside the button still shows one section.
 
 - The part of the editor that saves without overwriting others comes from
   scitex-sdk now, which other apps can use too. Nothing changes on the page, and
