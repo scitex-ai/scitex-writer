@@ -296,6 +296,23 @@ def test_the_author_gets_every_place_to_check(tmp_path):
     )
 
 
+def test_text_a_coauthor_moved_is_there_once_and_is_named(tmp_path):
+    # Arrange
+    moved = paragraph(
+        run("We watched. ")
+        + f"<w:moveFrom>{run('Two patients died. ')}</w:moveFrom>"
+        + run("Then we stopped. ")
+        + f"<w:moveTo>{run('Two patients died.')}</w:moveTo>"
+    )
+    # Act
+    paper = _results(tmp_path, moved)
+    # Assert
+    assert (
+        "We watched. Then we stopped. Two patients died." in paper.sections.texts["results"]
+        and "word_changes" in [note.code for note in paper.notes]
+    )
+
+
 @pytest.mark.parametrize("data", [b"\xd0\xcf\x11\xe0 an old .doc", b"PK\x03\x04 broken"])
 def test_a_file_word_cannot_have_made_is_refused(tmp_path, data):
     # Arrange
