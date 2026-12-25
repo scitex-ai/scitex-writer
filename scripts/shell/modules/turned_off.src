@@ -5,7 +5,8 @@
 # Sourced by every engine script that starts a compile. An operator can turn
 # compiling off with SCITEX_WRITER_COMPILE_OFF; the script then ends here, with
 # one line on stderr and exit code 69 (EX_UNAVAILABLE). Unset, empty, 0, false,
-# no and off mean that compiling works.
+# no and off mean that compiling works. A server that compiles in separate
+# containers (SCITEX_WRITER_COMPILE_SLOTS) starts no engine script either.
 # scitex_writer/_compile/_turned_off.py has the same sentence and exit code.
 
 stxw_compile_off="${SCITEX_WRITER_COMPILE_OFF:-}"
@@ -18,5 +19,9 @@ case "${stxw_compile_off,,}" in
     ;;
 esac
 unset stxw_compile_off
+if [ -n "${SCITEX_WRITER_COMPILE_SLOTS:-}" ]; then
+    echo "ERROR: This server compiles in separate containers, never in this process." >&2
+    exit 69
+fi
 
 # EOF

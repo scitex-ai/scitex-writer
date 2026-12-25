@@ -9,10 +9,11 @@ Four Interfaces:
     - Python API: import scitex_writer as sw
     - CLI: scitex-writer <command>
     - GUI: scitex-writer gui (browser-based editor)
-    - MCP: 38 tools for AI agents
+    - MCP: writer_* tools for AI agents
 
 Modules:
     - claim: Traceable scientific assertions (stats, figures, citations)
+    - claims: All claims of a workspace at once (for a host program)
     - compile: Compile manuscripts to PDF
     - export: Export manuscript for arXiv submission
     - article: Render article bundles to PDF in a configurable layout profile
@@ -67,6 +68,7 @@ _LAZY_SUBMODULES = {
     "citation_style": ".citation_style",
     "cleanup": ".cleanup",
     "claim": ".claim",
+    "claims": ".claims",
     "compile": ".compile",
     "count_words": ".count_words",
     "export": ".export",
@@ -121,7 +123,7 @@ def __dir__():
 def ensure_workspace(project_dir, git_strategy="child", **kwargs):
     """Ensure writer workspace exists at {project_dir}/.scitex/writer/.
 
-    If the directory does not exist, clones the full scitex-writer template.
+    If the directory does not exist, makes it from the installed writer template.
 
     If it exists and already holds manuscript content (``00_shared/`` or
     ``01_manuscript/``) but not the document scaffold (no
@@ -247,6 +249,7 @@ __all__ = [
     "citation_style",
     "cleanup",
     "claim",
+    "claims",
     "compile",
     "count_words",
     "export",

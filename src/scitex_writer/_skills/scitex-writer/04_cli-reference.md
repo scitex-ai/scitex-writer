@@ -49,6 +49,18 @@ tags: [scitex-writer-cli-reference]
 | `gui status`       | Report whether the editor server is running            |
 | `gui stop`         | Stop the background editor server                      |
 
+## Checks
+
+| Command                 | Purpose                                           |
+|-------------------------|---------------------------------------------------|
+| `check-references`      | Every `\ref`, `\cite` and `\label` resolves        |
+| `check-citation-trust`  | Every cited entry is a real publication           |
+| `check-limits`          | Section word limits and the reference cap         |
+| `check-overflow`        | Content that runs off the page                    |
+| `check-number-literals` | Numbers typed by hand instead of `\vclaim`        |
+| `check-paper-symlink`   | The `paper` -> `.scitex/writer` link              |
+| `clean-artifacts`       | Sweep LaTeX build files (`--dry-run` previews)    |
+
 ## Reference / helpers
 
 | Command            | Purpose                                                |
@@ -65,19 +77,18 @@ tags: [scitex-writer-cli-reference]
 ```
 1. Explicit CLI flags
 2. ./config.yaml (project-local)
-3. $SCITEX_WRITER_CONFIG (path to a YAML file)
-4. ~/.scitex/writer/config.yaml (user-wide)
-5. Built-in defaults
+3. ~/.scitex/writer/config.yaml (user-wide)
+4. Built-in defaults
 ```
 
 ## Examples
 
 ```bash
 scitex-writer compile-manuscript
-scitex-writer bib add citation.bib
-scitex-writer figures add results.png --caption "..." --label fig:main
-scitex-writer migration import-overleaf <project-id>
+scitex-writer bib add "$(cat citation.bib)"            # one BibTeX entry, as text
+scitex-writer figures add 01_results results.png "Main result" --label fig:main
+scitex-writer migration import overleaf.zip --output my-paper
 scitex-writer mcp list-tools -vv
 ```
 
-See `07_cli-reference.md` for prior detailed reference.
+See `07_cli-reference.md` for build IDs and the engine's own commands.

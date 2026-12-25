@@ -8,6 +8,7 @@ import { apiGet, apiPost } from "./api";
 import {
   claimMarkup,
   openLinkSourceDialog,
+  wholeNumbers,
   type AddClaimBody,
   type AddClaimResult,
 } from "./link-source";
@@ -50,6 +51,27 @@ export function revealClaim(mEditor: any, claimId: string): void {
   mEditor.focus();
 }
 
+/** The selection without a number cut in two (a double-click takes "31" of "31.9"). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function withWholeNumbers(range: any, model: any): any {
+  const first = wholeNumbers(
+    model.getLineContent(range.startLineNumber),
+    range.startColumn - 1,
+    range.startColumn - 1,
+  );
+  const last = wholeNumbers(
+    model.getLineContent(range.endLineNumber),
+    range.endColumn - 1,
+    range.endColumn - 1,
+  );
+  return {
+    startLineNumber: range.startLineNumber,
+    startColumn: first.start + 1,
+    endLineNumber: range.endLineNumber,
+    endColumn: last.end + 1,
+  };
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function mountLinkToSource(mEditor: any, options: LinkToSourceOptions): void {
   if (!mEditor?.addAction) return;
@@ -61,9 +83,11 @@ export function mountLinkToSource(mEditor: any, options: LinkToSourceOptions): v
     precondition: "editorHasSelection",
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     run: async (editor: any) => {
-      const selection = editor.getSelection();
+      const chosen = editor.getSelection();
       const model = editor.getModel();
-      if (!selection || !model || selection.isEmpty()) return;
+      if (!chosen || !model || chosen.isEmpty()) return;
+      const selection = withWholeNumbers(chosen, model);
+      editor.setSelection(selection);
       const name = await openLinkSourceDialog(
         document,
         {

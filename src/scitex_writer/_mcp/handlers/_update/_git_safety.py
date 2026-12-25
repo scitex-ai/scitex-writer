@@ -9,13 +9,15 @@ import subprocess
 from pathlib import Path
 from typing import Optional
 
+from ...._utils._git_run import run_git
+
 
 def is_git_repo(directory: Path) -> bool:
     """Return True if directory is inside a git repository."""
     try:
-        result = subprocess.run(
-            ["git", "rev-parse", "--is-inside-work-tree"],
-            cwd=str(directory),
+        result = run_git(
+            ["rev-parse", "--is-inside-work-tree"],
+            directory,
             capture_output=True,
             text=True,
             timeout=5,
@@ -28,9 +30,9 @@ def is_git_repo(directory: Path) -> bool:
 def has_uncommitted_changes(directory: Path) -> bool:
     """Return True if git working tree has uncommitted changes."""
     try:
-        result = subprocess.run(
-            ["git", "status", "--porcelain"],
-            cwd=str(directory),
+        result = run_git(
+            ["status", "--porcelain"],
+            directory,
             capture_output=True,
             text=True,
             timeout=10,
@@ -55,9 +57,9 @@ def committed_unmodified(directory: Path, paths: list[Path]) -> set[Path]:
 
     def _z(args: list[str]) -> Optional[set[str]]:
         try:
-            result = subprocess.run(
-                ["git", *args, "-z", "--", *rels],
-                cwd=str(directory),
+            result = run_git(
+                [*args, "-z", "--", *rels],
+                directory,
                 capture_output=True,
                 text=True,
                 timeout=30,
@@ -82,9 +84,9 @@ def committed_unmodified(directory: Path, paths: list[Path]) -> set[Path]:
 def git_status_summary(directory: Path) -> str:
     """Return a short git status summary for error messages."""
     try:
-        result = subprocess.run(
-            ["git", "status", "--short"],
-            cwd=str(directory),
+        result = run_git(
+            ["status", "--short"],
+            directory,
             capture_output=True,
             text=True,
             timeout=10,

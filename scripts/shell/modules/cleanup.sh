@@ -56,6 +56,13 @@ function cleanup() {
     # Remove Emacs temporary files (recursive by design; bypass local find guard)
     command find "$SCITEX_WRITER_ROOT_DIR" -type f -name "#*#" -exec rm {} \;
 
+    # The compile before this one left a copy of its .aux beside the PDF, for the
+    # references of the main text. It must not replace the .aux written just now.
+    local aux
+    for aux in "$SCITEX_WRITER_ROOT_DIR"/*.aux; do
+        if [ "$LOG_DIR/${aux##*/}" -nt "$aux" ]; then rm -f "$aux"; fi
+    done
+
     # Move files with these extensions to LOG_DIR
     for ext in log out bbl blg spl dvi toc bak stderr stdout aux fls fdb_latexmk cb cb2; do
         find "$SCITEX_WRITER_ROOT_DIR" -maxdepth 1 -type f -name "*.$ext" -exec mv {} "$LOG_DIR"/ \; 2>/dev/null

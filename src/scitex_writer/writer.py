@@ -11,7 +11,6 @@ Provides object-oriented interface to scitex-writer functionality.
 from __future__ import annotations
 
 import shutil
-import subprocess
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -27,6 +26,7 @@ from ._dataclasses import ManuscriptTree, RevisionTree, SupplementaryTree
 from ._dataclasses.config import DOC_TYPE_DIRS
 from ._dataclasses.tree import ScriptsTree, SharedTree
 from ._project._create import clone_writer_project
+from ._utils._git_run import run_git
 from ._utils._watch import watch_manuscript
 
 logger = getLogger(__name__)
@@ -35,9 +35,9 @@ logger = getLogger(__name__)
 def _find_git_root(project_dir: Path) -> Optional[Path]:
     """Find git root for project directory."""
     try:
-        result = subprocess.run(
-            ["git", "rev-parse", "--show-toplevel"],
-            cwd=str(project_dir),
+        result = run_git(
+            ["rev-parse", "--show-toplevel"],
+            project_dir,
             capture_output=True,
             text=True,
             timeout=5,
@@ -79,15 +79,15 @@ class Writer:
             - 'origin': Preserve template's original git history
             - None or 'none': Disable git initialization
         branch : str, optional
-            Specific branch of template repository to clone.
-            If None, clones the default branch. Mutually exclusive with tag.
+            Branch of the template repository to clone instead of using the
+            template of the installed package. Mutually exclusive with tag.
         tag : str, optional
-            Specific tag/release of template repository to clone.
-            If None, clones the default branch. Mutually exclusive with branch.
+            Tag/release of the template repository to clone instead.
+            Mutually exclusive with branch.
         template_url : str, optional
-            Template repository to clone when creating a new project (any URL
-            or path ``git clone`` accepts). Defaults to
-            ``$SCITEX_WRITER_TEMPLATE_URL``, then the public template.
+            Template repository to clone instead (any URL or path ``git clone``
+            accepts; also ``$SCITEX_WRITER_TEMPLATE_URL``). With none of the
+            three a new project needs no network.
         """
         self.project_name = name or Path(project_dir).name
         self.project_dir = Path(project_dir)

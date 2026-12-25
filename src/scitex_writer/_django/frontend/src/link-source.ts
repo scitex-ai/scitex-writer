@@ -29,6 +29,8 @@ export interface AddClaimResult {
   success: boolean;
   error?: string;
   claim_id?: string;
+  /** What the claim store says of the new claim, in its own words (for the log). */
+  notices?: string[];
 }
 
 export interface LinkSourceDeps {
@@ -40,6 +42,46 @@ export interface LinkTarget {
   selectedText: string;
   texFile?: string | null;
   lineNumber?: number;
+}
+
+const STRINGS = {
+  en: {
+    replaced: (text: string, value: string) =>
+      `The text says “${text}”. It will be replaced by ${value}.`,
+    unproven: (source: string) =>
+      `Linked. The link cannot be proven yet, because no computation is recorded behind ${source}.`,
+    close: "Close",
+  },
+  ja: {
+    replaced: (text: string, value: string) =>
+      `本文は「${text}」です。${value} に置き換わります。`,
+    unproven: (source: string) =>
+      `つなぎました。${source} を作った計算の記録がないため、このつながりはまだ証明できません。`,
+    close: "閉じる",
+  },
+};
+
+/**
+ * A number as it stands in a line: 31.9, 1,234.5, -0.02, 1.2e-3. Not the "3"
+ * of "Fig. 3a" or a part of "1.2.3"; a dash after a digit or a dash is a range.
+ */
+const NUMBER_IN_TEXT =
+  /(?:(?<![\w.\-+−)\]}])[-+−])?(?<![\w.])(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][-+−]?\d+)?(?![A-Za-z0-9_])(?!\.\d)/g;
+
+/** `start`..`end` of `line`, moved outwards so that it cuts no number in two. */
+export function wholeNumbers(
+  line: string,
+  start: number,
+  end: number,
+): { start: number; end: number } {
+  const whole = { start, end };
+  for (const match of line.matchAll(NUMBER_IN_TEXT)) {
+    const from = match.index;
+    const to = from + match[0].length;
+    if (from < start && start < to) whole.start = from;
+    if (from < end && end < to) whole.end = to;
+  }
+  return whole;
 }
 
 /** The first number in `text` ("0.91", "-1.2e-3", "1,234", "87.5%"), or null. */
@@ -110,6 +152,7 @@ export function openLinkSourceDialog(
       </label>
       <datalist id="link-source-files"></datalist>
       <label>Name <input name="name" required autocomplete="off"></label>
+      <p class="link-source-note" role="status" hidden></p>
       <p class="link-source-error" role="alert" hidden></p>
       <div class="link-source-actions">
         <button type="button" value="cancel" class="btn link-source-cancel">Cancel</button>
@@ -127,6 +170,18 @@ export function openLinkSourceDialog(
   field("value").value = number
     ? `${number.value}${number.unit || ""}`
     : target.selectedText.trim();
+  const words = STRINGS[doc.documentElement.lang.toLowerCase().startsWith("ja") ? "ja" : "en"];
+  const note = dialog.querySelector(".link-source-note") as HTMLElement;
+  const plain = (text: string) => text.trim().replace(/,(?=\d{3})/g, "").replace("−", "-");
+  // What the author chose and what will stand there differ: said before anything is changed.
+  const compare = () => {
+    const parsed = parseNumber(field("value").value);
+    const value = parsed ? `${parsed.value}${parsed.unit || ""}` : "";
+    note.hidden = !parsed || plain(target.selectedText) === value;
+    note.textContent = note.hidden ? "" : words.replaced(target.selectedText.trim(), value);
+  };
+  field("value").addEventListener("input", compare);
+  compare();
   let nameEdited = false;
   field("name").addEventListener("input", () => (nameEdited = true));
   field("source").addEventListener("input", () => {
@@ -171,7 +226,22 @@ export function openLinkSourceDialog(
       try {
         const result = await deps.addClaim(buildClaimBody(name, parsed, source, target));
         if (!result.success) return showError(result.error || "Could not link this number.");
-        finish(name);
+        if (!result.notices?.some((notice) => notice.includes("NO_LINEAGE"))) return finish(name);
+        // The number is linked and replaced now; the dialog stays to say what is missing.
+        const said = doc.createElement("div");
+        said.className = "link-source-form link-source-done";
+        const sentence = doc.createElement("p");
+        sentence.setAttribute("role", "status");
+        sentence.textContent = words.unproven(source);
+        const close = doc.createElement("button");
+        close.type = "button";
+        close.className = "btn btn-primary";
+        close.textContent = words.close;
+        close.addEventListener("click", () => finish(name));
+        said.append(sentence, close);
+        form.replaceWith(said);
+        close.focus();
+        resolve(name);
       } catch (exc) {
         showError(exc instanceof Error ? exc.message : String(exc));
       } finally {

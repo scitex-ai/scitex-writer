@@ -67,19 +67,22 @@ cp "$BIBLIOGRAPHY_FILE" "$BACKUP_FILE"
 # This will comment out the current active style and uncomment the target style
 # If target style is not in the file, it will add it
 
-# First, comment out all uncommented \bibliographystyle commands
-sed -i '/^\\bibliographystyle/s/^/% /' "$BIBLIOGRAPHY_FILE"
-
-# Check if the target style exists as a commented line
-if grep -q "^% \\\\bibliographystyle{${SCITEX_WRITER_CITATION_STYLE}}" "$BIBLIOGRAPHY_FILE"; then
-    # Uncomment the first occurrence of the target style
-    sed -i "0,/^% \\\\bibliographystyle{${SCITEX_WRITER_CITATION_STYLE}}/{s/^% //}" "$BIBLIOGRAPHY_FILE"
-    echo_success "Updated citation style to: $SCITEX_WRITER_CITATION_STYLE (from commented line)"
-else
-    # Add the new style after line 20 (after OPTION 1 header)
-    sed -i "20a\\\\bibliographystyle{${SCITEX_WRITER_CITATION_STYLE}}" "$BIBLIOGRAPHY_FILE"
-    echo_success "Updated citation style to: $SCITEX_WRITER_CITATION_STYLE (added new)"
-fi
+# Every active style becomes a comment; the first line that names the wanted
+# one is used, else a new line follows line 20 (after the OPTION 1 header).
+# The name is compared as text, never as a pattern.
+STYLE_LINE="\\bibliographystyle{${SCITEX_WRITER_CITATION_STYLE}}"
+export STYLE_LINE
+awk '
+    BEGIN { want = ENVIRON["STYLE_LINE"] }
+    { line[NR] = ($0 ~ /^\\bibliographystyle/) ? "% " $0 : $0 }
+    !at && index(line[NR], "% " want) == 1 { at = NR }
+    END {
+        for (i = 1; i <= NR; i++) {
+            print (i == at) ? substr(line[i], 3) : line[i]
+            if (!at && (i == 20 || (NR < 20 && i == NR))) print want
+        }
+    }' "$BACKUP_FILE" >"$BIBLIOGRAPHY_FILE"
+echo_success "Updated citation style to: $SCITEX_WRITER_CITATION_STYLE"
 
 echo_success "Citation style changed: $CURRENT_STYLE → $SCITEX_WRITER_CITATION_STYLE"
 echo_success "Backup saved to: $BACKUP_FILE"

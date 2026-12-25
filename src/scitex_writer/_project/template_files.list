@@ -1,0 +1,119 @@
+# Written by scitex_writer._project._template.write_list().
+100644 00_shared/README.md
+100644 00_shared/ai2_prompt.md
+100644 00_shared/ai2_prompt_data.json
+100644 00_shared/authors.tex
+100644 00_shared/bib_files/README.md
+100755 00_shared/bib_files/bibliography.bib
+100644 00_shared/claims.json
+100644 00_shared/claims_rendered.tex
+100644 00_shared/journal_name.tex
+100644 00_shared/keywords.tex
+100644 00_shared/latex_styles/bibliography.tex
+100644 00_shared/latex_styles/clew_presentation.tex
+100644 00_shared/latex_styles/columns.tex
+100644 00_shared/latex_styles/dark_mode.tex
+100644 00_shared/latex_styles/formatting.tex
+100644 00_shared/latex_styles/linker.tex
+100644 00_shared/latex_styles/noclaim.tex
+100644 00_shared/latex_styles/packages.tex
+100644 00_shared/latex_styles/pdf_text.tex
+100644 00_shared/latex_styles/sclaim.tex
+100644 00_shared/latex_styles/signature_footer.tex
+100644 00_shared/latex_styles/title_scope.tex
+100644 00_shared/scitex_writer_version.tex
+100644 00_shared/templates/tables/TABLE_ID_00_example.tex
+100644 00_shared/templates/tables/TABLE_ID_XX.tex
+100644 00_shared/templates/tables/TABLE_ID_XX_advanced.tex
+100644 00_shared/title.tex
+100755 01_manuscript/README.md
+100644 01_manuscript/base.tex
+100644 01_manuscript/contents/abstract.tex
+100644 01_manuscript/contents/additional_info.tex
+120000 01_manuscript/contents/bibliography.bib -> ../../00_shared/bib_files/bibliography.bib
+100644 01_manuscript/contents/data_availability.tex
+100644 01_manuscript/contents/discussion.tex
+100755 01_manuscript/contents/figures/README.md
+100644 01_manuscript/contents/figures/caption_and_media/01_example_figure.tex
+100644 01_manuscript/contents/figures/caption_and_media/02_another_example.tex
+100644 01_manuscript/contents/figures/caption_and_media/jpg_for_compilation/.gitkeep
+100644 01_manuscript/contents/figures/compiled/FINAL.tex
+100644 01_manuscript/contents/graphical_abstract.tex
+100644 01_manuscript/contents/highlights.tex
+100644 01_manuscript/contents/introduction.tex
+120000 01_manuscript/contents/latex_styles -> ../../00_shared/latex_styles
+100644 01_manuscript/contents/methods.tex
+100644 01_manuscript/contents/results.tex
+100644 01_manuscript/contents/tables/README.md
+100644 01_manuscript/contents/tables/caption_and_media/01_example_table.tex
+100644 01_manuscript/contents/tables/compiled/FINAL.tex
+100644 01_manuscript/contents/wordcount.tex
+100644 01_manuscript/contents/wordcounts/abstract_count.txt
+100644 01_manuscript/contents/wordcounts/discussion_count.txt
+100644 01_manuscript/contents/wordcounts/figure_count.txt
+100644 01_manuscript/contents/wordcounts/imrd_count.txt
+100644 01_manuscript/contents/wordcounts/introduction_count.txt
+100644 01_manuscript/contents/wordcounts/methods_count.txt
+100644 01_manuscript/contents/wordcounts/results_count.txt
+100644 01_manuscript/contents/wordcounts/table_count.txt
+100755 01_manuscript/docs/SciWrite.md
+100644 01_manuscript/docs/SciWriteAbstract.md
+100644 01_manuscript/docs/SciWriteDiscussion.md
+100644 01_manuscript/docs/SciWriteIntroduction.md
+100644 01_manuscript/docs/SciWriteMethods.md
+100644 01_manuscript/docs/three-engine-architecture.md
+100644 01_manuscript/manuscript.tex
+100644 01_manuscript/manuscript_diff.tex
+100755 02_supplementary/README.md
+100644 02_supplementary/base.tex
+120000 02_supplementary/contents/bibliography.bib -> ../../00_shared/bib_files/bibliography.bib
+100644 02_supplementary/contents/figures/.tex/.All_Figures
+100644 02_supplementary/contents/figures/.tex/.All_Figures.tex
+100644 02_supplementary/contents/figures/caption_and_media/01_example_supplementary_figure.tex
+100644 02_supplementary/contents/figures/caption_and_media/jpg_for_compilation/.gitkeep
+120000 02_supplementary/contents/latex_styles -> ../../00_shared/latex_styles
+100644 02_supplementary/contents/methods.tex
+100644 02_supplementary/contents/results.tex
+100644 02_supplementary/contents/tables/caption_and_media/01_example_supplementary_table.tex
+100644 02_supplementary/contents/wordcount.tex
+100644 02_supplementary/contents/wordcounts/abstract_count.txt
+100644 02_supplementary/contents/wordcounts/discussion_count.txt
+100644 02_supplementary/contents/wordcounts/figure_count.txt
+100644 02_supplementary/contents/wordcounts/imrd_count.txt
+100644 02_supplementary/contents/wordcounts/introduction_count.txt
+100644 02_supplementary/contents/wordcounts/methods_count.txt
+100644 02_supplementary/contents/wordcounts/results_count.txt
+100644 02_supplementary/contents/wordcounts/table_count.txt
+100644 02_supplementary/supplementary.tex
+100644 02_supplementary/supplementary_diff.tex
+100755 03_revision/README.md
+100644 03_revision/base.tex
+100755 03_revision/contents/README.md
+120000 03_revision/contents/bibliography.bib -> ../../00_shared/bib_files/bibliography.bib
+100644 03_revision/contents/conclusion.tex
+100644 03_revision/contents/editor/E_01_comments.tex
+100644 03_revision/contents/editor/E_01_response.tex
+100644 03_revision/contents/figures/.tex/.All_Figures.tex
+100644 03_revision/contents/figures/caption_and_media/jpg_for_compilation/.gitkeep
+100644 03_revision/contents/introduction.tex
+120000 03_revision/contents/latex_styles/bibliography.tex -> ../../../00_shared/latex_styles/bibliography.tex
+120000 03_revision/contents/latex_styles/columns.tex -> ../../../00_shared/latex_styles/columns.tex
+100644 03_revision/contents/latex_styles/commands.tex
+100644 03_revision/contents/latex_styles/commands_diff.tex
+120000 03_revision/contents/latex_styles/formatting.tex -> ../../../00_shared/latex_styles/formatting.tex
+120000 03_revision/contents/latex_styles/linker.tex -> ../../../00_shared/latex_styles/linker.tex
+120000 03_revision/contents/latex_styles/packages.tex -> ../../../00_shared/latex_styles/packages.tex
+100644 03_revision/contents/references.tex
+100644 03_revision/contents/reviewer1/R1_01_comments.tex
+100644 03_revision/contents/reviewer1/R1_01_response.tex
+100644 03_revision/contents/reviewer2/R2_01_comments.tex
+100644 03_revision/contents/reviewer2/R2_01_response.tex
+100644 03_revision/contents/tables/.gitkeep
+100755 03_revision/docs/email.md
+100644 03_revision/revision.tex
+100644 README.md
+100644 config/config_manuscript.yaml
+100644 config/config_revision.yaml
+100644 config/config_supplementary.yaml
+100755 config/load_config.sh
+100644 config/logging.conf

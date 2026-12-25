@@ -54,7 +54,7 @@ log_info "Running $0 ..."
 get_tex_from_commit() {
     local commit="$1"
     local tex_path="$2"
-    git show "${commit}:${tex_path}" 2>/dev/null
+    stxw_git show "${commit}:${tex_path}" 2>/dev/null
 }
 
 # Get the previous commit that modified the compiled .tex file
@@ -62,7 +62,7 @@ get_tex_from_commit() {
 get_previous_commit() {
     local tex_path="$1"
     # Get the second-to-last commit that touched this file (skip HEAD)
-    git log --format="%H" -n 2 -- "$tex_path" 2>/dev/null | tail -n 1
+    stxw_git log --format="%H" -n 2 -- "$tex_path" 2>/dev/null | tail -n 1
 }
 
 # Create a temporary file with .tex content from a git commit
@@ -148,7 +148,7 @@ take_diff_tex() {
     if [ "$diff_to" = "HEAD" ]; then
         new_hash=$(get_short_hash HEAD)
         # Check for uncommitted changes
-        if ! git diff --quiet HEAD -- 2>/dev/null; then
+        if ! stxw_git diff --quiet HEAD -- 2>/dev/null; then
             new_hash="${new_hash}+"
         fi
     else

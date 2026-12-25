@@ -1,0 +1,498 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>scitex_writer._compile._slot_queue &mdash; SciTeX Writer v2.60.2</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=8840b003"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../../../_static/copybutton.js?v=f281be69"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            SciTeX Writer
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../installation.html">Installation</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../installation.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../installation.html#install-from-pypi">Install from PyPI</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../installation.html#install-from-source">Install from Source</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../installation.html#docker-setup">Docker Setup</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../installation.html#verification">Verification</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quick Start</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../quickstart.html#create-a-project">Create a Project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../quickstart.html#project-structure">Project Structure</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../quickstart.html#compile-documents">Compile Documents</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../quickstart.html#manage-bibliography">Manage Bibliography</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../quickstart.html#mcp-server-for-ai-agents">MCP Server for AI Agents</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/scitex_writer.html">scitex_writer</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.usage"><code class="docutils literal notranslate"><span class="pre">usage()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.Writer"><code class="docutils literal notranslate"><span class="pre">Writer</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.Writer.__init__"><code class="docutils literal notranslate"><span class="pre">Writer.__init__()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.Writer._attach_or_create_project"><code class="docutils literal notranslate"><span class="pre">Writer._attach_or_create_project()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.Writer._verify_project_structure"><code class="docutils literal notranslate"><span class="pre">Writer._verify_project_structure()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.Writer.compile_manuscript"><code class="docutils literal notranslate"><span class="pre">Writer.compile_manuscript()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.Writer.compile_supplementary"><code class="docutils literal notranslate"><span class="pre">Writer.compile_supplementary()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.Writer.compile_revision"><code class="docutils literal notranslate"><span class="pre">Writer.compile_revision()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.Writer.get_section"><code class="docutils literal notranslate"><span class="pre">Writer.get_section()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.Writer.read_section"><code class="docutils literal notranslate"><span class="pre">Writer.read_section()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.Writer.write_section"><code class="docutils literal notranslate"><span class="pre">Writer.write_section()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.Writer._list_sections"><code class="docutils literal notranslate"><span class="pre">Writer._list_sections()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.Writer.watch"><code class="docutils literal notranslate"><span class="pre">Writer.watch()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.Writer.get_pdf"><code class="docutils literal notranslate"><span class="pre">Writer.get_pdf()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.Writer.delete"><code class="docutils literal notranslate"><span class="pre">Writer.delete()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.ensure_workspace"><code class="docutils literal notranslate"><span class="pre">ensure_workspace()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.gui"><code class="docutils literal notranslate"><span class="pre">gui()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api/scitex_writer.html#submodules">Submodules</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_writer.html#module-scitex_writer.compile">scitex_writer.compile</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.compile.ClaimsStore"><code class="docutils literal notranslate"><span class="pre">ClaimsStore</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.compile.claims_store_scope"><code class="docutils literal notranslate"><span class="pre">claims_store_scope()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.compile.finished_jobs"><code class="docutils literal notranslate"><span class="pre">finished_jobs()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.compile.compiling_for"><code class="docutils literal notranslate"><span class="pre">compiling_for()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.compile.manuscript"><code class="docutils literal notranslate"><span class="pre">manuscript()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.compile.supplementary"><code class="docutils literal notranslate"><span class="pre">supplementary()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.compile.revision"><code class="docutils literal notranslate"><span class="pre">revision()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.compile.content"><code class="docutils literal notranslate"><span class="pre">content()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.compile.diff"><code class="docutils literal notranslate"><span class="pre">diff()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.compile.archive"><code class="docutils literal notranslate"><span class="pre">archive()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_writer.html#module-scitex_writer.project">scitex_writer.project</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.project.clone"><code class="docutils literal notranslate"><span class="pre">clone()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.project.info"><code class="docutils literal notranslate"><span class="pre">info()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.project.get_pdf"><code class="docutils literal notranslate"><span class="pre">get_pdf()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.project.list_document_types"><code class="docutils literal notranslate"><span class="pre">list_document_types()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_writer.html#module-scitex_writer.bib">scitex_writer.bib</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.bib.list_files"><code class="docutils literal notranslate"><span class="pre">list_files()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.bib.list_entries"><code class="docutils literal notranslate"><span class="pre">list_entries()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.bib.get"><code class="docutils literal notranslate"><span class="pre">get()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.bib.add"><code class="docutils literal notranslate"><span class="pre">add()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.bib.remove"><code class="docutils literal notranslate"><span class="pre">remove()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.bib.merge"><code class="docutils literal notranslate"><span class="pre">merge()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_writer.html#module-scitex_writer.tables">scitex_writer.tables</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.tables.list"><code class="docutils literal notranslate"><span class="pre">list()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.tables.add"><code class="docutils literal notranslate"><span class="pre">add()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.tables.remove"><code class="docutils literal notranslate"><span class="pre">remove()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.tables.archive"><code class="docutils literal notranslate"><span class="pre">archive()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.tables.csv_to_latex"><code class="docutils literal notranslate"><span class="pre">csv_to_latex()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.tables.latex_to_csv"><code class="docutils literal notranslate"><span class="pre">latex_to_csv()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.tables.render"><code class="docutils literal notranslate"><span class="pre">render()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_writer.html#module-scitex_writer.figures">scitex_writer.figures</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.figures.list"><code class="docutils literal notranslate"><span class="pre">list()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.figures.add"><code class="docutils literal notranslate"><span class="pre">add()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.figures.list_project"><code class="docutils literal notranslate"><span class="pre">list_project()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.figures.add_from_project"><code class="docutils literal notranslate"><span class="pre">add_from_project()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.figures.remove"><code class="docutils literal notranslate"><span class="pre">remove()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.figures.archive"><code class="docutils literal notranslate"><span class="pre">archive()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.figures.convert"><code class="docutils literal notranslate"><span class="pre">convert()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.figures.pdf_to_images"><code class="docutils literal notranslate"><span class="pre">pdf_to_images()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.figures.render"><code class="docutils literal notranslate"><span class="pre">render()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_writer.html#module-scitex_writer.export">scitex_writer.export</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.export.manuscript"><code class="docutils literal notranslate"><span class="pre">manuscript()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.export.clean_latex"><code class="docutils literal notranslate"><span class="pre">clean_latex()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.export.suggest_categories"><code class="docutils literal notranslate"><span class="pre">suggest_categories()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_writer.html#module-scitex_writer.guidelines">scitex_writer.guidelines</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.guidelines.get"><code class="docutils literal notranslate"><span class="pre">get()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.guidelines.build"><code class="docutils literal notranslate"><span class="pre">build()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.guidelines.list_sections"><code class="docutils literal notranslate"><span class="pre">list_sections()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_writer.html#module-scitex_writer.prompts">scitex_writer.prompts</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.prompts.generate_asta"><code class="docutils literal notranslate"><span class="pre">generate_asta()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api/scitex_writer.html#module-scitex_writer.writer">scitex_writer.writer</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api/scitex_writer.html#scitex_writer.writer.Writer"><code class="docutils literal notranslate"><span class="pre">Writer</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">SciTeX Writer</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+          <li class="breadcrumb-item"><a href="../../scitex_writer.html">scitex_writer</a></li>
+      <li class="breadcrumb-item active">scitex_writer._compile._slot_queue</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for scitex_writer._compile._slot_queue</h1><div class="highlight"><pre>
+<span></span><span class="ch">#!/usr/bin/env python3</span>
+<span class="c1"># -*- coding: utf-8 -*-</span>
+<span class="c1"># File: src/scitex_writer/_compile/_slot_queue.py</span>
+
+<span class="sd">"""Who is next at the compile places of a server.</span>
+
+<span class="sd">One person holds one place at most, however many projects and windows are open:</span>
+<span class="sd">a second compile waits until the first has ended, also when a place is free.</span>
+<span class="sd">Otherwise the order is by the time people asked, and everyone's first compile</span>
+<span class="sd">goes before anyone's second. A newer preview takes over the place of the same</span>
+<span class="sd">person's older one, for that is the section now on the screen; it never passes</span>
+<span class="sd">a paper that was asked for before.</span>
+
+<span class="sd">One small file per compile, in a folder only the host may open, so every</span>
+<span class="sd">process of the host sees the same queue. A file whose owner stopped refreshing</span>
+<span class="sd">it (a process that was killed) counts no longer.</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">fcntl</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">secrets</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">contextmanager</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">contextvars</span><span class="w"> </span><span class="kn">import</span> <span class="n">ContextVar</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Optional</span>
+
+<span class="c1">#: A ticket that was not refreshed for this long is left over.</span>
+<span class="n">STALE_SECONDS</span> <span class="o">=</span> <span class="mf">15.0</span>
+<span class="c1">#: And one kept for the page's next try, for this long.</span>
+<span class="n">KEPT_SECONDS</span> <span class="o">=</span> <span class="mf">5.0</span>
+<span class="n">REFRESH_SECONDS</span> <span class="o">=</span> <span class="mf">2.0</span>
+
+<span class="c1">#: ``kept``: nobody waits at the moment, but the page is about to ask again.</span>
+<span class="n">WAITING</span><span class="p">,</span> <span class="n">RUNNING</span><span class="p">,</span> <span class="n">KEPT</span> <span class="o">=</span> <span class="s2">"waiting"</span><span class="p">,</span> <span class="s2">"running"</span><span class="p">,</span> <span class="s2">"kept"</span>
+<span class="n">PREVIEW</span> <span class="o">=</span> <span class="s2">"content"</span>
+<span class="n">_LOCK</span> <span class="o">=</span> <span class="s2">".lock"</span>
+
+<span class="n">_PERSON</span><span class="p">:</span> <span class="n">ContextVar</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">ContextVar</span><span class="p">(</span><span class="s2">"writer_compile_person"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">person_name</span><span class="p">(</span><span class="n">person</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""How a host's user is known here: ``user:&lt;primary key&gt;``, or the string given."""</span>
+    <span class="k">if</span> <span class="n">person</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">person</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">person</span> <span class="ow">or</span> <span class="kc">None</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">person</span><span class="p">,</span> <span class="s2">"pk"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">key</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"user:</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">"</span>
+
+
+<div class="viewcode-block" id="compiling_for">
+<a class="viewcode-back" href="../../../api/scitex_writer.html#scitex_writer.compile.compiling_for">[docs]</a>
+<span class="nd">@contextmanager</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">compiling_for</span><span class="p">(</span><span class="n">person</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Compiles in this block are *person*'s: a host's user object or a string.</span>
+
+<span class="sd">    Context-local: enter it in the thread (or task) that does the work. Without</span>
+<span class="sd">    it a project's compiles count as one person's, and compiles without a</span>
+<span class="sd">    project count together as one more.</span>
+<span class="sd">    """</span>
+    <span class="n">token</span> <span class="o">=</span> <span class="n">_PERSON</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">person_name</span><span class="p">(</span><span class="n">person</span><span class="p">))</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">yield</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">_PERSON</span><span class="o">.</span><span class="n">reset</span><span class="p">(</span><span class="n">token</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">current_person</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The person of this block, to hand on to a thread."""</span>
+    <span class="k">return</span> <span class="n">_PERSON</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_digest</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="s2">"surrogateescape"</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_whose</span><span class="p">(</span><span class="n">project</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The person of a compile, as a digest: no name and no path."""</span>
+    <span class="n">person</span> <span class="o">=</span> <span class="n">_PERSON</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">person</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">person</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"project:</span><span class="si">{</span><span class="n">project</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">project</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"nobody"</span>
+    <span class="k">return</span> <span class="n">_digest</span><span class="p">(</span><span class="n">person</span><span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Ticket</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""One compile's place in the queue, from asking until its end."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">folder</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">project</span><span class="p">,</span> <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">folder</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">data</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"id"</span><span class="p">:</span> <span class="n">secrets</span><span class="o">.</span><span class="n">token_hex</span><span class="p">(</span><span class="mi">16</span><span class="p">),</span>
+            <span class="s2">"person"</span><span class="p">:</span> <span class="n">_whose</span><span class="p">(</span><span class="n">project</span><span class="p">),</span>
+            <span class="s2">"project"</span><span class="p">:</span> <span class="n">_digest</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">project</span><span class="p">)),</span>
+            <span class="s2">"kind"</span><span class="p">:</span> <span class="n">kind</span><span class="p">,</span>
+            <span class="s2">"what"</span><span class="p">:</span> <span class="n">_digest</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">project</span><span class="si">}</span><span class="se">\0</span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="se">\0</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">),</span>
+            <span class="s2">"asked"</span><span class="p">:</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">(),</span>
+            <span class="s2">"state"</span><span class="p">:</span> <span class="n">WAITING</span><span class="p">,</span>
+            <span class="s2">"slot"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_written</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"-inf"</span><span class="p">)</span>
+        <span class="k">with</span> <span class="n">_locked</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">folder</span><span class="p">):</span>
+            <span class="c1"># A preview whose turn did not come is asked for again: same place.</span>
+            <span class="k">for</span> <span class="n">kept</span> <span class="ow">in</span> <span class="n">tickets</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">folder</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">==</span> <span class="n">KEPT</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span>
+                    <span class="n">kept</span><span class="p">[</span><span class="n">field</span><span class="p">]</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="n">field</span><span class="p">]</span> <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"person"</span><span class="p">,</span> <span class="s2">"what"</span><span class="p">)</span>
+                <span class="p">):</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="s2">"asked"</span><span class="p">]</span> <span class="o">=</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"asked"</span><span class="p">]</span>
+                    <span class="n">_path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">folder</span><span class="p">,</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"id"</span><span class="p">])</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+                    <span class="k">break</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">refresh</span><span class="p">()</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">id</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">path</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">folder</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">refresh</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">changed</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Say that this compile is still there (cheap to call often)."""</span>
+        <span class="n">now</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">changed</span> <span class="ow">and</span> <span class="n">now</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_written</span> <span class="o">&lt;</span> <span class="n">REFRESH_SECONDS</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">changed</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_written</span> <span class="o">=</span> <span class="n">now</span>
+        <span class="n">temp</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">folder</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">".</span><span class="si">{</span><span class="n">secrets</span><span class="o">.</span><span class="n">token_hex</span><span class="p">(</span><span class="mi">8</span><span class="p">)</span><span class="si">}</span><span class="s2">.tmp"</span>
+        <span class="n">temp</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span><span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="s2">"seen"</span><span class="p">:</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()}),</span> <span class="s2">"utf-8"</span><span class="p">)</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">temp</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">take</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">free</span><span class="p">:</span> <span class="nb">list</span><span class="p">,</span> <span class="n">at_once</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""The index of the slot in *free* whose turn it is for, else ``None``.</span>
+
+<span class="sd">        *free* names the slots with a waiting worker, the one to take first in</span>
+<span class="sd">        front. No more than *at_once* compiles run together, however many slots</span>
+<span class="sd">        are free: the others are spare. The look at the queue and</span>
+<span class="sd">        the claim are one step: two compiles can neither take one slot, nor two</span>
+<span class="sd">        compiles of one person two.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">refresh</span><span class="p">()</span>
+        <span class="k">with</span> <span class="n">_locked</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">folder</span><span class="p">):</span>
+            <span class="n">every</span> <span class="o">=</span> <span class="n">tickets</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">folder</span><span class="p">)</span>
+            <span class="n">taken</span> <span class="o">=</span> <span class="p">{</span><span class="n">ticket</span><span class="p">[</span><span class="s2">"slot"</span><span class="p">]</span> <span class="k">for</span> <span class="n">ticket</span> <span class="ow">in</span> <span class="n">every</span> <span class="k">if</span> <span class="n">ticket</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">==</span> <span class="n">RUNNING</span><span class="p">}</span>
+            <span class="n">open_slots</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">slot</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">free</span><span class="p">)</span> <span class="k">if</span> <span class="n">slot</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">taken</span><span class="p">]</span>
+            <span class="n">next_ones</span> <span class="o">=</span> <span class="p">[</span><span class="n">t</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">_in_order</span><span class="p">(</span><span class="n">every</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">t</span><span class="p">[</span><span class="s2">"behind_own"</span><span class="p">]]</span>
+            <span class="n">turn</span> <span class="o">=</span> <span class="n">next_ones</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">id</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">id</span> <span class="ow">in</span> <span class="n">next_ones</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="n">room</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">open_slots</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">at_once</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">room</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">room</span><span class="p">,</span> <span class="n">at_once</span> <span class="o">-</span> <span class="n">running</span><span class="p">(</span><span class="n">every</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">turn</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">turn</span> <span class="o">&gt;=</span> <span class="n">room</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">None</span>
+            <span class="n">index</span> <span class="o">=</span> <span class="n">open_slots</span><span class="p">[</span><span class="n">turn</span><span class="p">]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">refresh</span><span class="p">(</span><span class="n">state</span><span class="o">=</span><span class="n">RUNNING</span><span class="p">,</span> <span class="n">slot</span><span class="o">=</span><span class="n">free</span><span class="p">[</span><span class="n">index</span><span class="p">])</span>
+            <span class="k">return</span> <span class="n">index</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">back_to_the_line</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The slot was gone after all; wait on, at the old place."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">refresh</span><span class="p">(</span><span class="n">state</span><span class="o">=</span><span class="n">WAITING</span><span class="p">,</span> <span class="n">slot</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">keep</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Leave the place reserved for a moment: the page asks again."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">refresh</span><span class="p">(</span><span class="n">state</span><span class="o">=</span><span class="n">KEPT</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">leave</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_path</span><span class="p">(</span><span class="n">folder</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">folder</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.json"</span>
+
+
+<span class="nd">@contextmanager</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_locked</span><span class="p">(</span><span class="n">folder</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""One process and thread of the host at a time; freed when it is killed."""</span>
+    <span class="n">descriptor</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="n">_LOCK</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">O_RDWR</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_CREAT</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">fcntl</span><span class="o">.</span><span class="n">flock</span><span class="p">(</span><span class="n">descriptor</span><span class="p">,</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_EX</span><span class="p">)</span>
+        <span class="k">yield</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">close</span><span class="p">(</span><span class="n">descriptor</span><span class="p">)</span>
+
+
+<span class="n">_TEXTS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">"person"</span><span class="p">,</span> <span class="s2">"project"</span><span class="p">,</span> <span class="s2">"kind"</span><span class="p">,</span> <span class="s2">"what"</span><span class="p">,</span> <span class="s2">"state"</span><span class="p">,</span> <span class="s2">"slot"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">tickets</span><span class="p">(</span><span class="n">folder</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Every ticket whose owner is still there; leftovers are removed."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">entries</span> <span class="o">=</span> <span class="p">[</span><span class="n">Path</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">path</span><span class="p">)</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">os</span><span class="o">.</span><span class="n">scandir</span><span class="p">(</span><span class="n">folder</span><span class="p">)]</span>
+    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">entries</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">_LOCK</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">suffix</span> <span class="o">!=</span> <span class="s2">".json"</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">-</span> <span class="n">path</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mtime</span> <span class="o">&gt;</span> <span class="n">STALE_SECONDS</span><span class="p">:</span>
+                    <span class="n">path</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+                <span class="k">continue</span>
+            <span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span>
+            <span class="n">limit</span> <span class="o">=</span> <span class="n">KEPT_SECONDS</span> <span class="k">if</span> <span class="n">data</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">==</span> <span class="n">KEPT</span> <span class="k">else</span> <span class="n">STALE_SECONDS</span>
+            <span class="k">if</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"seen"</span><span class="p">])</span> <span class="o">&gt;</span> <span class="n">limit</span><span class="p">:</span>
+                <span class="n">path</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+                <span class="k">continue</span>
+            <span class="n">texts</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="n">name</span><span class="p">])</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_TEXTS</span><span class="p">}</span>
+            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="o">**</span><span class="n">texts</span><span class="p">,</span> <span class="s2">"asked"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"asked"</span><span class="p">])})</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>
+            <span class="k">continue</span>  <span class="c1"># its own process has just taken it away</span>
+    <span class="k">return</span> <span class="n">found</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">running</span><span class="p">(</span><span class="n">every</span><span class="p">:</span> <span class="nb">list</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""How many of these tickets have a slot."""</span>
+    <span class="k">return</span> <span class="nb">sum</span><span class="p">(</span><span class="n">ticket</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">==</span> <span class="n">RUNNING</span> <span class="k">for</span> <span class="n">ticket</span> <span class="ow">in</span> <span class="n">every</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_in_order</span><span class="p">(</span><span class="n">every</span><span class="p">:</span> <span class="nb">list</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The waiting tickets, the next one first, each with ``behind_own``."""</span>
+    <span class="n">at_work</span> <span class="o">=</span> <span class="p">{</span><span class="n">ticket</span><span class="p">[</span><span class="s2">"person"</span><span class="p">]</span> <span class="k">for</span> <span class="n">ticket</span> <span class="ow">in</span> <span class="n">every</span> <span class="k">if</span> <span class="n">ticket</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">==</span> <span class="n">RUNNING</span><span class="p">}</span>
+    <span class="n">people</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">ticket</span> <span class="ow">in</span> <span class="n">every</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">ticket</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">!=</span> <span class="n">RUNNING</span><span class="p">:</span>
+            <span class="n">people</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">ticket</span><span class="p">[</span><span class="s2">"person"</span><span class="p">],</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ticket</span><span class="p">)</span>
+    <span class="n">ranked</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">person</span><span class="p">,</span> <span class="n">own</span> <span class="ow">in</span> <span class="n">people</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">own</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">ticket</span><span class="p">:</span> <span class="p">(</span><span class="n">ticket</span><span class="p">[</span><span class="s2">"asked"</span><span class="p">],</span> <span class="n">ticket</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]))</span>
+        <span class="n">previews</span> <span class="o">=</span> <span class="p">[</span><span class="n">ticket</span> <span class="k">for</span> <span class="n">ticket</span> <span class="ow">in</span> <span class="n">own</span> <span class="k">if</span> <span class="n">ticket</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="n">PREVIEW</span><span class="p">]</span>
+        <span class="n">first</span> <span class="o">=</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">person</span> <span class="ow">in</span> <span class="n">at_work</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="k">for</span> <span class="n">turn</span><span class="p">,</span> <span class="n">place</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">own</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="n">first</span><span class="p">):</span>
+            <span class="c1"># The newest preview stands where the person's oldest one stood.</span>
+            <span class="n">ticket</span> <span class="o">=</span> <span class="n">previews</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span> <span class="k">if</span> <span class="n">place</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="n">PREVIEW</span> <span class="k">else</span> <span class="n">place</span>
+            <span class="n">entry</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">ticket</span><span class="p">,</span> <span class="s2">"behind_own"</span><span class="p">:</span> <span class="n">turn</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">}</span>
+            <span class="n">ranked</span><span class="o">.</span><span class="n">append</span><span class="p">(((</span><span class="n">turn</span><span class="p">,</span> <span class="n">place</span><span class="p">[</span><span class="s2">"asked"</span><span class="p">],</span> <span class="n">ticket</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]),</span> <span class="n">entry</span><span class="p">))</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">entry</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">entry</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">ranked</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">pair</span><span class="p">:</span> <span class="n">pair</span><span class="p">[</span><span class="mi">0</span><span class="p">])]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">waiting</span><span class="p">(</span><span class="n">folder</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The waiting tickets, the next one first."""</span>
+    <span class="k">return</span> <span class="n">_in_order</span><span class="p">(</span><span class="n">tickets</span><span class="p">(</span><span class="n">folder</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">place_of</span><span class="p">(</span><span class="n">folder</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">project</span><span class="p">,</span> <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Where a project's compile stands while it waits, else ``None``.</span>
+
+<span class="sd">    ``{"place", "waiting", "behind_own"}``; the last is true while another</span>
+<span class="sd">    compile of the same person goes first.</span>
+<span class="sd">    """</span>
+    <span class="n">line</span> <span class="o">=</span> <span class="n">waiting</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
+    <span class="n">wanted</span> <span class="o">=</span> <span class="n">_digest</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">project</span><span class="p">))</span>
+    <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">ticket</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">ticket</span><span class="p">[</span><span class="s2">"project"</span><span class="p">]</span> <span class="o">==</span> <span class="n">wanted</span> <span class="ow">and</span> <span class="n">ticket</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="n">kind</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">{</span>
+                <span class="s2">"place"</span><span class="p">:</span> <span class="n">index</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span>
+                <span class="s2">"waiting"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">line</span><span class="p">),</span>
+                <span class="s2">"behind_own"</span><span class="p">:</span> <span class="n">ticket</span><span class="p">[</span><span class="s2">"behind_own"</span><span class="p">],</span>
+            <span class="p">}</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"KEPT"</span><span class="p">,</span>
+    <span class="s2">"RUNNING"</span><span class="p">,</span>
+    <span class="s2">"WAITING"</span><span class="p">,</span>
+    <span class="s2">"Ticket"</span><span class="p">,</span>
+    <span class="s2">"compiling_for"</span><span class="p">,</span>
+    <span class="s2">"current_person"</span><span class="p">,</span>
+    <span class="s2">"person_name"</span><span class="p">,</span>
+    <span class="s2">"place_of"</span><span class="p">,</span>
+    <span class="s2">"running"</span><span class="p">,</span>
+    <span class="s2">"tickets"</span><span class="p">,</span>
+    <span class="s2">"waiting"</span><span class="p">,</span>
+<span class="p">]</span>
+
+<span class="c1"># EOF</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2025, Yusuke Watanabe.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

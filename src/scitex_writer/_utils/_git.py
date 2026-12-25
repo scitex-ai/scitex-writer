@@ -25,6 +25,8 @@ import subprocess
 from pathlib import Path
 from typing import List, Optional
 
+from ._git_run import run_git
+
 
 class GitUnavailableError(RuntimeError):
     """Raised when the ``git`` binary is not installed (fail loud, never guess)."""
@@ -44,11 +46,8 @@ def require_git() -> str:
 
 def _run(repo: Path, args: List[str]) -> subprocess.CompletedProcess:
     """Run ``git <args>`` inside ``repo`` and return the completed process."""
-    return subprocess.run(
-        [require_git(), "-C", str(repo), *args],
-        capture_output=True,
-        text=True,
-        check=False,
+    return run_git(
+        args, repo, git=require_git(), capture_output=True, text=True, check=False
     )
 
 

@@ -55,13 +55,14 @@ png2tif_all() {
         return 1
     fi
 
-    # shellcheck disable=SC2016  # "$in"/"$out" are expanded by GNU parallel's child shell, not the local shell
-    find "$SCITEX_WRITER_FIGURE_CAPTION_MEDIA_DIR" -maxdepth 1 \
-        -name '.*.png' |
-        parallel --no-notice --silent \
-            'in={}; out={.}.tif
-         '"$convert_cmd"' -density 600 -units PixelsPerInch "$in" "$out"
-         echo "    TIFF {#}/'"$(wc -l <<<"$(find "$SCITEX_WRITER_FIGURE_CAPTION_MEDIA_DIR" -maxdepth 1 -name '.*.png')")"' -> $out"'
+    local -a convert_words
+    read -ra convert_words <<<"$convert_cmd"
+    local png tif
+    while IFS= read -r -d '' png; do
+        tif="${png%.png}.tif"
+        "${convert_words[@]}" -density 600 -units PixelsPerInch "$png" "$tif"
+        echo "    TIFF -> $tif"
+    done < <(find "$SCITEX_WRITER_FIGURE_CAPTION_MEDIA_DIR" -maxdepth 1 -name '.*.png' -print0)
 }
 
 png2tif_all 2>&1 | tee -a "$LOG_PATH"

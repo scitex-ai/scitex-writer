@@ -124,7 +124,7 @@ RECORDER_TEX = (
   \tl_set:Nx #1 { \str_use:N \l_tmpa_str }
 }
 \ExplSyntaxOff
-%% \v@fig@bar{n}{file}: from the previous pass's position of graphic n,
+%% \v@fig@bar{n}{macro holding the file}: from the previous pass's position of graphic n,
 %% record the bar's x and, when graphic n is a Clew claim and the markers are
 %% on, draw the bar and wrap the graphic in the claim's tooltip.
 \def\v@fig@bar#1#2{%
@@ -152,7 +152,7 @@ RECORDER_TEX = (
       \vfigclaimkey\v@fig@key{\v@fig@raw}%
       \@ifundefined{clew@hex@\v@fig@key}{\let\v@fig@key\@empty}{}}%
     \ifx\v@fig@key\@empty
-      \edef\v@fig@raw{\detokenize{#2}}%
+      \edef\v@fig@raw{\detokenize\expandafter{#2}}%
       \filename@parse{\v@fig@raw}%
       \edef\v@fig@raw{\filename@base}%
       \vfigclaimkey\v@fig@key{\v@fig@raw}%
@@ -192,16 +192,24 @@ RECORDER_TEX = (
 \fi
 \ifdefined\v@fig@savepos\ifdefined\Ginclude@graphics
   \let\v@fig@include\Ginclude@graphics
+  %% The icons of the badge, the credit and the footer are no figures
+  %% (their macros hold the file); \v@fig@file is the file, expanded.
+  \def\v@fig@notif#1{\ifdefined#1\edef\v@fig@tmp{#1}%
+    \ifx\v@fig@tmp\v@fig@file\let\v@fig@keep\@empty\fi\fi}
   \def\Ginclude@graphics#1{%
     \setbox\v@fig@box\hbox{\v@fig@include{#1}}%
-    \if@filesw
+    \edef\v@fig@file{#1}\let\v@fig@keep\relax
+    \v@fig@notif\clew@iconpath\v@fig@notif\clew@sigiconpath
+    \v@fig@notif\ScitexWriterIcon
+    \if@filesw\else\let\v@fig@keep\@empty\fi
+    \ifx\v@fig@keep\relax
       \global\advance\v@fig@seq\@ne
-      \edef\v@fig@rec{\write\@auxout{\string\v@figpos{\detokenize{#1}}%
+      \edef\v@fig@rec{\write\@auxout{\string\v@figpos{\detokenize\expandafter{\v@fig@file}}%
         {\the\v@fig@seq}{\noexpand\v@fig@page}{\noexpand\v@fig@lastx}%
         {\noexpand\v@fig@lasty}{\the\wd\v@fig@box}{\the\ht\v@fig@box}%
         {\the\dp\v@fig@box}}}%
       \edef\v@fig@n{\the\v@fig@seq}%
-      \hbox{\v@fig@savepos\v@fig@rec\v@fig@bar{\v@fig@n}{#1}\box\v@fig@box}%
+      \hbox{\v@fig@savepos\v@fig@rec\v@fig@bar{\v@fig@n}{\v@fig@file}\box\v@fig@box}%
     \else
       \box\v@fig@box
     \fi}

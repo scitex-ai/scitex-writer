@@ -74,6 +74,11 @@ export function isJapanese(): boolean {
   return normalize(document?.documentElement?.lang) === "ja";
 }
 
+/** True on the author's own computer: nobody else looks after what is installed. */
+export function isOwnComputer(): boolean {
+  return document.querySelector<HTMLElement>(".writer-app")?.dataset.appMode === "standalone";
+}
+
 export function diagnosticsTranslate(
   key: DiagnosticsStringKey,
   params: Record<string, string | number> = {},

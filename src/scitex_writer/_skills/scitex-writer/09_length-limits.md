@@ -11,7 +11,7 @@ tags: [scitex-writer-length-limits]
 
 A reviewer reads every word. Set the limits first, write inside them.
 
-| Part | House default | Meaning |
+| Part | Default | Meaning |
 |---|---|---|
 | Main text (introduction to discussion) | 3,500 words | an upper limit, not a goal |
 | Abstract | 300 words | an upper limit, not a goal |
@@ -22,12 +22,13 @@ house default unless the author decides otherwise.
 
 ## Per project
 
-`config/config_manuscript.yaml` of the paper (the template ships every limit as `~`, that is
-"not checked"):
+A new paper starts with these two numbers in `config/config_manuscript.yaml`, and being over
+them is a warning. A paper made before this default keeps its own file: look there first, `~`
+means "not checked". Change it like this:
 
 ```yaml
 limits:
-  strict: true        # over a limit stops the build; false only warns
+  strict: true        # over a limit stops the build; false (the default) only warns
   references: ~       # e.g. 50
   words:
     abstract:  300
@@ -38,8 +39,18 @@ Write the source of each number as a comment (venue and year, or who decided and
 
 ## Check
 
-- Every compile checks the limits from the word counts it just made.
-- `scitex-writer check-limits` checks without a new compile.
+- `scitex-writer compile` counts the words anew before it starts and compares them.
+- `scitex-writer check-limits` does the same without a compile.
+- The shell way (`compile.sh`) does not check the limits; run `check-limits` beside it.
+
+## Supplement and revision
+
+- **Supplement:** no limit is set, and nothing is checked unless you add a `limits:` block to
+  `config/config_supplementary.yaml`. The rule is the reader's time: keep
+  what a reviewer needs to check a statement of the paper, and say it once.
+- **Revision:** the revised paper is still the manuscript, so its limits stay in force; what a
+  reviewer asked to add must fit in, or go to the supplement. The letter of response has no
+  limit. Write in it what changed and where, not the whole passage again.
 
 ## Over the limit
 

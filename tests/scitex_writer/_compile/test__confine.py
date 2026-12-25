@@ -13,9 +13,11 @@ file is placed OUTSIDE the project and each way of naming it is tried.
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -476,6 +478,160 @@ class TestServingProcessBesideOtherProjects:
         sys.path.remove(scripts)
         # Assert
         assert MARKER not in flat
+
+
+_STANDALONE = """
+import json, os, sys
+from django.conf import settings
+settings.configure(SCITEX_APP_MODE={mode!r}) if {mode!r} else settings.configure()
+from scitex_writer._compile._confine import engine_base_env, escaping_paths
+print(json.dumps({{"here": escaping_paths(sys.argv[1]), "engine": engine_base_env().get("SCITEX_WRITER_LIBRARY_LINK")}}))
+"""
+
+
+class TestTheLibraryLinkOfTheStandaloneEditor:
+    """The editor makes ``00_shared/scholar/library``, a link to the user's own library."""
+
+    @pytest.fixture
+    def opened(self, layout):
+        # Arrange: a fresh project, opened once by the editor of the user at `home`
+        home = layout["project"].parent / "home"
+        library = home / ".scitex" / "scholar" / "library"
+        library.mkdir(parents=True)
+        link = layout["workspace"] / "00_shared" / "scholar" / "library"
+        link.parent.mkdir(parents=True)
+        link.symlink_to(library)
+        return {**layout, "home": home, "library": library, "link": link}
+
+    def _seen(self, opened, mode="standalone", **extra):
+        """What a process serving the editor in ``mode`` says, and what it tells the engine."""
+        env = {
+            **{name: os.environ[name] for name in ("PATH", "PYTHONPATH") if name in os.environ},
+            "HOME": str(opened["home"]),
+            "DJANGO_SETTINGS_MODULE": "config.settings",
+            **extra,
+        }
+        done = subprocess.run(
+            [sys.executable, "-c", _STANDALONE.format(mode=mode), str(opened["workspace"])],
+            env=env, capture_output=True, text=True, timeout=60, check=True,
+        )
+        return json.loads(done.stdout.splitlines()[-1])
+
+    def _engine(self, opened, told):
+        """The exit code of the engine's own check, in the environment it is started with."""
+        env = {
+            "PATH": os.environ["PATH"],
+            "HOME": str(opened["home"]),
+            "SCITEX_WRITER_CONFINE_LINKS": "refuse",
+            "SCITEX_WRITER_LIBRARY_LINK": told,
+        }
+        rule = _REPO_ROOT / "scripts" / "python" / "_confine_rule.py"
+        return subprocess.run(
+            [sys.executable, str(rule), str(opened["workspace"])], env=env, capture_output=True, timeout=60
+        ).returncode
+
+    def test_the_editor_accepts_the_link_it_made(self, opened):
+        # Arrange
+        mode = "standalone"
+        # Act
+        seen = self._seen(opened, mode)
+        # Assert
+        assert seen == {"here": [], "engine": "own"}
+
+    def test_the_engine_accepts_the_link_the_editor_made(self, opened):
+        # Arrange
+        told = "own"
+        # Act
+        code = self._engine(opened, told)
+        # Assert
+        assert code == 0
+
+    @pytest.mark.parametrize("mode", ["hub", ""])
+    def test_a_host_refuses_it_as_before(self, opened, mode):
+        # Arrange: a deployment cannot switch it on by a variable either
+        told = {"SCITEX_WRITER_LIBRARY_LINK": "own"}
+        # Act
+        seen = self._seen(opened, mode, **told)
+        # Assert
+        assert seen == {
+            "here": ["00_shared/scholar/library: link leads outside the project"],
+            "engine": "refuse",
+        }
+
+    def test_the_engine_of_a_host_refuses_it(self, opened):
+        # Arrange
+        told = "refuse"
+        # Act
+        code = self._engine(opened, told)
+        # Assert
+        assert code == 77
+
+    def test_a_declared_refusal_holds_in_the_editor_too(self, opened):
+        # Arrange
+        declared = {"SCITEX_WRITER_CONFINE_LINKS": "refuse"}
+        # Act
+        seen = self._seen(opened, **declared)
+        # Assert
+        assert seen["engine"] == "refuse"
+
+    def test_a_changed_target_is_refused(self, opened):
+        # Arrange
+        opened["link"].unlink()
+        opened["link"].symlink_to(opened["outside"])
+        # Act
+        codes = len(self._seen(opened)["here"]), self._engine(opened, "own")
+        # Assert
+        assert codes == (1, 77)
+
+    def test_a_folder_below_the_library_is_refused(self, opened):
+        # Arrange
+        below = opened["library"] / "MASTER"
+        below.mkdir()
+        opened["link"].unlink()
+        opened["link"].symlink_to(below)
+        # Act
+        codes = len(self._seen(opened)["here"]), self._engine(opened, "own")
+        # Assert
+        assert codes == (1, 77)
+
+    def test_the_library_of_another_user_is_refused(self, opened):
+        # Arrange
+        other = opened["home"].parent / "other" / ".scitex" / "scholar" / "library"
+        other.mkdir(parents=True)
+        opened["link"].unlink()
+        opened["link"].symlink_to(other)
+        # Act
+        codes = len(self._seen(opened)["here"]), self._engine(opened, "own")
+        # Assert
+        assert codes == (1, 77)
+
+    @pytest.mark.parametrize("place", ["library", "00_shared/library", "01_manuscript/00_shared/scholar/library"])
+    def test_the_same_target_at_another_place_is_refused(self, opened, place):
+        # Arrange
+        link = opened["workspace"] / place
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(opened["library"])
+        # Act
+        codes = len(self._seen(opened)["here"]), self._engine(opened, "own")
+        # Assert
+        assert codes == (1, 77)
+
+    def test_another_link_beside_it_is_refused(self, opened):
+        # Arrange
+        (opened["workspace"] / "linked").symlink_to(opened["outside"])
+        # Act
+        codes = self._seen(opened)["here"], self._engine(opened, "own")
+        # Assert
+        assert codes == (["linked: link leads outside the project"], 77)
+
+    def test_a_source_that_names_a_file_through_the_link_is_refused(self, opened):
+        # Arrange
+        (opened["library"] / "notes.tex").write_text(MARKER)
+        _write(opened["workspace"], r"\input{00_shared/scholar/library/notes.tex}")
+        # Act
+        codes = len(self._seen(opened)["here"]), self._engine(opened, "own")
+        # Assert
+        assert codes == (1, 77)
 
 
 class TestOrdinaryProjectsAreNotRefused:

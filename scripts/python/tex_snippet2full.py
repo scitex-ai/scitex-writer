@@ -221,6 +221,19 @@ def wrap_body_content(body_content: str, color_mode: str, preamble: str = "") ->
     )
 
 
+def document_text(root: Path, document: str) -> str:
+    """The title and the sections of ``document``, as far as they can be read."""
+    sources = [root / "00_shared" / "title.tex"]
+    sources += sorted((root / document / "contents").glob("*.tex"))
+    parts = []
+    for source in sources:
+        try:
+            parts.append(source.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            continue
+    return "\n".join(parts)
+
+
 def body_root(args) -> Path:
     """The folder a snippet without a project resolves its files from."""
     return Path(args.output).resolve().parent
@@ -298,10 +311,12 @@ def main():
 
     # Japanese, Chinese or Korean letters, by the rule of the full compile.
     from _cjk_text import CjkNotPossible, prepare_cjk
+    from _symbol_text import prepare_symbols
 
     root = Path(args.project_root) if args.project_root else body_root(args)
     try:
-        result = prepare_cjk(result, root)
+        beside = document_text(root, args.document) if args.project_root else ""
+        result = prepare_symbols(prepare_cjk(result, root, beside=beside), root)
     except CjkNotPossible as refusal:
         print(f"CJK-NOT-POSSIBLE: {refusal}", file=sys.stderr)
         sys.exit(1)

@@ -14,6 +14,14 @@ from pathlib import Path
 from typing import Callable, Optional
 
 
+#: ``python -m <argv[1]>`` that finds installed modules only.
+_RUN_INSTALLED = (
+    "import sys; sys.path[:] = [p for p in sys.path if p]; import runpy; "
+    "del sys.argv[0]; "
+    "runpy.run_module(sys.argv[0], run_name='__main__', alter_sys=True)"
+)
+
+
 def scholar_cli_on_path(
     which: Optional[Callable[[str], Optional[str]]] = None,
     module_check: Optional[Callable[[], bool]] = None,
@@ -45,7 +53,9 @@ def _command_prefix() -> list[str]:
         return [cli]
     import sys
 
-    return [sys.executable, "-m", "scitex_scholar"]
+    # `-m` would look in the working directory first, and that is the
+    # project's folder.
+    return [sys.executable, "-c", _RUN_INSTALLED, "scitex_scholar"]
 
 
 def enrich_bib(

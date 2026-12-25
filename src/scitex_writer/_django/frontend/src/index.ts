@@ -433,8 +433,10 @@ async function bootstrap(): Promise<void> {
   if (docSelect) docSelect.value = initialDocType;
   currentDocType = initialDocType;
   void leftOut?.refresh(initialDocType);
+  if (info.whole_pdfs?.includes(initialDocType)) compile?.openWithWholePaper();
   await sections?.load(initialDocType);
-  // The selected section loads its own isolated preview through loadSection.
+  // loadSection shows the whole paper, or a preview of the section when no
+  // whole paper was made yet.
   }
 
   /** True when the section is open now. */

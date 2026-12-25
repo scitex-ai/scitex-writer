@@ -77,6 +77,11 @@
                              % \ifclewpreslegend (end-of-doc) and NOT in the
                              % master set, so master-on won't double-render it.
 
+%% The paper the boxes stand on, and what makes a colour light enough to be read
+%% on it: white and nothing here; dark_mode.tex, read later, sets both.
+\definecolor{clewPaper}{gray}{1}
+\providecommand{\scitexTint}{}
+
 %% --- verdict palette ---
 %% scitex-clew OWNS the palette (what to render). It emits \definecolor{clewX}
 %% in clew_rendered.tex. These \providecolor lines are only a writer-side
@@ -170,12 +175,12 @@
 %% values. ulem \uwave handles both robustly. A highlight-too needs a non-soul
 %% mechanism (tikz background / lua-ul under xelatex) -- deferred to the operator.
 \newcommand{\clewDecorate}[1]{%
-  {\clewNoLinkBorder\color{clewVerdict}\clewUwave{#1}}}
+  {\clewNoLinkBorder\color{clewVerdict\scitexTint}\clewUwave{#1}}}
 
 %% Figure provenance CHIP: a small verdict-colored filled square, appended to a
 %% figure caption (a wavy underline is for inline text/cites; a figure mark is a
 %% discrete chip). Uses clewVerdict, \definecolor'd by \clewfig before this runs.
-\newcommand{\clewFigChip}{\,{\color{clewVerdict}\rule[0pt]{0.6em}{0.6em}}}
+\newcommand{\clewFigChip}{\,{\color{clewVerdict\scitexTint}\rule[0pt]{0.6em}{0.6em}}}
 
 %% --- claim positions for PDF readers (the Live Paper) ---
 %% \clewval / \clewmark record where their text starts and ends on the page,
@@ -401,16 +406,16 @@
 %% --- "Clew Verified" badge (hyperlinked to the clew repo) ---
 \newcommand{\clewVerifiedBadge}{%
   \ifnum\clew@allverified=1
-    \clewHref{\clewBadgeURL}{\colorbox{clewVerified!12!white}{%
-      \textcolor{clewVerified}{\small\faCheckCircle\ Clew Verified}}}%
+    \clewHref{\clewBadgeURL}{\colorbox{clewVerified!12!clewPaper}{%
+      \textcolor{clewVerified\scitexTint}{\small\faCheckCircle\ Clew Verified}}}%
   \else
     \ifnum\numexpr\clew@total-\clew@verified-\clew@exceptions\relax=0
-      \clewHref{\clewBadgeURL}{\colorbox{clewException!12!white}{%
-        \textcolor{clewException}{\small\faCheckCircle\ %
+      \clewHref{\clewBadgeURL}{\colorbox{clewException!12!clewPaper}{%
+        \textcolor{clewException\scitexTint}{\small\faCheckCircle\ %
           \clew@countclaims, \clew@countexceptions}}}%
     \else
-      \clewHref{\clewBadgeURL}{\colorbox{clewUnverified!12!white}{%
-        \textcolor{clewUnverified}{\small\faExclamationTriangle\ %
+      \clewHref{\clewBadgeURL}{\colorbox{clewUnverified!12!clewPaper}{%
+        \textcolor{clewUnverified\scitexTint}{\small\faExclamationTriangle\ %
           \clew@countclaims, %
           \the\numexpr\clew@total-\clew@verified-\clew@exceptions\relax\ unverified%
           \ifnum\clew@exceptions>0 , \clew@countexceptions\fi}}}%
@@ -440,7 +445,7 @@
 %% time), or nothing when unavailable (graceful fallback to a version-less line).
 \newcommand{\clewSignature}{%
   \par\vspace{0.8em}%
-  {\footnotesize\color{gray}\raggedleft
+  {\footnotesize\color{gray\scitexTint}\raggedleft
     \clewHref{\clewSigURL}{\clewColophonIcon\clewSigText\writerVersionSuffix}\par}}
 %% Tool-version suffix: " vX.Y.Z" when render_clew stamped \clew@version (from
 %% the clew export or `clew --version`); nothing when absent. \@empty test =
@@ -458,7 +463,7 @@
   \ifx\writer@version\@empty\else\ v\writer@version\fi}
 %% "Provenance audited by SciTeX Clew vX.Y.Z" -> clew repo, right-aligned, same snake.
 \newcommand{\clewAttestation}{%
-  {\footnotesize\color{gray}\raggedleft
+  {\footnotesize\color{gray\scitexTint}\raggedleft
     \clewHref{\clewAttestURL}{\clewColophonIcon\clewAttestText\clewVersionSuffix}\par}}
 
 %% --- status legend (SELF-DEMONSTRATING) ---
@@ -470,9 +475,9 @@
 %% NB: state names follow clew's unified schema 1.5 (the red state is "failed";
 %% the internal color macro stays clewUnverified for back-compat with existing
 %% clew_rendered.tex files).
-\newcommand{\clewLabel}[2]{{\color{#1}\clewUwave{#2}}}
+\newcommand{\clewLabel}[2]{{\color{#1\scitexTint}\clewUwave{#2}}}
 \newcommand{\clewLegend}{%
-  \par\vspace{0.5em}\noindent{\footnotesize\color{gray}%
+  \par\vspace{0.5em}\noindent{\footnotesize\color{gray\scitexTint}%
     \textbf{Clew status:}\ %
     \clewLabel{clewVerified}{verified}\quad
     \clewLabel{clewSuspect}{suspect}\quad
@@ -486,7 +491,7 @@
 \newcommand{\clewExplainer}{%
   \ifclewpresexplainer\ifclewpresmarkers
     \par\medskip\noindent
-    \fcolorbox{gray}{gray!6!white}{%
+    \fcolorbox{gray}{gray!6!clewPaper}{%
       \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
         \small
         {\bfseries How to read provenance marks}\par\smallskip
@@ -530,15 +535,37 @@
       \raisebox{-0.2em}{\includegraphics[height=1.1em]{\clew@iconpath}}\kern0.3em}{}%
     \endgroup
   \fi}
+%% The project page's short address after the credit (\clewAttributionAddress,
+%% scitex-clew 0.50.1 and later), so the line can be read and typed from paper
+%% where the link cannot be followed. Nothing with an older Clew.
+\newcommand{\clewAttributionAddressPart}{%
+  \ifdefined\clewAttributionAddress\quad\clewAttributionAddress\fi}
 \newcommand{\clewAttributionLine}{%
   \ifdefined\clewAttributionText
     \par\vspace{-0.5\baselineskip}%
-    {\scriptsize\color{gray}\raggedleft
+    {\scriptsize\color{gray\scitexTint}\raggedleft
       \ifdefined\clewAttributionURL
-        \clewHref{\clewAttributionURL}{\clewAttributionMark\clewAttributionText}%
+        \clewHref{\clewAttributionURL}{\clewAttributionMark\clewAttributionText
+          \clewAttributionAddressPart}%
       \else
-        \clewAttributionMark\clewAttributionText
+        \clewAttributionMark\clewAttributionText\clewAttributionAddressPart
       \fi\par}%
+  \fi}
+
+%% \clewCitationLine: one short line under the statuses counting the
+%% manuscript's citations, which are their own kind of claim (the source is the
+%% cited work) and never among the claims above: "K citations, M checked against
+%% their source". Clew owns the wording (\clewCitationSummary in
+%% clew_rendered.tex, scitex-clew 0.50 and later; empty when nothing is cited);
+%% writer only renders it. With an older Clew nothing is drawn.
+\newcommand{\clewCitationLine}{%
+  \ifdefined\clewCitationSummary
+    \ifx\clewCitationSummary\@empty\else
+      \par\smallskip\noindent\clewCitationSummary.\par
+      %% \clewAttributionLine pulls itself up by half a line into the space an
+      %% itemize leaves below it; give that space back after this line.
+      \vspace{0.5\baselineskip}%
+    \fi
   \fi}
 
 %% --- clew provenance INTRO section (replaces the old bottom legend) ---
@@ -563,7 +590,7 @@
   \fi\fi}
 \newcommand{\clewIntroBox}{%
     \par\medskip\noindent
-    \fcolorbox{gray}{gray!6!white}{%
+    \fcolorbox{gray}{gray!6!clewPaper}{%
       \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
         \small
         {\bfseries Provenance marks}%
@@ -577,6 +604,7 @@
           \@ifundefined{clew@hassentences}{}{%
             \item \clewLabel{clewSentence}{sentence}\ -- \clewSentenceMeaning}
         \end{itemize}%
+        \clewCitationLine
         \clewAttributionLine
       \end{minipage}}\par\medskip}
 

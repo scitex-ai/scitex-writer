@@ -25,7 +25,7 @@ Design contracts and cross-repo agreements (ratified or draft):
 - **06_SPEC_ARTICLE_BUNDLE.md** - Article bundle (content, `scitex-writer.article-bundle/v1`) + layout profiles (format, `scitex-writer.layout-profile/v1`; default `paper`, built-in `magazine`, project/user YAML by config) behind `render-article`; sample render: `magazine-sample-ja.png`
 
 ### MCP Tools
-- **MCP_TOOLS.md** - Reference for all 47 MCP tools for AI agent integration
+- **MCP_TOOLS.md** - Reference for the MCP tools for AI agent integration
 
 ## Subdirectories
 

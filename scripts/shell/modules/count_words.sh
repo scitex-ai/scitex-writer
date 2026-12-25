@@ -120,7 +120,10 @@ _count_words() {
     # to 0 when texcount printed nothing (empty section / warning-only output /
     # texcount hiccup). Fail-safe, never fatal.
     local _raw _count
-    _raw=$(eval "$TEXCOUNT_CMD -opt=\"$TEXCOUNT_RULES\" \"$input_file\" -inc -1 -sum 2> >(grep -v 'gocryptfs not found' >&2)")
+    local -a texcount_words
+    read -ra texcount_words <<<"$TEXCOUNT_CMD"
+    _raw=$("${texcount_words[@]}" "-opt=$TEXCOUNT_RULES" "$input_file" -inc -1 -sum \
+        2> >(grep -v 'gocryptfs not found' >&2))
     _count=$(printf '%s' "$_raw" | grep -oE '[0-9]+' | head -1)
     echo "${_count:-0}" >"$output_file"
 }
@@ -160,7 +163,8 @@ count_IMRaD() {
         if [ -f "$SCITEX_WRITER_WORDCOUNT_DIR/${section}_count.txt" ]; then
             local count
             count=$(cat "$SCITEX_WRITER_WORDCOUNT_DIR/${section}_count.txt" 2>/dev/null || echo 0)
-            imrd_total=$((imrd_total + count))
+            count="${count//[^0-9]/}"
+            imrd_total=$((imrd_total + 10#${count:-0}))
         fi
     done
     echo "$imrd_total" >"$SCITEX_WRITER_WORDCOUNT_DIR/imrd_count.txt"

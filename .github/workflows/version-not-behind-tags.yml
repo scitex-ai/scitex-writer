@@ -16,8 +16,8 @@ on:
 jobs:
   version-not-behind-tags:
     name: version-not-behind-tags
-    # Explicit, version-controlled pool (see .github/runner-pools.yaml).
-    runs-on: ["self-hosted", "Linux", "X64", "scitex-org-cpu"]
+    # GitHub's own machine, as for the other checks of this public repository.
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:

@@ -8,21 +8,21 @@ tags: [scitex-writer-cli-reference]
 # CLI Reference
 
 ```bash
-scitex-writer compile [project_dir]          # Compile manuscript
-scitex-writer compile --supplementary        # Compile supplementary
-scitex-writer compile --revision             # Compile revision
+scitex-writer compile-manuscript -p PROJECT   # Compile manuscript
+scitex-writer compile-supplementary          # Compile supplementary
+scitex-writer compile-revision               # Compile revision
 
-scitex-writer export [project_dir]           # Export for submission
-scitex-writer export --overleaf              # Export to Overleaf
+scitex-writer export-manuscript [PROJECT]    # arXiv-ready tarball
+scitex-writer migration export [PROJECT]     # ZIP for Overleaf
 
-scitex-writer bib add KEY                    # Add bibliography entry
-scitex-writer bib list                       # List entries
+scitex-writer bib add ENTRY                  # Add one BibTeX entry (its text)
+scitex-writer bib list-entries               # List entries
 
 scitex-writer mcp start                      # Start MCP server
 scitex-writer mcp doctor                     # Diagnose MCP setup
 
 scitex-writer skills list                    # List skills
-scitex-writer skills get                     # Get skill content
+scitex-writer skills get NAME                # Print one skill page
 ```
 
 ## The engine's `compile.sh` subcommands

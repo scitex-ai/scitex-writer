@@ -5,7 +5,11 @@
 """
 Project creation logic for writer module.
 
-Handles creating new writer projects from template.
+Handles creating new writer projects from template. The template is the one the
+installed package carries (:mod:`._template`), so a new project needs no network
+and always matches the engine that compiles it. Git is asked for a template only
+when the caller names another one: a branch, a tag, a repository, or the
+``origin`` strategy, which keeps the template's own history.
 """
 
 from __future__ import annotations
@@ -13,12 +17,12 @@ from __future__ import annotations
 import os
 import re
 import shutil
-import subprocess
 from pathlib import Path
 from typing import Callable, Optional
 
 from scitex_logging import getLogger
 
+from ._template import copy_template
 from ._workspace_files import (
     stamp_workspace_version,
     write_workspace_config,
@@ -36,7 +40,8 @@ logger = getLogger(__name__)
 # copy that could go stale.
 TEMPLATE_REPO_URL = "https://github.com/scitex-ai/scitex-writer.git"
 
-# The template branch a DEVELOPMENT install clones when no branch/tag is given.
+# The template branch a DEVELOPMENT install clones when a template repository is
+# named without a branch or tag.
 # A released install clones the tag of its own version instead
 # (:func:`default_template_ref`): the installed engine compiles the workspace,
 # so the template must come from the same release, not from whatever develop
@@ -49,7 +54,7 @@ _RELEASE_VERSION = re.compile(r"\d+\.\d+\.\d+")
 def default_template_ref(
     version: Optional[str] = None, editable: Optional[bool] = None
 ) -> tuple[str, Optional[str]]:
-    """The template ref to clone when the caller names none, and a warning.
+    """The ref to clone from a named template repository, and a warning.
 
     A released scitex-writer ``X.Y.Z`` clones the tag ``vX.Y.Z``: the template
     files match the engine that will compile them. A development install --
@@ -124,6 +129,27 @@ WORKSPACE_TEMPLATE_DIRS = (
 WORKSPACE_TEMPLATE_FILES = (".gitignore", "README.md")
 
 
+def names_another_template(
+    git_strategy: Optional[str] = None,
+    branch: Optional[str] = None,
+    tag: Optional[str] = None,
+    template_url: Optional[str] = None,
+) -> bool:
+    """Whether the caller asks for a template other than the installed one.
+
+    A branch, a tag, a repository (the argument or
+    ``$SCITEX_WRITER_TEMPLATE_URL``), or ``origin``: the template with its own
+    Git history, for working on the template itself.
+    """
+    return bool(
+        branch
+        or tag
+        or template_url
+        or os.environ.get(TEMPLATE_URL_ENV)
+        or git_strategy == "origin"
+    )
+
+
 def resolve_template_url(template_url: Optional[str] = None) -> str:
     """Return the template source to clone.
 
@@ -145,20 +171,24 @@ def clone_writer_project(
     """
     Initialize a new writer project directory from scitex-writer template.
 
+    The template comes from the installed package, without a network, unless
+    ``branch``, ``tag`` or ``template_url`` names another one.
+
     Args:
         project_dir: Path to project directory (will be created)
         git_strategy: Git initialization strategy (optional)
             - 'child': Create isolated git in project directory (default)
             - 'parent': Use parent git repository (the template's .git is
               removed so the enclosing repository tracks the files)
-            - 'origin': Preserve template's original git history
+            - 'origin': Preserve template's original git history (a clone)
             - None or 'none': Disable git initialization
-        branch: Specific branch of the template repository to clone (optional)
-            If None, clones the default branch. Mutually exclusive with tag.
-        tag: Specific tag/release of the template repository to clone (optional)
-            If None, clones the default branch. Mutually exclusive with branch.
+        branch: Specific branch of the template repository to clone (optional).
+            Mutually exclusive with tag.
+        tag: Specific tag/release of the template repository to clone (optional).
+            Mutually exclusive with branch.
         template_url: Template repository to clone (optional). Defaults to
-            ``$SCITEX_WRITER_TEMPLATE_URL``, then :data:`TEMPLATE_REPO_URL`.
+            ``$SCITEX_WRITER_TEMPLATE_URL``; :data:`TEMPLATE_REPO_URL` when only
+            a branch or tag is named.
 
     Returns:
         True if successful, False otherwise
@@ -177,31 +207,11 @@ def clone_writer_project(
             logger.error(f"Directory already exists: {project_path}")
             return False
 
-        # No explicit branch/tag: the tag of the installed release, so the
-        # template matches the engine that compiles it (develop only for a
-        # development install, with a warning).
-        explicit = branch or tag
-        if explicit:
-            ref = explicit
-        else:
-            ref, warning = default_template_ref()
-            if warning:
-                logger.warning(warning)
-        url = resolve_template_url(template_url)
-
-        ok = _clone_template(url, ref, project_path, git_strategy)
-        if not ok and not explicit and ref != DEFAULT_TEMPLATE_BRANCH:
-            # A mirror or offline copy may carry branches but not this tag.
-            logger.warning(
-                f"The template at {url} has no tag {ref}; using its "
-                f"'{DEFAULT_TEMPLATE_BRANCH}' branch instead, which may not "
-                "match this scitex-writer. Pass --tag to pin it."
-            )
-            shutil.rmtree(project_path, ignore_errors=True)
-            ok = _clone_template(
-                url, DEFAULT_TEMPLATE_BRANCH, project_path, git_strategy
-            )
-        if not ok:
+        if not names_another_template(git_strategy, branch, tag, template_url):
+            copy_template(project_path)
+        elif not _clone_named_template(
+            project_path, git_strategy, branch or tag, template_url
+        ):
             return False
 
         if git_strategy != "origin":
@@ -231,15 +241,7 @@ def clone_writer_project(
             git_dir = project_path / ".git"
             if git_dir.exists():
                 shutil.rmtree(git_dir)
-            subprocess.run(["git", "init"], cwd=str(project_path), capture_output=True)
-            subprocess.run(
-                ["git", "add", "."], cwd=str(project_path), capture_output=True
-            )
-            subprocess.run(
-                ["git", "commit", "-m", "Initial commit from scitex-writer template"],
-                cwd=str(project_path),
-                capture_output=True,
-            )
+            _commit_new_project(project_path)
         # "origin" keeps the template's git history as-is
 
         logger.info(f"Successfully created writer project at {project_path}")
@@ -248,6 +250,53 @@ def clone_writer_project(
     except Exception as e:
         logger.error(f"Failed to initialize writer directory: {e}")
         return False
+
+
+def _commit_new_project(project_path: Path) -> None:
+    """A repository of its own for the project, with its first commit.
+
+    The project is complete without one, so a machine without Git, or a Git
+    without a user name, is reported and nothing is undone.
+    """
+    try:
+        for args in (
+            ["init"],
+            ["add", "."],
+            ["commit", "-m", "Initial commit from scitex-writer template"],
+        ):
+            if not _run_git(args, cwd=project_path):
+                return
+    except FileNotFoundError:
+        logger.warning(f"git is not installed: {project_path} has no Git repository.")
+
+
+def _clone_named_template(
+    project_path: Path,
+    git_strategy: Optional[str],
+    explicit: Optional[str],
+    template_url: Optional[str],
+) -> bool:
+    """Clone the template the caller named (:func:`names_another_template`)."""
+    if explicit:
+        ref = explicit
+    else:
+        # The tag of the installed release, so the template matches the engine
+        # that compiles it (develop only for a development install).
+        ref, warning = default_template_ref()
+        if warning:
+            logger.warning(warning)
+    url = resolve_template_url(template_url)
+    ok = _clone_template(url, ref, project_path, git_strategy)
+    if not ok and not explicit and ref != DEFAULT_TEMPLATE_BRANCH:
+        # A mirror or offline copy may carry branches but not this tag.
+        logger.warning(
+            f"The template at {url} has no tag {ref}; using its "
+            f"'{DEFAULT_TEMPLATE_BRANCH}' branch instead, which may not "
+            "match this scitex-writer. Pass --tag to pin it."
+        )
+        shutil.rmtree(project_path, ignore_errors=True)
+        ok = _clone_template(url, DEFAULT_TEMPLATE_BRANCH, project_path, git_strategy)
+    return ok
 
 
 def _clone_template(
@@ -265,12 +314,9 @@ def _clone_template(
 
 def _run_git(args: list, cwd: Optional[Path] = None) -> bool:
     """Run ``git <args>``; log stderr and return False on failure."""
-    result = subprocess.run(
-        ["git", *args],
-        cwd=str(cwd) if cwd else None,
-        capture_output=True,
-        text=True,
-    )
+    from .._utils._git_run import run_git
+
+    result = run_git(args, cwd or Path.cwd(), capture_output=True, text=True)
     if result.returncode != 0:
         logger.error(f"git {args[0]} failed: {result.stderr.strip()}")
         return False
@@ -412,6 +458,7 @@ __all__ = [
     "default_template_ref",
     "drop_escaping_links",
     "ensure_project_exists",
+    "names_another_template",
     "resolve_template_url",
 ]
 

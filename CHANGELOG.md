@@ -7,6 +7,174 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **The PDF outline shows the author's own words in figure and table titles.** A command that prints a
+  term (`\method{}`) was dropped from the title: "One , its parts".
+
+## [2.60.2] - 2026-12-25
+
+The changes of 2.60.0 and 2.60.1 on PyPI. Since 2.60.1 only tests changed: they also hold where the package
+is found through `PYTHONPATH` alone, without `pip`, and on a busy machine.
+
+## [2.60.1] - 2026-12-25
+
+Tagged, not published on PyPI. Its changes reach PyPI with 2.60.2.
+
+### Changed
+- **Settings are read as data.** The engine takes a fixed list of settings from `config/config_*.yaml`
+  and uses each value as it is written. A value that cannot be used (a path that begins with `-` or holds
+  one of `: $ " \` or a backtick, a number or colour that is none) ends the compile with the name of the setting.
+  Variables such as `$HOME` are no longer filled in, except at the start of a container image.
+- On a server for its users (`SCITEX_WRITER_CONFINE_LINKS=refuse`), a path setting has to stay in the
+  project, and container images and the settings of git come from the server. The standalone editor keeps
+  those of the person.
+- Comparisons with the history are git's own, without an external program for them.
+
+### Fixed
+- File names with spaces, quotes or other signs reach mermaid, ImageMagick, texcount and the LaTeX programs whole.
+- The engine's Python steps use installed modules, also when a file of the same name lies in the project.
+- Settings load with one start of `yq` instead of 36, and GNU parallel is not needed for it.
+
+## [2.60.0] - 2026-12-25
+
+Tagged, not published on PyPI. Its changes reach PyPI with 2.60.2.
+
+### Added
+- `scitex_writer.claims`: `load_claims`, `add_claims` and `render_claims` for all claims of a workspace, and
+  `scitex_writer.compile.finished_jobs` for the PDF compiles of the API that are still kept. A host
+  program needs no private module for either any more.
+- **Every cited entry is a Clew citation claim.** Before `clew export-tex`,
+  the compile registers one citation claim per key the document cites
+  (`scripts/python/register_citation_claims.py`, its own sources and
+  `00_shared`, in reading order with the file and line of the first
+  citation). Clew checks each entry against the work its DOI names, in the
+  installed offline corpora only (`SCITEX_CLEW_CITATION_RESOLVER=auto` also asks
+  web services), and records the entry's file and hash. A key no longer
+  cited is withdrawn. Needs scitex-clew 0.50.0; skipped with a notice without
+  it or without a claim store.
+- **The anchors file says where each citation mark is printed.**
+  `<pdf>-anchors.json` gains `citations[<bib key>]` (`kind: "citation"`,
+  `page`, `bbox`, `occurrences`), read from hyperref's `cite.<key>` link
+  annotations in the compiled PDF (new dependency: `pypdf`).
+- **The "Provenance marks" box counts citations on one line of their own**
+  under the statuses ("K citations, M checked against their source"), worded
+  by Clew (`\clewCitationSummary`); nothing is drawn with an older Clew.
+- **The credit line shows Clew's short address.** After "Provenance marks
+  provided by SciTeX Clew vX" the box prints `github.com/scitex-ai/scitex-clew`
+  (`\clewAttributionAddress`, scitex-clew 0.50.1), so it reads on paper; the
+  badge and attestation links point there too (they named the old location).
+- The package icon states its source and licence (`_assets/icon.toml`); its file is
+  now `_assets/icon.svg`.
+- A server can compile in separate containers: `SCITEX_WRITER_COMPILE_SLOTS`
+  names folders shared with worker containers. Papers, supplementary material,
+  revisions and section previews are made there. Several people wait in a fair
+  queue, and the editor shows the place in it, in English and Japanese. One
+  person holds one place at most: a second PDF is made after the first one.
+  A host names the person with `scitex_writer.compile.compiling_for`.
+  A project may bring 20,000 files, 5,000 folders and 400 MB, 40 levels deep; a
+  link to a folder elsewhere in the project is left out and named in the log.
+  `SCITEX_WRITER_COMPILE_AT_ONCE` below the number of folders leaves spare places, so
+  nobody waits until a container is back. While all of them come back the editor says
+  so; every answer that names the server as the reason leaves a line in the log.
+
+### Changed
+- A new project needs no network. The template is part of the wheel, and `create-project`,
+  `scitex_writer.Writer`, `ensure_workspace`, `sw.project.clone` and `update-project` copy it from there:
+  the same files, links and modes a clone of the release tag gave. It always matches the engine, so
+  the warnings about a missing tag and the `develop` branch are gone. Git clones a template only when
+  another one is named: `--branch`, `--tag`, a template repository (`template_url`,
+  `$SCITEX_WRITER_TEMPLATE_URL`), or `--git-strategy origin`.
+- `sw.project.clone` and the MCP tool `writer_project_clone` make the paper only. They used to put the
+  whole repository of the package into it.
+- A project is made on a machine without Git, too; the log says that it has no repository.
+- A new paper starts with length limits: abstract 300 words, main text 3,500 words. Being
+  over them is a warning; `limits.strict: true` makes it an error. Existing papers keep
+  their own `config/config_manuscript.yaml`.
+
+### Fixed
+- Highlighted, underlined, struck-out and spaced words (`\hl`, `\ul`, `\st`, `\so`) were missing
+  from the PDF, without a message, with TeX Live 2025 when the lines are numbered, as they are
+  in the template. They are printed again.
+- **The main text cites the current numbers of the supplement.** After a table or figure was
+  added there, "Table S3" stayed where the supplement said S4, and a new one was "??",
+  however often one compiled: the clean-up put the numbers of the compile before back.
+- **The page footer of `--signature-footer` compiles on TeX Live 2025.** It used a package
+  that hyperref no longer loads, and the compile stopped.
+- **Greek letters and mathematical signs typed as plain text are printed.** "ρ = −0.52"
+  lost its symbol in Japanese papers (the letters α to ω, `≤`, `≥`, `≠`, `≈`) and in English
+  ones (those, the minus sign `−`, raised and lowered figures, `⇒`, `∞`). In a formula,
+  an English paper even printed another letter: `$5 ± 2$` read "5 ś 2". About 180
+  characters are covered, in the text, the title, tables, captions, formulas and the cited
+  references, in the whole paper and in the preview of a section. Copied text holds the
+  character. A character that printed before is printed as before, and one that the author
+  has declared keeps the author's meaning. No new system package.
+- The warning for a character that is still lost says what to write instead. For a letter that no
+  command writes (kanji, kana, Hangul and others) it says that no font there can show it, that the
+  paper is not wrong, and whom to tell or, on the author's own computer, what to install.
+- **No sign of a Japanese, Chinese or Korean paper is lost.** `①`, `☆`, `◎`, `―`, `Ⅲ` and `ⅲ` were
+  missing in the PDF, also beside a few Japanese words in an English paper. Any sign that the
+  Latin font lacks and the Japanese font has is printed now.
+- A paper that loads `xeCJK` or `fontspec` and names no font gets one with its letters. `xeCJK`
+  alone took a Chinese font, and 脳 vanished; `fontspec` alone printed no kanji. A font that the
+  author has named is kept.
+- The preview of a section with kanji only has the letter shapes of the whole paper, and a few
+  Chinese or Japanese words among the references no longer change the font of the text.
+- Every lost character is named once, for all fonts and places, however many there are. The list
+  stopped after 20 lines, and one character could fill them.
+- **Writer opens with the whole paper when it was made before.** It opened with a preview of
+  the first section: one page with the title, the authors and "Journal Name Here", and
+  Download gave that page. The menu now says whether Download gives the whole PDF or only a
+  preview of the section, and the file of a preview is named so.
+- The dark PDF: the "Provenance marks" box printed pale text on white. It takes the dark page's colour
+  now, and the marks, the placeholder, the highlights, the revision letter's colours and boxes and the
+  footer can be read as well (at least 4.5 to 1). `\hl` shows its highlight again. The light PDF is unchanged.
+- The standalone editor reaches the bottom of the window; 65 px stayed empty.
+- The line above the PDF that names the sections not in it is no longer half covered by the bar with
+  the menu button.
+- The side panel shows "Import / Export" only when it offers something. It held two notes about
+  things to come.
+- The standalone editor compiles the whole paper again.
+- "Link to source" takes the whole number when only a part of it is selected: a double-click on
+  31.9 selects "31". When the chosen value and the text differ, the dialog says what will change.
+- "Link to source" tells the author when a link cannot be proven yet, in English and Japanese.
+- The header of the compiled `.tex` and the signature footer name the version
+  that compiled the file, found the same way as the PDF's own stamp. They read
+  whatever `pyproject.toml` or `VERSION` lay beside the scripts: an old version
+  in a workspace made from the template, `unknown` in an installed package (#564).
+- The icons of the footer, the credit line and the badge are no longer listed as
+  figures in the anchors file. A figure included through a macro is listed under
+  its file, not under the macro's name (#660).
+- A compile no longer needs GNU `parallel`, which no compile step uses, and the
+  quick start names the commands and places that exist (#505).
+- The PDF is made on a machine without GNU `parallel`. The step that makes it did not
+  know the settings file there and stopped.
+- The collaboration pane shows who is here on servers that keep the CSRF cookie
+  from scripts: its heartbeat was refused there. When a heartbeat fails, the pane
+  says so instead of staying on "Connecting…" or showing an old count.
+- `scripts/build_frontend.py` removes the files of older builds. Each build left about 150
+  behind, and the package shipped them. The build before the new one is kept for editors
+  that are open during an update.
+- `\scitexfig` and `\scitextab` in the supplement place the supplement's own figure
+  or table. They read the manuscript's folder: the supplement showed the
+  manuscript's figure of that number, or an old copy left there after the figure
+  had moved to the supplement.
+- `Writer.compile_supplementary()` builds the PDF. It passed `--figs`, which the
+  script does not know: it printed its help and stopped.
+- `guidelines show-methods` works: its file had a name nobody looked for.
+- The check of the finished PDF also finds an unresolved claim whose id holds a
+  space.
+- `--help` no longer names `$SCITEX_WRITER_CONFIG`, which nothing reads, and
+  gives the right default of `check-paper-symlink --level` (`warn`).
+- The test of the skill pages runs; it looked in `tests/` and always skipped.
+
+### Documentation
+- The pre-submission grep gate finds what it looks for. The printed commands
+  never matched `\placeholder`, `\ph` or `\hlref`, missed captions, and missed
+  every claim id with a digit, a capital or a hyphen. **A manuscript that passed
+  this gate before should be checked again.**
+- Skill pages, usage guide, MCP reference and Sphinx quick start describe the
+  commands, options, defaults and tools that exist.
+
 ## [2.59.0] - 2026-12-24
 
 ### Added
@@ -49,7 +217,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Clew badge counts the claims printed in the document, not all claims of the
   project: "Clew Verified" and "5 claims, 1 unverified" speak of what the reader
   sees. A printed claim that Clew does not know counts as not verified.
-- A caption nobody wrote ("Replace with your figure legend", "FIGURE TITLE
+- A caption nobody wrote ("Replace with your figure title", "FIGURE TITLE
   HERE") is not printed. The figure has its number, and its title if it has one.
 - With no citation in the text, the empty list of references is left out.
 - The light beside "Compile" is yellow, not green, when the PDF lacks something:
@@ -79,7 +247,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Documentation
 
 - Skill: new page on length limits (main text 3,500 words, abstract 300, supplement as
-  short as sufficient) and on the per-project limits block that the build checks; the
+  short as sufficient) and on the per-project limits block that the build checks, for the supplement and for revisions; the
   skill's first page and the abstract page point to it.
 
 ## [2.58.0] - 2026-12-24
