@@ -43,6 +43,7 @@ from typing import Optional
 from ..._compile._unwritten import example_tables
 from ..._dataclasses import TablesResult
 from ..._utils._csv_table import MAX_ROWS, render_csv_table
+from ..._utils._same_number import same_number_warnings
 from ..._utils._tex_paths import tex_path
 from ..._utils._unwritten_caption import without_placeholder
 from ..utils import resolve_project_path
@@ -266,7 +267,10 @@ def gather_table_tex_files(
     path as given), so the flattened manuscript never carries the checkout's
     absolute path.
 
-    Returns ``{"table_count": int, "fallback_header": bool}``.
+    Tables with the same number are printed together by ``\\scitextab``: each
+    would otherwise replace the one before. ``warnings`` names them.
+
+    Returns ``{"table_count": int, "fallback_header": bool, "warnings": list}``.
     """
     real_tables = [p for p in _numbered(compiled_dir, ".tex") if p.name != HEADER_NAME]
     has_real_tables = bool(real_tables)
@@ -283,13 +287,18 @@ def gather_table_tex_files(
         lines.append(f"\\input{{{tex_path(header_file, tex_root)}}}")
         lines.append("")
         compiled_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        return {"table_count": 0, "fallback_header": True}
+        return {"table_count": 0, "fallback_header": True, "warnings": []}
 
     placeable_dir = compiled_dir / "_placeable"
     placeable_dir.mkdir(parents=True, exist_ok=True)
+    by_number: dict = {}
     for table_tex in real_tables:
         number = table_tex.stem.split("_", 1)[0]
-        shutil.copyfile(table_tex, placeable_dir / f"{number}.tex")
+        by_number.setdefault(number, []).append(table_tex)
+        (placeable_dir / f"{number}.tex").write_text(
+            "\n".join(t.read_text(encoding="utf-8") for t in by_number[number]),
+            encoding="utf-8",
+        )
         lines.append(f"% Table from: {table_tex.name}")
         lines.append(
             f"\\ifcsname scitextabplaced@{number}\\endcsname"
@@ -298,7 +307,15 @@ def gather_table_tex_files(
         )
         lines.append("")
     compiled_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return {"table_count": len(real_tables), "fallback_header": False}
+    return {
+        "table_count": len(real_tables),
+        "fallback_header": False,
+        "warnings": same_number_warnings(
+            "tables",
+            "scitextab",
+            {n: [t.stem for t in found] for n, found in by_number.items()},
+        ),
+    }
 
 
 def process(
@@ -415,6 +432,7 @@ def process(
             tables=tables,
             compiled_file=str(paths["compiled_file"]),
             fallback_header=gathered["fallback_header"],
+            warnings=gathered["warnings"],
         )
         result.validate()
         return result.to_dict()

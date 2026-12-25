@@ -174,6 +174,52 @@ def _format_statistic(value: Dict, style: str) -> str:
     return ", ".join(parts) if parts else str(value)
 
 
+def _holds_a_number(field) -> bool:
+    if isinstance(field, (list, tuple)):
+        return any(map(_holds_a_number, field))
+    return isinstance(field, (int, float)) and not isinstance(field, bool)
+
+
+def unprinted(claim_id: str, claim: Dict) -> list:
+    """Sentences on what the author gave for a claim and no reader will see.
+
+    A template with a wrong field name, and the numbers of a statistic that
+    has no template: a field is printed when leaving it out changes the text.
+    """
+    value = claim.get("value")
+    if not isinstance(value, dict):
+        return []
+    found, has_template = [], False
+    fields = {**value, "p_fmt": ""} if value.get("p") is not None else value
+    for key, template in value.items():
+        if not (str(key).startswith("template") and isinstance(template, str)):
+            continue
+        has_template = True
+        try:
+            template.format(**fields)
+        except (KeyError, IndexError, ValueError) as error:
+            found.append(
+                f"Claim {claim_id}: its {key} does not fit its fields ({error}) "
+                f"and is not used. Correct the name in the template."
+            )
+    if has_template or claim.get("type") != "statistic":
+        return found
+    text = _format_statistic(value, "nature")
+    lost = [
+        key
+        for key, field in value.items()
+        if _holds_a_number(field)
+        and _format_statistic({k: v for k, v in value.items() if k != key}, "nature")
+        == text
+    ]
+    if lost:
+        found.append(
+            f"Claim {claim_id} prints only '{text}', without {', '.join(lost)}. "
+            f"Add what is missing (t needs df) or a template."
+        )
+    return found
+
+
 def _format_value(value: Dict, style: str) -> str:
     """Format a value claim.
 
@@ -317,6 +363,7 @@ __all__ = [
     "_format_table",
     "_latex_escape_value",
     "_render_claim",
+    "unprinted",
 ]
 
 # EOF

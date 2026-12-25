@@ -264,33 +264,9 @@ cleanup() {
         emit_claim_anchors "$pdf_file" "${LOG_DIR}/${pdf_basename%.pdf}.aux"
         emit_citation_verification "$pdf_file"
 
-        # Create/update stable symlink to latest archive version (prevents corruption during compilation)
-        local latest_path="${SCITEX_WRITER_ROOT_DIR}/${SCITEX_WRITER_DOC_TYPE}-latest.pdf"
-
-        # Find the latest archived version (highest version number).
-        # Glob directly + filter _diff.pdf via bash so we avoid `ls | grep` (SC2010).
-        local archive_dir="${SCITEX_WRITER_VERSIONS_DIR}"
-        local latest_archive=""
-        local _cand
-        local _candidates=()
-        for _cand in "$archive_dir"/"${SCITEX_WRITER_DOC_TYPE}"_v[0-9]*.pdf; do
-            [ -e "$_cand" ] || continue
-            case "$_cand" in *_diff.pdf) continue ;; esac
-            _candidates+=("$_cand")
-        done
-        if [ ${#_candidates[@]} -gt 0 ]; then
-            latest_archive=$(printf '%s\n' "${_candidates[@]}" | sort -V | tail -1)
-        fi
-
-        if [ -n "$latest_archive" ]; then
-            # Create relative symlink to archive
-            ln -sf "archive/$(basename "$latest_archive")" "$latest_path"
-            echo_success "    Symlink updated: $latest_path -> archive/$(basename "$latest_archive")"
-        else
-            # User-confirmed fallback: current PDF if no archive exists yet
-            ln -sf "$(basename "$pdf_file")" "$latest_path"
-            echo_success "    Symlink updated: $latest_path -> $(basename "$pdf_file") (no archive yet)"
-        fi
+        # shellcheck source=/dev/null
+        source "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/latest_pdf.sh"
+        echo_success "    $(link_latest_pdf "$pdf_file") shows this PDF"
         # Note: For rsync, use -L flag to follow symlinks: rsync -avL ...
 
         sleep 1

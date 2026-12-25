@@ -9,13 +9,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Numbers are printed as they are written. The template rounded every number in `\num`, `\SI`,
-  `\qty` and `S` columns to three figures, without a word: 12345 patients became 12 300, the year
-  2024 became 2020, 1234.5 mg became 1230 mg, and 0.04996 became 0.0500. After
-  `scitex-writer update-project` such a number has all its digits in the PDF, so a table column
-  can become wider and a text can say 0.04996 where the PDF said 0.0500: read your numbers once.
-  To round as before, put `\sisetup{round-mode=figures,round-precision=3}` in
-  `00_shared/preamble.tex`.
+- **Numbers were printed rounded; look at the papers you made with any version since 1.0.0
+  (2025-10-29), also those already sent.** The template rounded every number in `\num`, `\SI`,
+  `\qty`, their lists and ranges (`\numlist`, `\SIrange`, ...), `\ang`, `\tablenum` and `S` columns to
+  three figures, without a word: 12345 patients became 12 300, the year 2024 became 2020, 1234.5 mg
+  became 1230 mg, and 5 became 5.00. Numbers typed without these commands were not touched, nor were
+  numbers with an uncertainty such as `12.345(67)`.
+  - **Find them**: `scitex-writer check-printed-numbers -p <project>` lists file, line, the number as
+    you wrote it and as it was printed (`--json` for programs; `scitex_writer.rounding` in Python;
+    `writer_checks_printed_numbers` for agents). It only reads, and needs no LaTeX. Numbers with
+    another value come first, numbers that only got other zeros (5 as 5.00) have their own list.
+    Every compile of such a paper names them too. `--counts` (in Python `rounding.count_numbers`)
+    gives only how many, without a file name, number or text of the paper.
+  - **Repair it**: `scitex-writer update-project <project> --yes`, then compile. The new version alone
+    does not repair an existing paper, because it keeps its own `packages.tex`. The update replaces the
+    line in `00_shared/latex_styles/` and in the copy of the revision. After it a number has all its
+    digits, so a table column can become wider: read your numbers once.
+  - A rounding you set yourself stays. To round as before, put
+    `\sisetup{round-mode=figures,round-precision=3}` in `00_shared/preamble.tex`.
+- `\num{1,234}` is printed as 1.234: siunitx reads the comma as a decimal point. Every compile and
+  `check-printed-numbers` name such a number now; write `\num{1234}`. Only numbers with groups of three
+  digits are named, and none in a paper that has a decimal comma elsewhere (`0,123` or `1,23`) or that
+  sets how siunitx reads or prints a comma.
+- `update-project` keeps a `packages.tex` you changed. It was replaced as a whole. Now only the
+  template's own line for the rounding is replaced in it, and the packages it lacks are named.
 - A compile no longer deletes files because of their names. `response_v2.tex`,
   `supplier_volume.pdf`, `contents/discussion_bak.tex` and a figure `02_subakut.tif` were deleted
   for good at the end of each compile. Only the files LaTeX writes beside the PDF are moved to the
@@ -27,8 +44,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   References with different DOIs, or without DOI but with different authors, are never merged.
   What was already merged is not repaired by itself: look at references that share a title.
 - A compile keeps the comments, `@string` lines and order in `bibliography.bib`: it adds new
-  references at the end, adds missing fields, and removes a repeated entry. It wrote the file anew,
-  sorted and without comments.
+  references at the end, adds missing fields, and removes a repeated entry. Before,
+  it wrote the file anew, sorted and without comments. The file is replaced in one step, so a compile
+  that is stopped cannot leave it cut, and Windows line ends stay.
 - When one cite key stands for two different papers, the compile stops and names both with their
   files. It kept one of them, called the other a duplicate, and `\cite` printed the wrong paper. This
   can stop a project that compiled before, also when a key has the DOI of the preprint in one file
@@ -46,6 +64,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   number, a letter and `_` mean a panel of a figure to the writer, so the legend was deleted and the
   figure was not printed, without a word. The legend stays, and the compile says how to rename the
   files. Two pictures `04A_x.png` and `04a_x.png` both stay; the first was renamed over the second.
+- Import of a Word paper: a citation number now means the reference with that number, also when one was deleted from the list. Two numbers that are a result ("IQR [2, 5]", "95% CI [2, 4]") and powers ("χ²", "R²") stay as they are. The import lists every number that became a citation, and every number in brackets that did not, for you to check.
+- Import of a Word paper: text that was moved while changes were tracked is imported at its new place (it was missing) and counts as a tracked change.
+- LaTeX table to CSV: the header, the first and the last row of a table with `\toprule`, `\midrule` and `\bottomrule` are kept (they were dropped and the second row became the header). Merged cells, colours and `\&` are read as well.
+- A corrected picture is printed also when its file date is older than the last compile (copied with `cp -p` or `rsync -a`): the writer compares contents, not dates. Where a JPG or PNG that the writer may not have made shows something else than its source, it stays and the compile names it.
+- A deleted panel disappears from the composed figure. For panels made by an earlier version the compile names the leftover file to delete.
+- Cropping never changes the author's picture: a copy is cropped. A picture put into `jpg_for_compilation/` by hand is not cropped, and the compile says so.
+- `manuscript-latest.pdf` (and the one of the supplement and the revision) always shows the PDF of the last compile; in projects with old archives it showed a PDF from long ago.
+- Removing a reference (`bib remove`) leaves the comment and the entries behind it, and the rest of the file, exactly as they are. An entry without a closing brace is not removed; the message says so.
+- `bib merge` adds new references to `bibliography.bib` and leaves what is there as it is, comments too. A reference that says something else in another file is not taken over; the result names it (`differs`, `message`).
+- Two tables (or figures) whose file names begin with the same number: `\scitextab{01}` / `\scitexfig{01}` prints both, and the compile names them. One of them was never printed.
+- Claims: the writer warns when a number of a statistic is not printed (a `t` without `df`, `W`, `ci`) and when a template names a field the claim does not have. What is printed has not changed.
+- Tables from CSV print names and codes as they are written (`007`, `1e5`, `NA`, long identifiers); decimal numbers are still rounded to 3 places and lined up. A cell `...` is a cell, and the note on omitted rows counts them correctly (it said one too many). An empty cell still prints `--`; `NA` now prints `NA`.
+- CSV to LaTeX (`csv_to_latex` in Python, the command line and MCP): special characters of a cell or header are escaped, so `5% lower` no longer hides the rest of the row, and `007` stays `007`. A cell with `$` or a backslash is taken as LaTeX.
+- `scitex-writer update-project --yes` works at once on a clean project that still holds engine files of an old version. It removed them and then refused because of "uncommitted changes" that were its own.
 - The check of the TeX tools before a compile ends at its time limit (120 s). It waited as long as a
   TeX container left a process behind, for minutes on a busy machine.
 - A tool that does not answer cannot hold the search for the tools either: every such question has

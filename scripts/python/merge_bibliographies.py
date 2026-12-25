@@ -68,7 +68,7 @@ from _bib_dedup import (  # noqa: E402,F401 - re-exported (public API of this sc
     normalize_title,
     strip_stub_stamps,
 )
-from _bib_in_place import edited, keep_copy  # noqa: E402
+from _bib_in_place import edited, keep_copy, put  # noqa: E402
 from _project_bibs import project_bib_files  # noqa: E402
 
 #: Counted up when the rules of the merge change: the next compile merges again.
@@ -307,7 +307,7 @@ def merge_bibtex_files(
             )
         new_text = format_entries(unique_entries, indent="  ")
     if written is None or new_text != written[0]:
-        output_path.write_text(new_text, encoding="utf-8")
+        put(output_path, new_text)
 
     # Save cache
     input_hash = calculate_files_hash(bib_files)

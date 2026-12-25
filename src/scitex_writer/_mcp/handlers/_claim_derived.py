@@ -13,7 +13,11 @@ from typing import Dict
 from ..._utils._workspace_files import WorkspaceFiles
 from ..utils import resolve_project_path
 from ._claim_common import _failure, _load_claims
-from ._claim_format import describe_sanitize_collisions, find_sanitize_collisions
+from ._claim_format import (
+    describe_sanitize_collisions,
+    find_sanitize_collisions,
+    unprinted,
+)
 from ._claim_no_store import (
     load_unless_no_store,
     no_store_check_result,
@@ -117,6 +121,7 @@ def render_claims(project_dir: str) -> Dict:
                 "error": describe_sanitize_collisions(collisions),
             }
 
+        lost = [note for i, claim in claims.items() for note in unprinted(i, claim)]
         output_path = project_path / CLAIMS_RENDERED
         WorkspaceFiles(project_path).write_text(
             CLAIMS_RENDERED,
@@ -130,7 +135,8 @@ def render_claims(project_dir: str) -> Dict:
             "rendered_path": str(output_path),
             "claims_count": len(claims),
             "store": "scitex-clew",
-            "notices": data["notices"],
+            "notices": [*data["notices"], *lost],
+            "unprinted": lost,
         }
     except Exception as e:
         return _failure(e)

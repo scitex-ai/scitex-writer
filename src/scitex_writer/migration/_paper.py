@@ -71,6 +71,14 @@ NOTES = {
         "References that no number in the text points to: {names}. They are printed "
         "in the list."
     ),
+    "citations_check": (
+        "These numbers are now citations. Please check that each one is a citation "
+        "and not a result: {names}."
+    ),
+    "brackets_kept": (
+        "These numbers in brackets stay as they were typed: {names}. Cite the "
+        "reference yourself where one is a citation."
+    ),
     "word_drawings": "Drawings or charts made in Word that were left out: {names}.",
     "word_pictures": "Pictures that could not be taken over: {names}.",
     "word_equations": "Equations that need a check, some signs may be missing: {names}.",

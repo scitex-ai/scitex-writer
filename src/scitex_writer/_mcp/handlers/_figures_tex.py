@@ -33,6 +33,7 @@ from typing import Collection, List, Optional, Tuple, Union
 
 from ..._utils._caption_footnote import split_caption_footnote
 from ..._utils._caption_title import caption_title, float_bookmark
+from ..._utils._same_number import same_number_warnings
 from ..._utils._tex_paths import tex_path
 from ..._utils._unwritten_caption import without_placeholder
 from ._figures_media import figure_number, mains, numbered
@@ -205,12 +206,13 @@ def compile_figure_tex_files(
         (compiled_dir / HEADER_NAME).write_text(FALLBACK_HEADER, encoding="utf-8")
         lines.append(FALLBACK_HEADER)
         compiled_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        return {"figure_count": 0, "fallback_header": True, "figures": []}
+        return {"figure_count": 0, "fallback_header": True, "figures": [], "warnings": []}
 
     placeable_dir = compiled_dir / "_placeable"
     placeable_dir.mkdir(parents=True, exist_ok=True)
 
     figures = []
+    by_number: dict = {}
     for compiled_tex in real_figures:
         figure_id = compiled_tex.stem
         number = figure_number(figure_id)
@@ -230,7 +232,10 @@ def compile_figure_tex_files(
             max_height,
         )
         placeable_file = placeable_dir / f"{number}.tex"
-        placeable_file.write_text("\n".join(float_lines) + "\n", encoding="utf-8")
+        # Figures with one number are printed together by \scitexfig.
+        shared = by_number.setdefault(number, {})
+        shared[figure_id] = "\n".join(float_lines) + "\n"
+        placeable_file.write_text("\n".join(shared.values()), encoding="utf-8")
 
         lines.append(
             f"\\ifcsname scitexfigplaced@{number}\\endcsname"
@@ -256,6 +261,9 @@ def compile_figure_tex_files(
         "figure_count": len(real_figures),
         "fallback_header": False,
         "figures": figures,
+        "warnings": same_number_warnings(
+            "figures", "scitexfig", {n: list(found) for n, found in by_number.items()}
+        ),
     }
 
 

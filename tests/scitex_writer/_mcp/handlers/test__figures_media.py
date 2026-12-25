@@ -435,7 +435,8 @@ class TestCrop:
         _, cam, jpg_dir, _ = _dirs(tmp_path)
         canvas = Image.new("RGB", (60, 60), (255, 255, 255))
         canvas.paste(Image.new("RGB", (20, 20), (255, 0, 0)), (20, 20))
-        canvas.save(jpg_dir / "01_overview.jpg", "JPEG", quality=95)
+        canvas.save(cam / "01_overview.png")
+        _figures_media.png_to_jpg(cam, jpg_dir)
         # Act
         cropped = _figures_media.crop_compilation_jpgs(jpg_dir)
         # Assert

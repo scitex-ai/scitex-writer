@@ -145,6 +145,58 @@ def check_number_literals_cmd(project, doc_type, level, as_json):
     return result.get("exit_code", 0)
 
 
+@main_group.command("check-printed-numbers")
+@click.option("-p", "--project", default=".", help="Project path.")
+@click.option(
+    "--strict",
+    is_flag=True,
+    default=False,
+    help="Another value in the PDF is an error (non-zero exit).",
+)
+@click.option(
+    "--counts",
+    is_flag=True,
+    default=False,
+    help="Only how many: no file name, number or text of the paper.",
+)
+@click.option("--json", "as_json", is_flag=True, default=False, help="Emit JSON.")
+def check_printed_numbers_cmd(project, strict, counts, as_json):
+    """List the numbers that the PDF shows differently from your text.
+
+    The template of 1.0.0 to 2.61 rounded \\num, \\SI, \\qty and S columns to
+    three figures: 12345 was printed as 12 300, and 5 as 5.00. Use this on a
+    paper that is already sent. It also names numbers such as 1,234, which
+    siunitx reads as 1.234. Nothing is changed; no LaTeX is needed.
+
+    The template's line counts only in packages.tex. The same line in another
+    file is your own setting: the place is named, its numbers are not listed.
+
+    \b
+    Example:
+        $ scitex-writer check-printed-numbers
+        $ scitex-writer check-printed-numbers -p ~/proj/my-paper --json
+        $ scitex-writer check-printed-numbers --counts --json
+    """
+    from ... import checks, rounding
+
+    if counts:
+        # Straight to the counting function: nothing else may speak here.
+        found = rounding.count_numbers(project)
+        if as_json:
+            _emit_json(found)
+        else:
+            click.echo("\n".join(f"{name}: {n}" for name, n in found.items()))
+        wrong = found["values_changed"] + found["commas_misread"]
+        return int(bool(found["failed"] or (strict and wrong)))
+
+    result = checks.printed_numbers(project, strict=strict)
+    if as_json:
+        _emit_json(result)
+    else:
+        click.echo(result["stdout"])
+    return result["exit_code"]
+
+
 @main_group.command("check-paper-symlink")
 @click.option("-p", "--project", default=".", help="Project path.")
 @click.option(

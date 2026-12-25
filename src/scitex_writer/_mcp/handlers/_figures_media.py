@@ -40,6 +40,16 @@ from ..._utils._figure_image import (
     to_png,
     trim_whitespace,
 )
+from ..._utils._figure_made_from import (
+    cropped as cropped_mark,
+)
+from ..._utils._figure_made_from import (
+    is_cropped,
+    make_from,
+    mark_of,
+    read_mark,
+    save_marked,
+)
 from ..._utils._unwritten_caption import without_placeholder
 
 CAPTION_SOURCE_SUFFIXES = (
@@ -103,7 +113,8 @@ def init_figures(
     Compiled ``*.tex`` are stale by definition and always cleared (Issue #41: a
     renamed figure otherwise left its old float behind). In ``jpg_dir`` only
     SYMLINKS are dropped -- they are re-created from ``caption_and_media`` every
-    run. A REAL file there is user-placed: a blanket wipe once destroyed figures
+    run, and pictures the writer made whose source is gone (a deleted panel). Any
+    other REAL file there is user-placed: a blanket wipe once destroyed figures
     that had no ``caption_and_media`` source to regenerate from, so it is
     preserved and reported as a warning instead.
     """
@@ -129,9 +140,18 @@ def init_figures(
             for p in caption_media_dir.glob(f"{orphan.stem}[a-z]_*")
         )
         if not composite and not any(source.exists() for source in sources):
+            if read_mark(orphan) is not None:
+                orphan.unlink()  # the writer made it from a file that is gone
+                continue
+            printed = (
+                " and it is printed in the figure"
+                if panel_letter(orphan.stem) is not None
+                else ""
+            )
             warnings.append(
                 f"Preserving user-placed {orphan.name} in jpg_for_compilation "
-                f"(no caption_and_media source to regenerate it from); move it to "
+                f"(no caption_and_media source to regenerate it from{printed}). If "
+                f"you deleted its source, delete {orphan} too; else move it to "
                 f"caption_and_media/ to track it as a source."
             )
     return warnings
@@ -297,15 +317,21 @@ def pptx_to_tif(caption_media_dir: Path) -> int:
     return converted
 
 
-def tif_to_png(caption_media_dir: Path) -> int:
-    """Cascade step 2: TIF/TIFF -> PNG, refreshed when the source is newer."""
+def tif_to_png(caption_media_dir: Path, warnings: Optional[List[str]] = None) -> int:
+    """Cascade step 2: TIF/TIFF -> PNG, made again when the TIF is another one.
+
+    A PNG the writer did not make stays (:func:`make_from`).
+    """
     converted = 0
     for tif_file in numbered(caption_media_dir, ".tif", ".tiff"):
         png_file = caption_media_dir / f"{tif_file.stem}.png"
-        if png_file.exists() and png_file.stat().st_mtime >= tif_file.stat().st_mtime:
-            continue
-        to_png(tif_file, png_file)
-        converted += 1
+        converted += make_from(
+            [tif_file],
+            png_file,
+            lambda out, tif_file=tif_file: to_png(tif_file, out),
+            own_folder=False,
+            warnings=warnings,
+        )
     return converted
 
 
@@ -338,8 +364,15 @@ def mmd_to_png(caption_media_dir: Path) -> int:
     return converted
 
 
-def png_to_jpg(caption_media_dir: Path, out_dir: Optional[Path] = None) -> int:
-    """Cascade step 4: PNG -> JPG (alpha flattened onto white), refreshed if newer.
+def png_to_jpg(
+    caption_media_dir: Path,
+    out_dir: Optional[Path] = None,
+    warnings: Optional[List[str]] = None,
+) -> int:
+    """Cascade step 4: PNG -> JPG (alpha flattened onto white).
+
+    Made again when the PNG has another content, whatever its date
+    (:func:`make_from`).
 
     A symlinked PNG is read through transparently (Pillow follows the link), so the
     shell's ``cp -L`` temp-file dance is gone.
@@ -349,22 +382,28 @@ def png_to_jpg(caption_media_dir: Path, out_dir: Optional[Path] = None) -> int:
     file in ``caption_and_media/``, and the strict media-provenance gate failed the
     next compile on the pipeline's own output. Default: beside the source.
     """
+    own_folder = out_dir is not None
     out_dir = caption_media_dir if out_dir is None else out_dir
     converted = 0
     for png_file in numbered(caption_media_dir, ".png"):
         jpg_file = out_dir / f"{png_file.stem}.jpg"
         if jpg_file.is_symlink():
             jpg_file.unlink()
-        source_mtime = png_file.resolve().stat().st_mtime
-        if jpg_file.exists() and jpg_file.stat().st_mtime >= source_mtime:
-            continue
-        to_jpg(png_file, jpg_file)
-        converted += 1
+        converted += make_from(
+            [png_file],
+            jpg_file,
+            lambda out, png_file=png_file: to_jpg(png_file, out),
+            own_folder=own_folder,
+            warnings=warnings,
+        )
     return converted
 
 
 def convert_formats(
-    caption_media_dir: Path, pptx: bool = False, out_dir: Optional[Path] = None
+    caption_media_dir: Path,
+    pptx: bool = False,
+    out_dir: Optional[Path] = None,
+    warnings: Optional[List[str]] = None,
 ) -> int:
     """Stage 5: run the whole conversion cascade; return the conversion count.
 
@@ -373,9 +412,9 @@ def convert_formats(
     converted = 0
     if pptx:
         converted += pptx_to_tif(caption_media_dir)
-    converted += tif_to_png(caption_media_dir)
+    converted += tif_to_png(caption_media_dir, warnings)
     converted += mmd_to_png(caption_media_dir)
-    converted += png_to_jpg(caption_media_dir, out_dir)
+    converted += png_to_jpg(caption_media_dir, out_dir, warnings)
     return converted
 
 
@@ -405,7 +444,11 @@ def panel_groups(caption_media_dir: Path, *extra_dirs: Path) -> dict:
     return groups
 
 
-def compose_panels(caption_media_dir: Path, out_dir: Optional[Path] = None) -> int:
+def compose_panels(
+    caption_media_dir: Path,
+    out_dir: Optional[Path] = None,
+    warnings: Optional[List[str]] = None,
+) -> int:
     """Stage 6: tile each panel group ``NN<letter>_*.jpg`` into a composite ``NN.jpg``.
 
     ``NN.jpg`` is exactly the name the float assembler falls back to when a figure
@@ -414,8 +457,8 @@ def compose_panels(caption_media_dir: Path, out_dir: Optional[Path] = None) -> i
     author who composed the figure themselves keeps their version (shell parity).
 
     With ``out_dir`` (the pipeline passes ``jpg_for_compilation``) the composite
-    is written there, as the derivative it is, and rebuilt when a panel is newer;
-    an authored ``caption_and_media/NN.jpg`` still wins.
+    is written there, as the derivative it is, and rebuilt when a panel came,
+    went or changed; an authored ``caption_and_media/NN.jpg`` still wins.
     """
     composed = 0
     extra = () if out_dir is None else (out_dir,)
@@ -423,14 +466,13 @@ def compose_panels(caption_media_dir: Path, out_dir: Optional[Path] = None) -> i
         if (caption_media_dir / f"{number}.jpg").exists():
             continue
         composite = (out_dir or caption_media_dir) / f"{number}.jpg"
-        if composite.exists() and (
-            out_dir is None
-            or composite.stat().st_mtime
-            >= max(p.resolve().stat().st_mtime for p in panels)
-        ):
-            continue
-        tile_panels(panels, composite)
-        composed += 1
+        composed += make_from(
+            panels,
+            composite,
+            lambda out, panels=panels: tile_panels(panels, out),
+            own_folder=out_dir is not None,
+            warnings=warnings,
+        )
     return composed
 
 
@@ -501,17 +543,40 @@ def create_placeholders(
     return created
 
 
-def crop_compilation_jpgs(jpg_dir: Path) -> int:
+def crop_compilation_jpgs(
+    jpg_dir: Path, warnings: Optional[List[str]] = None
+) -> int:
     """Optional stage: trim the uniform border off every JPG bound for compilation.
 
-    A symlinked JPG is resolved first, so the crop lands on the real
-    ``caption_and_media`` file rather than replacing the link with a file.
+    A link is replaced by a cropped copy, so the author's picture behind it stays
+    as it is; the next compile makes the link again. A picture somebody put here
+    is not cropped, because there is no other copy of it.
     """
-    cropped = 0
+    from PIL import Image
+
+    count = 0
     for jpg_file in sorted(jpg_dir.glob("*.jpg")):
-        if trim_whitespace(jpg_file.resolve()):
-            cropped += 1
-    return cropped
+        linked = jpg_file.is_symlink()
+        mark = mark_of([jpg_file]) if linked else read_mark(jpg_file)
+        if is_cropped(mark) or (mark is None and is_placeholder_jpg(jpg_file)):
+            continue
+        if mark is None:
+            if warnings is not None:
+                warnings.append(
+                    f"{jpg_file.name} is not cropped: it was put into {jpg_dir.name} "
+                    f"by hand. Move it to caption_and_media/ to have a copy cropped."
+                )
+            continue
+        copy = jpg_dir / f".{jpg_file.stem}.crop.jpg"
+        shutil.copyfile(jpg_file, copy)
+        try:
+            if trim_whitespace(copy):
+                with Image.open(copy) as image:
+                    save_marked(image, jpg_file, cropped_mark(mark))
+                count += 1
+        finally:
+            copy.unlink(missing_ok=True)
+    return count
 
 
 __all__ = [

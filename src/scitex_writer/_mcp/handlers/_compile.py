@@ -6,9 +6,13 @@
 
 import hashlib
 
+from scitex_logging import getLogger
+
 from ..._compile._missing_parts import missing_parts_answer
 from ...workspace_layout import resolve_workspace
 from ..utils import resolve_project_path, run_compile_script
+
+logger = getLogger(__name__)
 
 #: Set in the ENGINE SUBPROCESS's environment (never this process's) to the
 #: sha256 of the claims_rendered.tex this process just rendered from the host's
@@ -116,6 +120,8 @@ def _auto_render_claims(project_path, claims_store=None) -> dict:
             f"claim definitions; compiling now would ship a stale "
             f"claims_rendered.tex."
         )
+    for note in result.get("unprinted", ()):
+        logger.warning(note)
     if claims_store is None and not compile_places():
         return engine_env
     from ._claim import CLAIMS_RENDERED
