@@ -578,3 +578,20 @@ def test_every_figure_is_in_the_one_claims_json(project, inside_project):
     exported = Path(clew.export_claims_json()).read_text(encoding="utf-8")
     assert all(f"fig:{n}" in exported for n in ("01_accuracy", "02_loss", "03_recall"))
 
+
+@pytest.mark.usefixtures("clew_store")
+def test_a_claims_json_that_cannot_be_written_stops_nothing(
+    project, inside_project, capfd
+):
+    # Arrange: a folder stands where the file belongs
+    root, anchors = project
+    _add_figures(root, anchors, "2026Y-12M-07D-10h00m00s_no_export")
+    target = root / ".scitex" / "clew" / "runtime" / "claims.json"
+    target.unlink(missing_ok=True)
+    (target / "in_the_way").mkdir(parents=True)
+    # Act
+    outcomes = register(anchors, root)
+    # Assert
+    said = "claims.json was not updated" in capfd.readouterr().err
+    assert (said, sum("registered as" in o for _, o in outcomes)) == (True, 3)
+

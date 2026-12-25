@@ -50,6 +50,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   TeX container left a process behind, for minutes on a busy machine.
 - A tool that does not answer cannot hold the search for the tools either: every such question has
   the same limit (`SCITEX_WRITER_TOOL_PROBE_SECONDS`).
+- A compile of a paper with many claims no longer waits minutes for each figure. Every figure claim
+  rewrote the whole `claims.json`; measured in a project with 2,136 claims: 2 to 3 minutes per
+  figure, after the PDF was finished. It is written once now, after the last figure.
 
 ## [2.61.1] - 2026-12-25
 
