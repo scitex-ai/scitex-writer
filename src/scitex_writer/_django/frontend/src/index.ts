@@ -83,6 +83,12 @@ async function bootstrap(): Promise<void> {
     tabSize: 2,
   });
   await editor.initialize();
+  // The shared editor starts with Emacs keys, where Ctrl+A goes to the start of
+  // the line. In a text people expect it to select everything.
+  editor.addKeybinding(monaco.KeyMod.CtrlCmd, monaco.KeyCode.KeyA, () => {
+    const model = editor.getEditor()?.getModel();
+    if (model) editor.getEditor()?.setSelection(model.getFullModelRange());
+  });
 
   // Force layout once after the shell has stabilised — automaticLayout
   // via ResizeObserver misses the initial container-size flip when

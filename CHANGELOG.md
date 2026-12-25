@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unsaved text a browser already keeps is found. Needs scitex-sdk 0.5.40.
 
 ### Fixed
+- Ctrl+A selects the whole text. It went to the start of the line.
 - A reference cited from the Scholar library keeps its volume, issue and pages.
 - Figures written in the text itself count in the line "2 figures, 1 table, ...".
 - "Insert" behind a typed "Figure" adds the number only, not a second "Figure".
