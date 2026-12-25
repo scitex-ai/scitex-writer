@@ -61,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Claims: the writer warns when a number of a statistic is not printed (a `t` without `df`, `W`, `ci`) and when a template names a field the claim does not have. What is printed has not changed.
 - Tables from CSV print names and codes as they are written (`007`, `1e5`, `NA`, long identifiers); decimal numbers are still rounded to 3 places and lined up. A cell `...` is a cell, and the note on omitted rows counts them correctly (it said one too many). An empty cell still prints `--`; `NA` now prints `NA`.
 - CSV to LaTeX (`csv_to_latex` in Python, the command line and MCP): special characters of a cell or header are escaped, so `5% lower` no longer hides the rest of the row, and `007` stays `007`. A cell with `$` or a backslash is taken as LaTeX.
+- `scitex-writer update-project --yes` works at once on a clean project that still holds engine files of an old version. It removed them and then refused because of "uncommitted changes" that were its own.
 
 ## [2.61.1] - 2026-12-25
 

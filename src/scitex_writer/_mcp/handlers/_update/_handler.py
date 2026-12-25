@@ -135,19 +135,20 @@ def update_project(
         # `./compile.sh` went on running the old bibliography merge (dog-food
         # 2026-12-06). Running first is only safe because it deletes nothing
         # that cannot be recovered: see _split_engine_copies.
+        #
+        # The changes of the AUTHOR are looked for first: the removal is a change
+        # too, and a clean project was refused because of it.
+        warnings: list[str] = []
+        safety_error = _check_git_safety(
+            project_path, project_dir, dry_run, force, warnings
+        )
         engine_removed, engine_kept = _split_engine_copies(project_path)
         if not dry_run and engine_removed:
             prune_vendored_engine(
                 project_path, only=[project_path / rel for rel in engine_removed]
             )
 
-        # Git safety checks
-        warnings: list[str] = []
         git_safe = True
-
-        safety_error = _check_git_safety(
-            project_path, project_dir, dry_run, force, warnings
-        )
         if safety_error:
             safety_error["engine_removed"] = engine_removed
             safety_error["engine_kept"] = engine_kept
