@@ -59,6 +59,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for good at the end of each compile. Only the files LaTeX writes beside the PDF are moved to the
   log folder now. `scitex-writer clean-artifacts` does the same and names the files that look like
   old copies instead of deleting them; its `*_removed` counts are always 0.
+- Two different papers are no longer made one in your `bibliography.bib`. A compile took two
+  references with the same title and year for one paper, also when their DOIs and authors differed,
+  and kept the longer value of each field: of two editorials called "Editorial" (2020) one was lost.
+  References with different DOIs, or without DOI but with different authors, are never merged.
+  What was already merged is not repaired by itself: look at references that share a title.
+- A compile keeps the comments, `@string` lines and order in `bibliography.bib`: it adds new
+  references at the end, adds missing fields, and removes a repeated entry. It wrote the file anew,
+  sorted and without comments.
 
 ## [2.61.0] - 2026-12-25
 

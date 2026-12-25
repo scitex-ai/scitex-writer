@@ -125,7 +125,7 @@ vim 00_shared/bib_files/bibliography.bib
 
 ```
 00_shared/bib_files/
-├── bibliography.bib              # Auto-generated (DO NOT EDIT)
+├── bibliography.bib              # All references together: what the paper cites
 ├── .bibliography_cache.json      # Cache (auto-managed)
 ├── methods_refs.bib              # Methods and techniques
 ├── field_background.bib          # Field overview papers
@@ -152,15 +152,18 @@ vim 00_shared/bib_files/bibliography.bib
    ```
 
 **Important:**
-- **DO NOT** manually edit `bibliography.bib` (it's auto-generated)
-- Edit only the source `.bib` files
-- `bibliography.bib` is regenerated on each compilation
+- Correct a reference in the file you wrote it in
+- `bibliography.bib` is yours too: a compile adds new references at its end, adds missing
+  fields, and removes a repeated entry. Your comments and the order stay
 
 ---
 
 ## Deduplication
 
-Merge system removes duplicate entries using two-tier strategy:
+Merge system removes duplicate entries using two-tier strategy.
+
+Two references are never merged when they have different DOIs, or, without a DOI, different
+authors: many papers are called "Editorial" in the same year.
 
 ### Deduplication Strategy
 
@@ -191,11 +194,11 @@ Merge system removes duplicate entries using two-tier strategy:
 }
 
 @article{Chen2021_B,
-  author = {Chen, Wei and Zhang, L.},
+  author = {Chen, Wei},
   title = {Machine Learning for Neural Data},  # Same normalized title
   year = {2021}                                # Same year
 }
-# → Merged (no DOI available, using title+year)
+# → Merged (no DOI available, using title+year and authors)
 ```
 
 ### Metadata Merging

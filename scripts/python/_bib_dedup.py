@@ -5,9 +5,10 @@
 # File: ./scripts/python/_bib_dedup.py
 """Matching and merging BibTeX entries (used by merge_bibliographies.py).
 
-An entry is the same as another by cite key (compared as BibTeX does, ignoring
-case), DOI, or normalized title and year. Duplicates are merged with
-real-beats-stub precedence; see merge_bibliographies.py for the rationale.
+An entry may be the same as another by cite key (compared as BibTeX does,
+ignoring case), DOI, or normalized title and year; _bib_same_paper.py then says
+whether it is. Duplicates are merged with real-beats-stub precedence; see
+merge_bibliographies.py for the rationale.
 """
 
 import re
@@ -17,6 +18,7 @@ from typing import Iterable, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 # The SSoT for "what is a scholar stub" (check_citations.py gates on it).
+from _bib_same_paper import doi_id, same_paper  # noqa: E402
 from check_citations import STUB_JOURNAL_MARKERS, STUB_NOTE_MARKERS  # noqa: E402
 
 
@@ -122,7 +124,8 @@ def merge_duplicate_pair(existing: dict, duplicate: dict) -> dict:
 
 
 def deduplicate_entries(
-    entries: List[dict], cited: Optional[Iterable[str]] = None
+    entries: List[dict],
+    cited: Optional[Iterable[str]] = None,
 ) -> tuple[List[dict], dict]:
     """
     Deduplicate BibTeX entries by cite key, DOI, and title.
@@ -136,20 +139,23 @@ def deduplicate_entries(
     key too, with the merged metadata: dropping it would leave a citation of
     it undefined and the reference missing from the PDF.
 
+    Entries that say they are different papers (see _bib_same_paper.py) are
+    never merged.
+
     Returns:
         (unique_entries, stats)
     """
     cited_keys = {str(k).strip() for k in (cited or ())}
     unique = []
     id_index = {}  # cite key, lower-cased (BibTeX identity) -> index in unique
-    doi_index = {}  # DOI -> index in unique list
-    title_index = {}  # (normalized_title, year) -> index in unique list
+    doi_index = {}  # DOI -> indexes in unique list
+    title_index = {}  # (normalized_title, year) -> indexes in unique list
     duplicates_found = 0
     duplicates_merged = 0
     keys_kept = 0  # same work under another cite key, kept
 
     for entry in entries:
-        doi = get_doi(entry)
+        doi = doi_id(entry)
         title = entry.get("title", "")
         year = entry.get("year", "")
         title_norm = normalize_title(title)
@@ -167,12 +173,16 @@ def deduplicate_entries(
         if cite_key and key_id in id_index:
             merge_with_idx = id_index[key_id]
             same_key = True
-        # Check by DOI (most reliable content match)
-        elif doi and doi in doi_index:
-            merge_with_idx = doi_index[doi]
-        # Check by title + year
-        elif title_norm and year and (title_norm, year) in title_index:
-            merge_with_idx = title_index[(title_norm, year)]
+        # Check by DOI (most reliable content match), then by title + year
+        else:
+            alike = doi_index.get(doi, []) if doi else []
+            if title_norm and year:
+                alike = alike + title_index.get((title_norm, year), [])
+            for idx in alike:
+                stub = is_stub(unique[idx]) or is_stub(entry)
+                if same_paper(unique[idx], entry, False, stub):
+                    merge_with_idx = idx
+                    break
 
         if merge_with_idx is None:
             # New unique entry, indexed by position
@@ -181,9 +191,9 @@ def deduplicate_entries(
             if cite_key:
                 id_index[key_id] = new_idx
             if doi:
-                doi_index[doi] = new_idx
+                doi_index.setdefault(doi, []).append(new_idx)
             if title_norm and year:
-                title_index[(title_norm, year)] = new_idx
+                title_index.setdefault((title_norm, year), []).append(new_idx)
             continue
 
         duplicates_found += 1
