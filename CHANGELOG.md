@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.61.0] - 2026-12-25
+
 ### Added
 - "Import paper" in the editor brings in a finished paper: the ZIP of an Overleaf
   project or of any LaTeX folder, a Word file (`.docx`) or one `.tex` file. Title,
