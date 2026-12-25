@@ -20,8 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `contents/<name>.tex`.
 
 ### Changed
-- `update-project` replaces `contents/wordcount.tex` when it is a line this package shipped. A line
-  you changed stays, and the compile says that it may still call the characters words.
+- `contents/wordcount.tex` has the place for the Japanese line. `update-project` brings it into a
+  project whose file nobody changed. A line you changed stays, and the compile says that it may still
+  call the characters words.
 
 ## [2.61.0] - 2026-12-25
 

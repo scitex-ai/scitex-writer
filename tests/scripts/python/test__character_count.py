@@ -163,10 +163,10 @@ def test_a_wrong_setting_is_named(tmp_path):
     project = make_project(tmp_path, JAPANESE)
     set_limits(project, "  unit: letters\n")
     # Act
-    with pytest.raises(ValueError) as error:
-        count_document(project, "manuscript")
+    raises = pytest.raises(ValueError, match="'letters'")
     # Assert
-    assert "'letters'" in str(error.value)
+    with raises:
+        count_document(project, "manuscript")
 
 
 def test_the_compile_writes_the_japanese_line(tmp_path):
@@ -234,10 +234,9 @@ def test_an_english_paper_has_the_same_files_as_before(tmp_path):
     }
 
 
-def test_a_paper_that_becomes_english_loses_the_japanese_line(tmp_path):
+@pytest.mark.skipif(shutil.which("texcount") is None, reason="needs texcount")
+def test_a_paper_that_is_counted_in_words_again_loses_the_japanese_line(tmp_path):
     # Arrange
-    if shutil.which("texcount") is None:
-        pytest.skip("needs texcount")
     project = make_project(tmp_path, JAPANESE)
     count_with_shell(project)
     set_limits(project, "  unit: words\n")
