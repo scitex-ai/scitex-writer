@@ -54,7 +54,7 @@ def test_after_a_compile(tmp_path):
 
 
 @pytest.mark.skipif(shutil.which("yq") is None, reason="the engine needs yq")
-def test_while_watching(tmp_path):
+def test_the_latest_pdf_while_watching(tmp_path):
     # Arrange
     script = "watch_compile.sh"
     # Act

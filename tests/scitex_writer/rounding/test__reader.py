@@ -31,6 +31,15 @@ def _project(folder: Path, results: str, old: bool = True, preamble: str = "") -
     return folder
 
 
+def _write_list(tables: Path, listed: str) -> None:
+    """``compiled/FINAL.tex`` with this table; no file without one."""
+    if listed:
+        (tables / "compiled").mkdir()
+        (tables / "compiled/FINAL.tex").write_text(
+            f"\\input{{./01_manuscript/contents/tables/{listed}}}\n"
+        )
+
+
 def _changed(project: Path) -> list:
     return [
         (e["line"], e["written"], e["printed"])
@@ -133,17 +142,13 @@ def test_the_text_of_the_template_is_not_listed(tmp_path):
     assert (lists, len(report["old_line_in"])) == ([[]] * 6, 1)
 
 
-@pytest.mark.parametrize("listed", [False, True])
-def test_a_table_that_is_not_compiled_yet_is_read_from_its_csv(tmp_path, listed):
+@pytest.mark.parametrize("list_of_tables", ["", "compiled/02_dose.tex"])
+def test_a_table_that_is_not_compiled_is_read_from_its_csv(tmp_path, list_of_tables):
     # Arrange
     project = _project(tmp_path, "")
     tables = project / "01_manuscript/contents/tables"
-    if not listed:
-        shutil.rmtree(tables / "compiled")
-    else:
-        (tables / "compiled/FINAL.tex").write_text(
-            "\\input{./01_manuscript/contents/tables/compiled/02_dose.tex}\n"
-        )
+    shutil.rmtree(tables / "compiled")
+    _write_list(tables, list_of_tables)
     (tables / "caption_and_media/02_dose.csv").write_text("a,b\nx,\\num{12345}\n")
     # Act
     (entry,) = rounding.printed_numbers(project)["changed"]

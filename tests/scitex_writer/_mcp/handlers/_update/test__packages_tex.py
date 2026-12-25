@@ -162,14 +162,20 @@ def test_line_ends_and_a_copy_of_the_old_file_are_kept(tmp_path):
     )  # fmt: skip
 
 
-def test_the_file_of_an_older_template_becomes_the_present_one(tmp_path):
-    # Arrange: the template of 2.61, which differs in these lines only
+@pytest.fixture
+def before() -> str:
+    """The ``packages.tex`` of 2.61, which differs in these lines only."""
     now = (_REPO / _FIRST).read_text(encoding="utf-8")
     start = now.index("%% Numbers in \\num")
     end = now.index(_NEW, start) + len(_NEW)
     before = f"{now[:start]}{_OLD}{now[end:]}"
     if hashlib.sha256(before.encode()).hexdigest() not in _shipped():
         pytest.skip("the template has changed since 2.62; see SHIPPED")
+    return before
+
+
+def test_the_file_of_an_older_template_becomes_the_present_one(tmp_path, before):
+    # Arrange
     project = _project(tmp_path, before, before)
     # Act
     result = _update(project)

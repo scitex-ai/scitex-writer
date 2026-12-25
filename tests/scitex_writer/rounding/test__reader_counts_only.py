@@ -58,7 +58,7 @@ def _run(project, *options):
     )  # fmt: skip
 
 
-def test_the_counts(project):
+def test_each_kind_is_counted_once(project):
     # Arrange
     expected = {
         "values_changed": 3, "commas_misread": 1, "zeros_added": 1,
@@ -82,15 +82,15 @@ def test_the_result_holds_only_integers_under_fixed_names(project, tmp_path):
 
 @pytest.mark.parametrize("options", [[], ["--json"], ["--strict", "--json"]])
 def test_the_word_is_nowhere_in_the_output(project, options):
-    # Arrange
-    full = rounding.printed_numbers(project)
-    assert _WORD in str(full)
+    # Arrange: the full list does hold the word
+    full = str(rounding.printed_numbers(project))
     # Act
     done = _run(project, *options)
     # Assert
-    assert ("values_changed" in done.stdout, _WORD in done.stdout + done.stderr) == (
-        True, False,
-    )  # fmt: skip
+    said = done.stdout + done.stderr
+    assert [_WORD in full, "values_changed" in said, _WORD in said] == [
+        True, True, False,
+    ]  # fmt: skip
 
 
 def test_a_check_that_breaks_says_no_word_either(project):

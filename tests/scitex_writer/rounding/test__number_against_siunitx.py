@@ -15,10 +15,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _against_siunitx as real  # noqa: E402
 
 
+@pytest.mark.skipif(
+    real.runner(Path.cwd()) is None or not shutil.which("pdftotext"),
+    reason="needs pdflatex (or the texlive SIF) and pdftotext",
+)
 def test_the_report_agrees_with_the_pdf(tmp_path):
     # Arrange
-    if real.runner(tmp_path) is None or not shutil.which("pdftotext"):
-        pytest.skip("needs pdflatex (or the texlive SIF) and pdftotext")
     project = real.project(tmp_path / "paper")
     shown = real.in_the_pdf(project)
     # Act
