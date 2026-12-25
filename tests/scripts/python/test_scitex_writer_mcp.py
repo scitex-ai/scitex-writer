@@ -9,6 +9,7 @@ The MCP server exposes comprehensive tools for manuscript operations.
 """
 
 import asyncio
+import os
 from pathlib import Path
 
 
@@ -20,6 +21,14 @@ def _get_tool_names(mcp) -> list:
     except AttributeError:
         tools = asyncio.run(mcp._list_tools())  # FastMCP 2.0–2.2
         return [t.name for t in tools]
+
+
+def _writer_folder(project: Path) -> Path:
+    """Make a project with a paper; where its paper lies."""
+    writer = project.resolve() / ".scitex" / "writer"
+    for part in ("00_shared", "01_manuscript"):
+        (writer / part).mkdir(parents=True)
+    return writer
 
 
 class TestMcpModule:
@@ -260,25 +269,27 @@ class TestUtilsModule:
         # Assert
         assert (callable(resolve_project_path)) and (callable(run_compile_script))
 
-    def test_resolve_project_path_relative(self):
-        """Test resolve_project_path with relative path."""
+    def test_resolve_project_path_relative(self, tmp_path):
+        """A relative project path gives the absolute writer folder in it."""
         # Arrange
         from scitex_writer._mcp.utils import resolve_project_path
 
+        wanted = _writer_folder(tmp_path)
         # Act
-        result = resolve_project_path(".")
+        result = resolve_project_path(os.path.relpath(tmp_path))
         # Assert
-        assert result.is_absolute()
+        assert result == wanted
 
-    def test_resolve_project_path_absolute(self):
-        """Test resolve_project_path with absolute path."""
+    def test_resolve_project_path_absolute(self, tmp_path):
+        """An absolute project path gives the writer folder in it."""
         # Arrange
         from scitex_writer._mcp.utils import resolve_project_path
 
+        wanted = _writer_folder(tmp_path)
         # Act
-        result = resolve_project_path("/tmp")
+        result = resolve_project_path(str(tmp_path))
         # Assert
-        assert result == Path("/tmp")
+        assert result == wanted
 
 
 class TestBranding:

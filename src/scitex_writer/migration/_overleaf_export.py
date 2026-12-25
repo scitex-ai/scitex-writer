@@ -8,15 +8,8 @@ import zipfile
 from pathlib import Path
 from typing import Optional
 
+from .._mcp.utils import resolve_project_path as _resolve_project_path
 from ._parsing import IMAGE_EXTS, IMRAD_SECTIONS, read_tex
-
-
-def _resolve_project_path(project_dir: str) -> Path:
-    """Resolve project directory to absolute path."""
-    project_path = Path(project_dir)
-    if not project_path.is_absolute():
-        project_path = Path.cwd() / project_path
-    return project_path.resolve()
 
 
 def to_overleaf(

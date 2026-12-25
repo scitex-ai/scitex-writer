@@ -43,6 +43,7 @@ was trusted most.
 from __future__ import annotations
 
 import os
+import shlex
 import sys
 import warnings
 from pathlib import Path
@@ -67,6 +68,8 @@ __all__ = [
     "compile_script",
     "is_workspace",
     "resolve_workspace",
+    "misplaced_files",
+    "misplaced_notice",
     "NotAWriterWorkspaceError",
     "EngineNotFoundError",
     "engine_root",
@@ -219,23 +222,26 @@ def resolve_workspace(project_dir: PathLike) -> Path:
 
     * given a PROJECT ROOT  → return :func:`workspace_dir` of it;
     * given the WORKSPACE   → return it as is (has ``00_shared/``, or its tail
-      is ``.scitex/writer``);
+      is ``.scitex/writer``). A root whose ``00_shared/`` is only a left-over
+      (see :func:`misplaced_files`) is still a root;
     * given a directory that is neither (no workspace, no ``00_shared/``) →
       raise :class:`NotAWriterWorkspaceError` naming BOTH the path given and
       the workspace that would be expected under it — never a bare
       ``FileNotFoundError`` downstream (the 2026-08/2026-09 defect class).
     """
     base = Path(project_dir)
-    if is_workspace(base):
-        return base
     candidate = workspace_dir(base)
+    if is_workspace(base) and not _is_left_over(base, candidate):
+        return base
+    if _has_paper(base) and not (candidate / "00_shared").is_dir():
+        return base  # .scitex/writer holds only what runs left there
     if candidate.exists() or (base / WORKSPACE_RELPATH).exists():
         return candidate
     if base.exists():
         raise NotAWriterWorkspaceError(
             f"{base} is not a scitex-writer project: no .scitex/writer workspace "
             f"under it and no 00_shared/ in it. Expected the writer workspace at "
-            f"{candidate} (run `scitex-writer init` / ensure_workspace first), "
+            f"{candidate} (run `scitex-writer create-project` first), "
             f"or pass that directory directly."
         )
     # base itself does not exist at all — let the caller's existence check /
@@ -244,6 +250,83 @@ def resolve_workspace(project_dir: PathLike) -> Path:
         f"path does not exist: {base}. If it is a project root, its writer "
         f"workspace would be at {candidate}."
     )
+
+
+def _is_left_over(root: Path, workspace: Path) -> bool:
+    """Whether ``root/00_shared`` holds left-overs and the paper is in ``workspace``."""
+    if not (workspace / "00_shared").is_dir():
+        return False
+    return not _has_paper(root)
+
+
+def _has_paper(root: Path) -> bool:
+    """Whether the documents of a paper lie in ``root`` itself."""
+    own = (root / "01_manuscript" / "base.tex", root / "config" / "config_manuscript.yaml")
+    return any(path.is_file() for path in own)
+
+
+#: What ``tables add``, ``figures add`` and ``bib add`` of writer up to 2.63.0
+#: wrote beside the workspace when they were given the project folder.
+_MISPLACED = (
+    "0[12]_*/contents/tables/caption_and_media/*",
+    "0[12]_*/contents/figures/caption_and_media/*",
+    "00_shared/bib_files/*.bib",
+)
+
+
+def misplaced_files(project_dir: PathLike) -> list[Path]:
+    """Files that an older writer put beside the workspace, so no PDF has them.
+
+    Empty for a workspace, and for files that lie in the workspace with the same
+    content. Nothing is moved.
+    """
+    root = Path(project_dir)
+    workspace = workspace_dir(root)
+    if not _is_left_over(root, workspace):
+        return []
+    found = sorted(p for pattern in _MISPLACED for p in root.glob(pattern) if p.is_file())
+    return [path for path in found if not _is_there(path, workspace / path.relative_to(root))]
+
+
+def _is_there(path: Path, other: Path) -> bool:
+    try:
+        return other.is_file() and other.read_bytes() == path.read_bytes()
+    except OSError:
+        return False
+
+
+def _copy_line(root: Path, names: list[Path], workspace: Path) -> str:
+    """The command that copies these files, and no others, over."""
+    steps = []
+    for folder in sorted({name.parent for name in names}):
+        to = shlex.quote(f"{workspace / folder}/")
+        files = " ".join(shlex.quote(str(root / n)) for n in names if n.parent == folder)
+        steps.append(f"mkdir -p {to} && cp -n {files} {to}")
+    return " && ".join(steps)
+
+
+def misplaced_notice(project_dir: PathLike) -> Optional[str]:
+    """What to tell the author about :func:`misplaced_files`; None without any."""
+    root = Path(project_dir)
+    files = misplaced_files(root)
+    if not files:
+        return None
+    workspace = workspace_dir(root)
+    names = [path.relative_to(root) for path in files]
+    taken = [name for name in names if (workspace / name).exists()]
+    new = [name for name in names if name not in taken]
+    lines = [
+        f"{len(names)} file(s) of this paper are not in the PDF. An older writer put them "
+        f"beside the writer folder {workspace}:",
+        *(f"  {root / name}" for name in names),
+    ]
+    if new:
+        lines.append("To bring them over: " + _copy_line(root, new, workspace))
+    if taken:
+        lines.append("These have another content there and are not replaced; compare them by hand:")
+        lines += [f"  {workspace / name}" for name in taken]
+    lines.append("Nothing was moved. This note goes away when the files are over or deleted.")
+    return "\n".join(lines)
 
 
 class NotAWriterWorkspaceError(ValueError):

@@ -9,13 +9,47 @@ import subprocess
 import time
 from pathlib import Path
 
+from scitex_logging import getLogger
+
+from ..workspace_layout import (
+    NotAWriterWorkspaceError,
+    misplaced_notice,
+    resolve_workspace,
+)
+
+logger = getLogger(__name__)
+
+
+_DOCUMENTS = (
+    "00_shared", "01_manuscript", "02_supplementary", "03_revision",
+    "config/config_manuscript.yaml",
+)  # fmt: skip
+_told: set = set()
+
 
 def resolve_project_path(project_dir: str) -> Path:
-    """Resolve project directory to absolute path."""
-    project_path = Path(project_dir)
-    if not project_path.is_absolute():
-        project_path = Path.cwd() / project_path
-    return project_path.resolve()
+    """The writer folder of the project a caller named, as an absolute path.
+
+    The one way for every command, function and MCP tool, and the same as the
+    compile's: the project folder and its ``.scitex/writer`` both lead there. A
+    folder with documents of its own is taken as it is. An existing folder with
+    neither raises ``NotAWriterWorkspaceError``: nothing may be written there.
+
+    Files that an older writer put beside the writer folder are named once.
+    """
+    path = Path(project_dir).absolute().resolve()
+    try:
+        workspace = resolve_workspace(path).resolve()
+    except NotAWriterWorkspaceError:
+        if not path.exists() or any((path / name).exists() for name in _DOCUMENTS):
+            return path
+        raise
+    if workspace != path and path not in _told:
+        _told.add(path)
+        notice = misplaced_notice(path)
+        if notice:
+            logger.warning(notice)
+    return workspace
 
 
 def engine_subprocess_env(project_dir, engine=None, extra_env=None) -> dict:

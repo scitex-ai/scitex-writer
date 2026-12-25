@@ -32,6 +32,8 @@ from ._mcp.handlers import pdf_to_images as _pdf_to_images
 from ._mcp.handlers._figures_pipeline import process as _process
 from ._mcp.utils import resolve_project_path as _resolve_project_path
 from ._ports import project_figures as _project_figures
+from ._utils._added_media import copy_is_refused as _copy_is_refused
+from ._utils._added_media import link_target as _link_target
 from ._utils._saving import refused as _refused
 from ._utils._saving import save_float as _save_float
 from .workspace_layout import resolve_workspace as _resolve_workspace
@@ -78,7 +80,8 @@ def add(
         source path is a user-owned file outside the project, and the
         project must remain self-contained after ingestion. Symlinking
         here would create a dangling reference if the user later moves
-        or deletes the source.
+        or deletes the source. An image in the project's own ``scripts/``
+        is linked, as in the editor.
 
         In contrast, figure *placement into jpg_for_compilation*
         (`scripts/shell/modules/process_figures_modules/02_format_conversion.src`)
@@ -98,7 +101,8 @@ def add(
             name. Without it a figure of this name is replaced.
 
     Returns:
-        Dict with image_path, caption_path, label, version, replaced.
+        Dict with image_path, caption_path, label, version, replaced, and
+        ``warning`` when the author's own rule will refuse the copy.
     """
     try:
         project_path = _resolve_project_path(project_dir)
@@ -118,6 +122,7 @@ def add(
             return {"success": False, "error": f"Image not found: {image_path}"}
 
         dest_image = fig_dir / f"{name}{src_image.suffix}"
+        link_to = _link_target(src_image, project_path)
 
         if label is None:
             label = f"fig:{name.replace(' ', '_')}"
@@ -130,7 +135,9 @@ def add(
             dest_image.name,
             src_image.read_bytes(),
             version,
+            link_to,
         )
+        warning = None if link_to else _copy_is_refused(project_path)
 
         return {
             "success": True,
@@ -138,6 +145,7 @@ def add(
             "caption_path": str(caption_path),
             "label": label,
             **saved,
+            **({"warning": warning} if warning else {}),
         }
     except Exception as e:
         return _refused(e)

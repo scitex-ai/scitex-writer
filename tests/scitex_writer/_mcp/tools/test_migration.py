@@ -694,7 +694,7 @@ class TestExport:
         result = to_overleaf(str(tmp_path))
         # Assert
         assert (result["success"] is False) and (
-            "does not look like" in result["error"].lower()
+            "is not a scitex-writer project" in result["error"].lower()
         )
 
     def test_export_dry_run(self, mock_scitex_project):

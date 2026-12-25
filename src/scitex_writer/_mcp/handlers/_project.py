@@ -21,7 +21,7 @@ def clone_project(
     ``branch`` or ``tag`` clones that one from the template repository instead.
     """
     try:
-        project_path = resolve_project_path(project_dir)
+        project_path = Path(project_dir).absolute().resolve()
 
         if project_path.exists():
             return {
