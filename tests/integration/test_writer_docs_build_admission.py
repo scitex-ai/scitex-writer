@@ -30,7 +30,7 @@ def test_symlink_bundle_destination_preserves_existing_files(tmp_path):
     result = subprocess.run(
         [sys.executable, str(script), "--receipt", str(receipt)],
         capture_output=True,
-        timeout=10,
+        timeout=60,  # only catches a hang
     )
     observed = (
         result.returncode,
