@@ -32,6 +32,15 @@ def link_target(source: Optional[PathLike], workspace: Path) -> Optional[Path]:
     return None
 
 
+def differs_from(source: Path, content: str) -> bool:
+    """Whether ``content`` is not the text of ``source`` (line ends do not count)."""
+    given = content.replace("\r\n", "\n").replace("\r", "\n")
+    try:
+        return source.read_text(encoding="utf-8") != given
+    except (OSError, UnicodeDecodeError):
+        return True
+
+
 def copy_is_refused(workspace: Path) -> Optional[str]:
     """What to tell an author whose compile will not take a copy; None otherwise."""
     from .._ports.project_figures import project_root_of

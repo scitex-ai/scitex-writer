@@ -82,7 +82,8 @@ def register_tools(mcp: FastMCP) -> None:
         one: refused if somebody changed it since. "none" refuses a taken name.
         Without it a table of this name is replaced ("replaced" in the answer).
         source: the file csv_content was read from; one in the project's
-        scripts/ is linked instead of copied.
+        scripts/ is linked instead of copied. Leave it out when you changed the
+        content: a content that differs is written as a copy, with a warning.
         """
         from scitex_writer.tables import add
 

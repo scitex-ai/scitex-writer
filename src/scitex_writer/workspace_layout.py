@@ -288,6 +288,16 @@ def _is_there(path: Path, other: Path) -> bool:
         return False
 
 
+def _copy_line(root: Path, names: list[Path], workspace: Path) -> str:
+    """The command that copies these files, and no others, over."""
+    steps = []
+    for folder in sorted({name.parent for name in names}):
+        to = shlex.quote(f"{workspace / folder}/")
+        files = " ".join(shlex.quote(str(root / n)) for n in names if n.parent == folder)
+        steps.append(f"mkdir -p {to} && cp -n {files} {to}")
+    return " && ".join(steps)
+
+
 def misplaced_notice(project_dir: PathLike) -> Optional[str]:
     """What to tell the author about :func:`misplaced_files`; None without any."""
     root = Path(project_dir)
@@ -297,15 +307,14 @@ def misplaced_notice(project_dir: PathLike) -> Optional[str]:
     workspace = workspace_dir(root)
     names = [path.relative_to(root) for path in files]
     taken = [name for name in names if (workspace / name).exists()]
-    new = sorted({name.parts[0] for name in names if name not in taken})
-    folders = " ".join(shlex.quote(str(root / top)) for top in new)
+    new = [name for name in names if name not in taken]
     lines = [
         f"{len(names)} file(s) of this paper are not in the PDF. An older writer put them "
         f"beside the writer folder {workspace}:",
         *(f"  {root / name}" for name in names),
     ]
     if new:
-        lines.append(f"To bring them over: cp -rn {folders} {shlex.quote(str(workspace))}/")
+        lines.append("To bring them over: " + _copy_line(root, new, workspace))
     if taken:
         lines.append("These have another content there and are not replaced; compare them by hand:")
         lines += [f"  {workspace / name}" for name in taken]

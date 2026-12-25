@@ -36,7 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reads `<project>/.scitex/writer`. Listing, archiving, rendering, checks, export and the MCP tools did
   not find the paper there either. Every command, function and MCP tool now finds it as the compile does.
   - **Files that already lie in the wrong place**: each command names them once and gives the line that
-    copies them over. Nothing is moved, and a file with other content on the right side is not replaced.
+    copies these files over. Nothing is moved, and a file with other content on the right side is not replaced.
   - A folder that holds no paper is refused; before, a new `01_manuscript` was made in it.
 - `tables add` and `figures add` link a file from the project's `scripts/`, as the editor does, so that
   it reaches the PDF when your code writes it again. Other files are copied; when your setting
