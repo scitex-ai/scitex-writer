@@ -51,6 +51,9 @@ DARK_MODE_COMMANDS = f"""\
 \\pagecolor{{MonacoBg}}
 \\color{{MonacoFg}}
 \\makeatletter
+% Header, footnotes and page number are set in LaTeX's default colour, which
+% is fixed at \\begin{{document}}: black, when this comes after it.
+\\let\\default@color\\current@color
 \\@ifpackageloaded{{hyperref}}{{%
   \\hypersetup{{
     colorlinks=true,

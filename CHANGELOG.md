@@ -38,6 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Ctrl+A selects the whole text. It went to the start of the line.
+- The quick preview in the dark look prints header, footnotes and page number in light letters. They
+  were black on dark grey.
 
 ## [2.61.0] - 2026-12-25
 
