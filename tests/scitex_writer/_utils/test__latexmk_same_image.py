@@ -101,6 +101,37 @@ def test_a_variable_without_its_file_is_named(place):
     assert said == f"{_VARIABLE} names no file: {place / 'typo.sif'}"
 
 
+@needs_yq
+@pytest.mark.parametrize(
+    ("setting", "reported"),
+    [
+        ("/opt/typo.sif", True),
+        ("~/typo.sif", True),
+        (_USUAL, False),
+        ("./.cache/containers/texlive_container.sif", False),
+        ("null", False),
+        ("", False),
+    ],
+)
+def test_both_sides_report_a_setting_without_its_file(place, setting, reported):
+    # Arrange
+    (place / "home/.scitex/writer/containers/texlive.sif").unlink()
+    text = (_REPO / "config/config_manuscript.yaml").read_text()
+    (place / "paper/config/config_manuscript.yaml").write_text(
+        text.replace(_USUAL, setting)
+    )
+    env = _environment(place, "")
+    # Act
+    done = subprocess.run(
+        ["bash", "-c", _AS_THE_COMPILE],
+        cwd=place / "paper", env=env, capture_output=True, text=True,
+    )  # fmt: skip
+    _, said = _latexmk.find_texlive_image(place / "paper", setting, env)
+    # Assert
+    words = "paths.texlive_apptainer_sif in the project's settings names no file: "
+    assert [words in done.stderr, words in said] == [reported] * 2
+
+
 def test_on_a_server_the_settings_name_no_image(place):
     # Arrange
     env = _environment(place, "") | {"SCITEX_WRITER_CONFINE_LINKS": "refuse"}

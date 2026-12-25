@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `scitex-writer compile diff` did not read `paths.texlive_apptainer_sif` in the project's settings and
   took the image in the home folder. When `SCITEX_WRITER_TEXLIVE_APPTAINER_SIF` names no file, this
   command says so now, as a compile does.
+- An image in the project's settings that is not there is reported, by a compile and by
+  `compile diff`. The image in the home folder was taken without a word.
 - The check of the TeX tools at the start of a compile starts each container image once. It started the
   container once per tool, all at the same moment. On a busy machine the check was seen to take almost
   three minutes, and once it ended a compile. Which tools were found, and which are missing, is

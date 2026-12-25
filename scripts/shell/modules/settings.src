@@ -93,7 +93,7 @@ _stxw_setting_inside() {
 # stxw_take_image NAME VALUE: the image a project's settings name, unless
 # something stronger has named one. For Python: print_image.sh.
 stxw_take_image() {
-    local name="$1" value="$2"
+    local name="$1" value="$2" tool
     # On a server the images are the server's own.
     stxw_on_a_server && return 0
     # An image the person names in the environment wins.
@@ -103,6 +103,16 @@ stxw_take_image() {
     fi
     # shellcheck disable=SC2016,SC2088
     case "$value" in '$HOME/'* | '~/'*) value="$HOME/${value#*/}" ;; esac
+    # An image the author chose and that is not there is said. The places the
+    # template names, now and before 2.17.3, are nobody's choice.
+    tool="${name#SCITEX_WRITER_}"
+    tool="${tool%_APPTAINER_SIF}"
+    tool="${tool,,}"
+    case "$value" in
+    "" | null | "$HOME/.scitex/writer/containers/$tool.sif") ;;
+    "./.cache/containers/$tool.sif" | "./.cache/containers/${tool}_container.sif") ;;
+    *) [ -f "$value" ] || echo_warning "paths.${tool}_apptainer_sif in the project's settings names no file: $value" >&2 ;;
+    esac
     printf -v "$name" '%s' "$value"
     # shellcheck disable=SC2163  # the variable named by $name
     export "$name"

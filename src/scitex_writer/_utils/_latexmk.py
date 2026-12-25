@@ -79,7 +79,7 @@ def find_texlive_image(
     ``modules/print_image.sh`` decides, with the functions of the compile: the
     image ``SCITEX_WRITER_TEXLIVE_APPTAINER_SIF`` names, else ``setting``
     (``paths.texlive_apptainer_sif`` of the project), else the one in the home
-    folder. The remark names a variable without a file. Never pulls an image.
+    folder. The remark names a variable or a setting without a file. Never pulls an image.
     """
     env = dict(os.environ if environ is None else environ)
     if home is not None:
