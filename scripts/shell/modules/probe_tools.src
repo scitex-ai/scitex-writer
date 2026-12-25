@@ -1,0 +1,148 @@
+#!/bin/bash
+# -*- coding: utf-8 -*-
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
+# File: scripts/shell/modules/probe_tools.src
+#
+# Do the resolved commands run? Sourced by check_dependancy_commands.sh.
+#
+# A command that merely exists is not enough: a .sif that cannot be mounted
+# (squashfuse 'fuse: device not found') must fail here. So every command is run
+# with --version, a container command through its container.
+#
+# All tools of one container image are asked in ONE start of it: a start can be
+# slow on a busy machine, and one per tool at the same moment is more load.
+#
+# Codes of a tool: 0 it runs, 1 it is missing or broken, 2 the check took too
+# long, which says nothing about the tool.
+
+PROBE_SECONDS="${SCITEX_WRITER_TOOL_PROBE_SECONDS:-120}"
+
+# Runs INSIDE the image: NAME COMMAND [NAME COMMAND ...]. Every line of an
+# answer carries the name of its tool, so answers may arrive mixed. The last
+# line of a tool is its exit code; a tool without one has not answered.
+# shellcheck disable=SC2016  # expanded by the shell in the image
+_PROBE_IN_IMAGE='
+while [ $# -gt 1 ]; do
+    name=$1 command=$2
+    shift 2
+    {
+        $command --version 2>&1 </dev/null
+        printf "\nstxw-exit %s\n" "$?"
+    } | while IFS= read -r line; do
+        printf "%s|%s\n" "$name" "$line"
+        case $line in "stxw-exit "*) break ;; esac
+    done &
+done
+wait'
+
+_with_limit() {
+    if command -v timeout &>/dev/null; then
+        timeout -k 5 "$PROBE_SECONDS" "$@"
+    else
+        "$@"
+    fi
+}
+
+# _judge_answer TOOL EXIT_CODE OUTPUT_FILE
+# Some tools exit non-zero on --version (latexdiff 1.3.1a in writer's own TeX
+# Live SIF exits 255). They run when the output names the tool together with a
+# version number (issue #505). "latexdiff: not found" carries no version.
+# 124 and 137: ended, or killed, because the time was over.
+_judge_answer() {
+    case "$2" in
+    0) return 0 ;;
+    124 | 137) return 2 ;;
+    esac
+    grep -iqE "$1.*[0-9]+\.[0-9]+" "$3" && return 0
+    return 1
+}
+
+# _probe_command FOLDER TOOL: a command of this machine.
+# Reads FOLDER/<tool>.command, writes FOLDER/<tool>.code.
+_probe_command() {
+    local answer="$1/$2.answer" code=0
+    # The answer goes to a file: $( ) waits until every process that has the
+    # pipe is gone, and a tool can leave one behind, so no limit held.
+    # shellcheck disable=SC2046  # a multi-word resolved command line.
+    _with_limit $(cat "$1/$2.command") --version >"$answer" 2>&1 || code=$?
+    _judge_answer "$2" "$code" "$answer"
+    echo $? >"$1/$2.code"
+}
+
+# Split "apptainer exec --bind A:A --pwd D IMAGE TOOL..." (see get_cmd_*) into
+# _START (up to the image) and _INSIDE. 1: not a container command.
+_split_container_command() {
+    local words at=2
+    read -ra words <<<"$1"
+    case "${words[0]:-} ${words[1]:-}" in
+    "apptainer exec" | "singularity exec") ;;
+    *) return 1 ;;
+    esac
+    while [[ "${words[at]:-}" == --* ]]; do at=$((at + 2)); done
+    _START="${words[*]:0:at+1}"
+    _INSIDE="${words[*]:at+1}"
+    [ -n "$_INSIDE" ]
+}
+
+# _probe_image FOLDER TOOL...: tools with the same _START, in one start.
+# Reads FOLDER/<tool>.command, writes FOLDER/<tool>.code.
+_probe_image() {
+    local folder="$1" tool code ended=0
+    local ask=()
+    shift
+    for tool in "$@"; do
+        _split_container_command "$(cat "$folder/$tool.command")"
+        ask+=("$tool" "$_INSIDE")
+    done
+    local all="$folder/$1.image"
+    # shellcheck disable=SC2086  # $_START is a multi-word resolved command line.
+    _with_limit $_START sh -c "$_PROBE_IN_IMAGE" sh "${ask[@]}" >"$all" 2>&1 || ended=$?
+    for tool in "$@"; do
+        sed -n "s/^$tool|//p" "$all" >"$folder/$tool.answer"
+        code=$(sed -n 's/^stxw-exit //p' "$folder/$tool.answer")
+        # No answer of this tool: the start itself failed or took too long.
+        [ -n "$code" ] || code=$((ended == 0 ? 1 : ended))
+        _judge_answer "$tool" "$code" "$folder/$tool.answer"
+        echo $? >"$folder/$tool.code"
+    done
+}
+
+# probe_tools FOLDER TOOL...: resolve every tool with its get_cmd_<tool> and
+# try it. FOLDER/<tool>.code gets the code, FOLDER/<tool>.said what the
+# resolver said about a tool it did not find.
+probe_tools() {
+    local folder="$1" tool
+    local -A of_start=()
+    shift
+    for tool in "$@"; do
+        (
+            "get_cmd_$tool" "$ORIG_DIR" >"$folder/$tool.command" 2>"$folder/$tool.said" ||
+                : >"$folder/$tool.command"
+        ) &
+    done
+    wait
+    for tool in "$@"; do
+        if [ ! -s "$folder/$tool.command" ]; then
+            echo 1 >"$folder/$tool.code"
+        elif _split_container_command "$(cat "$folder/$tool.command")"; then
+            of_start[$_START]+=" $tool"
+        else
+            _probe_command "$folder" "$tool" &
+        fi
+    done
+    local start
+    for start in "${!of_start[@]}"; do
+        # shellcheck disable=SC2086  # names of tools
+        _probe_image "$folder" ${of_start[$start]} &
+    done
+    wait
+}
+
+# say_slow TOOL: what a check that took too long means, and what to do.
+say_slow() {
+    echo "- $1: the check took longer than ${PROBE_SECONDS} s. This does not mean that $1 is missing: the machine may be busy."
+    echo "    - Compile again, or give the check more time: SCITEX_WRITER_TOOL_PROBE_SECONDS=<seconds> (now ${PROBE_SECONDS})"
+}
+
+# EOF

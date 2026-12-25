@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # File: tests/integration/test_engine_reads_bib_copy.py
 
-"""latexmk and the 3-pass engine print from the copy of the bibliography the merge made.
+"""Each engine prints from the copy of the bibliography the merge made.
 
 latexmk puts the working folder before BIBINPUTS, so that the author's file won
 and the preprint was printed while the warning named the journal version. Real
@@ -78,6 +78,7 @@ def printed(tmp_path):
     [
         pytest.param("latexmk", marks=_needs("latexmk", "yq")),
         pytest.param("3pass", marks=_needs("pdflatex", "bibtex", "yq")),
+        pytest.param("tectonic", marks=_needs("tectonic", "yq")),
     ],
 )
 def test_the_journal_version_is_in_the_reference_list(printed, engine):

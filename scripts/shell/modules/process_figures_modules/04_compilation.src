@@ -14,7 +14,7 @@ export SCITEX_WRITER_ENGINE_ROOT
 compile_figure_tex_files() {
     # Image paths stay project-relative for every engine: the flattened .tex is
     # tracked, and an absolute path there names the checkout that compiled it.
-    # Tectonic resolves them through `-Z search-path=<project root>`
+    # Tectonic gets a folder that looks like the project folder
     # (engines/compile_tectonic.sh).
     local figure_path_base="$SCITEX_WRITER_FIGURE_JPG_DIR"
 
