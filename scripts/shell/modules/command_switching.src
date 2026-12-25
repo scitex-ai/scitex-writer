@@ -33,6 +33,20 @@ source "$SCITEX_WRITER_ENGINE_ROOT/config/load_config.sh" $SCITEX_WRITER_DOC_TYP
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/container_runtime.src"
 
+# Whether a command of this machine answers, within the limit of the tool check.
+# One that is only slow is there: the check of the tools says that it is slow.
+_native_answers() {
+    if ! command -v timeout &>/dev/null; then
+        "$@" &>/dev/null
+        return $?
+    fi
+    timeout -k 5 "${SCITEX_WRITER_TOOL_PROBE_SECONDS:-120}" "$@" &>/dev/null
+    case $? in
+    0 | 124 | 137) return 0 ;;
+    *) return 1 ;;
+    esac
+}
+
 # Get pdflatex command with fallbacks
 # Priority: 1. Native → 2. Singularity → 3. Docker
 get_cmd_pdflatex() {
@@ -44,7 +58,7 @@ get_cmd_pdflatex() {
 
     # First choice: Native pdflatex (fastest)
     if command -v pdflatex &>/dev/null; then
-        if pdflatex --version &>/dev/null 2>&1; then
+        if _native_answers pdflatex --version; then
             echo "pdflatex"
             return 0
         fi
@@ -78,7 +92,7 @@ get_cmd_bibtex() {
 
     # First choice: Native bibtex (fastest)
     if command -v bibtex &>/dev/null; then
-        if bibtex --version &>/dev/null 2>&1; then
+        if _native_answers bibtex --version; then
             echo "bibtex"
             return 0
         fi
@@ -147,7 +161,7 @@ get_cmd_texcount() {
     bind_dir=$(container_bind_dir "$abs_dir")
 
     # First choice: Native texcount (fastest)
-    if command -v texcount &>/dev/null && texcount --version &>/dev/null 2>&1; then
+    if command -v texcount &>/dev/null && _native_answers texcount --version; then
         echo "texcount"
         return 0
     fi
@@ -179,7 +193,7 @@ get_cmd_latexmk() {
     bind_dir=$(container_bind_dir "$abs_dir")
 
     # First choice: Native latexmk (fastest)
-    if command -v latexmk &>/dev/null && latexmk -norc -version &>/dev/null 2>&1; then
+    if command -v latexmk &>/dev/null && _native_answers latexmk -norc -version; then
         echo "latexmk"
         return 0
     fi
@@ -211,7 +225,7 @@ get_cmd_tectonic() {
     bind_dir=$(container_bind_dir "$abs_dir")
 
     # First choice: Native tectonic (fastest)
-    if command -v tectonic &>/dev/null && tectonic --version &>/dev/null 2>&1; then
+    if command -v tectonic &>/dev/null && _native_answers tectonic --version; then
         echo "tectonic"
         return 0
     fi
@@ -239,7 +253,7 @@ get_cmd_mmdc() {
     # First choice: Native mmdc (fastest and most compatible)
     if command -v mmdc &>/dev/null; then
         # Test if mmdc works (don't require puppeteer check, it's too slow)
-        if mmdc --version &>/dev/null 2>&1; then
+        if _native_answers mmdc --version; then
             echo "mmdc"
             return 0
         fi
@@ -327,6 +341,7 @@ get_cmd_convert() {
 
 # Export the command resolvers for use in other scripts (the runtime/setup
 # layer exports itself from container_runtime.src).
+export -f _native_answers
 export -f get_cmd_pdflatex
 export -f get_cmd_bibtex
 export -f get_cmd_latexdiff

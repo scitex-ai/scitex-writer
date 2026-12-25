@@ -46,6 +46,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   number, a letter and `_` mean a panel of a figure to the writer, so the legend was deleted and the
   figure was not printed, without a word. The legend stays, and the compile says how to rename the
   files. Two pictures `04A_x.png` and `04a_x.png` both stay; the first was renamed over the second.
+- The check of the TeX tools before a compile ends at its time limit (120 s). It waited as long as a
+  TeX container left a process behind, for minutes on a busy machine.
+- A tool that does not answer cannot hold the search for the tools either: every such question has
+  the same limit (`SCITEX_WRITER_TOOL_PROBE_SECONDS`).
 
 ## [2.61.1] - 2026-12-25
 
