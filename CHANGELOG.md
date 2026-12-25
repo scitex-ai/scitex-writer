@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- "Import paper" in the editor brings in a finished paper: the ZIP of an Overleaf
+  project or of any LaTeX folder, a Word file (`.docx`) or one `.tex` file. Title,
+  authors, abstract, keywords, sections in their order, tables, pictures, references
+  and the paper's own commands go into the project. The page first says what it found,
+  what it would replace and what of the paper does not come along, and asks. A copy of
+  every replaced file and of the paper's file stays in `archive/before-import-<time>/`
+  of the writer folder. Nothing in the file is run. A file that is damaged, has a
+  password, links, paths that leave the project, or too many or too large files is
+  refused with one sentence. In English and Japanese; `POST api/import/paper` for
+  programs.
+- A paper that lies in the project's main folder is offered above the text, by its
+  name. `?import_paper=<path>` in the editor's address opens it at once, for a link
+  beside the file.
+- `scitex_writer.migration.PAPER_SUFFIXES`: the files that can be brought in as a
+  paper, `(".zip", ".docx")`. A host asks it before it offers the import.
+- A figure of the project takes its caption where it is inserted.
+- `00_shared/preamble.tex` (optional): own commands and packages for the full
+  compile and for the preview of a section.
+
 ### Changed
 
 - The part of the editor that saves without overwriting others comes from
@@ -14,6 +34,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unsaved text a browser already keeps is found. Needs scitex-sdk 0.5.40.
 
 ### Fixed
+- A reference cited from the Scholar library keeps its volume, issue and pages.
+- Figures written in the text itself count in the line "2 figures, 1 table, ...".
+- "Insert" behind a typed "Figure" adds the number only, not a second "Figure".
+- `\includegraphics{figures/leaf.pdf}` finds the file in the main folder of the
+  project, in the full compile and in the preview of a section. LaTeX looked for
+  it below `.scitex/writer` only. `\input` looks there too.
+- A .bib file in the main folder of the project is read. Only files in
+  `00_shared/bib_files` were, so an uploaded one left "[?]" in the PDF.
+- The messages about a missing file and a missing citation key say where the
+  files belong.
+- A paper whose pictures are all PDF files no longer fails with "the PDF embeds
+  ZERO images".
+- `migration.from_overleaf` uses the same reader as the editor. Pictures keep
+  the path they have in the paper, so `\includegraphics` finds them; they were
+  all moved into `caption_and_media`. It says what was not brought in.
+- `GET /api/citation/<key>` answers with what Clew recorded for the entry. It answered `UNVERIFIABLE` for
+  every key, because it asked scitex-scholar for a function that does not exist.
 - **The PDF outline shows the author's own words in figure and table titles.** A command that prints a
   term (`\method{}`) was dropped from the title: "One , its parts".
 

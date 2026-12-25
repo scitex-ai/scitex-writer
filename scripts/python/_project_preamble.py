@@ -23,6 +23,7 @@ import re
 from pathlib import Path
 
 from _expand_inputs import expand_inputs
+from _user_preamble import user_preamble
 
 #: Documents a section can belong to, by their directory in the workspace.
 DOCUMENT_DIRS = ("01_manuscript", "02_supplementary", "03_revision")
@@ -59,7 +60,7 @@ def project_preamble(project_root: Path, document: str = "01_manuscript") -> str
     match = _BEGIN_DOCUMENT.search(flattened)
     if match is None:
         raise PreambleUnavailable(f"{document}/base.tex has no \\begin{{document}}")
-    return flattened[: match.start()]
+    return flattened[: match.start()] + user_preamble(root)
 
 
 __all__ = ["DOCUMENT_DIRS", "PreambleUnavailable", "project_preamble"]

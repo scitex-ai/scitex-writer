@@ -22,6 +22,7 @@ import { type AnnotationUIHandle, mountAnnotationUI } from "./annotation-ui";
 import { CompileController } from "./compile";
 import { InsertPanel, type InsertPaneId } from "./insert-panel";
 import { DetailsPanel } from "./details-panel";
+import { withoutTypedWord } from "./typed-word";
 import { controlsTranslate } from "./controls-i18n";
 import { registerCiteProviders } from "./cite-completion";
 import { ClaimsTab } from "./claims-tab";
@@ -34,6 +35,9 @@ import { wirePdfControls } from "./pdf-controls";
 import { FileSaving } from "@scitex/sdk/ui/file-saving";
 import "@scitex/sdk/ui/css/app/file-saving.css";
 import { fileServer } from "./file-server";
+import { ImportPaper, importPaperEntry, offerPapersThere } from "./import-paper";
+import { importExportEntries } from "./import-export";
+import { importPaperText } from "./import-paper-i18n";
 import { showMissingParts } from "./missing-parts-banner";
 import { FrontMatterForm } from "./front-matter-form";
 
@@ -142,6 +146,7 @@ async function bootstrap(): Promise<void> {
   // file+line reveals the line in Monaco (switching sections if needed); page
   // scrolls the PDF viewer.
   const detailsEl = root.querySelector<HTMLElement>("#details-panel");
+  importExportEntries.push(importPaperEntry());
   const details = detailsEl
     ? new DetailsPanel(detailsEl, {
         onJumpToLocation: (file, line) => {
@@ -150,6 +155,7 @@ async function bootstrap(): Promise<void> {
         onJumpToPage: (page) => {
           pdf?.goToPage(page);
         },
+        onImportPaper: () => importPaper.open(),
       })
     : null;
 
@@ -325,10 +331,12 @@ async function bootstrap(): Promise<void> {
             const mEditor = editor.getEditor();
             if (!mEditor) return;
             const selection = mEditor.getSelection();
+            const line = selection && mEditor.getModel()?.getLineContent(selection.startLineNumber);
+            const before = line ? line.slice(0, selection.startColumn - 1) : "";
             mEditor.executeEdits("insert-panel", [
               {
                 range: selection,
-                text: snippet,
+                text: withoutTypedWord(before, snippet),
                 forceMoveMarkers: true,
               },
             ]);
@@ -382,6 +390,44 @@ async function bootstrap(): Promise<void> {
       await sections?.load(currentDocType);
     },
   });
+
+  // A finished LaTeX paper: beside the sections, where a new project is empty.
+  const importButton = root.querySelector<HTMLButtonElement>("#btn-import-paper");
+  if (importButton) {
+    importButton.title = importPaperText("buttonTitle");
+    const label = importButton.querySelector("span");
+    if (label) label.textContent = importPaperText("button");
+    importButton.disabled = !PROJECT_DIR;
+  }
+  const importPaper = new ImportPaper({
+    beforeImport: () => saving.leave(),
+    afterImport: async (done) => {
+      if (!done) {
+        saving.stay();
+        return;
+      }
+      if (documentType) documentType.value = "manuscript";
+      currentDocType = "manuscript";
+      if (!(await sections?.load(currentDocType))) saving.stay();
+      insert?.invalidate(currentDocType);
+    },
+    makePdf: () => {
+      const mode = root.querySelector<HTMLSelectElement>("#compile-mode-select");
+      if (mode) {
+        mode.value = "full";
+        mode.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      root.querySelector<HTMLElement>("#btn-compile")?.click();
+    },
+  });
+  importButton?.addEventListener("click", () => importPaper.open());
+  // A link of the host's file page names the paper: ?import_paper=<path>.
+  const named = new URLSearchParams(window.location.search).get("import_paper");
+  if (named && PROJECT_DIR) importPaper.open(named);
+  else if (PROJECT_DIR)
+    offerPapersThere(editorContainer, PROJECT_DIR, (path) => importPaper.open(path)).catch(
+      (error) => console.error("[writer] papers in the project:", error),
+    );
 
   // The sections that are not in the PDF yet, each a way to its text.
   const leftOut = pdfContainer

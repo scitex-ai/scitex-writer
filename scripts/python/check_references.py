@@ -23,6 +23,7 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _project_bibs import project_bib_files  # noqa: E402
 from _severity import resolve_level  # noqa: E402
 
 # ANSI colors
@@ -225,10 +226,8 @@ def extract_bib_keys(bib_dir):
     Returns dict: bib_key -> bib_file
     """
     keys = {}
-    if not bib_dir.exists():
-        return keys
     pattern = re.compile(r"@\w+\{([^,\s]+)")
-    for f in bib_dir.glob("*.bib"):
+    for f in [*project_bib_files(bib_dir), *bib_dir.glob("*.bib")]:
         text = f.read_text(encoding="utf-8", errors="replace")
         for m in pattern.finditer(text):
             keys[m.group(1).strip()] = f

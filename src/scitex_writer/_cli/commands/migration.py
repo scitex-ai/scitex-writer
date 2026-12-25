@@ -35,7 +35,7 @@ def migration_group(ctx):
 @click.option("-o", "--output", default=None, help="Output directory.")
 @click.option("--name", default=None, help="Project name.")
 @click.option(
-    "--dry-run", is_flag=True, default=False, help="Inspect ZIP without writing files."
+    "--dry-run", is_flag=True, default=False, help="Read the paper without writing files."
 )
 @click.option(
     "--force", is_flag=True, default=False, help="Overwrite existing output dir."
@@ -43,11 +43,12 @@ def migration_group(ctx):
 @click.option("--yes", "-y", is_flag=True, default=False, help="Skip confirmations.")
 @click.option("--json", "as_json", is_flag=True, default=False, help="Emit JSON.")
 def migration_import(zip_path, output, name, dry_run, force, yes, as_json):
-    """Import an Overleaf ZIP into a scitex-writer project.
+    """Import a finished paper (Overleaf ZIP, .docx, .tex) into a new project.
 
     \b
     Example:
         $ scitex-writer migration import project.zip
+        $ scitex-writer migration import manuscript.docx
         $ scitex-writer migration import project.zip --output ./my-paper
         $ scitex-writer migration import project.zip --dry-run
     """
@@ -79,8 +80,6 @@ def migration_import(zip_path, output, name, dry_run, force, yes, as_json):
             click.echo(f"\nBibliography: {', '.join(report['bib_files'])}")
         if report.get("images"):
             click.echo(f"Images: {len(report['images'])} file(s)")
-        if report.get("unmapped_tex"):
-            click.echo(f"Unmapped .tex: {', '.join(report['unmapped_tex'])}")
     click.echo(f"\n{result['message']}")
     return 0
 

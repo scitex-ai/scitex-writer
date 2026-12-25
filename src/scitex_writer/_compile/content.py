@@ -13,6 +13,7 @@ Compiles raw LaTeX content to PDF using the shell scripts layer:
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 import tempfile
 from collections.abc import Mapping
@@ -23,6 +24,7 @@ from .._dataclasses import CompilationResult
 from .._utils._workspace_files import UNREADABLE, WorkspaceFiles
 from ._confine import InputPathRefused, refuse_escaping_paths, tex_env
 from ._missing_parts import missing_parts_result
+from ._project_images import pictures, project_of, spellings
 from ._turned_off import (
     compile_places,
     compiling_is_off,
@@ -81,6 +83,39 @@ def _stage_project_preamble(project_dir: Optional[str], temp_dir: Path) -> list[
         target.write_text(text, encoding="utf-8")
         staged.append(target)
     return staged
+
+
+def project_pictures(text: str, project_dir: str) -> dict[str, str]:
+    """The pictures ``text`` includes: path as LaTeX reads it -> its real place.
+
+    A path starts at the writer folder or, like in a full compile, at the
+    project's main folder. A picture that is in neither, or is not the
+    project's, is left out: LaTeX then names the missing file.
+    """
+    files = WorkspaceFiles(project_dir)
+    folders = [files.workspace]
+    if project := project_of(files.workspace):
+        folders.append(project)
+    found = {}
+    for picture in pictures(text):
+        for folder, name in (
+            (folder, name) for folder in folders for name in spellings(picture.name)
+        ):
+            if files.is_file(folder / name):
+                found[Path(name).as_posix()] = str(folder / name)
+                break
+    return found
+
+
+def _stage_project_pictures(text: str, project_dir: str, temp_dir: Path) -> None:
+    """Copy the pictures ``text`` includes to the paths it names them by."""
+    files = WorkspaceFiles(project_dir)
+    for name, place in project_pictures(text, project_dir).items():
+        target = temp_dir / name
+        if not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with files.open(place) as source, target.open("wb") as copy:
+                shutil.copyfileobj(source, copy)
 
 
 def _get_scripts_dir(project_dir: Optional[str] = None) -> Path:
@@ -208,6 +243,8 @@ def compile_content(
                             [f"Invalid preview figure name: {filename!r}"]
                         )
                     (figure_dir / filename).write_bytes(data)
+            if project_dir:
+                _stage_project_pictures(latex_content, project_dir, temp_dir)
         except InputPathRefused as refusal:
             return CompilationResult(
                 success=False,
@@ -402,6 +439,7 @@ __all__ = [
     "DOCUMENT_DIRS",
     "compile_content",
     "preamble_source_files",
+    "project_pictures",
     "section_document",
 ]
 

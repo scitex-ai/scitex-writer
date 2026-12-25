@@ -243,3 +243,20 @@ def test_bib_entry_escapes_bare_tex_specials():
     entry = format_bib_entry("Hill1910", md)
     # Assert
     assert r"title   = {Dose \& response: 50\% of \#1 {unbalanced}}" in entry
+
+
+def test_bib_entry_keeps_volume_issue_and_pages():
+    # Arrange
+    md = _metadata()
+    md["metadata"]["publication"] |= {
+        "volume": "533", "issue": "7604", "first_page": "452", "last_page": "454"
+    }
+    # Act
+    entry = format_bib_entry("Hill1910", md)
+    # Assert
+    assert (
+        "  volume  = {533},\n  number  = {7604},\n  pages   = {452--454}" in entry
+    )
+
+
+# EOF

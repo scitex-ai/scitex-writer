@@ -87,7 +87,7 @@ tags: [scitex-writer-cli-reference]
 scitex-writer compile-manuscript
 scitex-writer bib add "$(cat citation.bib)"            # one BibTeX entry, as text
 scitex-writer figures add 01_results results.png "Main result" --label fig:main
-scitex-writer migration import overleaf.zip --output my-paper
+scitex-writer migration import overleaf.zip --output my-paper   # or paper.docx, paper.tex
 scitex-writer mcp list-tools -vv
 ```
 

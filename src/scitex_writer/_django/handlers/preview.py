@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -64,6 +65,19 @@ def _preamble_fingerprint(project, document="01_manuscript"):
             pass
         digest.update(b"\0")
     return digest.hexdigest()
+
+
+def _picture_fingerprint(project, content):
+    """The state of the pictures the section includes: they are in the PDF too."""
+    from scitex_writer._compile.content import project_pictures
+
+    root = str(project.project_dir)
+    states = []
+    for name, place in project_pictures(content, root).items():
+        with project.files.open(place) as picture:
+            state = os.fstat(picture.fileno())
+        states.append([name, state.st_size, state.st_mtime_ns])
+    return states
 
 
 def _body_line_offset(result, name, content):
@@ -247,6 +261,7 @@ def handle_section_preview(request, project):
                 color,
                 __version__,
                 _preamble_fingerprint(project, document),
+                _picture_fingerprint(project, content),
             ],
             ensure_ascii=False,
         ).encode()

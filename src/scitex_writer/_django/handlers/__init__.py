@@ -25,6 +25,7 @@ from .media import (
     handle_tables,
     handle_thumbnail,
 )
+from .paper_import import handle_import_paper
 from .preview import handle_section_pdf, handle_section_preview
 from .scholar import (
     handle_scholar_add_to_manuscript,
@@ -48,6 +49,9 @@ HANDLERS = {
     "api/files":              (handle_list_files,     ("GET",)),
     "api/file":               (handle_file,           ("GET", "POST")),
     "api/sections":           (handle_sections,       ("GET",)),
+
+    # A finished paper (Overleaf ZIP)
+    "api/import/paper":       (handle_import_paper,   ("GET", "POST")),
 
     # Compile
     "api/compile":            (handle_compile,        ("POST",)),

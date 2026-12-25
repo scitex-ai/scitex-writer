@@ -25,6 +25,8 @@ ABSTRACT = (
     "\\sclaim{s_end}{s_mean}{Hence it holds.}\n"
 )
 
+RESULTS = "One.\n\\begin{figure}[htbp]\n\\end{figure}\n% \\begin{figure}\n"
+
 
 @pytest.fixture
 def counted(tmp_path):
@@ -34,6 +36,7 @@ def counted(tmp_path):
         shutil.copytree(_REPO_ROOT / part, root / part, symlinks=True)
     contents = root / "01_manuscript" / "contents"
     (contents / "abstract.tex").write_text(ABSTRACT, encoding="utf-8")
+    (contents / "results.tex").write_text(RESULTS, encoding="utf-8")
     # BASH_ENV may change the folder every bash starts in
     inherited = {k: v for k, v in os.environ.items() if k != "BASH_ENV"}
     env = {
@@ -61,6 +64,15 @@ def test_claim_ids_are_not_counted_as_words(counted):
     count = int(path.read_text())
     # Assert
     assert count == 8
+
+
+def test_a_figure_written_in_the_text_is_counted(counted):
+    # Arrange
+    path = counted / "figure_count.txt"
+    # Act
+    count = int(path.read_text())
+    # Assert
+    assert count == 1
 
 
 def test_no_rules_file_is_left_in_the_project(counted):
