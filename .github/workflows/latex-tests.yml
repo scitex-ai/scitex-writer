@@ -33,14 +33,21 @@ jobs:
       - name: Install TeX
         timeout-minutes: 15
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            texlive-latex-extra texlive-fonts-recommended texlive-fonts-extra \
-            texlive-science texlive-publishers texlive-bibtex-extra \
-            texlive-xetex texlive-lang-japanese texlive-extra-utils \
-            latexmk latexdiff cm-super fonts-noto-cjk \
-            latex-cjk-common latex-cjk-japanese latex-cjk-japanese-wadalab \
+          packages=(
+            texlive-latex-extra texlive-fonts-recommended texlive-fonts-extra
+            texlive-science texlive-publishers texlive-bibtex-extra
+            texlive-xetex texlive-lang-japanese texlive-extra-utils
+            latexmk latexdiff cm-super fonts-noto-cjk
+            latex-cjk-common latex-cjk-japanese latex-cjk-japanese-wadalab
             poppler-utils ghostscript imagemagick parallel postgresql
+          )
+          # The download (1.35 GB) takes 80 s. A slow server ends this step after
+          # ten minutes at the latest, with a message.
+          server=(-o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
+          sudo .github/ci/in_time.sh 45 3 apt-get "${server[@]}" update
+          sudo .github/ci/in_time.sh 150 3 \
+            apt-get "${server[@]}" install -y --no-install-recommends --download-only "${packages[@]}"
+          sudo apt-get install -y --no-install-recommends --no-download "${packages[@]}"
 
       - name: Install the package
         run: pip install -e ".[dev]" pypdf scitex-live-paper
