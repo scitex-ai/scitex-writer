@@ -30,6 +30,8 @@ from ._mcp.handlers import csv_to_latex as _csv_to_latex
 from ._mcp.handlers import latex_to_csv as _latex_to_csv
 from ._mcp.handlers._tables_pipeline import process as _process
 from ._mcp.utils import resolve_project_path as _resolve_project_path
+from ._utils._added_media import copy_is_refused as _copy_is_refused
+from ._utils._added_media import link_target as _link_target
 from ._utils._saving import float_version as _float_version
 from ._utils._saving import refused as _refused
 from ._utils._saving import save_float as _save_float
@@ -106,6 +108,7 @@ def add(
     label: _Optional[str] = None,
     doc_type: _Literal["manuscript", "supplementary"] = "manuscript",
     version: _Optional[str] = None,
+    source: _Optional[str] = None,
 ) -> dict:
     """Add a new table (CSV + caption) to the project.
 
@@ -119,9 +122,12 @@ def add(
         version: The version of the table (from ``list`` or the last ``add``)
             this is based on: refused when it changed since. "none" refuses a
             taken name. Without it a table of this name is replaced.
+        source: The file csv_content was read from. One in the project's
+            scripts/ is linked instead of copied.
 
     Returns:
-        Dict with csv_path, caption_path, label, version, replaced.
+        Dict with csv_path, caption_path, label, version, replaced, and
+        ``warning`` when the author's own rule will refuse the copy.
     """
     try:
         project_path = _resolve_project_path(project_dir)
@@ -137,6 +143,7 @@ def add(
         table_dir.mkdir(parents=True, exist_ok=True)
 
         csv_path = table_dir / f"{name}.csv"
+        link_to = _link_target(source, project_path)
 
         if label is None:
             label = f"tab:{name.replace(' ', '_')}"
@@ -149,7 +156,9 @@ def add(
             csv_path.name,
             csv_content.encode("utf-8"),
             version,
+            link_to,
         )
+        warning = None if link_to else _copy_is_refused(project_path)
 
         return {
             "success": True,
@@ -157,6 +166,7 @@ def add(
             "caption_path": str(caption_path),
             "label": label,
             **saved,
+            **({"warning": warning} if warning else {}),
         }
     except Exception as e:
         return _refused(e)

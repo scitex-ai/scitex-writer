@@ -17,6 +17,7 @@ import sys
 import click
 
 from .. import __version__
+from ..workspace_layout import NotAWriterWorkspaceError
 from ._helpers import _print_help_recursive
 
 # =========================================================================
@@ -234,6 +235,9 @@ def main(argv: list = None) -> int:
     except click.exceptions.UsageError as e:
         click.echo(f"Error: {e.format_message()}", err=True)
         return 2
+    except NotAWriterWorkspaceError as e:
+        click.echo(f"Error: {e}", err=True)
+        return 1
     except click.exceptions.Abort:
         click.echo("Aborted.", err=True)
         return 1

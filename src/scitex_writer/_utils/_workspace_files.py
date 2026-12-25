@@ -125,11 +125,19 @@ class WorkspaceFiles:
     def replace_entry(self, name: str, data: bytes) -> None:
         """Put ``data`` at ``name`` itself: a link there gives way to the new
         file, and what it points at stays as it is."""
+        self._put(name, lambda path: path.write_bytes(data))
+
+    def link_entry(self, name: str, to: Path) -> None:
+        """Put a link to the file ``to`` at ``name`` itself. It is relative, so
+        it holds when the project is moved or cloned."""
+        self._put(name, lambda path: os.symlink(os.path.relpath(to, path.parent), path))
+
+    def _put(self, name: str, make) -> None:
         folder, below = self.place(Path(name).parent)
-        target = folder / below / Path(name).name
+        target = (folder / below).resolve() / Path(name).name
         unfinished = target.with_name(f".writing-{uuid.uuid4().hex}")
         try:
-            unfinished.write_bytes(data)
+            make(unfinished)
             os.replace(unfinished, target)
         finally:
             unfinished.unlink(missing_ok=True)

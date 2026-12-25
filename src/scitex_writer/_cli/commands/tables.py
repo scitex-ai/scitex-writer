@@ -85,18 +85,26 @@ def tables_add(name, csv_src, caption, label, project, doc_type, dry_run, yes, a
     """
     from ... import tables
 
+    source = None
     if csv_src == "-":
         csv_text = sys.stdin.read()
+    elif "\n" not in csv_src and Path(csv_src).is_file():
+        source = csv_src
+        csv_text = Path(csv_src).read_text(encoding="utf-8")
+    elif "\n" in csv_src or "," in csv_src:
+        csv_text = csv_src
     else:
-        p = Path(csv_src)
-        csv_text = p.read_text(encoding="utf-8") if p.exists() else csv_src
+        click.echo(f"Error: CSV file not found: {csv_src}", err=True)
+        return 1
     if dry_run:
         if as_json:
             _emit_json({"would_add_table": name})
         else:
             click.echo(f"Would add table {name}.")
         return 0
-    result = tables.add(project, name, csv_text, caption, label, doc_type)
+    result = tables.add(
+        project, name, csv_text, caption, label, doc_type, source=source
+    )
     if as_json:
         _emit_json(result)
         return 0 if result.get("success") else 1
@@ -107,6 +115,8 @@ def tables_add(name, csv_src, caption, label, project, doc_type, dry_run, yes, a
     click.echo(f"  CSV:     {result['csv_path']}")
     click.echo(f"  Caption: {result['caption_path']}")
     click.echo(f"  Label:   {result['label']}")
+    if result.get("warning"):
+        click.echo(f"Warning: {result['warning']}", err=True)
     return 0
 
 

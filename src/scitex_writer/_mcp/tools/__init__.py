@@ -10,6 +10,7 @@ from fastmcp import FastMCP
 
 def register_all_tools(mcp: FastMCP) -> None:
     """Register all MCP tools with the server."""
+    from ._misplaced import TellsMisplaced
     from . import (
         archive,
         article,
@@ -32,6 +33,7 @@ def register_all_tools(mcp: FastMCP) -> None:
         wordcount,
     )
 
+    mcp = TellsMisplaced(mcp)
     # Register tools from each module
     project.register_tools(mcp)
     compile.register_tools(mcp)

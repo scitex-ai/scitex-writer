@@ -81,7 +81,7 @@ def test_update_at_a_directory_without_a_workspace_still_refuses(tmp_path):
     # Act
     result = update_project(str(tmp_path / "empty"), dry_run=True)
     # Assert
-    assert "00_shared/ directory not found" in result["error"]
+    assert "is not a scitex-writer project" in result["error"]
 
 
 # EOF

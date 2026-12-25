@@ -100,8 +100,12 @@ def check_deps_cmd(project, as_json):
         $ scitex-writer check-deps --project .scitex/writer --json
     """
     from ..._core._system_check import missing_for_paper, missing_parts
+    from ..._mcp.utils import resolve_project_path
 
-    parts = missing_for_paper(project) if project else missing_parts("\u65e5\u672c")
+    if project:
+        parts = missing_for_paper(resolve_project_path(project))
+    else:
+        parts = missing_parts("\u65e5\u672c")
     if as_json:
         _emit_json({"ok": not parts, "missing": [part.to_dict() for part in parts]})
     elif not parts:

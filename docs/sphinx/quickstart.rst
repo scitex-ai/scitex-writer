@@ -68,10 +68,10 @@ List or add bibliography entries (these take the workspace, not the project root
 .. code-block:: bash
 
     # List entries
-    scitex-writer bib list-entries -p ./my-manuscript/.scitex/writer
+    scitex-writer bib list-entries -p ./my-manuscript
 
     # Add entry
-    scitex-writer bib add entry.bib -p ./my-manuscript/.scitex/writer
+    scitex-writer bib add entry.bib -p ./my-manuscript
 
 Using Python:
 

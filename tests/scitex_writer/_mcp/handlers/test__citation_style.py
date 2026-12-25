@@ -47,6 +47,7 @@ class TestApplyCitationStyleGuards:
     def test_missing_bib_file_returns_error(self, tmp_path):
         # Arrange
         project = tmp_path
+        (project / "00_shared").mkdir()
         # Act
         result = _citation_style.apply(str(project), "manuscript", "nature")
         # Assert
