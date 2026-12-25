@@ -101,25 +101,25 @@ def handle_citation(request, project, cite_key: str):
     work its DOI names. ``state`` is VERIFIED, UNVERIFIED (with Clew's reason)
     or UNVERIFIABLE (no record of the key: not cited yet, or not compiled).
     """
-    try:
-        from scitex_clew import verify_citations
-    except ImportError:
+    def unverifiable(reason: str) -> JsonResponse:
         return JsonResponse(
             {
                 "success": True,
                 "cite_key": cite_key,
                 "state": _CITATION_UNVERIFIABLE,
-                "reason": "scitex-clew is not installed",
+                "reason": reason,
             }
         )
+
+    try:
+        from scitex_clew import verify_citations
+    except ImportError:
+        return unverifiable("scitex-clew is not installed")
     try:
         verdict = verify_citations([cite_key])[cite_key]
-    except Exception as exc:
+    except Exception:
         logger.exception("[viewer] citation %s", cite_key)
-        return JsonResponse(
-            {"success": False, "cite_key": cite_key, "error": str(exc)},
-            status=500,
-        )
+        return unverifiable("Clew's record of this project cannot be read")
     state = {"verified": _CITATION_VERIFIED, "unknown": _CITATION_UNVERIFIABLE}.get(
         verdict["status"], _CITATION_UNVERIFIED
     )
