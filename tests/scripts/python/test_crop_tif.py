@@ -9,25 +9,16 @@ from pathlib import Path
 import pytest
 
 # Add scripts/python to path for imports
-ROOT_DIR = Path(__file__).resolve().parent.parent.parent
+ROOT_DIR = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT_DIR / "scripts" / "python"))
 
-pytest.importorskip("cv2")
-pytest.importorskip("numpy")
+cv2 = pytest.importorskip("cv2")
+np = pytest.importorskip("numpy")
 
-# Check for dependencies
-try:
-    import cv2
-    import numpy as np
-    from crop_tif import crop_tif, find_content_area, resize_image
-
-    HAS_CV2 = True
-except ImportError:
-    HAS_CV2 = False
+from crop_tif import crop_tif, find_content_area, resize_image  # noqa: E402
 
 
 # Tests for find_content_area
-@pytest.mark.skipif(not HAS_CV2, reason="cv2 (opencv-python) not available")
 def test_find_content_area_returns_tuple_result_is_tuple_and_len_result(tmp_path):
     # Arrange
     img = np.ones((100, 100, 3), dtype=np.uint8) * 255  # White background
@@ -41,7 +32,6 @@ def test_find_content_area_returns_tuple_result_is_tuple_and_len_result(tmp_path
     assert (isinstance(result, tuple)) and (len(result) == 4)
 
 
-@pytest.mark.skipif(not HAS_CV2, reason="cv2 (opencv-python) not available")
 def test_find_content_area_returns_tuple_all_isinstance_v_int_np_integer_for_v_in_result(tmp_path):
     # Arrange
     img = np.ones((100, 100, 3), dtype=np.uint8) * 255  # White background
@@ -58,7 +48,6 @@ def test_find_content_area_returns_tuple_all_isinstance_v_int_np_integer_for_v_i
 
 
 
-@pytest.mark.skipif(not HAS_CV2, reason="cv2 (opencv-python) not available")
 def test_find_content_area_all_white(tmp_path):
     """Test that all-white image returns full dimensions."""
     # Create all-white image
@@ -75,7 +64,6 @@ def test_find_content_area_all_white(tmp_path):
     assert (w == 150) and (h == 100)
 
 
-@pytest.mark.skipif(not HAS_CV2, reason="cv2 (opencv-python) not available")
 def test_find_content_area_missing_file():
     """Test that FileNotFoundError is raised for missing file."""
     # Arrange
@@ -86,7 +74,6 @@ def test_find_content_area_missing_file():
 
 
 # Tests for resize_image
-@pytest.mark.skipif(not HAS_CV2, reason="cv2 (opencv-python) not available")
 def test_resize_image_no_change():
     """Test that small image within limits stays same size."""
     # Arrange
@@ -99,7 +86,6 @@ def test_resize_image_no_change():
     assert (result.shape[0] == 100) and (result.shape[1] == 200)
 
 
-@pytest.mark.skipif(not HAS_CV2, reason="cv2 (opencv-python) not available")
 def test_resize_image_downscale_width():
     """Test that wide image gets scaled down to fit max_width."""
     # Arrange
@@ -112,7 +98,6 @@ def test_resize_image_downscale_width():
     assert (result.shape[1] == 2000) and (result.shape[0] < 100)
 
 
-@pytest.mark.skipif(not HAS_CV2, reason="cv2 (opencv-python) not available")
 def test_resize_image_downscale_height():
     """Test that tall image gets scaled down to fit max_height."""
     # Arrange
@@ -126,7 +111,6 @@ def test_resize_image_downscale_height():
 
 
 # Tests for crop_tif
-@pytest.mark.skipif(not HAS_CV2, reason="cv2 (opencv-python) not available")
 def test_crop_tif_output_created_output_file_exists(tmp_path, capsys):
     # Arrange
     img = np.ones((200, 200, 3), dtype=np.uint8) * 255
@@ -141,7 +125,6 @@ def test_crop_tif_output_created_output_file_exists(tmp_path, capsys):
     assert output_file.exists()
 
 
-@pytest.mark.skipif(not HAS_CV2, reason="cv2 (opencv-python) not available")
 def test_crop_tif_output_created_result_img_is_not_none(tmp_path, capsys):
     # Arrange
     img = np.ones((200, 200, 3), dtype=np.uint8) * 255
@@ -160,7 +143,6 @@ def test_crop_tif_output_created_result_img_is_not_none(tmp_path, capsys):
 
 
 
-@pytest.mark.skipif(not HAS_CV2, reason="cv2 (opencv-python) not available")
 def test_crop_tif_missing_file_raises():
     """Test that FileNotFoundError is raised for missing input."""
     # Arrange
@@ -170,7 +152,6 @@ def test_crop_tif_missing_file_raises():
         crop_tif("/nonexistent/input.tif", "/tmp/output.tif")
 
 
-@pytest.mark.skipif(not HAS_CV2, reason="cv2 (opencv-python) not available")
 def test_crop_tif_no_output_no_overwrite_raises():
     """Test that ValueError is raised when no output and no overwrite."""
     # Arrange
@@ -180,7 +161,6 @@ def test_crop_tif_no_output_no_overwrite_raises():
         crop_tif("input.tif", output_path=None, overwrite=False)
 
 
-@pytest.mark.skipif(not HAS_CV2, reason="cv2 (opencv-python) not available")
 def test_crop_tif_with_overwrite_input_file_exists(tmp_path, capsys):
     # Arrange
     img = np.ones((200, 200, 3), dtype=np.uint8) * 255
@@ -194,7 +174,6 @@ def test_crop_tif_with_overwrite_input_file_exists(tmp_path, capsys):
     assert input_file.exists()
 
 
-@pytest.mark.skipif(not HAS_CV2, reason="cv2 (opencv-python) not available")
 def test_crop_tif_with_overwrite_result_img_is_not_none(tmp_path, capsys):
     # Arrange
     img = np.ones((200, 200, 3), dtype=np.uint8) * 255
@@ -212,7 +191,6 @@ def test_crop_tif_with_overwrite_result_img_is_not_none(tmp_path, capsys):
 
 
 
-@pytest.mark.skipif(not HAS_CV2, reason="cv2 (opencv-python) not available")
 def test_crop_tif_with_resize(tmp_path, capsys):
     """Test that crop_tif resizes when requested."""
     # Create large test image
