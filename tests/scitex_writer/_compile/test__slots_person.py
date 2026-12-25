@@ -31,11 +31,19 @@ from scitex_writer._django.services import ProjectState
 from ._slot_support import new_slot, workers, write_script
 from .test__turned_off import environ, project, started  # noqa: F401 -- fixtures
 
-#: Notes when it starts and ends, and lets another one start meanwhile.
+#: Notes that it came and that it went, in one list for all compiles of a test.
+#: It stays until a second one has come as well: for a second, or with
+#: ``--a_minute`` for a minute, which only ends a hang. So the order of the list
+#: says whether two were inside together, however slow the machine is.
 ENGINE = """#!/bin/bash
-echo start >>"$PROJECT_ROOT/times.txt"; date +%s.%N >>"$PROJECT_ROOT/times.txt"
-sleep 1
-date +%s.%N >>"$PROJECT_ROOT/times.txt"
+events="$SCITEX_WRITER_ENGINE_ROOT/events.txt"
+echo in >>"$events"
+[ "$2" = --a_minute ] && tenths=600 || tenths=10
+for _ in $(seq "$tenths"); do
+    [ "$(grep -cx in "$events")" -ge 2 ] && break
+    sleep 0.1
+done
+echo out >>"$events"
 """
 
 
@@ -49,43 +57,41 @@ def places(tmp_path):
         yield [one, two]
 
 
-def _both(tmp_path, places, people) -> list:
-    """Compile one project for each of *people* at once: ``(start, end)`` of each."""
-    folders, threads = [], []
+def _both(tmp_path, places, people, flags=()) -> list:
+    """Compile one project for each of *people* at once: the events in order."""
+    threads = []
 
     def compile_one(folder, person):
         with compiling_for(person):
-            slots.run_in_slot(folder, "manuscript", [], {}, 60, slots=places)
+            slots.run_in_slot(folder, "manuscript", flags, {}, 120, slots=places)
 
     for number, person in enumerate(people):
         folder = tmp_path / f"paper{number}"
         folder.mkdir()
-        folders.append(folder)
         threads.append(threading.Thread(target=compile_one, args=(folder, person)))
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join()
-    lines = [(folder / "times.txt").read_text().split() for folder in folders]
-    return sorted((float(start), float(end)) for _, start, end in lines)
+    return (tmp_path / "engine" / "events.txt").read_text().split()
 
 
 def test_one_persons_two_papers_are_made_one_after_the_other(tmp_path, places):
     # Arrange
     people = ["ann", "ann"]
     # Act
-    first, second = _both(tmp_path, places, people)
+    events = _both(tmp_path, places, people)
     # Assert
-    assert second[0] > first[1]
+    assert events == ["in", "out", "in", "out"]
 
 
 def test_two_peoples_papers_are_made_at_the_same_time(tmp_path, places):
     # Arrange
     people = ["ann", "ben"]
-    # Act
-    first, second = _both(tmp_path, places, people)
+    # Act: each stays until the other one has come, so no clock decides
+    events = _both(tmp_path, places, people, ["--a_minute"])
     # Assert
-    assert second[0] < first[1]
+    assert events == ["in", "in", "out", "out"]
 
 
 @pytest.fixture
