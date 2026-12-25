@@ -1,6 +1,8 @@
 %% -*- coding: utf-8 -*-
 %% File: 01_manuscript/contents/wordcount.tex
 \noindent\small
+%% A Japanese text has its own line in line.txt, counted in characters.
+\scitexcountline{./01_manuscript/contents/wordcounts/line.txt}{%
 \readwordcountnoun{./01_manuscript/contents/wordcounts/figure_count.txt}{figure}{figures},
 \scitextabletotalnoun{table}{tables},
 \readwordcountnoun{./01_manuscript/contents/wordcounts/abstract_count.txt}{word}{words} for abstract, and
@@ -8,7 +10,7 @@
 (\readwordcount{./01_manuscript/contents/wordcounts/introduction_count.txt} for introduction,
 \readwordcount{./01_manuscript/contents/wordcounts/methods_count.txt} for methods,
 \readwordcount{./01_manuscript/contents/wordcounts/results_count.txt} for results,
-\readwordcount{./01_manuscript/contents/wordcounts/discussion_count.txt} for discussion)
+\readwordcount{./01_manuscript/contents/wordcounts/discussion_count.txt} for discussion)}
 \normalsize
 
 %%%% EOF

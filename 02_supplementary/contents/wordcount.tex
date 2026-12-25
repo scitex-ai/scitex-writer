@@ -1,8 +1,10 @@
 %% -*- coding: utf-8 -*-
 %% File: 02_supplementary/contents/wordcount.tex
 
+%% A Japanese text has its own line in line.txt, counted in characters.
 \begin{wordcount}
-\readwordcountnoun{./02_supplementary/contents/wordcounts/figure_count.txt}{supplementary figure}{supplementary figures}, \scitextabletotalnoun{supplementary table}{supplementary tables}, \readwordcountnoun{./02_supplementary/contents/wordcounts/imrd_count.txt}{word}{words} for supplementary text
+\scitexcountline{./02_supplementary/contents/wordcounts/line.txt}{%
+\readwordcountnoun{./02_supplementary/contents/wordcounts/figure_count.txt}{supplementary figure}{supplementary figures}, \scitextabletotalnoun{supplementary table}{supplementary tables}, \readwordcountnoun{./02_supplementary/contents/wordcounts/imrd_count.txt}{word}{words} for supplementary text}
 \end{wordcount}
 
 %% \begin{*wordcount}

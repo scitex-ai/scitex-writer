@@ -7,16 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- A Japanese paper is counted in characters (文字数): every printed character counts as one,
+  punctuation, Latin letters and digits included, white space not. The first page, the compile
+  output, `count_words` and `check-limits` say the unit. The first page of such a paper has its line
+  in Japanese. Before, `texcount` counted a kana or kanji as one "word" and left out punctuation.
+  Papers in other languages are counted in words as before. `limits.unit: characters | words | auto`
+  overrides the choice.
+- `limits.characters` in `config/config_manuscript.yaml`: the limits of a text counted in
+  characters. `limits.words` is not applied to it, and `check-limits` says so.
+- `limits.words` and `limits.characters` take any section file: `<name>: 200` for
+  `contents/<name>.tex`.
+
 ### Changed
 
+- The abstract and the sections open as plain text: the LaTeX lines around it are hidden and stay in the
+  file. "Edit as LaTeX" shows them. A sentence says that the sample text can be deleted.
+- "Cite" offers a search for a new paper in Scholar when nothing matches.
+- After a change is saved, a line above the PDF says that the page shows an older text. Its button makes
+  the page again.
+- "Compile" makes the whole paper and shows it, also when a section was shown before. A message
+  says when the PDF is ready. The choice beside the button still shows one section.
 - The part of the editor that saves without overwriting others comes from
   scitex-sdk now, which other apps can use too. Nothing changes on the page, and
   unsaved text a browser already keeps is found. Needs scitex-sdk 0.5.40.
 - API: a compile stopped by a time limit answers `writer.time_limit_reached` instead
   of `writer.limits_exceeded`, and says the time. `limit` still names which one.
+- `contents/wordcount.tex` has the place for the Japanese line. `update-project` brings it into a
+  project whose file nobody changed. A line you changed stays, and the compile says that it may still
+  call the characters words.
 
 ### Fixed
 
+- Ctrl+A selects the whole text. It went to the start of the line.
+- The quick preview in the dark look prints header, footnotes and page number in light letters. They
+  were black on dark grey.
 - A paper that never ends and is stopped at the processor-time limit says so. It said
   `writer.compile_failed`, as if the text had a mistake.
 - In Japanese, the message after a compile that took too long says what to look for.

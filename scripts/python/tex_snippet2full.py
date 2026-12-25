@@ -51,6 +51,9 @@ DARK_MODE_COMMANDS = f"""\
 \\pagecolor{{MonacoBg}}
 \\color{{MonacoFg}}
 \\makeatletter
+% Header, footnotes and page number are set in LaTeX's default colour, which
+% is fixed at \\begin{{document}}: black, when this comes after it.
+\\let\\default@color\\current@color
 \\@ifpackageloaded{{hyperref}}{{%
   \\hypersetup{{
     colorlinks=true,
@@ -95,6 +98,7 @@ ENGINE_MACRO_FALLBACKS = r"""% Writer macros a section may use (placeholders; th
 \providecommand{\vclaim}[2][]{[\texttt{claim:\detokenize{#2}}]}
 \providecommand{\readwordcount}[1]{?}
 \providecommand{\readwordcountnoun}[3]{?~#3}
+\providecommand{\scitexcountline}[2]{#2}
 \providecommand{\scitextabletotal}{?}
 \providecommand{\scitextabletotalnoun}[2]{?~#2}
 \providecommand{\clewval}[1]{\texttt{[clew:\detokenize{#1}?]}}

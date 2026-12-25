@@ -94,10 +94,11 @@ def register_tools(mcp: FastMCP) -> None:
         doc_type: Literal["manuscript", "supplementary", "revision"] = "manuscript",
         strict: bool = False,
     ) -> dict:
-        """Validate per-section word limits + the reference cap (``limits:`` block).
+        """Validate per-section length limits + the reference cap (``limits:`` block).
 
         Fast pre-compile check: reads ``config/config_<doc_type>.yaml`` and
-        compares its ``limits:`` block against ``texcount`` word counts plus
+        compares its ``limits:`` block (words, or characters for a Japanese
+        text; each message names the unit) against the text plus
         unique ``\\cite`` keys. Over-limit is a warning by default;
         ``strict=True`` (or ``limits.strict`` / ``SCITEX_WRITER_LINT_STRICT=1``)
         promotes breaches to errors with a non-zero exit code.

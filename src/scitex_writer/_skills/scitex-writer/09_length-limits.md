@@ -35,11 +35,36 @@ limits:
     main_text: 3500   # introduction + methods + results + discussion
 ```
 
+`<name>: 200` limits any other file `contents/<name>.tex`; `main_text` stays the sum of the four.
+
+## A Japanese text is counted in characters (文字数)
+
+Every printed character counts as one, punctuation, Latin letters and digits included; white
+space and line breaks do not count.
+
+```yaml
+limits:
+  unit: auto          # auto | characters | words
+  characters:
+    abstract:  400
+    main_text: 8000
+```
+
+- `auto` counts characters when the text holds kana and most of its letters are kana or kanji,
+  and words otherwise. `limits.words` is then not applied, and the check says so.
+- A heading, a footnote, a caption, the text of an `\input` and what your own macro prints count
+  with their characters; `\vclaim` counts as its value.
+- In a formula each letter, digit and sign counts as one, `\sin` as three. `\ref` counts as one.
+- `\cite`, labels, comments, picture files and the cells of a table count as nothing.
+- The first page then says 「図 1 点、表 0 点、要旨 312 文字、本文 4,210 文字（…）」. It prints this line
+  with XeLaTeX, which the writer uses for such a text; under pdfLaTeX it is the English line with
+  "characters". A `contents/wordcount.tex` you changed yourself keeps your wording.
+
 Write the source of each number as a comment (venue and year, or who decided and when).
 
 ## Check
 
-- `scitex-writer compile` counts the words anew before it starts and compares them.
+- `scitex-writer compile` counts the text anew before it starts and compares them.
 - `scitex-writer check-limits` does the same without a compile.
 - The shell way (`compile.sh`) does not check the limits; run `check-limits` beside it.
 
