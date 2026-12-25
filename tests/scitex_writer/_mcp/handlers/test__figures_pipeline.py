@@ -191,10 +191,29 @@ class TestFullRun:
         # Assert
         assert result["renamed_panels"] == 1 and (cam / "01a_left.png").exists()
 
-    def test_stray_panel_caption_is_removed(self, tmp_path):
+    def test_a_written_legend_that_is_not_printed_is_reported(self, tmp_path):
         # Arrange
         project, cam = _seed_project(tmp_path)
-        (cam / "01a_left.tex").write_text("\\caption{Panel}", encoding="utf-8")
+        (cam / "3D_brain.tex").write_text("\\caption{A brain}", encoding="utf-8")
+        # Act
+        result = _figures_pipeline.process(str(project), "manuscript")
+        # Assert
+        assert ["3_d_brain" in warning for warning in result["warnings"]] == [True]
+
+    def test_two_pictures_for_one_panel_are_reported(self, tmp_path):
+        # Arrange
+        project, cam = _seed_project(tmp_path)
+        _png(cam / "04A_x.png")
+        _png(cam / "04a_x.png")
+        # Act
+        result = _figures_pipeline.process(str(project), "manuscript")
+        # Assert
+        assert ["04A_x.png" in warning for warning in result["warnings"]] == [True]
+
+    def test_empty_panel_caption_is_removed(self, tmp_path):
+        # Arrange
+        project, cam = _seed_project(tmp_path)
+        (cam / "01a_left.tex").write_text("\\caption{}", encoding="utf-8")
         # Act
         result = _figures_pipeline.process(str(project), "manuscript")
         # Assert

@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 
@@ -24,19 +24,22 @@ class CleanupResult:
     """Whether the sweep completed."""
 
     bak_removed: int = 0
-    """Number of ``*bak*`` files removed recursively."""
+    """Always 0: files are no longer deleted by name (kept for older callers)."""
 
     emacs_removed: int = 0
-    """Number of Emacs temp files (``#*#``) removed recursively."""
+    """Always 0 (see ``bak_removed``)."""
 
     aux_moved: int = 0
-    """Number of top-level aux/log files moved into ``log_dir``."""
+    """Number of LaTeX files beside the PDF moved into ``log_dir``."""
 
     progress_removed: int = 0
-    """Number of ``progress.log`` files removed recursively."""
+    """Always 0 (see ``bak_removed``)."""
 
     versioned_removed: int = 0
-    """Number of versioned ``*_v*.pdf`` / ``*_v*.tex`` files removed."""
+    """Always 0 (see ``bak_removed``)."""
+
+    left_in_place: list = field(default_factory=list)
+    """Files that look like old copies; the writer did not make them, so they stay."""
 
     log_dir: Optional[str] = None
     """Absolute path of the log directory aux files were moved into."""
@@ -56,6 +59,7 @@ class CleanupResult:
             "aux_moved": self.aux_moved,
             "progress_removed": self.progress_removed,
             "versioned_removed": self.versioned_removed,
+            "left_in_place": list(self.left_in_place),
             "log_dir": self.log_dir,
             "dry_run": self.dry_run,
             "error": self.error,
@@ -90,9 +94,7 @@ class CleanupResult:
         head = "Cleanup[dry-run]: " if self.dry_run else "Cleanup: "
         return (
             f"{head}"
-            f"bak={self.bak_removed}, emacs={self.emacs_removed}, "
-            f"aux_moved={self.aux_moved}, progress={self.progress_removed}, "
-            f"versioned={self.versioned_removed}"
+            f"aux_moved={self.aux_moved}, left_in_place={len(self.left_in_place)}"
         )
 
 

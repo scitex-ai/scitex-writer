@@ -19,6 +19,7 @@ class TestCleanupResultToDict:
             aux_moved=3,
             progress_removed=1,
             versioned_removed=4,
+            left_in_place=["old.bak"],
             log_dir="/p/logs",
         )
         # Act
@@ -31,6 +32,7 @@ class TestCleanupResultToDict:
             "aux_moved": 3,
             "progress_removed": 1,
             "versioned_removed": 4,
+            "left_in_place": ["old.bak"],
             "log_dir": "/p/logs",
             "dry_run": False,
             "error": None,
@@ -77,11 +79,11 @@ class TestCleanupResultValidate:
 class TestCleanupResultStr:
     def test_str_reports_counts_for_success(self):
         # Arrange
-        result = CleanupResult(success=True, bak_removed=5)
+        result = CleanupResult(success=True, aux_moved=5)
         # Act
         text = str(result)
         # Assert
-        assert "bak=5" in text
+        assert "aux_moved=5" in text
 
 
 if __name__ == "__main__":

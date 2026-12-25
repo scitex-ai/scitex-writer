@@ -222,8 +222,8 @@ def process(
         warnings = init_figures(
             paths["figure_dir"], caption_media_dir, jpg_dir, compiled_dir
         )
-        renamed = ensure_lower_letter_id(caption_media_dir)
-        panel_captions_removed = cleanup_panel_captions(caption_media_dir)
+        renamed = ensure_lower_letter_id(caption_media_dir, warnings)
+        panel_captions_removed = cleanup_panel_captions(caption_media_dir, warnings)
         captions_created = ensure_caption(caption_media_dir, boundary)
 
         converted = composed = placeholders = cropped = 0

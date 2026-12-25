@@ -322,7 +322,7 @@ main() {
     if [ "${SCITEX_LOG_LEVEL:-1}" -lt 2 ]; then
         # Show only key results (remove file paths from grep output)
         # "Compiled N figures/tables" is the Python engine's summary wording.
-        grep -hE "(figures? compiled|tables? compiled|Compiled [0-9]+ (figures?|tables?)|Word counts updated|(WARN|ERRO): Word count: )" "$fig_log" "$tbl_log" "$wrd_log" 2>/dev/null | sed 's/^/  /' || true
+        grep -hE "(figures? compiled|tables? compiled|Compiled [0-9]+ (figures?|tables?)|Word counts updated|(WARN|ERRO): Word count: |^Warning: )" "$fig_log" "$tbl_log" "$wrd_log" 2>/dev/null | sed 's/^/  /' || true
     fi
 
     # A failed job says why, also when the log is not verbose

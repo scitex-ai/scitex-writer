@@ -159,9 +159,8 @@ class TestExpandInputs:
         # Act
         result = expand_inputs(parent_file)
 
-        # Should contain SKIPPED comment
         # Assert
-        assert ("SKIPPED" in result) and ("file not found" in result)
+        assert "FATAL: file not found" in result
 
     def test_expand_inputs_circular_reference(self, tmp_path):
         """Should detect and prevent circular references."""
@@ -175,9 +174,7 @@ class TestExpandInputs:
 
         # Should contain circular reference warning
         # Assert
-        assert ("SKIPPED" in result) and (
-            "circular reference" in result or "already processed" in result
-        )
+        assert "FATAL: circular reference" in result
 
     def test_expand_inputs_max_depth(self, tmp_path):
         """Should stop at max recursion depth."""
@@ -271,9 +268,8 @@ class TestExpandInputs:
         # Act
         result = expand_inputs(nonexistent)
 
-        # Should return SKIPPED message
         # Assert
-        assert ("SKIPPED" in result) and ("file not found" in result)
+        assert "FATAL: file not found" in result
 
 
 class TestCompileTexStructure:
@@ -650,18 +646,6 @@ class TestStyleFallbackAndFailLoud:
         out = expand_inputs(base, errors=errors)
         # Assert
         assert (len(errors) == 1) and ("FATAL" in out) and ("PKGMARK" not in out)
-
-    def test_missing_non_style_input_is_skipped_not_fatal(self, chdir_tmp):
-        """A missing NON-style \\input keeps the historical skip (not fatal)."""
-        # Arrange
-        (chdir_tmp / "01_manuscript").mkdir(parents=True)
-        base = chdir_tmp / "01_manuscript" / "base.tex"
-        base.write_text("\\input{contents/optional_section}")
-        errors = []
-        # Act
-        out = expand_inputs(base, errors=errors)
-        # Assert
-        assert (errors == []) and ("SKIPPED" in out)
 
     def test_compile_aborts_on_missing_style_input(self, chdir_tmp):
         """compile_tex_structure returns False when a preamble style is missing."""
