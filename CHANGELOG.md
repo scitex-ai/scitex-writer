@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.64.0] - 2026-12-26
+
 ### Fixed
 
 - **Tables made from a CSV printed rounded numbers; look at the papers you made with 2.0.0 to 2.63.0,
