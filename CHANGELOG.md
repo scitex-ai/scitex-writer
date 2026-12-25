@@ -7,8 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.63.0] - 2026-12-26
-
 ### Fixed
 
 - The PDF that compares two versions is built with the same container image as the manuscript.
@@ -17,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   command says so now, as a compile does.
 - An image in the project's settings that is not there is reported, by a compile and by
   `compile diff`. The image in the home folder was taken without a word.
+
+## [2.63.0] - 2026-12-26
+
+### Fixed
+
 - The check of the TeX tools at the start of a compile starts each container image once. It started the
   container once per tool, all at the same moment. On a busy machine the check was seen to take almost
   three minutes, and once it ended a compile. Which tools were found, and which are missing, is
