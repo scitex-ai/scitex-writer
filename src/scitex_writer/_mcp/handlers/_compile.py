@@ -6,6 +6,7 @@
 
 import hashlib
 
+from ..._compile._missing_parts import missing_parts_answer
 from ...workspace_layout import resolve_workspace
 from ..utils import resolve_project_path, run_compile_script
 
@@ -84,8 +85,10 @@ def _auto_render_claims(project_path, claims_store=None) -> dict:
     Returns the extra engine-subprocess environment (empty without
     ``claims_store``): the store selectors of
     :func:`~._claim_clew.claims_store_engine_env` and the hash of the file
-    just rendered, under :data:`CLAIMS_PRERENDERED_ENV`.
+    just rendered, under :data:`CLAIMS_PRERENDERED_ENV`. A server that compiles
+    in separate containers always gets that hash: no store is reachable there.
     """
+    from ..._compile._turned_off import compile_places
     from ._claim_clew import active_claims_store, claims_store_engine_env
 
     if claims_store is None:
@@ -113,7 +116,7 @@ def _auto_render_claims(project_path, claims_store=None) -> dict:
             f"claim definitions; compiling now would ship a stale "
             f"claims_rendered.tex."
         )
-    if claims_store is None:
+    if claims_store is None and not compile_places():
         return engine_env
     from ._claim import CLAIMS_RENDERED
 
@@ -161,6 +164,8 @@ def compile_manuscript(
     store for this project; ``None`` keeps the environment-resolved store.
     """
     project_path = resolve_workspace(resolve_project_path(project_dir))
+    if refused := missing_parts_answer(project_path, "manuscript"):
+        return refused
     extra_env = _prepare(project_path, "manuscript", claims_store)
     return run_compile_script(
         project_path,
@@ -192,6 +197,8 @@ def compile_supplementary(
 ) -> dict:
     """Compile supplementary materials to PDF (``claims_store``: see manuscript)."""
     project_path = resolve_workspace(resolve_project_path(project_dir))
+    if refused := missing_parts_answer(project_path, "supplementary"):
+        return refused
     extra_env = _prepare(project_path, "supplementary", claims_store)
     return run_compile_script(
         project_path,
@@ -221,6 +228,8 @@ def compile_revision(
 ) -> dict:
     """Compile revision document to PDF (``claims_store``: see manuscript)."""
     project_path = resolve_workspace(resolve_project_path(project_dir))
+    if refused := missing_parts_answer(project_path, "revision"):
+        return refused
     extra_env = _prepare(project_path, "revision", claims_store)
     return run_compile_script(
         project_path,

@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer &mdash; SciTeX Writer v2.57.1</title>
+  <title>scitex_writer &mdash; SciTeX Writer v2.60.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=06a98f89"></script>
+      <script src="../_static/documentation_options.js?v=1bc0be70"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -55,7 +55,7 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quick Start</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="../quickstart.html#clone-a-template-project">Clone a Template Project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../quickstart.html#create-a-project">Create a Project</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../quickstart.html#project-structure">Project Structure</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../quickstart.html#compile-documents">Compile Documents</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../quickstart.html#manage-bibliography">Manage Bibliography</a></li>
@@ -89,6 +89,8 @@
 <li class="toctree-l3"><a class="reference internal" href="#module-scitex_writer.compile">scitex_writer.compile</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.ClaimsStore"><code class="docutils literal notranslate"><span class="pre">ClaimsStore</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.claims_store_scope"><code class="docutils literal notranslate"><span class="pre">claims_store_scope()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.finished_jobs"><code class="docutils literal notranslate"><span class="pre">finished_jobs()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.compiling_for"><code class="docutils literal notranslate"><span class="pre">compiling_for()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.manuscript"><code class="docutils literal notranslate"><span class="pre">manuscript()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.supplementary"><code class="docutils literal notranslate"><span class="pre">supplementary()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.revision"><code class="docutils literal notranslate"><span class="pre">revision()</span></code></a></li>
@@ -193,11 +195,12 @@
 <li><p>Python API: import scitex_writer as sw</p></li>
 <li><p>CLI: scitex-writer &lt;command&gt;</p></li>
 <li><p>GUI: scitex-writer gui (browser-based editor)</p></li>
-<li><p>MCP: 38 tools for AI agents</p></li>
+<li><p>MCP: writer_* tools for AI agents</p></li>
 </ul>
 </dd>
 <dt>Modules:</dt><dd><ul class="simple">
 <li><p>claim: Traceable scientific assertions (stats, figures, citations)</p></li>
+<li><p>claims: All claims of a workspace at once (for a host program)</p></li>
 <li><p>compile: Compile manuscripts to PDF</p></li>
 <li><p>export: Export manuscript for arXiv submission</p></li>
 <li><p>article: Render article bundles to PDF in a configurable layout profile</p></li>
@@ -246,13 +249,13 @@
 - ‘parent’: Use parent git repository
 - ‘origin’: Preserve template’s original git history
 - None or ‘none’: Disable git initialization</p></li>
-<li><p><strong>branch</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Specific branch of template repository to clone.
-If None, clones the default branch. Mutually exclusive with tag.</p></li>
-<li><p><strong>tag</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Specific tag/release of template repository to clone.
-If None, clones the default branch. Mutually exclusive with branch.</p></li>
-<li><p><strong>template_url</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Template repository to clone when creating a new project (any URL
-or path <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">clone</span></code> accepts). Defaults to
-<code class="docutils literal notranslate"><span class="pre">$SCITEX_WRITER_TEMPLATE_URL</span></code>, then the public template.</p></li>
+<li><p><strong>branch</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Branch of the template repository to clone instead of using the
+template of the installed package. Mutually exclusive with tag.</p></li>
+<li><p><strong>tag</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Tag/release of the template repository to clone instead.
+Mutually exclusive with branch.</p></li>
+<li><p><strong>template_url</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Template repository to clone instead (any URL or path <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">clone</span></code>
+accepts; also <code class="docutils literal notranslate"><span class="pre">$SCITEX_WRITER_TEMPLATE_URL</span></code>). With none of the
+three a new project needs no network.</p></li>
 </ul>
 </dd>
 </dl>
@@ -371,7 +374,7 @@ injection without patching module internals.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>track_changes</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Enable change tracking in compiled PDF (default: False).</p></li>
+<li><p><strong>track_changes</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Accepted, without effect: the letter marks its own changes.</p></li>
 <li><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Maximum compilation time in seconds (default: 300).</p></li>
 <li><p><strong>log_callback</strong> (<em>callable</em><em>, </em><em>optional</em>) – Called with each log line.</p></li>
 <li><p><strong>progress_callback</strong> (<em>callable</em><em>, </em><em>optional</em>) – Called with progress updates.</p></li>
@@ -387,7 +390,7 @@ injection without patching module internals.</p>
 <div class="admonition-examples admonition">
 <p class="admonition-title">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">writer</span> <span class="o">=</span> <span class="n">Writer</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">"my_paper"</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">writer</span><span class="o">.</span><span class="n">compile_revision</span><span class="p">(</span><span class="n">track_changes</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">writer</span><span class="o">.</span><span class="n">compile_revision</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">success</span><span class="p">:</span>
 <span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Revision PDF: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">output_pdf</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
@@ -531,7 +534,7 @@ injection without patching module internals.</p>
 <dt class="sig sig-object py" id="scitex_writer.ensure_workspace">
 <span class="sig-prename descclassname"><span class="pre">scitex_writer.</span></span><span class="sig-name descname"><span class="pre">ensure_workspace</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">git_strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'child'</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer.html#ensure_workspace"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.ensure_workspace" title="Link to this definition"></a></dt>
 <dd><p>Ensure writer workspace exists at {project_dir}/.scitex/writer/.</p>
-<p>If the directory does not exist, clones the full scitex-writer template.</p>
+<p>If the directory does not exist, makes it from the installed writer template.</p>
 <p>If it exists and already holds manuscript content (<code class="docutils literal notranslate"><span class="pre">00_shared/</span></code> or
 <code class="docutils literal notranslate"><span class="pre">01_manuscript/</span></code>) but not the document scaffold (no
 <code class="docutils literal notranslate"><span class="pre">01_manuscript/base.tex</span></code>) — the layout a project template ships when it
@@ -596,7 +599,7 @@ leave a stack of duplicate instances behind).</p>
 
 <span class="c1"># Compile other document types</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">sw</span><span class="o">.</span><span class="n">compile</span><span class="o">.</span><span class="n">supplementary</span><span class="p">(</span><span class="s2">"./my-paper"</span><span class="p">)</span>
-<span class="n">result</span> <span class="o">=</span> <span class="n">sw</span><span class="o">.</span><span class="n">compile</span><span class="o">.</span><span class="n">revision</span><span class="p">(</span><span class="s2">"./my-paper"</span><span class="p">,</span> <span class="n">track_changes</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">sw</span><span class="o">.</span><span class="n">compile</span><span class="o">.</span><span class="n">revision</span><span class="p">(</span><span class="s2">"./my-paper"</span><span class="p">)</span>
 
 <span class="c1"># Compile raw LaTeX content with color mode support</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">sw</span><span class="o">.</span><span class="n">compile</span><span class="o">.</span><span class="n">content</span><span class="p">(</span>
@@ -615,6 +618,10 @@ leave a stack of duplicate instances behind).</p>
 <span class="c1"># project's own claim store; without it the environment's store is used.</span>
 <span class="n">store</span> <span class="o">=</span> <span class="n">sw</span><span class="o">.</span><span class="n">compile</span><span class="o">.</span><span class="n">ClaimsStore</span><span class="p">(</span><span class="n">dsn</span><span class="o">=</span><span class="n">access</span><span class="o">.</span><span class="n">dsn</span><span class="p">,</span> <span class="n">project_scope</span><span class="o">=</span><span class="n">access</span><span class="o">.</span><span class="n">project_scope</span><span class="p">)</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">sw</span><span class="o">.</span><span class="n">compile</span><span class="o">.</span><span class="n">manuscript</span><span class="p">(</span><span class="s2">"./my-paper"</span><span class="p">,</span> <span class="n">claims_store</span><span class="o">=</span><span class="n">store</span><span class="p">)</span>
+
+<span class="c1"># A host that serves the writer's API: the PDF compiles it finished</span>
+<span class="n">sw</span><span class="o">.</span><span class="n">compile</span><span class="o">.</span><span class="n">finished_jobs</span><span class="p">()</span>          <span class="c1"># all that are still kept</span>
+<span class="n">sw</span><span class="o">.</span><span class="n">compile</span><span class="o">.</span><span class="n">finished_jobs</span><span class="p">(</span><span class="n">job_id</span><span class="p">)</span>    <span class="c1"># that one, or []</span>
 </pre></div>
 </div>
 <dl class="py class">
@@ -686,6 +693,40 @@ to the process environment’s store.</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">None</span></code> is a no-op. Context-local: enter it in the thread (or task) that
 does the work; the process environment is never touched.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="scitex_writer.compile.finished_jobs">
+<span class="sig-prename descclassname"><span class="pre">scitex_writer.compile.</span></span><span class="sig-name descname"><span class="pre">finished_jobs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">job_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/compile.html#finished_jobs"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.compile.finished_jobs" title="Link to this definition"></a></dt>
+<dd><p>The finished PDF compiles of the writer’s API that are still kept.</p>
+<p>A finished compile is kept for 24 hours. With <code class="docutils literal notranslate"><span class="pre">job_id</span></code> the list holds
+that job only; it is empty when the job is unknown, not finished, no longer
+kept, or when the id is not one of ours. It is also empty in a process
+without a compile service (<code class="docutils literal notranslate"><span class="pre">SCITEX_WRITER_COMPILE_SPOOL</span></code> not set).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Per job <code class="docutils literal notranslate"><span class="pre">id</span></code>, <code class="docutils literal notranslate"><span class="pre">owner</span></code> (a hash of who asked, never the name),
+<code class="docutils literal notranslate"><span class="pre">created_at</span></code> and <code class="docutils literal notranslate"><span class="pre">error</span></code>: <code class="docutils literal notranslate"><span class="pre">None</span></code>, or a problem with <code class="docutils literal notranslate"><span class="pre">code</span></code> and
+<code class="docutils literal notranslate"><span class="pre">status</span></code>.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a> of <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)">dict</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="scitex_writer.compile.compiling_for">
+<span class="sig-prename descclassname"><span class="pre">scitex_writer.compile.</span></span><span class="sig-name descname"><span class="pre">compiling_for</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">person</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/_compile/_slot_queue.html#compiling_for"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.compile.compiling_for" title="Link to this definition"></a></dt>
+<dd><p>Compiles in this block are <em>person</em>’s: a host’s user object or a string.</p>
+<p>Context-local: enter it in the thread (or task) that does the work. Without
+it a project’s compiles count as one person’s, and compiles without a
+project count together as one more.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></a>]</span></p>
@@ -769,7 +810,7 @@ succeeds with a warning.</p></li>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>project_dir</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Path to scitex-writer project directory.</p></li>
-<li><p><strong>track_changes</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span>) – Enable change tracking.</p></li>
+<li><p><strong>track_changes</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span>) – Accepted, without effect: the letter marks its own changes.</p></li>
 <li><p><strong>timeout</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a> | <a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></a></span>) – Compilation timeout in seconds. Default: 300 s plus 0.5 s
 per registered claim. A run that times out after writing its PDF
 succeeds with a warning.</p></li>
@@ -917,8 +958,8 @@ does not actually hold would be a lie – so a dirty tree returns
 - “parent”: Keep template history
 - “origin”: Keep as clone of template
 - “none”: No git initialization</p></li>
-<li><p><strong>branch</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – Clone specific branch.</p></li>
-<li><p><strong>tag</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – Clone specific tag.</p></li>
+<li><p><strong>branch</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – Clone this template branch instead of the installed template.</p></li>
+<li><p><strong>tag</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – Clone this template tag instead of the installed template.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -1062,6 +1103,8 @@ does not actually hold would be a lie – so a dirty tree returns
 <dt class="sig sig-object py" id="scitex_writer.bib.add">
 <span class="sig-prename descclassname"><span class="pre">scitex_writer.bib.</span></span><span class="sig-name descname"><span class="pre">add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bibtex_entry</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bibfile</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'custom.bib'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deduplicate</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/bib.html#add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.bib.add" title="Link to this definition"></a></dt>
 <dd><p>Add a BibTeX entry to a bibliography file.</p>
+<p>Several programs may add at the same moment: looking for the key and
+adding the entry are one step, and no other entry is lost.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1104,6 +1147,8 @@ does not actually hold would be a lie – so a dirty tree returns
 <dt class="sig sig-object py" id="scitex_writer.bib.merge">
 <span class="sig-prename descclassname"><span class="pre">scitex_writer.bib.</span></span><span class="sig-name descname"><span class="pre">merge</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">output_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'bibliography.bib'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deduplicate</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/bib.html#merge"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.bib.merge" title="Link to this definition"></a></dt>
 <dd><p>Merge all .bib files into one, with optional deduplication.</p>
+<p>An entry that is only in the output file stays in it: the editor adds
+papers there, and the merge of the compile keeps them too.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1116,7 +1161,8 @@ does not actually hold would be a lie – so a dirty tree returns
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Dict with entry_count and duplicates_skipped.</p>
+<dd class="field-odd"><p>Dict with entry_count, duplicates_skipped, duplicates (the first ten)
+and kept_from_output (entries that were only in the output file).</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1156,14 +1202,15 @@ does not actually hold would be a lie – so a dirty tree returns
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Dict with tables list and count.</p>
+<dd class="field-odd"><p>Dict with tables list and count. The <code class="docutils literal notranslate"><span class="pre">version</span></code> of a table is what
+<code class="docutils literal notranslate"><span class="pre">add</span></code> takes to replace it safely.</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="scitex_writer.tables.add">
-<span class="sig-prename descclassname"><span class="pre">scitex_writer.tables.</span></span><span class="sig-name descname"><span class="pre">add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">csv_content</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">caption</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">doc_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'manuscript'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/tables.html#add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.tables.add" title="Link to this definition"></a></dt>
+<span class="sig-prename descclassname"><span class="pre">scitex_writer.tables.</span></span><span class="sig-name descname"><span class="pre">add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">csv_content</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">caption</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">doc_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'manuscript'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">version</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/tables.html#add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.tables.add" title="Link to this definition"></a></dt>
 <dd><p>Add a new table (CSV + caption) to the project.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1174,13 +1221,16 @@ does not actually hold would be a lie – so a dirty tree returns
 <li><p><strong>caption</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Table caption text.</p></li>
 <li><p><strong>label</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – LaTeX label (default: tab:&lt;name&gt;).</p></li>
 <li><p><strong>doc_type</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Literal</span></code></a>[<code class="docutils literal notranslate"><span class="pre">'manuscript'</span></code>, <code class="docutils literal notranslate"><span class="pre">'supplementary'</span></code>]</span>) – Target document type.</p></li>
+<li><p><strong>version</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – The version of the table (from <code class="docutils literal notranslate"><span class="pre">list</span></code> or the last <code class="docutils literal notranslate"><span class="pre">add</span></code>)
+this is based on: refused when it changed since. “none” refuses a
+taken name. Without it a table of this name is replaced.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Dict with csv_path, caption_path, label.</p>
+<dd class="field-odd"><p>Dict with csv_path, caption_path, label, version, replaced.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1332,10 +1382,10 @@ comment-only fallback header – never a placeholder float.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="scitex_writer.figures.add">
-<span class="sig-prename descclassname"><span class="pre">scitex_writer.figures.</span></span><span class="sig-name descname"><span class="pre">add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">image_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">caption</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">doc_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'manuscript'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/figures.html#add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.figures.add" title="Link to this definition"></a></dt>
+<span class="sig-prename descclassname"><span class="pre">scitex_writer.figures.</span></span><span class="sig-name descname"><span class="pre">add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">image_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">caption</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">doc_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'manuscript'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">version</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/figures.html#add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.figures.add" title="Link to this definition"></a></dt>
 <dd><p>Add a figure (copy image + create caption) to the project.</p>
 <dl>
-<dt>Design note (2026-06-12, operator decision 1b):</dt><dd><p>Figure <em>ingestion</em> (this function) keeps <cite>shutil.copy2</cite> — the
+<dt>Design note (2026-06-12, operator decision 1b):</dt><dd><p>Figure <em>ingestion</em> (this function) keeps a copy — the
 source path is a user-owned file outside the project, and the
 project must remain self-contained after ingestion. Symlinking
 here would create a dangling reference if the user later moves
@@ -1356,13 +1406,16 @@ upstream edits.</p>
 <li><p><strong>caption</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Figure caption text.</p></li>
 <li><p><strong>label</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – LaTeX label (default: fig:&lt;name&gt;).</p></li>
 <li><p><strong>doc_type</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Literal</span></code></a>[<code class="docutils literal notranslate"><span class="pre">'manuscript'</span></code>, <code class="docutils literal notranslate"><span class="pre">'supplementary'</span></code>]</span>) – Target document type.</p></li>
+<li><p><strong>version</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – The version the last <code class="docutils literal notranslate"><span class="pre">add</span></code> of this figure returned: refused
+when its caption or image changed since. “none” refuses a taken
+name. Without it a figure of this name is replaced.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Dict with image_path, caption_path, label.</p>
+<dd class="field-odd"><p>Dict with image_path, caption_path, label, version, replaced.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1765,13 +1818,13 @@ SCITEX_WRITER_PROMPT_ASTA_COAUTHORS: Custom template for collaborators</p>
 - ‘parent’: Use parent git repository
 - ‘origin’: Preserve template’s original git history
 - None or ‘none’: Disable git initialization</p></li>
-<li><p><strong>branch</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Specific branch of template repository to clone.
-If None, clones the default branch. Mutually exclusive with tag.</p></li>
-<li><p><strong>tag</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Specific tag/release of template repository to clone.
-If None, clones the default branch. Mutually exclusive with branch.</p></li>
-<li><p><strong>template_url</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Template repository to clone when creating a new project (any URL
-or path <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">clone</span></code> accepts). Defaults to
-<code class="docutils literal notranslate"><span class="pre">$SCITEX_WRITER_TEMPLATE_URL</span></code>, then the public template.</p></li>
+<li><p><strong>branch</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Branch of the template repository to clone instead of using the
+template of the installed package. Mutually exclusive with tag.</p></li>
+<li><p><strong>tag</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Tag/release of the template repository to clone instead.
+Mutually exclusive with branch.</p></li>
+<li><p><strong>template_url</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Template repository to clone instead (any URL or path <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">clone</span></code>
+accepts; also <code class="docutils literal notranslate"><span class="pre">$SCITEX_WRITER_TEMPLATE_URL</span></code>). With none of the
+three a new project needs no network.</p></li>
 </ul>
 </dd>
 </dl>
@@ -1890,7 +1943,7 @@ injection without patching module internals.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>track_changes</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Enable change tracking in compiled PDF (default: False).</p></li>
+<li><p><strong>track_changes</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Accepted, without effect: the letter marks its own changes.</p></li>
 <li><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Maximum compilation time in seconds (default: 300).</p></li>
 <li><p><strong>log_callback</strong> (<em>callable</em><em>, </em><em>optional</em>) – Called with each log line.</p></li>
 <li><p><strong>progress_callback</strong> (<em>callable</em><em>, </em><em>optional</em>) – Called with progress updates.</p></li>
@@ -1906,7 +1959,7 @@ injection without patching module internals.</p>
 <div class="admonition-examples admonition">
 <p class="admonition-title">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">writer</span> <span class="o">=</span> <span class="n">Writer</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">"my_paper"</span><span class="p">))</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">writer</span><span class="o">.</span><span class="n">compile_revision</span><span class="p">(</span><span class="n">track_changes</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result</span> <span class="o">=</span> <span class="n">writer</span><span class="o">.</span><span class="n">compile_revision</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">success</span><span class="p">:</span>
 <span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Revision PDF: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">output_pdf</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>

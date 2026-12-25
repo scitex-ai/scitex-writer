@@ -52,9 +52,8 @@ def main_group(ctx, as_json):
     Configuration precedence (highest -> lowest):
       1. Explicit CLI flags
       2. ./config.yaml (project-local)
-      3. $SCITEX_WRITER_CONFIG (path to a YAML file)
-      4. ~/.scitex/writer/config.yaml (user-wide)
-      5. Built-in defaults
+      3. ~/.scitex/writer/config.yaml (user-wide)
+      4. Built-in defaults
 
     \b
     Example:

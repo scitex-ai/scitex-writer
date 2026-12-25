@@ -41,6 +41,12 @@ also written to ``anchors[<figure id>]`` with ``"kind": "figure"``, so a figure
 claim whose claim_id is the figure id is framed by any reader of ``anchors``.
 A claim anchor of the same id is never replaced.
 
+CITATIONS. ``citations[<bib key>]`` says where each citation mark is printed
+(see ``_citation_anchors.py``: hyperref's ``cite.<key>`` link annotations,
+read from the PDF), with ``"kind": "citation"``, ``page``, ``bbox`` and
+``occurrences``. The key is the id of the key's Clew citation claim. They are
+kept out of ``anchors``, which holds claims and figures.
+
 NOT CLAIMS. ``\noclaim{...}`` and the ``noclaimblock`` environment
 (``00_shared/latex_styles/noclaim.tex``) mark text the author declares is not
 a result; the writer also marks its own word-count line and the elsarticle
@@ -64,6 +70,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _citation_anchors import build_citations  # noqa: E402
 from _figure_anchors import build_figures  # noqa: E402
 
 SCHEMA = "scitex-writer.pdf-anchors/v1"
@@ -370,6 +377,9 @@ def emit(aux: Path, pdf: Path, out: Path, project_root: Path | None = None) -> d
         "pdf_sha256": sha256_file(pdf),
         "anchors": add_figures(build_anchors(parse_aux(text)), figures),
         "figures": figures,
+        # Where each citation mark is printed (hyperref ``cite.<key>`` links),
+        # keyed by the bib key -- the id of its Clew citation claim.
+        "citations": build_citations(pdf),
         "noclaim": build_noclaim(parse_noclaim_aux(text)),
     }
     tmp = out.with_name(out.name + ".tmp")
@@ -413,9 +423,10 @@ def main(argv=None) -> int:
         1 for a in payload["anchors"].values() if a.get("kind") == "figure"
     )
     noclaim = len(payload["noclaim"])
+    citations = len(payload["citations"])
     print(
         f"INFO:     Claim anchors: {claims} claim(s), {figures} figure(s), "
-        f"{noclaim} not-a-claim region(s) -> {out}"
+        f"{citations} citation(s), {noclaim} not-a-claim region(s) -> {out}"
     )
     return 0
 

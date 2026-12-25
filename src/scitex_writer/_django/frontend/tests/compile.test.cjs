@@ -40,8 +40,8 @@ const REFUSED_STATUS = {
   log: CLAIMS_DETAIL,
 };
 
-function loadController(statusPayload, { respond = null, section = null, lang = "en", pdfs = [] } = {}) {
-  const dom = new JSDOM(EDITOR_DOM.replace('lang="en"', `lang="${lang}"`), { url: "http://testserver/apps/writer/" });
+function loadController(statusPayload, { respond = null, section = null, lang = "en", mode = "hub", pdfs = [] } = {}) {
+  const dom = new JSDOM(EDITOR_DOM.replace('lang="en"', `lang="${lang}"`).replace('data-app-mode="hub"', `data-app-mode="${mode}"`), { url: "http://testserver/apps/writer/" });
   const { document } = dom.window;
   const requests = [];
   const globals = {
@@ -101,7 +101,11 @@ function loadController(statusPayload, { respond = null, section = null, lang = 
 }
 
 async function refusedFullCompile(statusPayload = REFUSED_STATUS) {
-  const fixture = loadController(statusPayload);
+  return fullCompile(statusPayload);
+}
+
+async function fullCompile(statusPayload, options = {}) {
+  const fixture = loadController(statusPayload, options);
   const select = fixture.root.querySelector("#compile-mode-select");
   select.value = "full";
   select.dispatchEvent(new fixture.dom.window.Event("change"));
@@ -256,6 +260,132 @@ test("an unreachable server says so", async (t) => {
   assert.match(fixture.document.querySelector("#log-diagnostics").textContent, /could not be reached/);
 });
 
+// --- our fault is not the author's, and green means whole --------------------
+
+const OURS = {
+  compiling: false,
+  result: {
+    success: false, reason: "engine-nonzero", error: "exit 126",
+    diagnostics: {
+      ...PREVIEW_LATEX_FAILURE.diagnostics,
+      items: [{
+        cause: "engine-failed", severity: "error", message: "compile.sh: Permission denied",
+        hint: "server", context: "", file: null, line: null,
+      }],
+    },
+  },
+  failure: { reason: "engine-failed", title: "x", next_step: "y", detail: "", server_side: true },
+  log: "compile.sh: Permission denied",
+};
+
+for (const [lang, title, saved] of [
+  ["en", /our fault, not yours/, /it is saved/],
+  ["ja", /原因は私たちのサーバーにあります/, /保存されています/],
+]) {
+  test(`an engine failure says that it is ours and the text is saved (${lang})`, async (t) => {
+    const fixture = await fullCompile(OURS, { lang });
+    t.after(() => fixture.dom.window.close());
+    const text = fixture.document.querySelector("#log-diagnostics").textContent;
+    assert.deepEqual([title.test(text), saved.test(text), /LaTeX/.test(text)], [true, true, false]);
+  });
+}
+
+const lost = (item) => ({
+  compiling: false,
+  result: { success: true, diagnostics: { ...PREVIEW_LATEX_FAILURE.diagnostics, items: item ? [item] : [] } },
+  failure: null, log: "",
+});
+const warning = (cause, message) => ({
+  cause, message, severity: "warning", hint: "h", context: "", file: SECTION.path, line: 3,
+});
+
+for (const [what, item, lamp] of [
+  ["a whole PDF", null, "lamp-ok"],
+  ["a wide line", warning("overfull-only-warning", "Overfull"), "lamp-ok"],
+  ["a lost letter", warning("missing-character", "Missing character: There is no 焼 (U+713C) in font x!"), "lamp-warning"],
+  ["an undefined reference", warning("reference-undefined", "Reference `fig:a' on page 1 undefined"), "lamp-warning"],
+  ["a missing citation", warning("citation-undefined", "Citation `x1' on page 1 undefined"), "lamp-warning"],
+  ["a LaTeX error", { ...warning("unknown", "boom"), severity: "error" }, "lamp-warning"],
+]) {
+  test(`the light for ${what} is ${lamp}`, async (t) => {
+    const fixture = await fullCompile(lost(item));
+    t.after(() => fixture.dom.window.close());
+    assert.equal(fixture.document.querySelector("#compile-lamp").className, `writer-lamp ${lamp}`);
+  });
+}
+
+test("a lost letter is named with its place", async (t) => {
+  const fixture = await fullCompile(lost(warning("missing-character", "Missing character: There is no 焼 (U+713C) in font x!")));
+  t.after(() => fixture.dom.window.close());
+  assert.match(
+    fixture.document.querySelector("#log-diagnostics").textContent,
+    /abstract\.tex:3.*“焼”/s,
+  );
+});
+
+test("a lost letter comes with what to write instead", async (t) => {
+  const fixture = await fullCompile(lost(warning("missing-character", "Missing character: There is no ☆ (U+2606) in font x!")));
+  t.after(() => fixture.dom.window.close());
+  assert.match(
+    fixture.document.querySelector("#log-diagnostics").textContent,
+    /write its LaTeX command between dollar signs, such as \$\\star\$ for ☆/,
+  );
+});
+
+for (const [mode, lang, words] of [
+  ["standalone", "en", /Install the packages fonts-noto-cjk, texlive-xetex/],
+  ["standalone", "ja", /パッケージ fonts-noto-cjk、texlive-xetex/],
+  ["hub", "ja", /私たちが入れますので、ご連絡ください/],
+]) {
+  test(`a machine without the letters says what to do (${mode}, ${lang})`, async (t) => {
+    const reason = "letters-not-installed";
+    const refused = {
+      compiling: false, log: "",
+      result: { success: false, reason, error: "x" },
+      failure: { reason, title: "T", next_step: "N", detail: "" },
+    };
+    const fixture = await fullCompile(refused, { lang, mode });
+    t.after(() => fixture.dom.window.close());
+    assert.match(fixture.document.querySelector("#log-diagnostics").textContent, words);
+  });
+}
+
+const NO_FONT = [
+  ["hub", "en", "脳", /This server has no font that can show “脳”\. Your paper is not wrong\. Please tell us/],
+  ["hub", "ja", "脳", /「脳」を表示できる書体がサーバーにありません。論文の間違いではありません。お知らせください。/],
+  ["standalone", "en", "脳", /not wrong\. Install a font that has it on this computer \(package fonts-noto-cjk\)/],
+  ["standalone", "ja", "脳", /間違いではありません。この文字のある書体（パッケージ fonts-noto-cjk）をこのパソコンに入れて/],
+  ["standalone", "en", "ก", /Install a font that has it on this computer, then/],
+  ["hub", "en", "한", /no font that can show “한”/],
+  ["hub", "en", "𠮷", /no font that can show “𠮷”/],
+  ["hub", "en", "ρ", /“ρ” is not in the PDF: write its LaTeX command/],
+  ["hub", "ja", "①", /LaTeXの命令を「\$」ではさんで/],
+];
+for (const [mode, lang, letter, words] of NO_FONT) {
+  test(`a lost ${letter} says what is true and possible (${mode}, ${lang})`, async (t) => {
+    const item = warning("missing-character", `Missing character: There is no ${letter} (U+0) in font x!`);
+    const fixture = await fullCompile(lost(item), { lang, mode });
+    t.after(() => fixture.dom.window.close());
+    assert.match(fixture.document.querySelector("#log-diagnostics").textContent, words);
+  });
+}
+
+for (const [letter, corrected] of [["脳", false], ["☆", true]]) {
+  test(`the line beside the light asks to correct the text for ${letter}: ${corrected}`, async (t) => {
+    const item = warning("missing-character", `Missing character: There is no ${letter} (U+0) in font x!`);
+    const fixture = await fullCompile(lost(item));
+    t.after(() => fixture.dom.window.close());
+    assert.equal(/correct/i.test(fixture.document.querySelector("#compile-status-text").title), corrected);
+  });
+}
+
+test("a server error says that it is our fault", async (t) => {
+  const fixture = loadController(null, { respond: () => answer(500, {}), section: SECTION });
+  t.after(() => fixture.dom.window.close());
+  await fixture.controller.compile();
+  assert.match(fixture.document.querySelector("#compile-status-text").textContent, /our fault/);
+});
+
 // --- compiling turned off on the server --------------------------------------
 
 const TURNED_OFF_FAILURE = {
@@ -368,4 +498,148 @@ test("a full compile refused because compiling is turned off leaves the log clos
     { ...toolbarNotice(fixture), logClosed: fixture.document.querySelector("#log-panel").classList.contains("u-hidden") },
     { text: TURNED_OFF_FAILURE.title, hidden: false, neutral: true, lamp: "writer-lamp lamp-idle", logClosed: true },
   );
+});
+
+// --- a server that makes PDFs in separate places, a few at a time -------------
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function openedSection(respond, options = {}) {
+  const fixture = loadController(null, { respond, section: SECTION, ...options });
+  await fixture.controller.sectionChanged();
+  return fixture;
+}
+
+for (const [lang, place, text, behind_own = false, coming_back = false] of [
+  ["en", 1, "Clearing up after the last paper. Yours starts shortly", false, true],
+  ["ja", 1, "前の論文を片付けています。まもなく始まります", false, true],
+  ["ja", 2, "PDF を作る順番を待っています（2 番目）", false, true],
+  ["en", 2, "Your other PDF is made first, then this one", true],
+  ["ja", 2, "先に頼んだ PDF を作っています。次にこの PDF を作ります", true],
+  ["en", 1, "Waiting to make the PDF: you are next"],
+  ["en", 3, "Waiting to make the PDF: you are number 3 in the queue"],
+  ["ja", 1, "PDF を作る順番を待っています（次です）"],
+  ["ja", 3, "PDF を作る順番を待っています（3 番目）"],
+]) {
+  test(`waiting: the toolbar says the place in the queue (${lang}, ${place}${behind_own ? ", own" : ""}${coming_back ? ", coming back" : ""})`, async (t) => {
+    const status = { compiling: true, result: null, log: "", queue: { place, waiting: 3, behind_own, coming_back } };
+    const fixture = loadController(status, { lang });
+    // Ends the polling, which would keep Node alive.
+    t.after(() => { status.compiling = false; });
+    const select = fixture.root.querySelector("#compile-mode-select");
+    select.value = "full";
+    select.dispatchEvent(new fixture.dom.window.Event("change"));
+    await fixture.controller.compile();
+    await wait(600);
+    assert.deepEqual(toolbarNotice(fixture), {
+      text, hidden: false, neutral: true, lamp: "writer-lamp lamp-compiling",
+    });
+  });
+}
+
+test("waiting: the line goes when the paper's turn has come", async (t) => {
+  const answers = [{ place: 1, waiting: 1 }, null];
+  let compiling = true;
+  const fixture = loadController(null, {
+    respond: (path) => answer(200, path.endsWith("status")
+      ? { compiling, result: null, log: "", queue: answers.length > 1 ? answers.shift() : answers[0] }
+      : { status: "started" }),
+  });
+  t.after(() => { compiling = false; });
+  const select = fixture.root.querySelector("#compile-mode-select");
+  select.value = "full";
+  select.dispatchEvent(new fixture.dom.window.Event("change"));
+  await fixture.controller.compile();
+  await wait(1500);
+  assert.equal(toolbarNotice(fixture).hidden, true);
+});
+
+const BUSY = {
+  success: false, section_path: SECTION.path, error: "busy",
+  failure: { reason: "server-busy", title: "Many people are making PDFs right now", next_step: "try again", detail: "" },
+};
+
+test("a preview whose turn did not come is asked for again until it is made", async (t) => {
+  const answers = [BUSY, BUSY, { success: true, preview_id: "abc", section_path: SECTION.path }];
+  const fixture = await openedSection((path) => answer(200, path.endsWith("status") ? {} : answers.shift()), { pdfs: ["abc"] });
+  t.after(() => fixture.dom.window.close());
+  assert.deepEqual([fixture.pane.shown, answers.length], ["abc", 0]);
+});
+
+const DOWN = {
+  success: false, section_path: SECTION.path, error: "down",
+  failure: { reason: "compile-place-down", title: "PDFs cannot be made at the moment", next_step: "later", detail: "" },
+};
+
+test("a preview that cannot be made is tried once more by itself", async (t) => {
+  const answers = [DOWN, { success: true, preview_id: "abc", section_path: SECTION.path }];
+  const fixture = await openedSection((path) => answer(200, path.endsWith("status") ? {} : answers.shift()), { pdfs: ["abc"] });
+  t.after(() => fixture.dom.window.close());
+  assert.deepEqual([fixture.pane.shown, answers.length], ["abc", 0]);
+});
+
+test("a preview that cannot be made twice says so", async (t) => {
+  const fixture = await openedSection((path) => answer(200, path.endsWith("status") ? {} : DOWN));
+  t.after(() => fixture.dom.window.close());
+  assert.deepEqual(
+    [toolbarNotice(fixture).text, fixture.requests.filter((request) => request.includes("api/preview")).length],
+    [DOWN.failure.title, 2],
+  );
+});
+
+test("a preview nobody could make ends with the reason, not without end", async (t) => {
+  const fixture = await openedSection((path) => answer(200, path.endsWith("status") ? {} : BUSY));
+  t.after(() => fixture.dom.window.close());
+  assert.deepEqual(
+    [toolbarNotice(fixture).text, fixture.requests.filter((request) => request.includes("api/preview")).length],
+    [BUSY.failure.title, 15],
+  );
+});
+
+for (const [lang, title] of [
+  ["en", "PDFs cannot be made at the moment"],
+  ["ja", "いま、PDF を作れません"],
+]) {
+  test(`a server without a place says so, as a failure of its own (${lang})`, async (t) => {
+    const failure = {
+      reason: "compile-place-down", title: "PDFs cannot be made at the moment",
+      next_step: "This is our fault, not your text's", detail: "",
+    };
+    const fixture = await openedSection(
+      () => answer(200, { success: false, section_path: SECTION.path, error: "down", failure }), { lang });
+    t.after(() => fixture.dom.window.close());
+    assert.deepEqual(toolbarNotice(fixture), { text: title, hidden: false, neutral: false, lamp: "writer-lamp lamp-error" });
+  });
+}
+
+/** Writer opened again: `whole` says whether the server has a whole PDF. */
+async function openedAgain(whole, { off = false } = {}) {
+  const pdfs = whole ? ["manuscript", "title-page"] : ["title-page"];
+  const fixture = loadController(null, {
+    respond: () => answer(200, { success: true, preview_id: "title-page", section_path: SECTION.path }),
+    section: SECTION, pdfs,
+  });
+  if (off) fixture.controller.turnOff();
+  if (whole) fixture.controller.openWithWholePaper();
+  fixture.controller.sectionPending();
+  await fixture.controller.sectionChanged();
+  return fixture;
+}
+
+for (const [name, whole, options, shown] of [
+  ["the whole paper made before, not the title page", true, {}, "manuscript"],
+  ["the whole paper where compiling is turned off", true, { off: true }, "manuscript"],
+  ["the preview of the section when no whole paper was made", false, {}, "title-page"],
+]) {
+  test(`opening Writer again shows ${name}`, async (t) => {
+    const fixture = await openedAgain(whole, options);
+    t.after(() => fixture.dom.window.close());
+    assert.equal(fixture.pane.shown, shown);
+  });
+}
+
+test("opening Writer again with the whole paper says Full", async (t) => {
+  const fixture = await openedAgain(true);
+  t.after(() => fixture.dom.window.close());
+  assert.equal(fixture.root.querySelector("#compile-mode-select").value, "full");
 });

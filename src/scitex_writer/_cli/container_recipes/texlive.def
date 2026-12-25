@@ -162,6 +162,9 @@ From: ubuntu:22.04
         fonts-liberation \
         fonts-noto-core \
         fonts-noto-mono \
+        fonts-noto-cjk \
+        texlive-lang-cjk \
+        texlive-lang-chinese \
         fonts-firacode
 
     # ---- 4. PDF post-processing tools ------------------------------
@@ -227,6 +230,7 @@ From: ubuntu:22.04
         lineno.sty caption.sty geometry.sty indentfirst.sty pdflscape.sty \
         bashful.sty lipsum.sty tcolorbox.sty \
         pdfpages.sty accsupp.sty \
+        xeCJK.sty ctexhook.sty \
     ; do
         if ! kpsewhich "$pkg" > /dev/null; then
             echo "FAIL: TeX package '$pkg' not found via kpsewhich"
@@ -234,5 +238,5 @@ From: ubuntu:22.04
         fi
     done
 
-    echo "scitex-writer texlive.sif: all 24 required TeX packages present"
+    echo "scitex-writer texlive.sif: all 26 required TeX packages present"
     echo "scitex-writer texlive.sif: all 12 commands verified"

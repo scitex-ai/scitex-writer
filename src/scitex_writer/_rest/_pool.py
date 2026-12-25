@@ -152,6 +152,20 @@ def find_job(spool: Path, job_id: str) -> tuple[Path, dict] | None:
     return None
 
 
+def finished_records(spool: Path, job_id: str = "") -> list[dict]:
+    """The records of the finished jobs of every pool, or of ``job_id`` only."""
+    if job_id and not JOB_ID_RE.fullmatch(job_id):
+        return []
+    out = []
+    for pool in POOLS:
+        done = Path(spool) / pool / "done"
+        folders = [done / job_id] if job_id else sorted(done.glob("*"))
+        # None: no such job, or the janitor removed it meanwhile.
+        records = (read_json(folder / "job.json") for folder in folders)
+        out += [record for record in records if record is not None]
+    return out
+
+
 def queued_records(spool: Path, pool: str) -> list[dict]:
     """Queued jobs of ``pool`` in pick order (class, then age)."""
     out = []
@@ -316,7 +330,7 @@ def _pages(log_text: str) -> int | None:
 
 def compile_job(job_dir: Path, job: dict, heartbeat: Path) -> dict:
     """Compile the claimed job in a fresh temp dir; the finished record."""
-    if _turned_off.compiling_is_off():
+    if _turned_off.switched_off():
         shutil.rmtree(job_dir / "src", ignore_errors=True)
         return _finish(
             job,

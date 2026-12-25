@@ -14,12 +14,12 @@ from ..._utils._workspace_files import UNREADABLE, WorkspaceFiles
 from ._model import (
     CITATION_UNDEFINED,
     ENGINE_NOT_FOUND,
+    MISSING_CHARACTER,
     OVERFULL_ONLY_WARNING,
     PROVENANCE_CHECK_FAILED,
     SEVERITY_ERROR,
     SEVERITY_WARNING,
     TIMEOUT,
-    UNKNOWN,
     LatexDiagnostic,
     fill_hint,
 )
@@ -27,11 +27,12 @@ from ._rules import (
     BIBLIOGRAPHY_RULES,
     ENGINE_NOT_FOUND_HINT,
     ENGINE_NOT_FOUND_PATTERN,
-    FULL_LOG_HINT,
+    MISSING_CHARACTER_PATTERN,
     PROVENANCE_FAIL_PATTERN,
     TIMEOUT_HINT,
     classify,
 )
+from ._server_side import disk_full, refused_input, without_latex_error
 from ._tex_log import (
     clean_path,
     meaningful_tail,
@@ -157,16 +158,48 @@ def map_flattened_location(
     return diagnostic
 
 
+def locate_lost_character(
+    diagnostic: LatexDiagnostic, project_dir: Optional[Path]
+) -> LatexDiagnostic:
+    """The line that holds a letter the font lacks; TeX names only the letter.
+
+    A letter that no line holds stands in the reference list.
+    """
+    if diagnostic.cause != MISSING_CHARACTER or project_dir is None:
+        return diagnostic
+    letter = MISSING_CHARACTER_PATTERN.search(diagnostic.message)
+    if diagnostic.line or not diagnostic.file or not letter:
+        return diagnostic
+    try:
+        text = WorkspaceFiles(project_dir).read_text(diagnostic.file, errors="replace")
+    except UNREADABLE:
+        return diagnostic
+    line = next(
+        (
+            number
+            for number, content in enumerate(text.splitlines(), 1)
+            if letter["char"] in content and not content.lstrip().startswith("%")
+        ),
+        None,
+    )
+    file = diagnostic.file if line else None
+    return LatexDiagnostic(**{**diagnostic.to_dict(), "file": file, "line": line})
+
+
 def _dedupe(diagnostics: Iterable[LatexDiagnostic]) -> list[LatexDiagnostic]:
     seen: set[tuple] = set()
     warnings_per_cause: dict[str, int] = {}
     unique: list[LatexDiagnostic] = []
     for diagnostic in diagnostics:
         key = (diagnostic.cause, diagnostic.file, diagnostic.line, diagnostic.message)
+        lost = diagnostic.cause == MISSING_CHARACTER
+        if lost and (letter := MISSING_CHARACTER_PATTERN.search(diagnostic.message)):
+            # TeX names it for every place and every font; the author needs it once.
+            key = (diagnostic.cause, letter["char"])
         if key in seen:
             continue
         seen.add(key)
-        if not diagnostic.is_error:
+        if not (diagnostic.is_error or lost):
             count = warnings_per_cause.get(diagnostic.cause, 0) + 1
             warnings_per_cause[diagnostic.cause] = count
             if count > MAX_WARNINGS_PER_CAUSE:
@@ -186,8 +219,9 @@ def analyse_latex_output(
 ) -> list[LatexDiagnostic]:
     """Every error and warning in a compile's logs, errors first.
 
-    A failed compile always yields at least one error diagnostic: when no rule
-    matches, an ``unknown`` one carrying the last meaningful log lines.
+    A failed compile always yields at least one error diagnostic: when the
+    logs name no error of the text, one that says whose fault it is
+    (:mod:`._server_side`), with the last meaningful log lines.
     """
     tex_text = log_text or console_text
     tex_lines = unwrap_tex_log(tex_text)
@@ -203,6 +237,9 @@ def analyse_latex_output(
                 context=meaningful_tail(tex_text),
             )
         )
+    if compile_failed:
+        diagnostics += disk_full(log_text, console_text)
+    diagnostics += refused_input(console_text)
     diagnostics += parse_engine_not_found(console_text)
     provenance = parse_provenance_failures(console_text)
     diagnostics += provenance
@@ -223,21 +260,19 @@ def analyse_latex_output(
     if compile_failed and not has_errors:
         everything = "\n".join(filter(None, [log_text, console_text]))
         diagnostics.append(
-            LatexDiagnostic(
-                cause=UNKNOWN,
-                severity=SEVERITY_ERROR,
-                message="The compile failed without a recognisable LaTeX error",
-                hint=FULL_LOG_HINT,
-                context=meaningful_tail(everything),
-            )
+            without_latex_error(console_text, meaningful_tail(everything))
         )
-    located = [map_flattened_location(d, project_dir) for d in diagnostics]
+    located = [
+        map_flattened_location(locate_lost_character(d, project_dir), project_dir)
+        for d in diagnostics
+    ]
     return _dedupe(located)
 
 
 __all__ = [
     "parse_provenance_failures",
     "analyse_latex_output",
+    "locate_lost_character",
     "map_flattened_location",
     "parse_bibliography_log",
     "parse_engine_not_found",

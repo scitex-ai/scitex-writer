@@ -6,6 +6,7 @@
  */
 
 import { HttpError, importPaper, type PaperImport } from "./api";
+import type { ImportExportEntry } from "./import-export";
 import { importPaperText as t, serverSentence } from "./import-paper-i18n";
 
 export interface ImportPaperDeps {
@@ -174,6 +175,17 @@ export class ImportPaper {
       ],
     );
   }
+}
+
+/** The way in from the side panel; its button opens the same dialog. */
+export function importPaperEntry(): ImportExportEntry {
+  return {
+    title: t("heading"),
+    icon: "fa-file-import",
+    render: () => `
+      <p class="details-hint">${t("intro")}</p>
+      <button type="button" class="btn btn-secondary" data-import-paper>${t("button")}</button>`,
+  };
 }
 
 function foundTable(paper: PaperImport): HTMLElement {

@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from ._confine import engine_base_env
+from ._turned_off import require_engine_allowed
 
 
 def _execute_with_callbacks(
@@ -54,6 +55,7 @@ def _execute_with_callbacks(
     dict
         Dict with stdout, stderr, exit_code, success
     """
+    require_engine_allowed()
     # The engine's environment is an allow-list (see _confine), never the
     # caller's whole environment.
     env = dict(env) if env is not None else engine_base_env()
@@ -175,11 +177,14 @@ def _run_sh_command(
 
     Replaces scitex.sh.sh() dependency.
     """
+    require_engine_allowed()
     try:
         result = subprocess.run(
             cmd,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
             env=dict(env) if env is not None else engine_base_env(),
         )

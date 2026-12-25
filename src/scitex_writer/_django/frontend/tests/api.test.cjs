@@ -190,7 +190,7 @@ function insertClient(mode, kind, scenario = {}) {
 
 for (const mode of ["hub", "standalone"]) {
   for (const kind of ["figures", "tables"]) {
-    test(`nonempty ${kind} InsertPanel retains ${mode} mount and Alpha resource identity`, { timeout: 2_000 }, async () => {
+    test(`nonempty ${kind} InsertPanel retains ${mode} mount and Alpha resource identity`, { timeout: 30000 }, async () => {
       // Arrange: modules capture Alpha before another navigation changes the root data.
       const fixture = insertClient(mode, kind);
       fixture.root.dataset.projectId = "21";

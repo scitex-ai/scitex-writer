@@ -15,6 +15,7 @@ import type { SectionEntry } from "./api";
 import { SectionTabs } from "./sections";
 import { countWords, mountToolbar, updateCompileModeLabels } from "./toolbar";
 import { wireHostThemeToggle } from "./host-theme-fallback";
+import { LeftOutLine } from "./left-out-line";
 import { MobileLayout, compactPhoneEditor, isMobileViewport } from "./mobile";
 import { PDFViewer } from "./pdf-viewer";
 import { type AnnotationUIHandle, mountAnnotationUI } from "./annotation-ui";
@@ -31,8 +32,11 @@ import { wireInsertDrop } from "./editor-insert-drop";
 import { mountLinkToSource, revealClaim } from "./editor-claims";
 import { wirePdfControls } from "./pdf-controls";
 import { FileSaving } from "./file-saving";
-import { ImportPaper } from "./import-paper";
+import { ImportPaper, importPaperEntry } from "./import-paper";
+import { importExportEntries } from "./import-export";
 import { importPaperText } from "./import-paper-i18n";
+import { showMissingParts } from "./missing-parts-banner";
+import { FrontMatterForm } from "./front-matter-form";
 
 async function bootstrap(): Promise<void> {
   const root = document.querySelector<HTMLElement>(".writer-app");
@@ -139,6 +143,7 @@ async function bootstrap(): Promise<void> {
   // file+line reveals the line in Monaco (switching sections if needed); page
   // scrolls the PDF viewer.
   const detailsEl = root.querySelector<HTMLElement>("#details-panel");
+  importExportEntries.push(importPaperEntry());
   const details = detailsEl
     ? new DetailsPanel(detailsEl, {
         onJumpToLocation: (file, line) => {
@@ -175,6 +180,7 @@ async function bootstrap(): Promise<void> {
         getDocType: () =>
           root.querySelector<HTMLSelectElement>("#doc-type-select")?.value ||
           "manuscript",
+        beforeCompile: () => saving.settled(),
         onStatusChange: (mode, status) => {
           details?.setCompileStatus(mode, status);
         },
@@ -235,6 +241,7 @@ async function bootstrap(): Promise<void> {
       currentDocType = docType;
       if (!(await sections?.load(docType))) saving.stay();
       insert?.invalidate(docType);
+      void leftOut?.refresh(docType);
     },
     onFontSize: (size) => {
       editor.getEditor()?.updateOptions({ fontSize: size });
@@ -356,6 +363,7 @@ async function bootstrap(): Promise<void> {
   let currentSection: SectionEntry | null = null;
   let currentDocType = documentType?.value || "manuscript";
   let sectionLoadSequence = 0;
+  const frontMatter = new FrontMatterForm(editor, host);
   const saving = new FileSaving({
     editor,
     before: editorContainer,
@@ -401,6 +409,11 @@ async function bootstrap(): Promise<void> {
   });
   importButton?.addEventListener("click", () => importPaper.open());
 
+  // The sections that are not in the PDF yet, each a way to its text.
+  const leftOut = pdfContainer
+    ? new LeftOutLine(pdfContainer, (file) => void openFile(file))
+    : null;
+
   // Claims tab (Living Paper #133): render claim cards with verification
   // badges + DAG; clicking "Find in source" searches the current file for
   // \vclaim{<id>} and reveals that Monaco line. Assigned into the pair
@@ -418,6 +431,8 @@ async function bootstrap(): Promise<void> {
   compile?.onAfterCompile?.(() => {
     if (claimsLoaded) void claimsTab?.refresh();
     void details?.refreshHints();
+    insert?.invalidate(currentDocType);
+    void leftOut?.refresh(currentDocType);
   });
 
   // Select a number -> right-click "Link to source" -> it becomes a claim.
@@ -448,12 +463,16 @@ async function bootstrap(): Promise<void> {
       return;
     }
   if (info.compile_off) compile?.turnOff();
+  showMissingParts(editorContainer, info.missing_parts);
   const initialDocType = info.doc_types[0] || "manuscript";
   const docSelect = root.querySelector<HTMLSelectElement>("#doc-type-select");
   if (docSelect) docSelect.value = initialDocType;
   currentDocType = initialDocType;
+  void leftOut?.refresh(initialDocType);
+  if (info.whole_pdfs?.includes(initialDocType)) compile?.openWithWholePaper();
   await sections?.load(initialDocType);
-  // The selected section loads its own isolated preview through loadSection.
+  // loadSection shows the whole paper, or a preview of the section when no
+  // whole paper was made yet.
   }
 
   /** True when the section is open now. */
@@ -474,6 +493,7 @@ async function bootstrap(): Promise<void> {
       if (sequence !== sectionLoadSequence) return false;
       currentPath = section.path;
       currentSection = section;
+      frontMatter.opened(section.path);
       updateWordCount();
       const currentFileEl = root?.querySelector<HTMLElement>("#current-file");
       if (currentFileEl) currentFileEl.textContent = section.filename;
@@ -503,6 +523,16 @@ async function bootstrap(): Promise<void> {
     mEditor.revealLineInCenter(line);
     mEditor.setPosition({ lineNumber: line, column: 1 });
     mEditor.focus();
+  }
+
+  async function openFile(file: string): Promise<void> {
+    const section = sections?.findByFile(file);
+    if (!section) return;
+    if (section.path !== currentPath && (await loadSection(section))) {
+      sections?.markActive(section);
+    }
+    if (isMobileViewport()) mobile.setPane("editor");
+    editor.getEditor()?.focus();
   }
 
   function updateWordCount(): void {

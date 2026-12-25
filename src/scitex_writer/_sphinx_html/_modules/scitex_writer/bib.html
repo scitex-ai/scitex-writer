@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer.bib &mdash; SciTeX Writer v2.57.1</title>
+  <title>scitex_writer.bib &mdash; SciTeX Writer v2.60.0</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -13,7 +13,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=06a98f89"></script>
+      <script src="../../_static/documentation_options.js?v=1bc0be70"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -53,7 +53,7 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../../quickstart.html">Quick Start</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="../../quickstart.html#clone-a-template-project">Clone a Template Project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../quickstart.html#create-a-project">Create a Project</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../quickstart.html#project-structure">Project Structure</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../quickstart.html#compile-documents">Compile Documents</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../quickstart.html#manage-bibliography">Manage Bibliography</a></li>
@@ -87,6 +87,8 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/scitex_writer.html#module-scitex_writer.compile">scitex_writer.compile</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.ClaimsStore"><code class="docutils literal notranslate"><span class="pre">ClaimsStore</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.claims_store_scope"><code class="docutils literal notranslate"><span class="pre">claims_store_scope()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.finished_jobs"><code class="docutils literal notranslate"><span class="pre">finished_jobs()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.compiling_for"><code class="docutils literal notranslate"><span class="pre">compiling_for()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.manuscript"><code class="docutils literal notranslate"><span class="pre">manuscript()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.supplementary"><code class="docutils literal notranslate"><span class="pre">supplementary()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.revision"><code class="docutils literal notranslate"><span class="pre">revision()</span></code></a></li>
@@ -213,6 +215,8 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optional</span> <span class="k">as</span> <span class="n">_Optional</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">._mcp.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_project_path</span> <span class="k">as</span> <span class="n">_resolve_project_path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._utils._saving</span><span class="w"> </span><span class="kn">import</span> <span class="n">refused</span> <span class="k">as</span> <span class="n">_refused</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._utils._workspace_files</span><span class="w"> </span><span class="kn">import</span> <span class="n">WorkspaceFiles</span> <span class="k">as</span> <span class="n">_WorkspaceFiles</span>
 
 <span class="k">try</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">scitex_dev.decorators</span><span class="w"> </span><span class="kn">import</span> <span class="n">supports_return_as</span> <span class="k">as</span> <span class="n">_supports_return_as</span>
@@ -326,7 +330,7 @@
 
         <span class="k">for</span> <span class="n">bib_file</span> <span class="ow">in</span> <span class="n">bib_dir</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.bib"</span><span class="p">):</span>
             <span class="n">content</span> <span class="o">=</span> <span class="n">bib_file</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
-            <span class="n">pattern</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(@\w+\</span><span class="se">{{</span><span class="si">{</span><span class="n">citation_key</span><span class="si">}</span><span class="s2">\s*,.*?(?=\n@|\Z))"</span>
+            <span class="n">pattern</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(@\w+\</span><span class="se">{{</span><span class="si">{</span><span class="n">_re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">citation_key</span><span class="p">)</span><span class="si">}</span><span class="s2">\s*,.*?(?=\n@|\Z))"</span>
             <span class="n">match</span> <span class="o">=</span> <span class="n">_re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">pattern</span><span class="p">,</span> <span class="n">content</span><span class="p">,</span> <span class="n">_re</span><span class="o">.</span><span class="n">DOTALL</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">match</span><span class="p">:</span>
                 <span class="k">return</span> <span class="p">{</span>
@@ -353,6 +357,9 @@
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Add a BibTeX entry to a bibliography file.</span>
 
+<span class="sd">    Several programs may add at the same moment: looking for the key and</span>
+<span class="sd">    adding the entry are one step, and no other entry is lost.</span>
+
 <span class="sd">    Args:</span>
 <span class="sd">        project_dir: Path to scitex-writer project.</span>
 <span class="sd">        bibtex_entry: The BibTeX entry to add.</span>
@@ -364,41 +371,38 @@
 <span class="sd">    """</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">project_path</span> <span class="o">=</span> <span class="n">_resolve_project_path</span><span class="p">(</span><span class="n">project_dir</span><span class="p">)</span>
-        <span class="n">bib_dir</span> <span class="o">=</span> <span class="n">project_path</span> <span class="o">/</span> <span class="s2">"00_shared"</span> <span class="o">/</span> <span class="s2">"bib_files"</span>
-        <span class="n">bib_dir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">bib_path</span> <span class="o">=</span> <span class="n">project_path</span> <span class="o">/</span> <span class="s2">"00_shared"</span> <span class="o">/</span> <span class="s2">"bib_files"</span> <span class="o">/</span> <span class="n">bibfile</span>
 
-        <span class="n">key_match</span> <span class="o">=</span> <span class="n">_re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"@\w+\{([^,\s]+)"</span><span class="p">,</span> <span class="n">bibtex_entry</span><span class="p">)</span>
+        <span class="n">key_match</span> <span class="o">=</span> <span class="n">_KEY</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">bibtex_entry</span><span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">key_match</span><span class="p">:</span>
             <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="s2">"Could not parse citation key"</span><span class="p">}</span>
         <span class="n">citation_key</span> <span class="o">=</span> <span class="n">key_match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">entry</span> <span class="o">=</span> <span class="n">bibtex_entry</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="o">+</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span>
 
-        <span class="k">if</span> <span class="n">deduplicate</span><span class="p">:</span>
-            <span class="n">existing</span> <span class="o">=</span> <span class="n">get</span><span class="p">(</span><span class="n">project_dir</span><span class="p">,</span> <span class="n">citation_key</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">existing</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"success"</span><span class="p">):</span>
-                <span class="k">return</span> <span class="p">{</span>
-                    <span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-                    <span class="s2">"error"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Duplicate citation key: </span><span class="si">{</span><span class="n">citation_key</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-                    <span class="s2">"existing_file"</span><span class="p">:</span> <span class="n">existing</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"bibfile"</span><span class="p">),</span>
-                <span class="p">}</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">with_entry</span><span class="p">(</span><span class="n">old</span><span class="p">:</span> <span class="n">_Optional</span><span class="p">[</span><span class="nb">bytes</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">deduplicate</span><span class="p">:</span>
+                <span class="n">existing</span> <span class="o">=</span> <span class="n">get</span><span class="p">(</span><span class="n">project_dir</span><span class="p">,</span> <span class="n">citation_key</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">existing</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"success"</span><span class="p">):</span>
+                    <span class="k">raise</span> <span class="n">_Duplicate</span><span class="p">(</span><span class="n">existing</span><span class="p">[</span><span class="s2">"bibfile"</span><span class="p">])</span>
+            <span class="k">if</span> <span class="n">old</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">entry</span>
+            <span class="k">return</span> <span class="n">old</span> <span class="o">+</span> <span class="p">(</span><span class="sa">b</span><span class="s2">""</span> <span class="k">if</span> <span class="n">old</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="sa">b</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span> <span class="k">else</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span> <span class="o">+</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">entry</span>
 
-        <span class="n">bib_path</span> <span class="o">=</span> <span class="n">bib_dir</span> <span class="o">/</span> <span class="n">bibfile</span>
-        <span class="k">if</span> <span class="n">bib_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-            <span class="n">current_content</span> <span class="o">=</span> <span class="n">bib_path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">current_content</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">):</span>
-                <span class="n">current_content</span> <span class="o">+=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span>
-            <span class="n">new_content</span> <span class="o">=</span> <span class="n">current_content</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">bibtex_entry</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">new_content</span> <span class="o">=</span> <span class="n">bibtex_entry</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span>
-
-        <span class="n">bib_path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">new_content</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
-
+        <span class="n">_WorkspaceFiles</span><span class="p">(</span><span class="n">project_path</span><span class="p">)</span><span class="o">.</span><span class="n">change</span><span class="p">(</span><span class="n">bib_path</span><span class="p">,</span> <span class="n">with_entry</span><span class="p">)</span>
         <span class="k">return</span> <span class="p">{</span>
             <span class="s2">"success"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
             <span class="s2">"bibfile"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">bib_path</span><span class="p">),</span>
             <span class="s2">"citation_key"</span><span class="p">:</span> <span class="n">citation_key</span><span class="p">,</span>
+            <span class="s2">"message"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Entry '</span><span class="si">{</span><span class="n">citation_key</span><span class="si">}</span><span class="s2">' added to </span><span class="si">{</span><span class="n">bibfile</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="p">}</span>
+    <span class="k">except</span> <span class="n">_Duplicate</span> <span class="k">as</span> <span class="n">duplicate</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+            <span class="s2">"error"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Duplicate citation key: </span><span class="si">{</span><span class="n">citation_key</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="s2">"existing_file"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">duplicate</span><span class="p">),</span>
         <span class="p">}</span>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-        <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)}</span></div>
+        <span class="k">return</span> <span class="n">_refused</span><span class="p">(</span><span class="n">e</span><span class="p">)</span></div>
 
 
 
@@ -422,23 +426,33 @@
         <span class="k">if</span> <span class="ow">not</span> <span class="n">bib_dir</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
             <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="s2">"No bib_files directory found"</span><span class="p">}</span>
 
-        <span class="k">for</span> <span class="n">bib_file</span> <span class="ow">in</span> <span class="n">bib_dir</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.bib"</span><span class="p">):</span>
-            <span class="n">content</span> <span class="o">=</span> <span class="n">bib_file</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
-            <span class="n">pattern</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"@\w+\</span><span class="se">{{</span><span class="si">{</span><span class="n">citation_key</span><span class="si">}</span><span class="s2">\s*,.*?(?=\n@|\Z)"</span>
-            <span class="n">match</span> <span class="o">=</span> <span class="n">_re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">pattern</span><span class="p">,</span> <span class="n">content</span><span class="p">,</span> <span class="n">_re</span><span class="o">.</span><span class="n">DOTALL</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">match</span><span class="p">:</span>
-                <span class="n">new_content</span> <span class="o">=</span> <span class="n">content</span><span class="p">[:</span> <span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">()]</span> <span class="o">+</span> <span class="n">content</span><span class="p">[</span><span class="n">match</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="p">:]</span>
-                <span class="n">new_content</span> <span class="o">=</span> <span class="n">_re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\n{3,}"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">new_content</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span>
-                <span class="n">bib_file</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">new_content</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
-                <span class="k">return</span> <span class="p">{</span>
-                    <span class="s2">"success"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-                    <span class="s2">"citation_key"</span><span class="p">:</span> <span class="n">citation_key</span><span class="p">,</span>
-                    <span class="s2">"removed_from"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">bib_file</span><span class="p">),</span>
-                <span class="p">}</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="n">_re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">citation_key</span><span class="p">)</span>
+        <span class="n">pattern</span> <span class="o">=</span> <span class="n">_re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"@\w+\</span><span class="se">{{</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">\s*,.*?(?=\n@|\Z)"</span><span class="p">,</span> <span class="n">_re</span><span class="o">.</span><span class="n">DOTALL</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">without_entry</span><span class="p">(</span><span class="n">old</span><span class="p">:</span> <span class="n">_Optional</span><span class="p">[</span><span class="nb">bytes</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
+            <span class="n">content</span> <span class="o">=</span> <span class="n">_text</span><span class="p">(</span><span class="n">old</span><span class="p">)</span>
+            <span class="n">match</span> <span class="o">=</span> <span class="n">pattern</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">content</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">match</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">_NotThere</span>
+            <span class="n">rest</span> <span class="o">=</span> <span class="n">content</span><span class="p">[:</span> <span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">()]</span> <span class="o">+</span> <span class="n">content</span><span class="p">[</span><span class="n">match</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="p">:]</span>
+            <span class="n">rest</span> <span class="o">=</span> <span class="n">_re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\n{3,}"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">rest</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span>
+            <span class="k">return</span> <span class="n">rest</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span>
+
+        <span class="n">files</span> <span class="o">=</span> <span class="n">_WorkspaceFiles</span><span class="p">(</span><span class="n">project_path</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">bib_file</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">bib_dir</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.bib"</span><span class="p">)):</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">files</span><span class="o">.</span><span class="n">change</span><span class="p">(</span><span class="n">bib_file</span><span class="p">,</span> <span class="n">without_entry</span><span class="p">)</span>
+            <span class="k">except</span> <span class="n">_NotThere</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="k">return</span> <span class="p">{</span>
+                <span class="s2">"success"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+                <span class="s2">"citation_key"</span><span class="p">:</span> <span class="n">citation_key</span><span class="p">,</span>
+                <span class="s2">"removed_from"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">bib_file</span><span class="p">),</span>
+            <span class="p">}</span>
 
         <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Citation key not found: </span><span class="si">{</span><span class="n">citation_key</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-        <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)}</span></div>
+        <span class="k">return</span> <span class="n">_refused</span><span class="p">(</span><span class="n">e</span><span class="p">)</span></div>
 
 
 
@@ -452,13 +466,17 @@
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Merge all .bib files into one, with optional deduplication.</span>
 
+<span class="sd">    An entry that is only in the output file stays in it: the editor adds</span>
+<span class="sd">    papers there, and the merge of the compile keeps them too.</span>
+
 <span class="sd">    Args:</span>
 <span class="sd">        project_dir: Path to scitex-writer project.</span>
 <span class="sd">        output_file: Output filename (default: bibliography.bib).</span>
 <span class="sd">        deduplicate: Skip duplicate citation keys.</span>
 
 <span class="sd">    Returns:</span>
-<span class="sd">        Dict with entry_count and duplicates_skipped.</span>
+<span class="sd">        Dict with entry_count, duplicates_skipped, duplicates (the first ten)</span>
+<span class="sd">        and kept_from_output (entries that were only in the output file).</span>
 <span class="sd">    """</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">project_path</span> <span class="o">=</span> <span class="n">_resolve_project_path</span><span class="p">(</span><span class="n">project_dir</span><span class="p">)</span>
@@ -468,47 +486,66 @@
             <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="s2">"No bib_files directory found"</span><span class="p">}</span>
 
         <span class="n">output_path</span> <span class="o">=</span> <span class="n">bib_dir</span> <span class="o">/</span> <span class="n">output_file</span>
-        <span class="n">seen_keys</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
         <span class="n">merged_entries</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">duplicates</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">kept</span> <span class="o">=</span> <span class="p">[]</span>
 
-        <span class="k">for</span> <span class="n">bib_file</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">bib_dir</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.bib"</span><span class="p">)):</span>
-            <span class="k">if</span> <span class="n">bib_file</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">output_file</span><span class="p">:</span>
-                <span class="k">continue</span>
-
-            <span class="n">content</span> <span class="o">=</span> <span class="n">bib_file</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
-            <span class="n">entries</span> <span class="o">=</span> <span class="n">_re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(@\w+\{[^@]*)"</span><span class="p">,</span> <span class="n">content</span><span class="p">,</span> <span class="n">_re</span><span class="o">.</span><span class="n">DOTALL</span><span class="p">)</span>
-
-            <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">entries</span><span class="p">:</span>
-                <span class="n">entry</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-                <span class="k">if</span> <span class="ow">not</span> <span class="n">entry</span><span class="p">:</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">merged</span><span class="p">(</span><span class="n">old</span><span class="p">:</span> <span class="n">_Optional</span><span class="p">[</span><span class="nb">bytes</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
+            <span class="n">seen_keys</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+            <span class="k">for</span> <span class="n">bib_file</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">bib_dir</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.bib"</span><span class="p">)):</span>
+                <span class="k">if</span> <span class="n">bib_file</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">output_file</span><span class="p">:</span>
                     <span class="k">continue</span>
+                <span class="k">for</span> <span class="n">citation_key</span><span class="p">,</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">_entries</span><span class="p">(</span><span class="n">bib_file</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()):</span>
+                    <span class="k">if</span> <span class="n">deduplicate</span> <span class="ow">and</span> <span class="n">citation_key</span> <span class="ow">in</span> <span class="n">seen_keys</span><span class="p">:</span>
+                        <span class="n">duplicates</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"key"</span><span class="p">:</span> <span class="n">citation_key</span><span class="p">,</span> <span class="s2">"file"</span><span class="p">:</span> <span class="n">bib_file</span><span class="o">.</span><span class="n">name</span><span class="p">})</span>
+                        <span class="k">continue</span>
+                    <span class="n">seen_keys</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">citation_key</span><span class="p">)</span>
+                    <span class="n">merged_entries</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">citation_key</span><span class="p">,</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">_entries</span><span class="p">(</span><span class="n">old</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">citation_key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen_keys</span><span class="p">:</span>
+                    <span class="n">seen_keys</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">citation_key</span><span class="p">)</span>
+                    <span class="n">kept</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">citation_key</span><span class="p">)</span>
+                    <span class="n">merged_entries</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
+            <span class="k">return</span> <span class="p">(</span><span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">merged_entries</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span>
 
-                <span class="n">key_match</span> <span class="o">=</span> <span class="n">_re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"@\w+\{([^,\s]+)"</span><span class="p">,</span> <span class="n">entry</span><span class="p">)</span>
-                <span class="k">if</span> <span class="ow">not</span> <span class="n">key_match</span><span class="p">:</span>
-                    <span class="k">continue</span>
-
-                <span class="n">citation_key</span> <span class="o">=</span> <span class="n">key_match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-
-                <span class="k">if</span> <span class="n">deduplicate</span> <span class="ow">and</span> <span class="n">citation_key</span> <span class="ow">in</span> <span class="n">seen_keys</span><span class="p">:</span>
-                    <span class="n">duplicates</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"key"</span><span class="p">:</span> <span class="n">citation_key</span><span class="p">,</span> <span class="s2">"file"</span><span class="p">:</span> <span class="n">bib_file</span><span class="o">.</span><span class="n">name</span><span class="p">})</span>
-                    <span class="k">continue</span>
-
-                <span class="n">seen_keys</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">citation_key</span><span class="p">)</span>
-                <span class="n">merged_entries</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
-
-        <span class="n">output_content</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">merged_entries</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span>
-        <span class="n">output_path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">output_content</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
-
+        <span class="n">_WorkspaceFiles</span><span class="p">(</span><span class="n">project_path</span><span class="p">)</span><span class="o">.</span><span class="n">change</span><span class="p">(</span><span class="n">output_path</span><span class="p">,</span> <span class="n">merged</span><span class="p">)</span>
         <span class="k">return</span> <span class="p">{</span>
             <span class="s2">"success"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
             <span class="s2">"output_file"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">output_path</span><span class="p">),</span>
             <span class="s2">"entry_count"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">merged_entries</span><span class="p">),</span>
             <span class="s2">"duplicates_skipped"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">duplicates</span><span class="p">),</span>
+            <span class="s2">"duplicates"</span><span class="p">:</span> <span class="n">duplicates</span><span class="p">[:</span><span class="mi">10</span><span class="p">],</span>
+            <span class="s2">"kept_from_output"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">kept</span><span class="p">),</span>
         <span class="p">}</span>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-        <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)}</span></div>
+        <span class="k">return</span> <span class="n">_refused</span><span class="p">(</span><span class="n">e</span><span class="p">)</span></div>
 
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_Duplicate</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The key has an entry already, in the file this names."""</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_NotThere</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""This file has no such entry."""</span>
+
+
+<span class="c1">#: One entry: from its "@type{" to the next one that starts a line.</span>
+<span class="n">_ENTRY</span> <span class="o">=</span> <span class="n">_re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"@\w+\{.*?(?=\n\s*@\w+\{|\Z)"</span><span class="p">,</span> <span class="n">_re</span><span class="o">.</span><span class="n">DOTALL</span><span class="p">)</span>
+<span class="n">_KEY</span> <span class="o">=</span> <span class="n">_re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"@\w+\{([^,\s]+)"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_text</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n">_Optional</span><span class="p">[</span><span class="nb">bytes</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">data</span> <span class="ow">or</span> <span class="sa">b</span><span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_entries</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n">_Optional</span><span class="p">[</span><span class="nb">bytes</span><span class="p">]):</span>
+<span class="w">    </span><span class="sd">"""``(citation key, entry)`` of each entry of a .bib file."""</span>
+    <span class="k">for</span> <span class="n">match</span> <span class="ow">in</span> <span class="n">_ENTRY</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">_text</span><span class="p">(</span><span class="n">data</span><span class="p">)):</span>
+        <span class="n">entry</span> <span class="o">=</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="n">key_match</span> <span class="o">=</span> <span class="n">_KEY</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">key_match</span><span class="p">:</span>
+            <span class="k">yield</span> <span class="n">key_match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">entry</span>
 
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"list_files"</span><span class="p">,</span> <span class="s2">"list_entries"</span><span class="p">,</span> <span class="s2">"get"</span><span class="p">,</span> <span class="s2">"add"</span><span class="p">,</span> <span class="s2">"remove"</span><span class="p">,</span> <span class="s2">"merge"</span><span class="p">]</span>

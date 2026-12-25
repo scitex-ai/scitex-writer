@@ -82,6 +82,7 @@ EVENT_KINDS = frozenset({EVENT_ATTEMPT, EVENT_SUCCESS, EVENT_FAILURE, EVENT_REFU
 REFUSAL_REASONS = frozenset(
     {
         "turned-off",  # an operator turned compiling off (_turned_off.py)
+        "letters-not-installed",  # the paper needs parts this machine lacks
         "busy",  # a compile for this project is already running
         "method-not-allowed",  # HTTP verb the compile endpoint does not take
         "bad-request",  # request named a doc_type / option that does not exist
@@ -90,6 +91,12 @@ REFUSAL_REASONS = frozenset(
         "validation",  # project structure failed the pre-compile validator
         "claims-render-failed",  # claims.json present but could not be rendered
         "version-stamp-failed",  # could not write the provenance stamp
+        # A server that compiles in separate containers (_slots, _slot_words):
+        "server-busy",  # no compile place became free in time
+        "compile-place-down",  # no compile place answers
+        "project-too-large",  # the copy is over the compile place's limit
+        "link-outside-project",  # a link of the project leads out of it
+        "not-in-a-compile-place",  # diff, archive and export stay outside
     }
 )
 """Reasons the engine was NOT STARTED. Disjoint from :data:`FAILURE_REASONS`."""
@@ -101,6 +108,7 @@ FAILURE_REASONS = frozenset(
         "exit-zero-no-pdf",  # exit 0 but no PDF with pages > 0 exists
         "timeout",  # engine exceeded the caller's timeout
         "exception",  # Python raised while the engine was being run
+        "compile-place-lost",  # the compile place ended during the compile
     }
 )
 """Reasons the engine WAS STARTED and yielded no usable PDF."""

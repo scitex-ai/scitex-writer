@@ -17,7 +17,7 @@ Usage::
 
     # Compile other document types
     result = sw.compile.supplementary("./my-paper")
-    result = sw.compile.revision("./my-paper", track_changes=True)
+    result = sw.compile.revision("./my-paper")
 
     # Compile raw LaTeX content with color mode support
     result = sw.compile.content(
@@ -36,12 +36,17 @@ Usage::
     # project's own claim store; without it the environment's store is used.
     store = sw.compile.ClaimsStore(dsn=access.dsn, project_scope=access.project_scope)
     result = sw.compile.manuscript("./my-paper", claims_store=store)
+
+    # A host that serves the writer's API: the PDF compiles it finished
+    sw.compile.finished_jobs()          # all that are still kept
+    sw.compile.finished_jobs(job_id)    # that one, or []
 """
 
 from collections.abc import Mapping as _Mapping
 from typing import Literal as _Literal
 from typing import Optional as _Optional
 
+from ._compile._slot_queue import compiling_for
 from ._dataclasses import CompilationResult
 from ._mcp.handlers import compile_manuscript as _compile_manuscript
 from ._mcp.handlers import compile_revision as _compile_revision
@@ -177,7 +182,7 @@ def revision(
 
     Args:
         project_dir: Path to scitex-writer project directory.
-        track_changes: Enable change tracking.
+        track_changes: Accepted, without effect: the letter marks its own changes.
         timeout: Compilation timeout in seconds. Default: 300 s plus 0.5 s
             per registered claim. A run that times out after writing its PDF
             succeeds with a warning.
@@ -327,9 +332,31 @@ def archive(
     return _process_archive(project_dir, doc_type, no_archive)
 
 
+def finished_jobs(job_id: str = "") -> list[dict]:
+    """The finished PDF compiles of the writer's API that are still kept.
+
+    A finished compile is kept for 24 hours. With ``job_id`` the list holds
+    that job only; it is empty when the job is unknown, not finished, no longer
+    kept, or when the id is not one of ours. It is also empty in a process
+    without a compile service (``SCITEX_WRITER_COMPILE_SPOOL`` not set).
+
+    Returns
+    -------
+    list of dict
+        Per job ``id``, ``owner`` (a hash of who asked, never the name),
+        ``created_at`` and ``error``: ``None``, or a problem with ``code`` and
+        ``status``.
+    """
+    from ._rest._handlers import finished_jobs as _finished_jobs
+
+    return _finished_jobs(job_id)
+
+
 __all__ = [
     "ClaimsStore",
     "claims_store_scope",
+    "finished_jobs",
+    "compiling_for",
     "manuscript",
     "supplementary",
     "revision",

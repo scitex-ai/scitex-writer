@@ -28,11 +28,13 @@ UNKNOWN_CONTEXT_LINES = 30
 TEX_LOG_WRAP_WIDTH = 79
 INPUT_LINE_LOOKAHEAD = 12
 
+# A script's own message ("tool.py:12: DeprecationWarning") is no TeX error.
 FILE_LINE_ERROR = re.compile(
-    r"^(?P<file>[^\s:()!][^:()]*?\.\w+):(?P<line>\d+): (?P<message>.+)$"
+    r"^(?P<file>[^\s:()!][^:()]*?\.(?!(?:py|sh|src):)\w+):(?P<line>\d+): (?P<message>.+)$"
 )
 BANG_ERROR = re.compile(r"^! (?P<message>.+)$")
 INPUT_LINE = re.compile(r"^l\.(?P<line>\d+) ?(?P<before>.*)$")
+ANSI_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
 CONTROL_SEQUENCE = re.compile(r"\\[A-Za-z@]+\*?|\\.")
 FILE_OPEN = re.compile(
     r"\((?P<path>\.{0,2}/[^\s()]+|[\w.-]+\.(?:tex|sty|cls|clo|def|cfg|aux|bbl|fd))"
@@ -57,6 +59,11 @@ def unwrap_tex_log(text: str) -> list[str]:
     joined: list[str] = []
     pending = ""
     for raw in text.splitlines():
+        if raw.startswith("Missing character: ") and pending:
+            # TeX always begins a line for it: a line before it that happens to
+            # be as long as the print width must not hide it.
+            joined.append(pending)
+            pending = ""
         pending += raw
         # Error excerpts ("l.12 ..." and its indented remainder) are padded, not wrapped.
         is_excerpt = raw.startswith((" ", "l."))
@@ -81,6 +88,7 @@ def decode_caret_bytes(text: str) -> str:
 
 def meaningful_tail(text: str, count: int = UNKNOWN_CONTEXT_LINES) -> str:
     """The last ``count`` log lines that are not engine bookkeeping."""
+    text = ANSI_COLOUR.sub("", text)
     lines = [line.rstrip() for line in text.splitlines() if not NOISE_LINE.search(line)]
     return "\n".join(lines[-count:])
 
@@ -215,7 +223,9 @@ def parse_tex_warnings(lines: list[str]) -> list[LatexDiagnostic]:
     diagnostics: list[LatexDiagnostic] = []
     files = FileStack()
     for index, line in enumerate(lines):
-        maybe_warning = "Warning" in line or line.startswith("Overfull")
+        maybe_warning = "Warning" in line or line.startswith(
+            ("Overfull", "Missing character")
+        )
         classified = classify(line, WARNING_RULES) if maybe_warning else None
         if not classified:
             files.feed(line)
@@ -226,8 +236,8 @@ def parse_tex_warnings(lines: list[str]) -> list[LatexDiagnostic]:
             LatexDiagnostic(
                 cause=rule.cause,
                 severity=SEVERITY_WARNING,
-                message=line.strip(),
-                hint=rule.fill_hint(fields),
+                message=decode_caret_bytes(line.strip()),
+                hint=rule.fill_hint(_decoded(fields)),
                 context=lines[index + 1].strip()
                 if is_overfull and index + 1 < len(lines)
                 else "",

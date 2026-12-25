@@ -165,9 +165,10 @@ overflow:
   max_pt: 5.0              # ignore overflow <= this many points (typeset cosmetic)
 
 limits:
-  # Per-section length + reference caps for the MANUSCRIPT. Checked against the
-  # word counts already produced in misc.wordcount_dir (abstract/introduction/
-  # methods/results/discussion/imrd *_count.txt). Over-limit emits a WARNING with
+  # Per-section length + reference caps for the MANUSCRIPT. Counted anew
+  # from contents/*.tex before each `scitex-writer compile`, and by
+  # `scitex-writer check-limits`. The two numbers below are the defaults for a new
+  # paper; replace them by the venue's when it is stricter. Over-limit emits a WARNING with
   # a hint and does NOT block compilation; set strict: true (or pass --strict /
   # SCITEX_WRITER_LINT_STRICT=1) to promote breaches to errors (non-zero exit).
   # Use ~ (null) for "no limit". Counts are words (texcount), not characters.
@@ -176,11 +177,11 @@ limits:
   references: ~            # max UNIQUE cited refs (\cite/\citep/...), e.g. 50 or 30
 
   words:
-    abstract:     ~        # e.g. 250
+    abstract:     300      # default
     introduction: ~
     methods:      ~
     results:      ~
     discussion:   ~
-    main_text:    ~        # total of introduction+methods+results+discussion (IMRD)
+    main_text:    3500     # default; total of introduction+methods+results+discussion (IMRD)
 
 # EOF

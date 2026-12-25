@@ -1,0 +1,116 @@
+%% -*- coding: utf-8 -*-
+%% File: scripts/tex/cjk.tex
+%% Japanese, Chinese or Korean letters with XeLaTeX. Added to the preamble by
+%% scripts/python/_cjk_text.py, which fills in the names between @ signs.
+%%
+%% Two ways. xeCJK sets such text best, but needs xeCJK.sty and ctexhook.sty
+%% (Debian: texlive-lang-cjk and texlive-lang-chinese). Without them, fontspec
+%% and XeTeX's own character classes switch the font, and XeTeX's line breaker
+%% keeps the rules for the start and the end of a line.
+%%
+%% Signs of such a text that neither way counts as its letters (a circled
+%% figure, a Roman numeral, a horizontal bar) come from the same font when
+%% the Latin one lacks them: one \stxw@cjkuse line for each at the end.
+%% A paper whose own main font has the letters keeps that font for them.
+\usepackage{iftex}
+\makeatletter
+\def\stxw@nocjk{%
+  \PackageError{scitex-writer}{@LANGUAGE@ packages are missing on this server}{}%
+  \@@end}
+\ifXeTeX\else\expandafter\stxw@nocjk\fi
+\IfFileExists{fontspec.sty}{}{\stxw@nocjk}
+\PassOptionsToPackage{no-math}{fontspec}
+\usepackage{fontspec}
+\makeatletter
+%% Every \newif stands before \ifstxw@owns: TeX counts them when it skips.
+\newif\ifstxw@xecjk
+\newif\ifstxw@latinquotes \stxw@latinquotes@LATINQUOTES@
+\newif\ifstxw@owns
+{\normalfont\selectfont\iffontchar\font"@FIRST@ \global\stxw@ownstrue\fi}
+\ifstxw@owns\else
+@ROMAN@
+@SANS@
+  \ifx\stxwCJKroman\relax\expandafter\stxw@nocjk\fi
+  \ifx\stxwCJKsans\relax\let\stxwCJKsans\stxwCJKroman\fi
+\IfFileExists{xeCJK.sty}{\IfFileExists{ctexhook.sty}{\stxw@xecjktrue}{}}{}
+\ifstxw@xecjk
+  \usepackage{xeCJK}
+  \expandafter\setCJKmainfont\expandafter{\stxwCJKroman}
+  \expandafter\setCJKsansfont\expandafter{\stxwCJKsans}
+  \expandafter\setCJKmonofont\expandafter{\stxwCJKsans}
+  \ifstxw@latinquotes
+    \xeCJKDeclareCharClass{Default}{"2013,"2014,"2018,"2019,"201C,"201D,"2025,"2026}
+  \fi
+  \def\stxw@cjkclass#1{\xeCJKDeclareCharClass{CJK}{"#1}}
+\else
+  \expandafter\newfontfamily\expandafter\stxw@cjkrm\expandafter{\stxwCJKroman}
+  \expandafter\newfontfamily\expandafter\stxw@cjksf\expandafter{\stxwCJKsans}
+  %% The CJK family that goes with the Latin one in use; series and size stay.
+  \def\stxw@cjkfont{%
+    \edef\stxw@now{\f@family}\edef\stxw@sf{\sfdefault}\edef\stxw@tt{\ttdefault}%
+    \fontshape{n}%
+    \ifx\stxw@now\stxw@sf\stxw@cjksf\else
+      \ifx\stxw@now\stxw@tt\stxw@cjksf\else\stxw@cjkrm\fi\fi}
+  \XeTeXinterchartokenstate=1
+  \newXeTeXintercharclass\stxw@cjk    % letters
+  \newXeTeXintercharclass\stxw@mark   % punctuation: brings its own space
+  \def\stxw@class#1#2#3{\begingroup\count@=#2\relax
+    \loop\global\XeTeXcharclass\count@=#1\relax
+      \ifnum\count@<#3\relax\advance\count@\@ne\repeat\endgroup}
+  \stxw@class\stxw@cjk{"1100}{"11FF}
+  \stxw@class\stxw@cjk{"2190}{"21FF}
+  \stxw@class\stxw@cjk{"2460}{"24FF}
+  \stxw@class\stxw@cjk{"25A0}{"26FF}
+  \stxw@class\stxw@cjk{"3005}{"3007}
+  \stxw@class\stxw@cjk{"3021}{"33FF}
+  \stxw@class\stxw@cjk{"3400}{"4DBF}
+  \stxw@class\stxw@cjk{"4E00}{"9FFF}
+  \stxw@class\stxw@cjk{"AC00}{"D7AF}
+  \stxw@class\stxw@cjk{"F900}{"FAFF}
+  \stxw@class\stxw@cjk{"FF10}{"FFEF}
+  \stxw@class\stxw@cjk{"20000}{"323AF}
+  \stxw@class\stxw@mark{"3000}{"3004}
+  \stxw@class\stxw@mark{"3008}{"3020}
+  \stxw@class\stxw@mark{"30FB}{"30FB}
+  \stxw@class\stxw@mark{"FF01}{"FF0F}
+  \stxw@class\stxw@mark{"FF1A}{"FF20}
+  \stxw@class\stxw@mark{"FF3B}{"FF40}
+  \stxw@class\stxw@mark{"FF5B}{"FF65}
+  %% A variation selector picks a form of the letter before it: no class.
+  \stxw@class{4096}{"FE00}{"FE0F}
+  \stxw@class{4096}{"E0100}{"E01EF}
+  \def\stxw@cjkclass#1{\global\XeTeXcharclass"#1=\stxw@cjk}
+  %% Boundary: 4095 since TeX Live 2016, the class of everything not a letter.
+  \chardef\stxw@zero=0
+  \mathchardef\stxw@bound=4095
+  %% The line breaker works inside the group only: Latin text stays as it was.
+  \def\stxw@in{\bgroup\stxw@cjkfont
+    \XeTeXlinebreaklocale "@LOCALE@"\relax
+    \XeTeXlinebreakskip=0pt plus.1em minus.01em\relax
+    \XeTeXlinebreakpenalty=0\relax}
+  \def\stxw@gap{\hskip.17em plus.08em minus.05em\relax}
+  \XeTeXinterchartoks\stxw@zero\stxw@cjk={\stxw@gap\stxw@in}
+  \XeTeXinterchartoks\stxw@zero\stxw@mark={\stxw@in}
+  \XeTeXinterchartoks\stxw@bound\stxw@cjk={\stxw@in}
+  \XeTeXinterchartoks\stxw@bound\stxw@mark={\stxw@in}
+  \XeTeXinterchartoks\stxw@cjk\stxw@zero={\egroup\stxw@gap}
+  \XeTeXinterchartoks\stxw@mark\stxw@zero={\egroup}
+  \XeTeXinterchartoks\stxw@cjk\stxw@bound={\egroup}
+  \XeTeXinterchartoks\stxw@mark\stxw@bound={\egroup}
+\fi
+%% \stxw@cjkuse{<code point>}: no class yet, a Latin face lacks it, ours has it.
+\font\stxw@cjkprobe="\stxwCJKroman" at 10pt\relax
+\def\stxw@cjkuse#1{%
+  \ifnum\XeTeXcharclass"#1=\z@
+    \let\stxw@lost\relax
+    \stxw@cjklook{}{#1}\stxw@cjklook\bfseries{#1}\stxw@cjklook\itshape{#1}%
+    \stxw@cjklook\sffamily{#1}\stxw@cjklook\ttfamily{#1}%
+    \ifx\stxw@lost\@empty
+      \iffontchar\stxw@cjkprobe"#1 \stxw@cjkclass{#1}\fi
+    \fi
+  \fi}
+\def\stxw@cjklook#1#2{{\normalfont#1\selectfont
+  \iffontchar\font"#2 \else\global\let\stxw@lost\@empty\fi}}
+@SIGNS@
+\fi % \ifstxw@owns
+\makeatother

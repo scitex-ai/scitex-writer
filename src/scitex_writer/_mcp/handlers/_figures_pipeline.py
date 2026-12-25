@@ -57,6 +57,7 @@ from ._figures_media import (
     ensure_lower_letter_id,
     init_figures,
     link_compilation_jpgs,
+    untouched_examples,
 )
 from ._figures_tex import (
     DEFAULT_MAX_HEIGHT_FRAC,
@@ -232,11 +233,16 @@ def process(
             converted = convert_formats(caption_media_dir, pptx, out_dir=jpg_dir)
             composed = compose_panels(caption_media_dir, out_dir=jpg_dir)
             warnings += link_compilation_jpgs(caption_media_dir, jpg_dir)
-            placeholders = create_placeholders(caption_media_dir, jpg_dir)
+            placeholders = create_placeholders(
+                caption_media_dir,
+                jpg_dir,
+                untouched_examples(caption_media_dir, jpg_dir),
+            )
             if crop:
                 cropped = crop_compilation_jpgs(jpg_dir)
 
-        compile_legends(caption_media_dir, compiled_dir)
+        examples = untouched_examples(caption_media_dir, jpg_dir)
+        compile_legends(caption_media_dir, compiled_dir, examples)
         enabled = handle_figure_visibility(jpg_dir, compiled_dir, no_figs)
         gathered = compile_figure_tex_files(
             caption_media_dir,

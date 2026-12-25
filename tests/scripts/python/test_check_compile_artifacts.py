@@ -523,6 +523,19 @@ def test_claim_placeholder_in_pdf_text_names_the_id(tmp_path):
     )
 
 
+def test_claim_placeholder_with_a_space_in_the_id_fails(tmp_path):
+    """An id is free text; pdftotext may break the line at its space."""
+    # Arrange
+    _write(tmp_path, "compiled.tex", _TEX_0)
+    _write(tmp_path, "out.pdf", "%PDF-1.5\n")
+    # Act
+    proc = _run(tmp_path, "--compiled-tex", str(tmp_path / "compiled.tex"),
+                "--pdf", str(tmp_path / "out.pdf"), rows=0,
+                pdf_text="value [claim:cohort 2\nmean] more text")
+    # Assert
+    assert proc.returncode == 1
+
+
 def test_signature_unverifiable_without_pdftotext_rc0(tmp_path):
     """Sentinel present but poppler absent -> WARN-skip (exit 0), never a
     false fail."""
@@ -664,3 +677,13 @@ def test_table_frontmatter_gate_uses_final_engine_total(tmp_path):
 
     # Assert
     assert (result.returncode, "compiled table total (2)" in result.stdout) == (0, True)
+
+
+def test_the_bare_name_of_the_command_is_no_figure(tmp_path):
+    # Arrange: from the preamble of the revision
+    text = "\\LetLtxMacro{\\DIFOincludegraphics}{\\includegraphics}\n" + _TEX_5
+    tex = _write(tmp_path, "revision.tex", text)
+    # Act
+    count = count_includegraphics(tex)
+    # Assert
+    assert count == 5

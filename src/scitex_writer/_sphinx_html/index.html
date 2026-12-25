@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SciTeX Writer - LaTeX Manuscript Compilation &mdash; SciTeX Writer v2.57.1</title>
+  <title>SciTeX Writer - LaTeX Manuscript Compilation &mdash; SciTeX Writer v2.60.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -14,7 +14,7 @@
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=06a98f89"></script>
+      <script src="_static/documentation_options.js?v=1bc0be70"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -55,7 +55,7 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quick Start</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="quickstart.html#clone-a-template-project">Clone a Template Project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="quickstart.html#create-a-project">Create a Project</a></li>
 <li class="toctree-l2"><a class="reference internal" href="quickstart.html#project-structure">Project Structure</a></li>
 <li class="toctree-l2"><a class="reference internal" href="quickstart.html#compile-documents">Compile Documents</a></li>
 <li class="toctree-l2"><a class="reference internal" href="quickstart.html#manage-bibliography">Manage Bibliography</a></li>
@@ -89,6 +89,8 @@
 <li class="toctree-l3"><a class="reference internal" href="api/scitex_writer.html#module-scitex_writer.compile">scitex_writer.compile</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.compile.ClaimsStore"><code class="docutils literal notranslate"><span class="pre">ClaimsStore</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.compile.claims_store_scope"><code class="docutils literal notranslate"><span class="pre">claims_store_scope()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.compile.finished_jobs"><code class="docutils literal notranslate"><span class="pre">finished_jobs()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.compile.compiling_for"><code class="docutils literal notranslate"><span class="pre">compiling_for()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.compile.manuscript"><code class="docutils literal notranslate"><span class="pre">manuscript()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.compile.supplementary"><code class="docutils literal notranslate"><span class="pre">supplementary()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="api/scitex_writer.html#scitex_writer.compile.revision"><code class="docutils literal notranslate"><span class="pre">revision()</span></code></a></li>
@@ -200,7 +202,7 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quick Start</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="quickstart.html#clone-a-template-project">Clone a Template Project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="quickstart.html#create-a-project">Create a Project</a></li>
 <li class="toctree-l2"><a class="reference internal" href="quickstart.html#project-structure">Project Structure</a></li>
 <li class="toctree-l2"><a class="reference internal" href="quickstart.html#compile-documents">Compile Documents</a></li>
 <li class="toctree-l2"><a class="reference internal" href="quickstart.html#manage-bibliography">Manage Bibliography</a></li>
@@ -225,8 +227,8 @@
 <section id="key-features">
 <h2>Key Features<a class="headerlink" href="#key-features" title="Link to this heading"></a></h2>
 <ul class="simple">
-<li><p><strong>Five Interfaces</strong>: Shell/Make, Python API, CLI, GUI editor, and MCP server (44 tools)</p></li>
-<li><p><strong>GUI Editor</strong>: Browser-based LaTeX editor with PDF preview (<code class="docutils literal notranslate"><span class="pre">scitex-writer</span> <span class="pre">gui</span></code>)</p></li>
+<li><p><strong>Five Interfaces</strong>: Shell/Make, Python API, CLI, GUI editor, and MCP server</p></li>
+<li><p><strong>GUI Editor</strong>: Browser-based LaTeX editor with PDF preview (<code class="docutils literal notranslate"><span class="pre">scitex-writer</span> <span class="pre">gui</span> <span class="pre">open</span></code>)</p></li>
 <li><p><strong>Container-based Compilation</strong>: Consistent LaTeX compilation across environments</p></li>
 <li><p><strong>Document Types</strong>: Manuscript, Supplementary, and Revision documents</p></li>
 <li><p><strong>Bibliography Management</strong>: BibTeX handling with list, add, remove, merge operations</p></li>
@@ -239,25 +241,25 @@
 <p>Python API:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">scitex_writer</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sw</span>
 
-<span class="c1"># Clone a template project</span>
-<span class="n">sw</span><span class="o">.</span><span class="n">project</span><span class="o">.</span><span class="n">clone</span><span class="p">(</span><span class="s2">"template"</span><span class="p">,</span> <span class="s2">"/path/to/new/project"</span><span class="p">)</span>
+<span class="c1"># Create a project; its workspace is my-paper/.scitex/writer</span>
+<span class="n">sw</span><span class="o">.</span><span class="n">ensure_workspace</span><span class="p">(</span><span class="s2">"my-paper"</span><span class="p">)</span>
 
 <span class="c1"># Compile manuscript</span>
-<span class="n">result</span> <span class="o">=</span> <span class="n">sw</span><span class="o">.</span><span class="n">compile</span><span class="o">.</span><span class="n">manuscript</span><span class="p">(</span><span class="s2">"/path/to/project"</span><span class="p">)</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">sw</span><span class="o">.</span><span class="n">compile</span><span class="o">.</span><span class="n">manuscript</span><span class="p">(</span><span class="s2">"my-paper"</span><span class="p">)</span>
 
 <span class="c1"># List bibliography entries</span>
-<span class="n">entries</span> <span class="o">=</span> <span class="n">sw</span><span class="o">.</span><span class="n">bib</span><span class="o">.</span><span class="n">list</span><span class="p">(</span><span class="s2">"/path/to/project"</span><span class="p">)</span>
+<span class="n">entries</span> <span class="o">=</span> <span class="n">sw</span><span class="o">.</span><span class="n">bib</span><span class="o">.</span><span class="n">list_entries</span><span class="p">(</span><span class="s2">"my-paper/.scitex/writer"</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>CLI:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Clone template</span>
-scitex-writer<span class="w"> </span>clone<span class="w"> </span>template<span class="w"> </span>/path/to/new/project
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Create a project</span>
+scitex-writer<span class="w"> </span>create-project<span class="w"> </span>my-paper
 
 <span class="c1"># Compile manuscript</span>
-scitex-writer<span class="w"> </span>compile<span class="w"> </span>manuscript<span class="w"> </span>/path/to/project
+scitex-writer<span class="w"> </span>compile-manuscript<span class="w"> </span>-p<span class="w"> </span>my-paper
 
 <span class="c1"># List bibliography entries</span>
-scitex-writer<span class="w"> </span>bib<span class="w"> </span>list<span class="w"> </span>/path/to/project
+scitex-writer<span class="w"> </span>bib<span class="w"> </span>list-entries<span class="w"> </span>-p<span class="w"> </span>my-paper/.scitex/writer
 </pre></div>
 </div>
 <p>MCP Server:</p>

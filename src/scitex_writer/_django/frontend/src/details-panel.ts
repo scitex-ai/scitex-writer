@@ -1,16 +1,15 @@
 /**
  * Details panel — collapsible right-hand column matching scitex.ai/apps/writer.
  * Sections: Compilation (Preview/Full status) · Import / Export · Project Info ·
- * Shortcuts. The right pane carries Writer context only — the Overleaf and
- * Prism integrations are folded into a single "Import / Export" section (mirroring
- * the Scholar library Import/Export pattern) rather than permanently occupying
- * the pane as top-level vendor entries. Collapsed/expanded state stored in localStorage.
+ * Shortcuts. Every section holds something that works: "Import / Export" is
+ * there only while import-export.ts lists an entry. Collapsed/expanded state
+ * stored in localStorage.
  */
 
 import { PROJECT_DIR, manuscriptHints, projectInfo } from "./api";
 import type { Hint, HintsFeed, ProjectInfo } from "./api";
 import { controlsTranslate as t } from "./controls-i18n";
-import { importPaperText } from "./import-paper-i18n";
+import { importExportEntries, renderImportExport } from "./import-export";
 
 type SectionId =
   | "hints"
@@ -24,7 +23,6 @@ interface SectionDef {
   id: SectionId;
   title: string;
   icon: string;
-  wip?: boolean;
   render: () => string;
 }
 
@@ -118,6 +116,7 @@ export class DetailsPanel {
         idle: "#888",
         compiling: "var(--warning, #d97706)",
         ok: "var(--success, #16a34a)",
+        warning: "var(--warning, #d97706)",
         error: "var(--danger, #dc2626)",
       };
       return `<span class="details-dot" style="background:${colors[state] || colors.idle}" title="${state}"></span>`;
@@ -152,18 +151,16 @@ export class DetailsPanel {
           <p class="details-hint">${t("fullHint")}</p>
         `,
       },
-      {
-        id: "import-export",
-        title: t("importExport"),
-        icon: "fa-right-left",
-        render: () => `
-          <div class="details-iec">
-            <div class="details-iec-subhead"><i class="fas fa-file-import"></i> ${importPaperText("heading")}</div>
-            <p class="details-hint">${importPaperText("intro")}</p>
-            <button type="button" class="btn btn-secondary" data-import-paper>${importPaperText("button")}</button>
-          </div>
-        `,
-      },
+      ...(importExportEntries.length
+        ? [
+            {
+              id: "import-export" as const,
+              title: t("importExport"),
+              icon: "fa-right-left",
+              render: () => renderImportExport(importExportEntries),
+            },
+          ]
+        : []),
       {
         id: "project",
         title: t("project"),
@@ -177,7 +174,6 @@ export class DetailsPanel {
             <div class="details-row"><span>Name</span><span>${escapeHtml(this.project.project_name)}</span></div>
             <div class="details-row"><span>Path</span><span class="details-mono">${escapeHtml(this.project.project_dir)}</span></div>
             <div class="details-row"><span>Doc types</span><span>${escapeHtml(this.project.doc_types.join(", ") || "(none)")}</span></div>
-            <div class="details-row"><span>Shared</span><span>${this.project.has_shared ? "yes" : "no"}</span></div>
           `;
         },
       },
@@ -291,7 +287,6 @@ export class DetailsPanel {
                 aria-expanded="${this.open.has(s.id)}" aria-controls="writer-details-${s.id}">
           <i class="fas ${s.icon}"></i>
           <span class="details-section-title">${s.title}</span>
-          ${s.wip ? `<span class="details-wip-badge">WIP</span>` : ""}
           <i class="fas fa-chevron-right details-chevron"></i>
         </button>
         <div id="writer-details-${s.id}" class="details-section-body" ${this.open.has(s.id) ? "" : "hidden"}>

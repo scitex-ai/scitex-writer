@@ -1,6 +1,7 @@
 """Preview validation stops confined-path failures before any compiler runs."""
 
 import json
+import shutil
 
 import pytest
 from django.test import RequestFactory
@@ -84,6 +85,20 @@ def test_preview_download_cannot_follow_a_foreign_artifact_symlink(tmp_path):
     response = handle_section_pdf(request, ProjectState(root))
     # Assert
     assert response.status_code == 403
+
+
+def test_a_downloaded_section_is_named_a_preview(tmp_path):
+    # Arrange
+    artifact_id = "a" * 32
+    (tmp_path / ".preview").mkdir()
+    (tmp_path / ".preview" / f"section-{artifact_id}.pdf").write_bytes(b"%PDF-1.5")
+    request = RequestFactory().get(
+        "/api/preview/pdf", {"preview_id": artifact_id, "download": "1"}
+    )
+    # Act
+    response = handle_section_pdf(request, ProjectState(tmp_path))
+    # Assert
+    assert 'filename="section-preview.pdf"' in response["Content-Disposition"]
 
 
 # --- a failed section compile explains itself ---------------------------------
@@ -313,3 +328,63 @@ def test_a_section_previewed_before_its_values_existed_is_recompiled_after(tmp_p
         again["cached"],
         again["preview_id"] == second["preview_id"],
     ) == (True, False, True, True, True)
+
+
+# --- Japanese, and the title and the authors ----------------------------------
+
+_REQUIRES_XELATEX = pytest.mark.skipif(
+    not all(shutil.which(tool) for tool in ("latexmk", "xelatex", "yq")),
+    reason="latexmk, xelatex and yq are needed",
+)
+TITLE = "\\newcommand{\\scitexmanuscripttitle}{%\n焼結の研究\n}\n\\title{\\scitexmanuscripttitle}\n"
+AUTHORS = "\\author[1]{山田 太郎}\n\\address[1]{Tokyo}\n"
+
+
+def _preview_of(root, path, content):
+    file = root / path
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(content, encoding="utf-8")
+    request = RequestFactory().post(
+        "/api/preview",
+        data=json.dumps({"section_path": path, "content": content}),
+        content_type="application/json",
+    )
+    return handle_section_preview(request, ProjectState(root))
+
+
+@_REQUIRES_XELATEX
+@pytest.mark.parametrize("body", ["粉末を焼結した。", "We sintered it (焼結) at 800 K."])
+def test_a_section_in_japanese_previews(tmp_path, body):
+    # Arrange
+    path = "01_manuscript/contents/introduction.tex"
+    # Act
+    response = _preview_of(tmp_path, path, body)
+    # Assert
+    assert json.loads(response.content)["success"] is True
+
+
+@_REQUIRES_XELATEX
+def test_an_error_behind_a_japanese_line_names_the_right_line(tmp_path):
+    # Arrange
+    path = "01_manuscript/contents/introduction.tex"
+    body = "粉末を\n焼結した。\nA \\undefinedmacro here.\n"
+    # Act
+    payload = json.loads(_preview_of(tmp_path, path, body).content)
+    # Assert
+    assert payload["diagnostics"]["items"][0]["line"] == 3
+
+
+@_REQUIRES_XELATEX
+@pytest.mark.parametrize(
+    ("path", "content"),
+    [("00_shared/title.tex", TITLE), ("00_shared/authors.tex", AUTHORS)],
+)
+def test_the_title_and_the_authors_preview(tmp_path, path, content):
+    # Arrange
+    base = tmp_path / "01_manuscript" / "base.tex"
+    base.parent.mkdir(parents=True)
+    base.write_text("\\documentclass{elsarticle}\n\\begin{document}\n\\end{document}\n")
+    # Act
+    response = _preview_of(tmp_path, path, content)
+    # Assert
+    assert json.loads(response.content)["success"] is True

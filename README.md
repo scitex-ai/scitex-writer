@@ -47,7 +47,7 @@ scitex-writer gui open ~/proj/my-paper            # browser editor with PDF prev
 import scitex_writer as sw
 
 sw.compile.manuscript("./my-paper", draft=True)    # fast single pass
-sw.export.manuscript("./my-paper")                 # arXiv-ready tarball
+sw.export.manuscript("./my-paper/.scitex/writer")  # arXiv-ready tarball
 ```
 
 ## Demo
@@ -136,9 +136,12 @@ Every compile archives the previous version and writes a `latexdiff` PDF.
 ```python
 sw.compile.supplementary("./my-paper")
 sw.compile.revision("./my-paper", track_changes=True)
-sw.tables.add("./my-paper", "results", "a,b\n1,2", "Results summary")
-sw.figures.add("./my-paper", "fig01", "./plot.png", "My figure")
-sw.bib.merge("./my-paper")                     # merge + deduplicate .bib files
+
+ws = "./my-paper/.scitex/writer"                 # these take the workspace, not the project root
+sw.tables.add(ws, "results", "a,b\n1,2", "Results summary")
+sw.figures.add(ws, "fig01", "./plot.png", "My figure")
+sw.bib.merge(ws)                               # merge + deduplicate .bib files
+
 sw.guidelines.get("abstract")                  # IMRAD writing guidance
 ```
 
@@ -154,7 +157,7 @@ sw.guidelines.get("abstract")                  # IMRAD writing guidance
 ```bash
 scitex-writer --help-recursive                  # every command
 scitex-writer compile-supplementary
-scitex-writer compile-revision --track-changes
+scitex-writer compile-revision
 scitex-writer export-manuscript
 scitex-writer bib list-entries
 scitex-writer figures add fig01 plot.png "Caption"
@@ -172,7 +175,7 @@ The repository also ships `make manuscript` / `make revision` targets and
 
 <br>
 
-59 `writer_*` tools for agents: project, compile, tables, figures,
+`writer_*` tools for agents: project, compile, tables, figures,
 bibliography, guidelines, claims, checks, export, migration and skills.
 `scitex-writer mcp list-tools` lists them; `scitex-writer mcp install` prints
 the Claude Desktop configuration.

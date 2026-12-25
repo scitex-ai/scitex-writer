@@ -206,4 +206,17 @@ def test_missing_compile_script_still_returns_diagnostics(tmp_path):
     assert result["diagnostics"]["items"][0]["cause"] == "missing-file"
 
 
+@pytest.mark.parametrize(
+    "doc_type,passed", [("manuscript", True), ("supplementary", True), ("revision", False)]
+)
+def test_only_documents_that_compare_get_the_no_diff_option(tmp_path, doc_type, passed):
+    # Arrange
+    script = tmp_path / "compile.sh"
+    script.write_text("#!/bin/bash\nprintf '%s ' \"$@\" > arguments.txt\nexit 1\n")
+    script.chmod(0o755)
+    # Act
+    run_compile_script(tmp_path, doc_type, no_diff=True)
+    # Assert
+    assert ("--no_diff" in (tmp_path / "arguments.txt").read_text().split()) is passed
+
 # EOF

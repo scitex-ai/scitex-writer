@@ -24,8 +24,9 @@ from pathlib import Path
 from shutil import which
 from typing import Dict, Optional
 
-from ..utils import resolve_project_path
+from ..._compile._left_out import left_out_sections
 from ..._dataclasses import WordCountResult
+from ..utils import resolve_project_path
 
 DOC_DIRS = {
     "manuscript": "01_manuscript",
@@ -125,8 +126,7 @@ def count_words(project_dir: str, doc_type: str = "manuscript") -> dict:
             return {
                 "success": False,
                 "error": (
-                    f"Invalid doc_type '{doc_type}'. "
-                    f"Must be one of: {tuple(DOC_DIRS)}"
+                    f"Invalid doc_type '{doc_type}'. Must be one of: {tuple(DOC_DIRS)}"
                 ),
             }
 
@@ -196,8 +196,15 @@ def count_words(project_dir: str, doc_type: str = "manuscript") -> dict:
         _write("figure", _count_elements(fig_dir))
         _write("table", _count_elements(tab_dir))
         contents = doc_root / "contents"
+        # What nobody wrote yet is not printed: it counts as 0.
+        unwritten = {
+            project_path / section.file
+            for section in left_out_sections(project_path, doc_type)
+        }
         for sec in _WORD_SECTIONS:
-            _write(sec, _count_words_texcount(texcount, contents / f"{sec}.tex"))
+            source = contents / f"{sec}.tex"
+            printed = source not in unwritten
+            _write(sec, _count_words_texcount(texcount, source) if printed else 0)
         imrd_total = sum(counts[s] for s in _IMRD)
         _write("imrd", imrd_total)
 

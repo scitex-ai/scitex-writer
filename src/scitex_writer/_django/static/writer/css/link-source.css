@@ -40,6 +40,15 @@
   font-size: 12px;
   color: #ef4444;
 }
+.link-source-note,
+.link-source-done p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.link-source-done button {
+  align-self: flex-end;
+}
 .link-source-actions {
   display: flex;
   justify-content: flex-end;

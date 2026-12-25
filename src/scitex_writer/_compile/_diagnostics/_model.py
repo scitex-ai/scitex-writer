@@ -30,6 +30,19 @@ ENGINE_NOT_FOUND = "engine-not-found"
 PROVENANCE_CHECK_FAILED = "provenance-check-failed"
 CLAIMS_RENDER_FAILED = "claims-render-failed"
 VERSION_STAMP_FAILED = "version-stamp-failed"
+#: The engine around LaTeX failed: the server's fault (_server_side.py).
+ENGINE_FAILED = "engine-failed"
+DISK_FULL = "disk-full"
+#: A step that looks at the author's work stopped the compile.
+CHECK_FAILED = "check-failed"
+#: The text names a file outside the project.
+INPUT_REFUSED = "input-refused"
+#: The PDF lacks a letter of the text: no font has it.
+MISSING_CHARACTER = "missing-character"
+#: Japanese, Chinese or Korean letters: the server lacks what prints them, or
+#: the journal's template cannot.
+LETTERS_NOT_INSTALLED = "letters-not-installed"
+LETTERS_NOT_IN_TEMPLATE = "letters-not-in-template"
 UNKNOWN = "unknown"
 
 CAUSE_CLASSES = (
@@ -49,6 +62,13 @@ CAUSE_CLASSES = (
     PROVENANCE_CHECK_FAILED,
     CLAIMS_RENDER_FAILED,
     VERSION_STAMP_FAILED,
+    ENGINE_FAILED,
+    DISK_FULL,
+    CHECK_FAILED,
+    INPUT_REFUSED,
+    MISSING_CHARACTER,
+    LETTERS_NOT_INSTALLED,
+    LETTERS_NOT_IN_TEMPLATE,
     TURNED_OFF,
     UNKNOWN,
 )

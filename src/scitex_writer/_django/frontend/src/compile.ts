@@ -3,7 +3,7 @@
  * Status lamp (green/yellow/red), log drawer, preview-full toggle.
  */
 
-import { apiPost, apiGet, HttpError } from "./api";
+import { apiPost, apiGet } from "./api";
 import {
   type CompileDiagnostics,
   type JumpToLocation,
@@ -15,19 +15,27 @@ import {
   disableCompileControls,
   showTurnedOffNotice,
 } from "./compile-off";
+import {
+  type CompileFailure,
+  genericFailure,
+  incompleteOutcome,
+  requestFailure,
+  worded,
+} from "./compile-outcome";
+import {
+  type QueuePlace,
+  askInTurn,
+  localizePlaceFailure,
+  showWaiting,
+} from "./compile-place";
 import type { PDFViewer } from "./pdf-viewer";
 import { controlsTranslate } from "./controls-i18n";
 
 export type CompileMode = "preview" | "full";
-export type LampStatus = "idle" | "compiling" | "ok" | "error";
+export type LampStatus = "idle" | "compiling" | "ok" | "warning" | "error";
 
-/** Why a compile produced no PDF, as the server words it (null on success). */
-export interface CompileFailure {
-  reason: string;
-  title: string;
-  next_step: string;
-  detail: string;
-}
+export type { CompileFailure };
+export { requestFailureHint } from "./compile-outcome";
 
 /** The section-preview endpoint's answer (`handlers/preview.py`). */
 interface PreviewResponse {
@@ -51,6 +59,9 @@ interface CompileStatusResponse {
   } | null;
   failure?: CompileFailure | null;
   log: string;
+  /** Where the paper, or a section preview, stands while it waits. */
+  queue?: QueuePlace | null;
+  preview_queue?: QueuePlace | null;
 }
 
 interface CompileOptions {
@@ -74,6 +85,8 @@ interface CompileOptions {
   modeSelect?: HTMLSelectElement | null;
   pdf: PDFViewer;
   getDocType: () => string;
+  /** Saves what was typed; a compile of the whole paper waits for it. */
+  beforeCompile?: () => Promise<void>;
   getSection: () => { path: string; content: string } | null;
   /** Optional observer — Details panel subscribes to live lamp state. */
   onStatusChange?: (mode: CompileMode, status: LampStatus) => void;
@@ -90,31 +103,6 @@ function createStatusText(lamp: HTMLElement | null): HTMLElement | null {
   el.setAttribute("aria-live", "polite");
   lamp.insertAdjacentElement("afterend", el);
   return el;
-}
-
-/** A failure the server did not word (an older server): still say something. */
-function genericFailure(status: CompileStatusResponse): CompileFailure {
-  const detail = status.result?.error || status.log || "";
-  return {
-    reason: status.result?.reason || "unknown",
-    title: t("compileFailed"),
-    next_step: t("noDetails"),
-    detail,
-  };
-}
-
-/**
- * The next step for a request that never produced a compile result, worded
- * from what actually went wrong: only a refused identity (401/403) is a
- * session problem; an unreachable server and a server error are not.
- */
-export function requestFailureHint(err: unknown): string {
-  if (err instanceof HttpError || (err as { name?: string })?.name === "HttpError") {
-    const status = (err as { status?: number }).status ?? 0;
-    return t(status === 401 || status === 403 ? "requestSignedOutHint" : "requestFailedHint");
-  }
-  if (err instanceof TypeError) return t("requestOfflineHint");
-  return t("requestFailedHint");
 }
 
 export class CompileController {
@@ -197,6 +185,15 @@ export class CompileController {
     this.updateLamp("idle");
   }
 
+  /**
+   * The whole paper was made before: Writer opens with it. The preview of the
+   * first section is only the title page, which looks like a lost paper.
+   */
+  openWithWholePaper(): void {
+    this.mode = "full";
+    this.updateModeButton();
+  }
+
   async compile(): Promise<void> {
     if (this.off) return;
     if (this.mode === "preview") { await this.compilePreview(false); return; }
@@ -206,6 +203,7 @@ export class CompileController {
     this.setLog("");
     this.showDiagnostics(null, true);
     try {
+      await this.opts.beforeCompile?.();
       const { effectivePdfDarkMode } = await import("./pdf-theme");
       await apiPost("api/compile", {
         doc_type: docType,
@@ -235,9 +233,14 @@ export class CompileController {
     else await this.opts.pdf.load(this.opts.getDocType());
   }
 
-  /** The section's PDF from an earlier compile, else the document's, else the notice. */
+  /**
+   * What an earlier compile left: the whole paper where that is the choice,
+   * else the section's PDF, else the whole paper, else the notice.
+   */
   private async showExistingPdf(): Promise<void> {
     const sequence = ++this.previewSequence;
+    if (this.mode === "full" && (await this.opts.pdf.load(this.opts.getDocType()))) return;
+    if (sequence !== this.previewSequence) return;
     const section = this.opts.getSection();
     if (section) {
       const { effectivePdfDarkMode } = await import("./pdf-theme");
@@ -272,10 +275,15 @@ export class CompileController {
     this.setLog("");
     try {
       const { effectivePdfDarkMode } = await import("./pdf-theme");
-      const result = await apiPost<PreviewResponse>("api/preview", {
-        section_path: section.path, content: section.content,
-        dark_mode: effectivePdfDarkMode(),
-      });
+      const result = await askInTurn(
+        () => apiPost<PreviewResponse>("api/preview", {
+          section_path: section.path, content: section.content,
+          dark_mode: effectivePdfDarkMode(),
+        }),
+        async () => (await apiGet<CompileStatusResponse>("api/compile/status")).preview_queue,
+        this.opts.statusText,
+        () => sequence === this.previewSequence,
+      );
       if (sequence !== this.previewSequence || this.mode !== "preview" || this.opts.getSection()?.path !== section.path) return;
       if (result.failure?.reason === TURNED_OFF) {
         this.turnOff();
@@ -289,9 +297,8 @@ export class CompileController {
       const loaded = await this.opts.pdf.loadPreview(result.preview_id);
       if (sequence !== this.previewSequence) return;
       if (!loaded) throw new Error("Section PDF could not be loaded");
-      this.updateLamp("ok");
-      this.showDiagnostics(null, true);
-      this.setLogOpen(false);
+      const incomplete = this.showSuccess(result.diagnostics);
+      this.setLogOpen(incomplete && !automatic);
     } catch (err) {
       if (sequence === this.previewSequence) this.showRequestFailure(err);
     }
@@ -300,12 +307,7 @@ export class CompileController {
   /** The section compiled and failed: say why, from its own log. */
   private showPreviewFailure(result: PreviewResponse, openLog: boolean): void {
     const detail = result.error || "";
-    const failure: CompileFailure = result.failure ?? {
-      reason: "unknown",
-      title: t("compileFailed"),
-      next_step: t("noDetails"),
-      detail,
-    };
+    const failure = result.failure ? localizePlaceFailure(worded(result.failure)) : genericFailure(undefined, detail);
     this.setLog(result.log || detail);
     this.updateLamp("error");
     this.showFailure(failure);
@@ -315,36 +317,21 @@ export class CompileController {
 
   /** A compile request that never reached the engine still explains itself. */
   private showRequestFailure(err: unknown): void {
-    const message = String(err);
-    const hint = requestFailureHint(err);
-    this.setLog(message);
+    const { failure, diagnostics } = requestFailure(err);
+    this.setLog(String(err));
     this.updateLamp("error");
-    this.showFailure({
-      reason: "request-failed",
-      title: t("requestFailed", { error: message }),
-      next_step: hint,
-      detail: message,
-    });
-    this.showDiagnostics(
-      {
-        status: { kind: "scitex", code: "request-failed", message },
-        report: { package: "scitex-writer", ok: false, checks: [], summary: message },
-        items: [
-          {
-            cause: "unknown",
-            severity: "error",
-            message: t("requestFailed", { error: message }),
-            hint,
-            context: "",
-            file: null,
-            line: null,
-          },
-        ],
-        log_path: null,
-      },
-      false,
-    );
+    this.showFailure(failure);
+    this.showDiagnostics(diagnostics, false, failure);
     this.setLogOpen(true);
+  }
+
+  /** A PDF was made: green, or yellow with words when it lacks something. */
+  private showSuccess(diagnostics: CompileDiagnostics | null | undefined): boolean {
+    const missing = incompleteOutcome(diagnostics);
+    this.updateLamp(missing ? "warning" : "ok");
+    if (missing) this.showFailure(missing, true);
+    this.showDiagnostics(diagnostics, true);
+    return missing !== null;
   }
 
   private pollStatus(docType: string): void {
@@ -354,6 +341,7 @@ export class CompileController {
         const status =
           await apiGet<CompileStatusResponse>("api/compile/status");
         if (status.log) this.setLog(status.log);
+        showWaiting(this.opts.statusText, status.compiling ? status.queue : null);
         if (status.compiling) {
           this.polling = window.setTimeout(tick, 800);
           return;
@@ -364,18 +352,21 @@ export class CompileController {
           return;
         }
         const success = status.result?.success ?? false;
-        this.updateLamp(success ? "ok" : "error");
         if (!status.log) {
           this.setLog(status.failure?.detail || status.result?.error || "");
         }
-        const failure = success ? null : status.failure ?? genericFailure(status);
-        this.showFailure(failure);
         const diagnostics = status.result?.diagnostics;
-        this.showDiagnostics(diagnostics, success, failure);
-        const hasErrors = (diagnostics?.items ?? []).some(
-          (item) => item.severity === "error",
-        );
-        if (!success || hasErrors) this.setLogOpen(true);
+        if (success) {
+          if (this.showSuccess(diagnostics)) this.setLogOpen(true);
+        } else {
+          const failure = status.failure
+            ? localizePlaceFailure(worded(status.failure))
+            : genericFailure(status.result?.reason, status.result?.error || status.log || "");
+          this.updateLamp("error");
+          this.showFailure(failure);
+          this.showDiagnostics(diagnostics, false, failure);
+          this.setLogOpen(true);
+        }
         if (success && this.mode === "full" && this.opts.getDocType() === docType) await this.opts.pdf.load(docType);
         for (const cb of this.afterCompileListeners) {
           try {
@@ -417,15 +408,19 @@ export class CompileController {
    * title stays visible after the log panel is closed, so a red lamp is never
    * the only sign that a compile was refused or failed.
    */
-  private showFailure(failure: CompileFailure | null): void {
+  private showFailure(failure: CompileFailure | null, warning = false): void {
     const el = this.opts.statusText;
     if (this.off) {
       showTurnedOffNotice(this.opts.lamp, el ?? null);
       return;
     }
+    el?.classList.remove("compile-status-notice");
     if (failure) {
-      if (this.opts.lamp) this.opts.lamp.title = `${t("compileFailed")}: ${failure.title}`;
+      if (this.opts.lamp) {
+        this.opts.lamp.title = warning ? failure.title : `${t("compileFailed")}: ${failure.title}`;
+      }
       if (!el) return;
+      el.classList.toggle("compile-status-warning", warning);
       el.textContent = failure.title;
       el.title = `${failure.title}\n${t("hint")}: ${failure.next_step}`;
       el.dataset.reason = failure.reason;

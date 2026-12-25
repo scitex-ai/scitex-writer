@@ -113,6 +113,12 @@ export class FileSaving {
     }
   }
 
+  /** What was typed until now is saved, or known not to be. */
+  async settled(): Promise<void> {
+    this.stopTimer();
+    if (this.queue.unsaved) await this.queue.flush();
+  }
+
   /** Ctrl+S. */
   saveNow(): void {
     this.stopTimer();

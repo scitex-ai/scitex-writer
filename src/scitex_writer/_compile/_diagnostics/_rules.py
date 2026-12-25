@@ -17,6 +17,8 @@ from ._model import (
     BIBTEX_ERROR,
     CITATION_UNDEFINED,
     EMERGENCY_STOP,
+    LETTERS_NOT_INSTALLED,
+    MISSING_CHARACTER,
     MISSING_FILE,
     MISSING_PACKAGE,
     OVERFULL_ONLY_WARNING,
@@ -38,14 +40,47 @@ MISSING_CITATION_HINT = (
     "00_shared/bib_files"
 )
 
+#: What an author writes in place of a character that no font has.
+WRITE_INSTEAD = (
+    "write its LaTeX command between dollar signs, such as $\\star$ for \u2606, "
+    "or say it in words"
+)
+
+#: A letter of a script (kanji, kana, Hangul, Thai, Cyrillic, ...): no command
+#: writes it, and the author did nothing wrong.
+SCRIPT_LETTER = (
+    "[\u0400-\u1cff\u2c80-\u2dff\u3005-\u3007\u3021-\u3029\u3031-\u31ff"
+    "\u3400-\u4dbf\u4e00-\ua71f\ua800-\uaaff\uabc0-\ufaff\ufb1d-\ufdff"
+    "\ufe70-\ufefc\uff66-\uffdc\U00010000-\U0001cfff\U0001e000-\U0001efff"
+    "\U00020000-\U0003ffff]"
+)
+NO_FONT_FOR_IT = (
+    "no font here can show it. Your text is not wrong. On your own computer, "
+    "install a font that has it (fonts-noto-cjk for Japanese, Chinese and "
+    "Korean); on a server, tell the people who run it"
+)
+
 ERROR_RULES: tuple[Rule, ...] = (
+    Rule(
+        LETTERS_NOT_INSTALLED,
+        re.compile(r"scitex-writer Error: (?P<text>.+ packages are missing.*)"),
+        "Install fonts-noto-cjk, texlive-xetex, texlive-lang-cjk and "
+        "texlive-lang-chinese on the compile server",
+    ),
+    Rule(
+        UNICODE_CHAR_NOT_SET_UP,
+        re.compile(
+            rf"Unicode character (?P<char>{SCRIPT_LETTER}) "
+            r"\((?P<codepoint>U\+[0-9A-Fa-f]+)\)"
+        ),
+        "{char} ({codepoint}) is not in the PDF: " + NO_FONT_FOR_IT,
+    ),
     Rule(
         UNICODE_CHAR_NOT_SET_UP,
         re.compile(
             r"Unicode character (?P<char>.+?) \((?P<codepoint>U\+[0-9A-Fa-f]+)\)"
         ),
-        "{codepoint} {char} isn't supported by pdfLaTeX: remove it or compile "
-        "with XeLaTeX",
+        "{char} ({codepoint}) is not in the PDF: " + WRITE_INSTEAD,
     ),
     Rule(
         MISSING_PACKAGE,
@@ -81,7 +116,28 @@ ERROR_RULES: tuple[Rule, ...] = (
     ),
 )
 
+#: ``nullfont`` is what TikZ measures with; nothing of the text is lost there.
+#: Nor with a variation selector: it picks a form of the letter before it.
+MISSING_CHARACTER_PATTERN = re.compile(
+    "^Missing character: There is no (?![\ufe00-\ufe0f\U000e0100-\U000e01ef])"
+    r"(?P<char>\S+)(?: \((?P<codepoint>U\+\w+)\))?"
+    r" in font (?!nullfont)"
+)
+
 WARNING_RULES: tuple[Rule, ...] = (
+    Rule(
+        MISSING_CHARACTER,
+        re.compile(
+            rf"^Missing character: There is no (?P<char>{SCRIPT_LETTER})"
+            r"(?: \(U\+\w+\))? in font (?!nullfont)"
+        ),
+        "{char} is not in the PDF: " + NO_FONT_FOR_IT,
+    ),
+    Rule(
+        MISSING_CHARACTER,
+        MISSING_CHARACTER_PATTERN,
+        "{char} is not in the PDF: " + WRITE_INSTEAD,
+    ),
     Rule(
         CITATION_UNDEFINED,
         re.compile(
@@ -182,6 +238,7 @@ __all__ = [
     "PROVENANCE_FAIL_PATTERN",
     "ERROR_RULES",
     "FULL_LOG_HINT",
+    "MISSING_CHARACTER_PATTERN",
     "MISSING_COMPILE_SCRIPT_HINT",
     "TIMEOUT_HINT",
     "WARNING_RULES",

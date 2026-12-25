@@ -17,6 +17,7 @@ from .compile import handle_compile, handle_compile_status, handle_pdf
 from .core import handle_ping, handle_project_info
 from .files import handle_file, handle_list_files, handle_sections
 from .hints import handle_hints
+from .left_out import handle_left_out
 from .media import (
     handle_add_project_figure,
     handle_figures,
@@ -77,6 +78,8 @@ HANDLERS = {
 
     # Manuscript hints feed (dynamic-paper inline hints)
     "api/hints":              (handle_hints,          ("GET",)),
+    # Sections that are not in the PDF, for nobody wrote them yet
+    "api/left-out":           (handle_left_out,       ("GET",)),
 
     # Scholar bridge (optional; degrades when scitex-scholar absent)
     "api/scholar/status":            (handle_scholar_status,            ("GET",)),
@@ -103,6 +106,7 @@ __all__ = [
     "handle_claim_chain",
     "handle_get_claim",
     "handle_hints",
+    "handle_left_out",
     "handle_list_claims",
     "handle_remove_claim",
 ]

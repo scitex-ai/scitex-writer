@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scitex-writer"
-version = "2.57.1"
+version = "2.60.0"
 description = "LaTeX manuscript compilation system for scientific documents with MCP server"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -93,6 +93,10 @@ dependencies = [
     # The claim value-vs-source check (_mcp/handlers/_claim_source.py) reads a
     # claim's .yaml/.yml source to compare the manuscript value with it.
     "pyyaml>=6.0",
+    # The anchors file says where each citation mark is printed
+    # (scripts/python/_citation_anchors.py reads hyperref's cite.<key> link
+    # annotations back from the compiled PDF). Pure Python.
+    "pypdf>=4.0",
     # The article bundle (magazine/) is validated against its JSON Schema
     # (magazine/schema/article-bundle.v1.schema.json, draft 2020-12).
     "jsonschema>=4.18",
@@ -266,7 +270,20 @@ exclude = ["/src/scitex_writer/_django/frontend/node_modules"]
 # `<pkg>/compile.sh` + `<pkg>/scripts/` + `<pkg>/config/load_config.sh` from the
 # installed wheel (`workspace_layout.engine_root`), so upgrading Writer is
 # `pip install -U scitex-writer` and nothing else.
-force-include = { "scripts" = "scitex_writer/scripts", "compile.sh" = "scitex_writer/compile.sh", "config/load_config.sh" = "scitex_writer/config/load_config.sh" }
+#
+# The workspace template ships the same way, under `<pkg>/_template/`: a new
+# project is a copy of it, without a network (`_project/_template.py`). A wheel
+# holds no links; `_project/template_files.list` names them, and the modes.
+[tool.hatch.build.targets.wheel.force-include]
+"scripts" = "scitex_writer/scripts"
+"compile.sh" = "scitex_writer/compile.sh"
+"config/load_config.sh" = "scitex_writer/config/load_config.sh"
+"00_shared" = "scitex_writer/_template/00_shared"
+"01_manuscript" = "scitex_writer/_template/01_manuscript"
+"02_supplementary" = "scitex_writer/_template/02_supplementary"
+"03_revision" = "scitex_writer/_template/03_revision"
+"config" = "scitex_writer/_template/config"
+"README.md" = "scitex_writer/_template/README.md"
 
 [tool.scitex_dev]
 # §6a (env-var namespacing): the exemption for a bare `PROJECT_ROOT` is GONE,
@@ -280,10 +297,8 @@ force-include = { "scripts" = "scitex_writer/scripts", "compile.sh" = "scitex_wr
 # possible. Nothing here needs an exemption now.
 
 [tool.hatch.build.targets.sdist]
-# Ship only the Python package + project metadata in sdist. Top-level
-# manuscript / scratch directories (00_shared, 01_manuscript, …) contain
-# absolute-path symlinks (00_shared/scholar/library → ~/.scitex/scholar/library)
-# that tarfile rejects, and aren't useful in a wheel anyway.
+# Ship only the Python package, the workspace template and the project metadata
+# in the sdist.
 include = [
     "src/scitex_writer",
     # ANCHORED, and load-bearing: `python -m build` builds the WHEEL FROM THE
@@ -297,6 +312,13 @@ include = [
     "/scripts",
     "/compile.sh",
     "/config/load_config.sh",
+    # The workspace template. Its links are excluded below (a release holds
+    # none); `_project/template_files.list` names every one.
+    "/config",
+    "/00_shared",
+    "/01_manuscript",
+    "/02_supplementary",
+    "/03_revision",
     "README.md",
     "CHANGELOG.md",
     "LICENSE",
@@ -307,20 +329,27 @@ include = [
 # bare "config" also excluded src/scitex_writer/_dataclasses/config/ — which
 # shipped every wheel 2.18.0–2.26.0 without WriterConfig and broke
 # `import scitex_writer.writer` on clean installs (prod outage 2026-07-08).
-# These are all top-level scratch dirs; anchoring keeps them out of the
-# sdist without reaching into the package tree.
 exclude = [
     "/src/scitex_writer/_django/frontend/node_modules",
-    "/00_shared",
-    "/01_manuscript",
-    "/02_supplementary",
-    "/03_revision",
+    "/01_manuscript/contents/bibliography.bib",
+    "/01_manuscript/contents/latex_styles",
+    "/02_supplementary/contents/bibliography.bib",
+    "/02_supplementary/contents/latex_styles",
+    "/03_revision/contents/bibliography.bib",
+    "/03_revision/contents/latex_styles/bibliography.tex",
+    "/03_revision/contents/latex_styles/columns.tex",
+    "/03_revision/contents/latex_styles/formatting.tex",
+    "/03_revision/contents/latex_styles/linker.tex",
+    "/03_revision/contents/latex_styles/packages.tex",
     "/.scitex",
-    "/config/*.yaml",
-    "/config/logging.conf",
     "/scripts/shell/.compile_manuscript.sh.log",
     "/scripts/shell/.compile_revision.sh.log",
     "/scripts/shell/.compile_supplementary.sh.log",
+]
+# Tracked template files that .gitignore matches: hatch would leave them out.
+artifacts = [
+    "/01_manuscript/contents/figures/compiled/FINAL.tex",
+    "/01_manuscript/contents/tables/compiled/FINAL.tex",
 ]
 
 [tool.pytest.ini_options]

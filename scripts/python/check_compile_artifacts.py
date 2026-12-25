@@ -110,7 +110,8 @@ _SIGNATURE_PDF_TEXT = "Compiled by SciTeX Writer"
 # guards at the .tex level). This is the PDF-level backstop: if any literal
 # placeholder made it into the rendered text, the manuscript is citing a claim
 # that resolved to nothing, whatever the .tex-level checks believed.
-_CLAIM_PLACEHOLDER_RE = re.compile(r"\[claim:[^\]\s]{1,80}\]")
+# An id is free text: it may hold spaces, and pdftotext may break the line there.
+_CLAIM_PLACEHOLDER_RE = re.compile(r"\[claim:[^\]\s][^\]]{0,199}\]")
 
 # Raw macro dump: a preamble block whose @-macros were tokenized with @ still
 # catcode 12 does not DEFINE anything -- it TYPESETS, putting a page of LaTeX
@@ -173,7 +174,9 @@ def _strip_comments(text):
 def count_includegraphics(compiled_tex):
     """Count the \\includegraphics the compiled .tex issues: comments and the
     bodies of macro definitions (a definition is not a use) are excluded, and
-    so are PDF pictures: drawn with lines, they embed no image to count."""
+    so are PDF pictures (drawn with lines, they embed no image to count) and
+    the bare name, as in \\LetLtxMacro{\\DIFOincludegraphics}{\\includegraphics}
+    of the revision's preamble."""
     try:
         text = Path(compiled_tex).read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -182,7 +185,7 @@ def count_includegraphics(compiled_tex):
     vector = re.findall(
         r"\\includegraphics\*?\s*(?:\[[^\]]*\]\s*)*\{[^{}]*\.pdf\s*\}", body, re.I
     )
-    return len(re.findall(r"\\includegraphics\b", body)) - len(vector)
+    return len(re.findall(r"\\includegraphics\*?\s*[\[{]", body)) - len(vector)
 
 
 def count_pdf_images(pdf_path):

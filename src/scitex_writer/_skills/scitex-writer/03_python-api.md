@@ -33,25 +33,31 @@ Top-level public surface re-exported from `scitex_writer`.
 |--------------|--------------------------------------------------------|
 | `bib`        | List / add / remove / merge BibTeX entries             |
 | `claim`      | `\vclaim{}` traceable assertions                       |
+| `claims`     | All claims of a workspace: load, add, render           |
 | `compile`    | Compile manuscript / supplementary / revision          |
 | `figures`    | List / add / remove / convert figure assets            |
 | `tables`     | List / add / remove / `csv_to_latex`                   |
-| `project`    | Clone, info, get_pdf                                   |
-| `migration`  | Import / export Overleaf, arXiv tarballs               |
+| `project`    | New project (no network needed), info, get_pdf         |
+| `migration`  | Import / export Overleaf ZIPs                          |
 | `guidelines` | IMRAD writing tips                                     |
 | `prompts`    | AI2 Asta prompts for manuscript workflows              |
 | `export`     | Export for arXiv submission                            |
+| `checks`     | Pre-submission checks (references, limits, overflow …) |
+| `article`    | Render article bundles in a layout profile             |
+| `update`     | Sync template files from the installed package         |
+| `count_words` | Words, figures and tables per section                 |
+| `citation_style` | Set the active `\bibliographystyle`               |
+| `cleanup`    | Sweep LaTeX build artefacts                            |
 
 ## Example
 
 ```python
 import scitex_writer as sw
 
-w = sw.Writer(project_dir="./paper")
+w = sw.Writer(project_dir="./my-paper/.scitex/writer")  # the workspace, not the project root
 result = w.compile_manuscript()
 assert result.success
-print(result.pdf_path, result.log_excerpt)
+print(result.output_pdf, result.log_file)
 ```
 
-See `07_cli-reference.md` for the legacy CLI reference and
-`08_mcp-tools.md` for the MCP tool catalog.
+See `04_cli-reference.md` for the CLI and `05_mcp-tools.md` for the MCP tools.

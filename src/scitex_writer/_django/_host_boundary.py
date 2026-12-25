@@ -11,6 +11,8 @@ from django.template.loader import render_to_string
 from django.views.decorators.csrf import csrf_protect
 from scitex_sdk import host
 
+from scitex_writer._compile._slot_queue import compiling_for
+
 CAPABILITY_UNAVAILABLE = "Project capability is unavailable"
 
 
@@ -85,7 +87,11 @@ def project_boundary(*, page=False, project_from_url=False, project_selector=Non
                     write=request.method not in {"GET", "HEAD", "OPTIONS", "TRACE"},
                     remember=page,
                 )
-            return view(request, *args, **kwargs)
+            # Whose compiles these are, in the queue of a server's compile places.
+            user = getattr(request, "user", None)
+            known = getattr(user, "is_authenticated", False)
+            with compiling_for(user if known else None):
+                return view(request, *args, **kwargs)
 
         protected = csrf_protect(authorized)
 
