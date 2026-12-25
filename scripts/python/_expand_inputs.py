@@ -57,17 +57,30 @@ _GENERATED = (
     "sclaims_rendered.tex",
     "scitex_writer_version.tex",
 )
+#: The places of the template's 03_revision/base.tex for comments and answers.
+_REVISION_SLOT = re.compile(
+    r"03_revision/contents/(?:editor/E|reviewer(\d+)/R\1)"
+    r"_\d\d_(?:comments|response|revision)\.tex\Z"
+)
 #: Files of the TeX distribution that are read with \input.
 _OF_TEX = ("binhex", "epsf", "glyphtounicode", "glyphtounicode-cmr", "insbox", "xy")
 
 
-def _may_be_absent(input_file: str) -> bool:
-    r"""True for a file a compile generates; no other \input may be missing.
+def _may_be_absent(input_file: str, file_path: Path) -> bool:
+    r"""True for what a compile generates and for an unused place of a revision.
 
-    ``compiled/FINAL.tex`` holds the figures or tables; without any there is none.
+    ``compiled/FINAL.tex`` holds the figures or tables; without any there is
+    none. It is generated itself, and so are the files it names. No other
+    ``\input`` may be missing.
     """
     path = Path(input_file)
-    return path.name in _GENERATED or path.parts[-2:] == ("compiled", "FINAL.tex")
+    final = ("compiled", "FINAL.tex")
+    return (
+        path.name in _GENERATED
+        or path.parts[-2:] == final
+        or (file_path.parts[-2:] == final and path.parts[-2:-1] == ("compiled",))
+        or _REVISION_SLOT.search(path.as_posix()) is not None
+    )
 
 
 def _fatal(message: str, errors: list) -> str:
@@ -303,7 +316,7 @@ def expand_inputs(
                 result_lines.append(_fatal(msg, errors).rstrip("\n"))
             else:
                 note = f"% SKIPPED: \\input{{{input_file}}} (file not found)"
-                if not _may_be_absent(input_file):
+                if not _may_be_absent(input_file, file_path):
                     msg = f"\\input{{{match.group(1)}}} in {_shown(file_path)}"
                     note = _fatal(f"file not found: {msg}", errors).rstrip("\n")
                 result_lines.append(note)
