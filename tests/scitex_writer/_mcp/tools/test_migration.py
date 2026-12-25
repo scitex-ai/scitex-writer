@@ -838,7 +838,7 @@ class TestModuleAPI:
             [sys.executable, "-m", "scitex_writer", "migration", "--help"],
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=60,  # only catches a hang
         )
         # Assert
         assert (

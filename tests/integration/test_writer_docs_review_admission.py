@@ -83,7 +83,7 @@ def test_invalid_output_preserves_existing_evidence(refused_review_case):
         [sys.executable, str(case.script), "--output", str(case.output)],
         cwd=case.root,
         capture_output=True,
-        timeout=10,
+        timeout=60,  # only catches a hang
     )
     observed = (result.returncode, result.stdout, result.stderr, preserved_state(case))
     # Assert
