@@ -49,8 +49,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that is stopped cannot leave it cut, and Windows line ends stay.
 - When one cite key stands for two different papers, the compile stops and names both with their
   files. It kept one of them, called the other a duplicate, and `\cite` printed the wrong paper. This
-  can stop a project that compiled before, also when a key has the DOI of the preprint in one file
-  and the DOI of the journal in another: give one of them another key, or make the entries agree.
+  can stop a project that compiled before: give one of them another key, or make the entries agree.
+- When one key has the DOI of the preprint in one place and the DOI of the journal in another, and
+  title and authors are the same, the compile goes on with a warning. It prints the journal version
+  and changes neither entry; before, it wrote one DOI over the other in your `bibliography.bib`.
 - A compile no longer makes a PDF that lacks text without a word. An `\input` of a file that does not
   exist (a typing slip in its name), that cannot be read as UTF-8, or that inputs itself stops the
   compile and is named. This can stop a project that compiled before: correct the name, or delete the

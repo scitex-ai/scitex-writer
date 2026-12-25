@@ -19,7 +19,13 @@ from typing import Iterable, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 # The SSoT for "what is a scholar stub" (check_citations.py gates on it).
-from _bib_same_paper import described, doi_id, same_paper  # noqa: E402
+from _bib_same_paper import (  # noqa: E402
+    described,
+    doi_id,
+    is_preprint,
+    one_work,
+    same_paper,
+)
 from check_citations import STUB_JOURNAL_MARKERS, STUB_NOTE_MARKERS  # noqa: E402
 
 
@@ -128,6 +134,14 @@ def merge_duplicate_pair(existing: dict, duplicate: dict) -> dict:
     return merge_entries(existing, duplicate)
 
 
+def _to_print(versions: List[tuple]) -> int:
+    """Which version of one work is printed: the first that is no preprint."""
+    for number, (entry, _) in enumerate(versions):
+        if not is_preprint(entry):
+            return number
+    return 0
+
+
 def deduplicate_entries(
     entries: List[dict],
     cited: Optional[Iterable[str]] = None,
@@ -147,7 +161,9 @@ def deduplicate_entries(
 
     Entries that say they are different papers (see _bib_same_paper.py) are
     never merged. Under one key they raise :class:`KeyConflict`, which names
-    both and their files (``sources``, one name per entry).
+    both and their files (``sources``, one name per entry). A preprint and its
+    journal version under one key are one work with two DOIs: nothing is merged,
+    the journal version is returned, and ``stats["one_work"]`` tells of it.
 
     Returns:
         (unique_entries, stats)
@@ -159,6 +175,7 @@ def deduplicate_entries(
     title_index = {}  # (normalized_title, year) -> indexes in unique list
     origin = []  # index in unique -> (the entry as written, its file)
     conflicts = []
+    versions = {}  # index in unique -> [(entry, its file)] with another DOI
     duplicates_found = 0
     duplicates_merged = 0
     keys_kept = 0  # same work under another cite key, kept
@@ -185,12 +202,30 @@ def deduplicate_entries(
             same_key = True
             stored = unique[merge_with_idx]
             if not same_paper(stored, entry, True, is_stub(stored) or is_stub(entry)):
+                others = versions.get(merge_with_idx, [])
+                known = [n for n, (e, _) in enumerate(others) if doi_id(e) == doi]
+                alike, missing = one_work(stored, entry)
+                if is_stub(stored) or is_stub(entry):
+                    alike, missing = False, ""
+                if alike and known:
+                    other, other_file = others[known[0]]
+                    merged = merge_duplicate_pair(other, entry)
+                    others[known[0]] = ({**merged, "ID": other["ID"]}, other_file)
+                    continue
+                if alike:
+                    versions.setdefault(merge_with_idx, []).append((entry, source))
+                    continue
                 first, first_file = origin[merge_with_idx]
                 conflicts.append(
                     f'the key "{cite_key}" stands for two different papers:\n'
                     f"    {described(first, first_file)}\n"
                     f"    {described(entry, source)}"
                 )
+                if missing:
+                    conflicts[-1] += (
+                        f"\n    They may be one paper, but one of them has no {missing}: "
+                        "add what is missing."
+                    )
                 continue
         # Check by DOI (most reliable content match), then by title + year
         else:
@@ -225,6 +260,8 @@ def deduplicate_entries(
         merged = merge_duplicate_pair(unique[merge_with_idx], entry)
         if stored_key:
             merged["ID"] = stored_key
+        if doi and not doi_id(origin[merge_with_idx][0]):
+            origin[merge_with_idx] = (entry, source)  # the file that has the DOI
         merged_key = str(merged.get("ID", "")).strip()
         unique[merge_with_idx] = merged
 
@@ -244,12 +281,26 @@ def deduplicate_entries(
     if conflicts:
         raise KeyConflict("\n".join(conflicts))
 
+    one_works = []
+    for idx, others in versions.items():
+        found = [(unique[idx], origin[idx][1]), *others]
+        printed = _to_print(found)
+        unique[idx] = {**found[printed][0], "ID": unique[idx]["ID"]}
+        one_works.append(
+            {
+                "key": unique[idx]["ID"],
+                "versions": [(entry.get("doi", ""), file) for entry, file in found],
+                "printed": printed,
+            }
+        )
+
     stats = {
         "total_input": len(entries),
         "unique_output": len(unique),
         "duplicates_found": duplicates_found,
         "duplicates_merged": duplicates_merged,
         "cite_keys_kept": keys_kept,
+        "one_work": one_works,
     }
 
     return unique, stats
