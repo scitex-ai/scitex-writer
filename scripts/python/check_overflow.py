@@ -175,7 +175,7 @@ def resolve_log(doc_dir, doc_type):
     return None
 
 
-_NO_PDF_RE = re.compile(r"no output PDF file produced|^! Emergency stop", re.M)
+_NO_PDF_RE = re.compile(r"no output PDF file produced|Emergency stop\.|No pages of output")
 _EVENTS_TAIL = 400_000
 
 

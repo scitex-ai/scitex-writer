@@ -311,9 +311,16 @@ def test_the_log_of_the_compile_script_is_not_the_log_of_latex(tmp_path):
     assert ("[PASS]" in said, "not checked: No .log found" in said) == (False, True)
 
 
-def test_a_compile_that_latex_stopped_does_not_pass(tmp_path):
+@pytest.mark.parametrize(
+    "end",
+    [
+        "!  ==> Fatal error occurred, no output PDF file produced!\n",
+        "./manuscript.tex:1946: Emergency stop.\n",
+        "No pages of output.\n",
+    ],
+)
+def test_a_compile_that_latex_stopped_does_not_pass(tmp_path, end):
     # Arrange
-    end = "!  ==> Fatal error occurred, no output PDF file produced!\n"
     project = _compiled(tmp_path, log=end)
     # Act
     said = _run(project).stdout
