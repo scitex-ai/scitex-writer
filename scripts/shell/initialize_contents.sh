@@ -12,6 +12,10 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="${SCITEX_WRITER_PROJECT_ROOT:-$(cd "$SCRIPT_DIR/../.." && pwd)}"
 
+# How git is started.
+# shellcheck source=/dev/null
+source "$SCRIPT_DIR/modules/confine.src"
+
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m'

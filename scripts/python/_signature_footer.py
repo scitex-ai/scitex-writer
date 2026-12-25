@@ -30,6 +30,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _engine_version import UNKNOWN, engine_version  # noqa: E402
 from _severity import read_config_bool  # noqa: E402
 
 # ---------------------------------------------------------------------------
@@ -115,45 +116,17 @@ def resolve_signature_footer_enabled(cli_flag, project_dir, *, environ=None):
     return False
 
 
-def resolve_writer_version(*, environ=None, repo_root=None):
-    """Resolve the scitex-writer version string for the footer.
+def resolve_writer_version(*, environ=None):
+    """The scitex-writer version string for the footer.
 
-    Mirrors the codebase's existing resolution for the pdfcreator metadata: the
-    shell ``config/load_config.sh`` exports ``SCITEX_WRITER_VERSION`` (read from
-    a ``VERSION`` file), and ``_tex_signature.generate_signature`` falls back to
-    ``pyproject.toml``. Order:
-        env SCITEX_WRITER_VERSION (set by load_config.sh, if not "unknown")
-        -> repo-root VERSION file
-        -> pyproject.toml [project] version
-        -> "unknown"
+    ``SCITEX_WRITER_VERSION`` when it names one, else the version of the engine
+    that runs (``_engine_version``), else ``"unknown"``.
     """
     env = os.environ if environ is None else environ
     val = env.get("SCITEX_WRITER_VERSION", "").strip()
-    if val and val.lower() != "unknown":
+    if val and val.lower() != UNKNOWN:
         return val
-    # scripts/python/_signature_footer.py -> repo root is parent.parent.parent
-    root = (
-        Path(repo_root)
-        if repo_root is not None
-        else Path(__file__).resolve().parent.parent.parent
-    )
-    vfile = root / "VERSION"
-    try:
-        if vfile.exists():
-            text = vfile.read_text(encoding="utf-8").strip()
-            if text:
-                return text
-    except OSError:
-        pass
-    pyproject = root / "pyproject.toml"
-    try:
-        with open(pyproject, "r", encoding="utf-8") as handle:
-            for line in handle:
-                if line.startswith("version"):
-                    return line.split("=")[1].strip().strip('"').strip("'")
-    except Exception:
-        pass
-    return "unknown"
+    return engine_version()
 
 
 def build_footer_injection(styles_dir, version):

@@ -12,6 +12,13 @@
 .left-out-line[hidden] {
   display: none;
 }
+/* The bars above the PDF float over its first lines (editor.css,
+   annotations.css); this line starts below them. */
+@media (min-width: 769px) {
+  #pdf-view > .left-out-line {
+    margin-top: var(--writer-preview-header-h, 34px);
+  }
+}
 .left-out-name {
   display: inline;
   padding: 0;

@@ -191,6 +191,7 @@ def wheel_identity(raw, version):
             key not in names
             or "scitex_writer/_dataclasses/config/__init__.py" not in names
             or any("scitex_writer/" + name not in names for name in ENGINE_FILES)
+            or TEMPLATE_PREFIX + "01_manuscript/base.tex" not in names
         ):
             raise ValueError("wheel lost required public payload")
         return {"members": len(names), "record_members": len(seen)}
@@ -199,10 +200,40 @@ def wheel_identity(raw, version):
 #: The compile engine ships in the wheel (2.49): projects carry no copy, so a
 #: release missing any of these cannot compile anything.
 ENGINE_FILES = ("compile.sh", "config/load_config.sh")
-ENGINE_FORCE_INCLUDE = {
+#: The workspace template ships in the wheel, too (2.60): a new project is a copy
+#: of it, made without a network.
+TEMPLATE_PATHS = (
+    "00_shared",
+    "01_manuscript",
+    "02_supplementary",
+    "03_revision",
+    "config",
+    "README.md",
+)
+TEMPLATE_PREFIX = "scitex_writer/_template/"
+#: Its links are in neither archive; this tracked list names them, and
+#: tests/scitex_writer/_project/test__template.py holds the list to Git's.
+TEMPLATE_LINKS = (
+    "01_manuscript/contents/bibliography.bib",
+    "01_manuscript/contents/latex_styles",
+    "02_supplementary/contents/bibliography.bib",
+    "02_supplementary/contents/latex_styles",
+    "03_revision/contents/bibliography.bib",
+    "03_revision/contents/latex_styles/bibliography.tex",
+    "03_revision/contents/latex_styles/columns.tex",
+    "03_revision/contents/latex_styles/formatting.tex",
+    "03_revision/contents/latex_styles/linker.tex",
+    "03_revision/contents/latex_styles/packages.tex",
+)
+REVIEWED_FORCE_INCLUDE = {
     "scripts": "scitex_writer/scripts",
     **{name: "scitex_writer/" + name for name in ENGINE_FILES},
+    **{name: TEMPLATE_PREFIX + name for name in TEMPLATE_PATHS},
 }
+
+
+def in_template(path):
+    return path.split("/", 1)[0] in TEMPLATE_PATHS
 
 
 def sdist_identity(raw, version):
@@ -225,6 +256,7 @@ def sdist_identity(raw, version):
             root + "/src/scitex_writer/_dataclasses/config/__init__.py",
             root + "/scripts/shell/modules/check_dependancy_commands.sh",
             *(root + "/" + name for name in ENGINE_FILES),
+            root + "/01_manuscript/base.tex",
             root + "/PKG-INFO",
             root + "/pyproject.toml",
         }
@@ -555,6 +587,11 @@ def declared_public_omissions(project):
             "/scripts",
             "/compile.sh",
             "/config/load_config.sh",
+            "/config",
+            "/00_shared",
+            "/01_manuscript",
+            "/02_supplementary",
+            "/03_revision",
             "README.md",
             "CHANGELOG.md",
             "LICENSE",
@@ -563,14 +600,14 @@ def declared_public_omissions(project):
         or config.get("exclude")
         != [
             "/src/scitex_writer/_django/frontend/node_modules",
-            "/00_shared",
-            "/01_manuscript",
-            "/02_supplementary",
-            "/03_revision",
+            *("/" + name for name in TEMPLATE_LINKS),
             "/.scitex",
-            "/config/*.yaml",
-            "/config/logging.conf",
             *generated_logs,
+        ]
+        or config.get("artifacts")
+        != [
+            "/01_manuscript/contents/figures/compiled/FINAL.tex",
+            "/01_manuscript/contents/tables/compiled/FINAL.tex",
         ]
         or build.get("ignore-vcs", False)
         or config.get("ignore-vcs", False)
@@ -652,7 +689,7 @@ def source_payload_identity(wheel_raw, sdist_raw, commit, source_root=Path("."))
     config = project["tool"]["hatch"]["build"]["targets"]["wheel"]
     if (
         config.get("packages") != ["src/scitex_writer"]
-        or config.get("force-include") != ENGINE_FORCE_INCLUDE
+        or config.get("force-include") != REVIEWED_FORCE_INCLUDE
         or config.get("exclude") != ["/src/scitex_writer/_django/frontend/node_modules"]
     ):
         raise ValueError("reviewed Writer package mapping changed")
@@ -663,16 +700,20 @@ def source_payload_identity(wheel_raw, sdist_raw, commit, source_root=Path("."))
             continue
         if path.startswith("src/scitex_writer/_django/frontend/node_modules/"):
             continue
-        if path.startswith("src/scitex_writer/"):
-            destination = path.removeprefix("src/")
-        elif path.startswith("scripts/") or path in ENGINE_FILES:
-            destination = "scitex_writer/" + path
-        else:
+        if path in TEMPLATE_LINKS and mode == "120000":
             continue
-        if mode not in {"100644", "100755"} or destination in expected:
-            raise ValueError("unsupported or colliding public package member")
-        expected[destination] = bodies[oid]
-        source_paths.add(path)
+        destinations = []
+        if path.startswith("src/scitex_writer/"):
+            destinations.append(path.removeprefix("src/"))
+        if path.startswith("scripts/") or path in ENGINE_FILES:
+            destinations.append("scitex_writer/" + path)
+        if in_template(path):
+            destinations.append(TEMPLATE_PREFIX + path)
+        for destination in destinations:
+            if mode not in {"100644", "100755"} or destination in expected:
+                raise ValueError("unsupported or colliding public package member")
+            expected[destination] = bodies[oid]
+            source_paths.add(path)
     if not expected:
         raise ValueError("public source package membership is empty")
     with zipfile.ZipFile(io.BytesIO(wheel_raw)) as wheel:

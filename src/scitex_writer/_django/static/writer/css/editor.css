@@ -16,6 +16,11 @@
   color: var(--text-primary);
 }
 
+/* On its own server the writer has the whole window: the shell's 65px for a
+   site header stay empty there. */
+:has(.writer-app[data-app-mode="standalone"]) {
+  max-height: none;
+}
 .writer-app *,
 .writer-app *::before,
 .writer-app *::after {
@@ -2233,14 +2238,6 @@ select:focus {
   border-radius: 50%;
   vertical-align: middle;
   margin-right: 4px;
-}
-.details-wip-badge {
-  font-size: 10px;
-  padding: 1px 6px;
-  border-radius: 10px;
-  background: var(--warning);
-  color: var(--bg-primary);
-  font-weight: 600;
 }
 
 /* Theme toggle — colored, unambiguous icon (addresses cross-ecosystem

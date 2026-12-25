@@ -192,10 +192,14 @@ def _dedupe(diagnostics: Iterable[LatexDiagnostic]) -> list[LatexDiagnostic]:
     unique: list[LatexDiagnostic] = []
     for diagnostic in diagnostics:
         key = (diagnostic.cause, diagnostic.file, diagnostic.line, diagnostic.message)
+        lost = diagnostic.cause == MISSING_CHARACTER
+        if lost and (letter := MISSING_CHARACTER_PATTERN.search(diagnostic.message)):
+            # TeX names it for every place and every font; the author needs it once.
+            key = (diagnostic.cause, letter["char"])
         if key in seen:
             continue
         seen.add(key)
-        if not diagnostic.is_error:
+        if not (diagnostic.is_error or lost):
             count = warnings_per_cause.get(diagnostic.cause, 0) + 1
             warnings_per_cause[diagnostic.cause] = count
             if count > MAX_WARNINGS_PER_CAUSE:

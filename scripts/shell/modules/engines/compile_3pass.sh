@@ -58,22 +58,27 @@ compile_with_3pass() {
     fi
 
     # Add compilation options (use configured LOG_DIR for clean separation)
-    pdf_cmd="$pdf_cmd -output-directory=$LOG_DIR -no-shell-escape -interaction=nonstopmode -file-line-error -synctex=1"
+    # A command may be several words (a container); names are never split.
+    local -a pdf_words bib_words
+    read -ra pdf_words <<<"$pdf_cmd"
+    read -ra bib_words <<<"$bib_cmd"
+    pdf_words+=("-output-directory=$LOG_DIR" -no-shell-escape
+        -interaction=nonstopmode -file-line-error -synctex=1)
 
     # Helper function for timed execution
     run_pass() {
-        local cmd="$1"
+        local desc="$1"
         local verbose="$2"
-        local desc="$3"
+        shift 2
 
         echo_info "    $desc"
         local start=$(date +%s)
 
         if [ "$verbose" = "true" ]; then
-            eval "$cmd" 2>&1 | grep -v "gocryptfs not found"
+            "$@" 2>&1 | grep -v "gocryptfs not found"
             local ret=${PIPESTATUS[0]}
         else
-            eval "$cmd" >/dev/null 2>&1
+            "$@" >/dev/null 2>&1
             local ret=$?
         fi
 
@@ -84,11 +89,9 @@ compile_with_3pass() {
     }
 
     # Optional timeout prefix (set by diff compilation to prevent infinite loops)
-    local timeout_prefix=""
     if [ -n "${SCITEX_WRITER_COMPILE_TIMEOUT:-}" ]; then
-        timeout_prefix="timeout ${SCITEX_WRITER_COMPILE_TIMEOUT}"
         echo_info "    Timeout: ${SCITEX_WRITER_COMPILE_TIMEOUT}s"
-        pdf_cmd="$timeout_prefix $pdf_cmd"
+        pdf_words=(timeout "$SCITEX_WRITER_COMPILE_TIMEOUT" "${pdf_words[@]}")
     fi
 
     # Main compilation sequence
@@ -108,22 +111,22 @@ compile_with_3pass() {
     # Check draft mode
     if [ "$SCITEX_WRITER_DRAFT_MODE" = "true" ]; then
         # Draft: single pass only
-        run_pass "$pdf_cmd $tex_file" "$SCITEX_WRITER_VERBOSE_PDFLATEX" "Single pass (draft mode)"
+        run_pass "Single pass (draft mode)" "$SCITEX_WRITER_VERBOSE_PDFLATEX" "${pdf_words[@]}" "$tex_file"
     else
         # Full: 3-pass compilation
-        run_pass "$pdf_cmd $tex_file" "${SCITEX_WRITER_VERBOSE_PDFLATEX:-false}" "Pass 1/3: Initial"
+        run_pass "Pass 1/3: Initial" "${SCITEX_WRITER_VERBOSE_PDFLATEX:-false}" "${pdf_words[@]}" "$tex_file"
 
         # Process bibliography if needed
         if [ -f "$aux_file" ]; then
             if grep -q "\\citation\|\\bibdata\|\\bibstyle" "$aux_file" 2>/dev/null; then
-                run_pass "$bib_cmd $bib_base" "${SCITEX_WRITER_VERBOSE_BIBTEX:-false}" "Processing bibliography"
+                run_pass "Processing bibliography" "${SCITEX_WRITER_VERBOSE_BIBTEX:-false}" "${bib_words[@]}" "$bib_base"
             fi
         fi
 
-        run_pass "$pdf_cmd $tex_file" "${SCITEX_WRITER_VERBOSE_PDFLATEX:-false}" "Pass 2/3: Bibliography"
+        run_pass "Pass 2/3: Bibliography" "${SCITEX_WRITER_VERBOSE_PDFLATEX:-false}" "${pdf_words[@]}" "$tex_file"
         local aux_before
         aux_before=$(_aux_state "$aux_file")
-        run_pass "$pdf_cmd $tex_file" "${SCITEX_WRITER_VERBOSE_PDFLATEX:-false}" "Pass 3/3: Final"
+        run_pass "Pass 3/3: Final" "${SCITEX_WRITER_VERBOSE_PDFLATEX:-false}" "${pdf_words[@]}" "$tex_file"
 
         # A pass prints the page numbers the pass BEFORE it wrote to the .aux.
         # If the last pass changed that file, the PDF shows old ones (a document
@@ -138,7 +141,7 @@ compile_with_3pass() {
             fi
             extra=$((extra + 1))
             aux_before=$(_aux_state "$aux_file")
-            run_pass "$pdf_cmd $tex_file" "${SCITEX_WRITER_VERBOSE_PDFLATEX:-false}" "Extra pass $extra: page numbers changed"
+            run_pass "Extra pass $extra: page numbers changed" "${SCITEX_WRITER_VERBOSE_PDFLATEX:-false}" "${pdf_words[@]}" "$tex_file"
         done
     fi
 

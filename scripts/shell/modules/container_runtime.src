@@ -32,11 +32,11 @@ _writer_resolve_sif() {
     local t="$1" var="$2"
     [ -n "${!var}" ] && [ -f "${!var}" ] && return 0
     local canon="$HOME/.scitex/writer/containers/$t.sif"
-    [ -f "$canon" ] && { eval "$var=\"\$canon\""; return 0; }
+    [ -f "$canon" ] && { printf -v "$var" '%s' "$canon"; return 0; }
     local root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../" && pwd)"
     local legacy="$root/.cache/containers/${t}_container.sif"
-    [ -f "$legacy" ] && { echo_info "    [DEPRECATED] $legacy — rebuild via 'scitex-writer containers install $t -y' (canonical: $canon)"; eval "$var=\"\$legacy\""; return 0; }
-    eval "$var=\"\$canon\""
+    [ -f "$legacy" ] && { echo_info "    [DEPRECATED] $legacy — rebuild via 'scitex-writer containers install $t -y' (canonical: $canon)"; printf -v "$var" '%s' "$legacy"; return 0; }
+    printf -v "$var" '%s' "$canon"
     return 1
 }
 

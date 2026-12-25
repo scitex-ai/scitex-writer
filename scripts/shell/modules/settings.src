@@ -1,0 +1,144 @@
+#!/bin/bash
+# -*- coding: utf-8 -*-
+# ROLE: engine — runs from the INSTALLED scitex-writer package against the
+# project it is pointed at; it is never copied into a project.
+# File: ./scripts/shell/modules/settings.src
+#
+# Settings are read as data. The names below are the only ones taken from a
+# project's config/config_<doc type>.yaml; each value is assigned as it is
+# written and is never handed to a shell again. What a value may look like
+# depends on its kind:
+#
+#   path    a place in the project: no leading "-", none of : $ " \ `
+#   image   a container image: like path; "~/" and "$HOME/" at the start are
+#           the home folder
+#   style   a bibliography style name
+#   number  a plain number
+#   color   a colour name or hex code
+#   flag    one word (true, false)
+
+STXW_SETTINGS=(
+    "SCITEX_WRITER_VERBOSE_PDFLATEX flag .verbosity.pdflatex"
+    "SCITEX_WRITER_VERBOSE_BIBTEX flag .verbosity.bibtex"
+    "SCITEX_WRITER_CITATION_STYLE style .citation.style"
+    "SCITEX_WRITER_ROOT_DIR path .paths.doc_root_dir"
+    "LOG_DIR path .paths.doc_log_dir"
+    "SCITEX_WRITER_GLOBAL_LOG_FILE path .paths.global_log_file"
+    "SCITEX_WRITER_BASE_TEX path .paths.base_tex"
+    "SCITEX_WRITER_COMPILED_TEX path .paths.compiled_tex"
+    "SCITEX_WRITER_COMPILED_PDF path .paths.compiled_pdf"
+    "SCITEX_WRITER_DIFF_TEX path .paths.diff_tex"
+    "SCITEX_WRITER_DIFF_PDF path .paths.diff_pdf"
+    "SCITEX_WRITER_VERSIONS_DIR path .paths.archive_dir"
+    "SCITEX_WRITER_TEXLIVE_APPTAINER_SIF image .paths.texlive_apptainer_sif"
+    "SCITEX_WRITER_MERMAID_APPTAINER_SIF image .paths.mermaid_apptainer_sif"
+    "SCITEX_WRITER_FIGURE_DIR path .figures.dir"
+    "SCITEX_WRITER_FIGURE_CAPTION_MEDIA_DIR path .figures.caption_media_dir"
+    "SCITEX_WRITER_FIGURE_JPG_DIR path .figures.jpg_dir"
+    "SCITEX_WRITER_FIGURE_COMPILED_DIR path .figures.compiled_dir"
+    "SCITEX_WRITER_FIGURE_COMPILED_FILE path .figures.compiled_file"
+    "SCITEX_WRITER_FIGURE_TEMPLATES_DIR path .figures.templates_dir"
+    "SCITEX_WRITER_FIGURE_TEMPLATE_TEX path .figures.template_tex"
+    "SCITEX_WRITER_FIGURE_TEMPLATE_JPG path .figures.template_jpg"
+    "SCITEX_WRITER_FIGURE_TEMPLATE_PPTX path .figures.template_pptx"
+    "SCITEX_WRITER_FIGURE_TEMPLATE_JNT path .figures.template_jnt"
+    "SCITEX_WRITER_FIGURE_MAX_HEIGHT_FRAC number .figures.max_height_frac"
+    "SCITEX_WRITER_TABLE_DIR path .tables.dir"
+    "SCITEX_WRITER_TABLE_CAPTION_MEDIA_DIR path .tables.caption_media_dir"
+    "SCITEX_WRITER_TABLE_COMPILED_DIR path .tables.compiled_dir"
+    "SCITEX_WRITER_TABLE_COMPILED_FILE path .tables.compiled_file"
+    "SCITEX_WRITER_WORDCOUNT_DIR path .misc.wordcount_dir"
+    "SCITEX_WRITER_TREE_TXT path .misc.tree_txt"
+    "SCITEX_WRITER_DARK_BG color .dark_mode.background"
+    "SCITEX_WRITER_DARK_FG color .dark_mode.foreground"
+    "SCITEX_WRITER_DARK_LINK_INTERNAL color .dark_mode.link_internal"
+    "SCITEX_WRITER_DARK_LINK_CITATION color .dark_mode.link_citation"
+    "SCITEX_WRITER_DARK_LINK_URL color .dark_mode.link_url"
+)
+
+# Whether VALUE may stand for a setting of KIND. An empty or absent value
+# ("null") is allowed here; load_config.sh asks for the required ones.
+_stxw_setting_fits() {
+    local kind="$1" value="$2"
+    case "$value" in "" | null) return 0 ;; esac
+    case "$value" in *[[:cntrl:]]*) return 1 ;; esac
+    case "$kind" in
+    path)
+        case "$value" in -* | *[:\$\"\\\`]*) return 1 ;; esac
+        ;;
+    image)
+        # shellcheck disable=SC2016,SC2088  # the text a person writes there
+        case "$value" in '$HOME/'* | '~/'*) value="/${value#*/}" ;; esac
+        case "$value" in -* | *[:\$\"\\\`]*) return 1 ;; esac
+        ;;
+    style) case "$value" in -* | *[!A-Za-z0-9._+/-]*) return 1 ;; esac ;;
+    number) [[ "$value" =~ ^([0-9]+(\.[0-9]*)?|\.[0-9]+)$ ]] || return 1 ;;
+    color) case "$value" in *[!A-Za-z0-9#]*) return 1 ;; esac ;;
+    flag) case "$value" in *[!A-Za-z0-9]*) return 1 ;; esac ;;
+    *) return 1 ;;
+    esac
+}
+
+# Whether PLACE, taken from the project folder, stays inside the project.
+_stxw_setting_inside() {
+    local project="$1" place="$2" root
+    root="${SCITEX_WRITER_CONFINE_ROOT:-$(stxw_project_folder "$project")}"
+    root="$(realpath -m -- "$root")" || return 1
+    case "$place" in /*) ;; *) place="$project/$place" ;; esac
+    place="$(realpath -m -- "$place")" || return 1
+    [ "$place" = "$root" ] || [ "${place#"$root"/}" != "$place" ]
+}
+
+# stxw_read_settings FILE PROJECT: assign and export every setting above.
+# Returns 1 and says which setting it is when a value cannot be used.
+stxw_read_settings() {
+    local file="$1" project="$2" row name kind key value query="" index=0 bad=0
+    local -a values=()
+    local confined=false
+    stxw_on_a_server && confined=true
+
+    for row in "${STXW_SETTINGS[@]}"; do
+        read -r name kind key <<<"$row"
+        query="${query:+$query, }$key"
+    done
+    # One line per setting. A value with a line break, a list or a second
+    # document gives another number of lines and is refused below.
+    mapfile -t values < <(yq -r "$query" "$file")
+    if [ "${#values[@]}" -ne "${#STXW_SETTINGS[@]}" ]; then
+        echo_error "config $file could not be read: every setting has to be one line of text"
+        return 1
+    fi
+
+    for row in "${STXW_SETTINGS[@]}"; do
+        read -r name kind key <<<"$row"
+        value="${values[$index]}"
+        index=$((index + 1))
+        if ! _stxw_setting_fits "$kind" "$value"; then
+            echo_error "config $file: ${key#.} is not a usable $kind: $value"
+            bad=1
+            continue
+        fi
+        case "$value" in
+        "" | null) ;;
+        *)
+            if [ "$kind" = image ]; then
+                # On a server the images are the server's own.
+                [ "$confined" = true ] && continue
+                # shellcheck disable=SC2016,SC2088
+                case "$value" in '$HOME/'* | '~/'*) value="$HOME/${value#*/}" ;; esac
+            elif [ "$kind" = path ] && [ "$confined" = true ] &&
+                ! _stxw_setting_inside "$project" "$value"; then
+                echo_error "config $file: ${key#.} leads outside the project: $value"
+                bad=1
+                continue
+            fi
+            ;;
+        esac
+        printf -v "$name" '%s' "$value"
+        # shellcheck disable=SC2163  # the variable named by $name
+        export "$name"
+    done
+    return "$bad"
+}
+
+# EOF

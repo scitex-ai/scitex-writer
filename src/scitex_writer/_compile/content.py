@@ -23,7 +23,13 @@ from .._dataclasses import CompilationResult
 from .._utils._workspace_files import UNREADABLE, WorkspaceFiles
 from ._confine import InputPathRefused, refuse_escaping_paths, tex_env
 from ._missing_parts import missing_parts_result
-from ._turned_off import compiling_is_off, says_turned_off, turned_off_result
+from ._turned_off import (
+    compile_places,
+    compiling_is_off,
+    require_engine_allowed,
+    says_turned_off,
+    turned_off_result,
+)
 
 #: Exit code reported when a source names a path outside its directory.
 EXIT_INPUT_REFUSED = 77
@@ -214,6 +220,20 @@ def compile_content(
                 temp_dir=temp_dir,
                 message=str(refusal),
             )
+        if compile_places():
+            from ._content_slots import compile_staged_in_slot
+
+            return compile_staged_in_slot(
+                temp_dir,
+                project_dir,
+                name=name,
+                color_mode=color_mode,
+                timeout=timeout,
+                keep_aux=keep_aux,
+                document=document,
+                latex_program=latex_program,
+            )
+        require_engine_allowed()
         confined_env = tex_env(temp_dir)
 
         # Step 1: Build complete LaTeX document

@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer.writer &mdash; SciTeX Writer v2.59.0</title>
+  <title>scitex_writer.writer &mdash; SciTeX Writer v2.60.2</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -13,7 +13,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=6517ee4d"></script>
+      <script src="../../_static/documentation_options.js?v=8840b003"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -53,7 +53,7 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../../quickstart.html">Quick Start</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="../../quickstart.html#clone-a-template-project">Clone a Template Project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../quickstart.html#create-a-project">Create a Project</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../quickstart.html#project-structure">Project Structure</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../quickstart.html#compile-documents">Compile Documents</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../quickstart.html#manage-bibliography">Manage Bibliography</a></li>
@@ -87,6 +87,8 @@
 <li class="toctree-l3"><a class="reference internal" href="../../api/scitex_writer.html#module-scitex_writer.compile">scitex_writer.compile</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.ClaimsStore"><code class="docutils literal notranslate"><span class="pre">ClaimsStore</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.claims_store_scope"><code class="docutils literal notranslate"><span class="pre">claims_store_scope()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.finished_jobs"><code class="docutils literal notranslate"><span class="pre">finished_jobs()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.compiling_for"><code class="docutils literal notranslate"><span class="pre">compiling_for()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.manuscript"><code class="docutils literal notranslate"><span class="pre">manuscript()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.supplementary"><code class="docutils literal notranslate"><span class="pre">supplementary()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../../api/scitex_writer.html#scitex_writer.compile.revision"><code class="docutils literal notranslate"><span class="pre">revision()</span></code></a></li>
@@ -198,7 +200,6 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Optional</span>
 
@@ -214,6 +215,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">._dataclasses.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">DOC_TYPE_DIRS</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._dataclasses.tree</span><span class="w"> </span><span class="kn">import</span> <span class="n">ScriptsTree</span><span class="p">,</span> <span class="n">SharedTree</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._project._create</span><span class="w"> </span><span class="kn">import</span> <span class="n">clone_writer_project</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._utils._git_run</span><span class="w"> </span><span class="kn">import</span> <span class="n">run_git</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._utils._watch</span><span class="w"> </span><span class="kn">import</span> <span class="n">watch_manuscript</span>
 
 <span class="n">logger</span> <span class="o">=</span> <span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
@@ -222,9 +224,9 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">_find_git_root</span><span class="p">(</span><span class="n">project_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Path</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Find git root for project directory."""</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">result</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-            <span class="p">[</span><span class="s2">"git"</span><span class="p">,</span> <span class="s2">"rev-parse"</span><span class="p">,</span> <span class="s2">"--show-toplevel"</span><span class="p">],</span>
-            <span class="n">cwd</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">project_dir</span><span class="p">),</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="n">run_git</span><span class="p">(</span>
+            <span class="p">[</span><span class="s2">"rev-parse"</span><span class="p">,</span> <span class="s2">"--show-toplevel"</span><span class="p">],</span>
+            <span class="n">project_dir</span><span class="p">,</span>
             <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
             <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
             <span class="n">timeout</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
@@ -270,15 +272,15 @@
 <span class="sd">            - 'origin': Preserve template's original git history</span>
 <span class="sd">            - None or 'none': Disable git initialization</span>
 <span class="sd">        branch : str, optional</span>
-<span class="sd">            Specific branch of template repository to clone.</span>
-<span class="sd">            If None, clones the default branch. Mutually exclusive with tag.</span>
+<span class="sd">            Branch of the template repository to clone instead of using the</span>
+<span class="sd">            template of the installed package. Mutually exclusive with tag.</span>
 <span class="sd">        tag : str, optional</span>
-<span class="sd">            Specific tag/release of template repository to clone.</span>
-<span class="sd">            If None, clones the default branch. Mutually exclusive with branch.</span>
+<span class="sd">            Tag/release of the template repository to clone instead.</span>
+<span class="sd">            Mutually exclusive with branch.</span>
 <span class="sd">        template_url : str, optional</span>
-<span class="sd">            Template repository to clone when creating a new project (any URL</span>
-<span class="sd">            or path ``git clone`` accepts). Defaults to</span>
-<span class="sd">            ``$SCITEX_WRITER_TEMPLATE_URL``, then the public template.</span>
+<span class="sd">            Template repository to clone instead (any URL or path ``git clone``</span>
+<span class="sd">            accepts; also ``$SCITEX_WRITER_TEMPLATE_URL``). With none of the</span>
+<span class="sd">            three a new project needs no network.</span>
 <span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">project_name</span> <span class="o">=</span> <span class="n">name</span> <span class="ow">or</span> <span class="n">Path</span><span class="p">(</span><span class="n">project_dir</span><span class="p">)</span><span class="o">.</span><span class="n">name</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">project_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">project_dir</span><span class="p">)</span>

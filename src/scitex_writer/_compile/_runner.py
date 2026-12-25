@@ -46,7 +46,13 @@ from ._execute import _execute_with_callbacks, _run_sh_command
 from ._parser import parse_output
 from ._validator import validate_before_compile
 from ._missing_parts import missing_parts_result
-from ._turned_off import compiling_is_off, says_turned_off, turned_off_result
+from ._turned_off import (
+    compile_places,
+    compiling_is_off,
+    require_engine_allowed,
+    says_turned_off,
+    turned_off_result,
+)
 from ._timeout import fresh_pdf, resolve_timeout, started_now, timed_out_warning
 from ._verdict import compile_verdict, engine_finished, timed_out_verdict
 
@@ -117,6 +123,21 @@ def run_compile(
         return turned_off_result(project_dir, doc_type)
     if refused := missing_parts_result(project_dir=project_dir, doc_type=doc_type):
         return refused
+    if compile_places():
+        from ._runner_slots import run_compile_in_slot
+
+        return run_compile_in_slot(
+            doc_type,
+            project_dir,
+            timeout=timeout,
+            track_changes=track_changes,
+            no_figs=no_figs,
+            quiet=quiet,
+            verbose=verbose,
+            log_callback=log_callback,
+            progress_callback=progress_callback,
+        )
+    require_engine_allowed()
     start_time = datetime.now()
     # None: scaled to the manuscript's claim count (_compile/_timeout.py).
     timeout = resolve_timeout(project_dir, timeout)
@@ -290,8 +311,8 @@ def run_compile(
             cmd.append("--force")
 
     elif doc_type == "supplementary":
-        if not no_figs:  # For supplementary, --figs means include figures (default)
-            cmd.append("--figs")
+        if no_figs:
+            cmd.append("--no_figs")
         if ppt2tif:
             cmd.append("--ppt2tif")
         if crop_tif:

@@ -1,7 +1,7 @@
 ---
 name: scitex-writer
 description: |
-  [WHAT] End-to-end LaTeX manuscript toolchain — 44 MCP tools — project (clone/info/get_pdf), compile (manuscript / supplementary / revision with tracked changes), BibTeX (add/list/get/remove/merge, dedup by DOI), figures + tables (add/list/remove/archive, csv_to_latex, pdf_to_images), claims (`\vclaim{}` linked to scitex-clew session hashes for verifiable assertions), checks (float order, references), export + Overleaf migration, per-journal guidelines, AI2 Asta prompts.
+  [WHAT] End-to-end LaTeX manuscript toolchain — Python API, CLI and MCP tools — project (clone/info/get_pdf), compile (manuscript / supplementary / revision with tracked changes), BibTeX (add/list/get/remove/merge, dedup by DOI), figures + tables (add/list/remove/archive, csv_to_latex, pdf_to_images), claims (`\vclaim{}` linked to scitex-clew session hashes for verifiable assertions), checks (float order, references), export + Overleaf migration, per-section writing guidelines, AI2 Asta prompts.
   [WHEN] Use whenever the user asks to compile manuscript / build PDF / supplementary / revision with tracked changes, add figure/table/bibentry, merge or dedup bibliography, or diagnose the mounted Writer editor.
   [HOW] `pip install scitex-writer` then `import scitex_writer`; see leaf skills for details.
 tags: [scitex-writer]
@@ -29,14 +29,13 @@ CSV-to-LaTeX), and verifiable claims linked to session hashes.
 ## Install & import
 
 `pip install scitex-writer` gives `import scitex_writer as sw`. Also
-`pip install scitex` to get `import scitex.writer as sw`. See
-[../../general/02_interface-python-api.md].
+`pip install scitex` to get `import scitex.writer as sw`.
 
 ## Sub-skills
 
 ### Mandatory leaves
 - [01_installation.md](01_installation.md) — pip install + extras + smoke verify
-- [02_quick-start.md](02_quick-start.md) — clone-and-compile minimal example
+- [02_quick-start.md](02_quick-start.md) — create-and-compile minimal example
 - [03_python-api.md](03_python-api.md) — top-level Python surface
 - [04_cli-reference.md](04_cli-reference.md) — `scitex-writer` subcommand summary
 - [05_mcp-tools.md](05_mcp-tools.md) — MCP tools for AI agents
@@ -60,6 +59,7 @@ CSV-to-LaTeX), and verifiable claims linked to session hashes.
 - [18_mounted-editor.md](18_mounted-editor.md) — mounted GUI project context, presence, preview rail, and interaction checks
 - [19_provenance-marks.md](19_provenance-marks.md) — Clew "Provenance marks" box, badge and underlines: turn on/off, what each colour means
 - [27_sentence-claims.md](27_sentence-claims.md) — `\sclaim{id}{supports}{sentence}`: a sentence verified through the claims, citations and files it rests on (`SUPPORT_FAILED`)
+- [37_citation-claims.md](37_citation-claims.md) — one Clew citation claim per cited entry, at every compile
 - [28_statistic-claims.md](28_statistic-claims.md) — statistic claims: fields or a `template` (any test, any effect size; `p_fmt`)
 
 ## Scientific writing standards

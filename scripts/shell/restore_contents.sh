@@ -12,6 +12,10 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="${SCITEX_WRITER_PROJECT_ROOT:-$(cd "$SCRIPT_DIR/../.." && pwd)}"
 
+# How git is started.
+# shellcheck source=/dev/null
+source "$SCRIPT_DIR/modules/confine.src"
+
 # Colors
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
@@ -78,8 +82,8 @@ if [ $# -eq 0 ]; then
 
     while IFS= read -r tag; do
         commit=$(git rev-list -1 "$tag" 2>/dev/null || true)
-        date=$(git log -1 --format="%ci" "$commit" 2>/dev/null | cut -d' ' -f1,2 || true)
-        short=$(git log -1 --format="%s" "$commit" 2>/dev/null || true)
+        date=$(stxw_git log -1 --format="%ci" "$commit" 2>/dev/null | cut -d' ' -f1,2 || true)
+        short=$(stxw_git log -1 --format="%s" "$commit" 2>/dev/null || true)
         echo -e "  ${GREEN}${tag}${NC}  (${date})  ${short}"
     done <<<"$snapshots"
 

@@ -17,10 +17,12 @@ SECONDS = 3
 YQ = """import sys, yaml
 if sys.argv[1] == "--version":
     raise SystemExit(print("yq 4.0"))
-value = yaml.safe_load(open(sys.argv[3]))
-for key in sys.argv[2].strip(".").split("."):
-    value = value.get(key) if isinstance(value, dict) else None
-print({None: "null", True: "true", False: "false"}.get(value, value) if not isinstance(value, (dict, list)) else "null")
+settings = yaml.safe_load(open(sys.argv[3]))
+for path in sys.argv[2].split(", "):
+    value = settings
+    for key in path.strip(".").split("."):
+        value = value.get(key) if isinstance(value, dict) else None
+    print({None: "null", True: "true", False: "false"}.get(value, value) if not isinstance(value, (dict, list)) else "null")
 """
 # As much of GNU parallel: parallel -k --colsep : 'COMMAND {1} {2}' ::: A:B ...
 PARALLEL = """import subprocess, sys
@@ -33,7 +35,13 @@ for item in sys.argv[at + 1 :]:
 """
 
 
-def _report(tmp_path, limit, answer=f"sleep {SECONDS}; echo pdfTeX 3.14", everything=False):
+def _report(
+    tmp_path,
+    limit,
+    answer=f"sleep {SECONDS}; echo pdfTeX 3.14",
+    everything=False,
+    path=None,
+):
     """Run the real check with a pdflatex that needs SECONDS for its version.
 
     ``everything`` makes all TeX tools slow and lets the other tools answer.
@@ -58,9 +66,11 @@ def _report(tmp_path, limit, answer=f"sleep {SECONDS}; echo pdfTeX 3.14", everyt
     for name in ("apptainer", "singularity", "docker"):
         (tools / name).write_text("#!/bin/bash\nexit 1\n")
         (tools / name).chmod(0o755)
+    if path is not None:
+        (tools / "parallel").unlink()
     env = dict(
         os.environ,
-        PATH=f"{tools}{os.pathsep}{os.environ['PATH']}",
+        PATH=f"{tools}{os.pathsep}{path or os.environ['PATH']}",
         SCITEX_WRITER_DOC_TYPE="manuscript",
         SCITEX_WRITER_TOOL_PROBE_SECONDS=str(limit),
     )
@@ -122,3 +132,24 @@ def test_a_missing_tool_gives_the_ordinary_code(tmp_path):
     code, report = _report(tmp_path, 60, answer)
     # Assert
     assert code == 1, report
+
+
+def _path_without_parallel(folder):
+    """One folder with a link to every command on PATH except GNU parallel."""
+    folder.mkdir()
+    for place in os.environ["PATH"].split(os.pathsep):
+        names = os.listdir(place) if os.path.isdir(place) else []
+        for name in set(names) - {"parallel"} - set(os.listdir(folder)):
+            (folder / name).symlink_to(Path(place) / name)
+    return folder
+
+
+def test_a_compile_does_not_need_gnu_parallel(tmp_path):
+    # Arrange
+    path = _path_without_parallel(tmp_path / "all")
+    # Act
+    code, report = _report(
+        tmp_path, 30, answer="echo tool 3.14", everything=True, path=path
+    )
+    # Assert
+    assert code == 0, report

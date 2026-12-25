@@ -160,6 +160,67 @@ def test_a_lost_letter_is_a_warning_at_its_place(tmp_path):
     ]
 
 
+def lost_line(char, font="lmroman10-regular"):
+    return f"Missing character: There is no {char} (U+{ord(char):04X}) in font [{font}]!\n"
+
+
+def test_a_lost_letter_is_named_once_whatever_the_font_and_the_place():
+    # Arrange
+    log = lost_line("脳") + lost_line("①") + lost_line("脳", "lmsans10-regular") * 3
+    # Act
+    found = analyse_latex_output(compile_failed=False, log_text=log)
+    # Assert
+    assert [d.message.split()[5] for d in found] == ["脳", "①"]
+
+
+def test_every_lost_letter_is_named_however_many_there_are():
+    # Arrange
+    letters = [chr(0x4E00 + n) for n in range(60)]
+    log = "".join(lost_line(letter) for letter in letters)
+    # Act
+    found = analyse_latex_output(compile_failed=False, log_text=log)
+    # Assert
+    assert [d.message.split()[5] for d in found] == letters
+
+
+def test_a_line_as_long_as_the_print_width_hides_no_lost_letter():
+    # Arrange
+    log = "x" * 79 + "\n" + lost_line("脳")
+    # Act
+    found = analyse_latex_output(compile_failed=False, log_text=log)
+    # Assert
+    assert [d.cause for d in found] == ["missing-character"]
+
+
+@pytest.mark.parametrize("letter", ["脳", "あ", "ｱ", "々", "한", "𠮷", "ж", "ก"])
+def test_a_lost_letter_of_a_script_is_no_mistake_of_the_author(letter):
+    # Arrange
+    log = lost_line(letter)
+    # Act
+    (found,) = analyse_latex_output(compile_failed=False, log_text=log)
+    # Assert
+    assert "no font here can show it. Your text is not wrong" in found.hint
+
+
+@pytest.mark.parametrize("sign", ["ρ", "☆", "①", "≤", "ﬁ", "𝛼"])
+def test_a_lost_sign_comes_with_what_to_write_instead(sign):
+    # Arrange
+    log = lost_line(sign)
+    # Act
+    (found,) = analyse_latex_output(compile_failed=False, log_text=log)
+    # Assert
+    assert "write its LaTeX command" in found.hint
+
+
+def test_a_variation_selector_is_no_lost_letter():
+    # Arrange
+    log = lost_line("\U000e0100")
+    # Act
+    found = analyse_latex_output(compile_failed=False, log_text=log)
+    # Assert
+    assert found == []
+
+
 def test_what_tikz_measures_with_no_font_is_no_lost_letter():
     # Arrange
     log = "Missing character: There is no a in font nullfont!"

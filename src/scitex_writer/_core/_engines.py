@@ -67,10 +67,11 @@ def get_engine_version(engine: str) -> str | None:
     binary = {"tectonic": "tectonic", "latexmk": "latexmk"}.get(engine)
     if not binary or not shutil.which(binary):
         return None
-    flag = "--version" if engine == "tectonic" else "-version"
+    # latexmk reads a latexmkrc of the working directory even to tell its version.
+    flags = ["--version"] if engine == "tectonic" else ["-norc", "-version"]
     try:
         out = subprocess.run(
-            [binary, flag], capture_output=True, text=True, timeout=5
+            [binary, *flags], capture_output=True, text=True, timeout=5
         ).stdout
     except (OSError, subprocess.TimeoutExpired):
         return None

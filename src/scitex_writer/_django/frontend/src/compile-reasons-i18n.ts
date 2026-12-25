@@ -6,7 +6,7 @@
  * keeps the server's words.
  */
 
-import { isJapanese } from "./compile-diagnostics-i18n";
+import { isJapanese, isOwnComputer } from "./compile-diagnostics-i18n";
 
 export interface ReasonText {
   title: string;
@@ -77,10 +77,28 @@ const REASONS: Record<string, { en?: ReasonText; ja: ReasonText }> = {
   },
 };
 
+/** On the author's own computer the author installs what is missing. */
+const LETTERS_ON_OWN_COMPUTER: { en: ReasonText; ja: ReasonText } = {
+  en: {
+    title: "The parts that print Japanese, Chinese or Korean letters are missing on this computer",
+    nextStep:
+      "Your text is not the cause, and it is saved. Install the packages fonts-noto-cjk, " +
+      "texlive-xetex and texlive-latex-recommended, then make the PDF again",
+  },
+  ja: {
+    title: "このパソコンには、日本語などの文字を印刷する部品が入っていません",
+    nextStep:
+      "文章に問題はなく、保存されています。パッケージ fonts-noto-cjk、texlive-xetex、" +
+      "texlive-latex-recommended を入れて、もう一度PDFを作ってください",
+  },
+};
+
 /** The outcome in the page's language, or the server's own words. */
 export function reasonText(reason: string, server: ReasonText): ReasonText {
   const japanese = isJapanese();
   if (OURS.includes(reason)) return japanese ? OURS_JA : OURS_EN;
+  if (reason === "letters-not-installed" && isOwnComputer())
+    return LETTERS_ON_OWN_COMPUTER[japanese ? "ja" : "en"];
   const known = REASONS[reason];
   return (japanese ? known?.ja : known?.en) ?? server;
 }
@@ -95,15 +113,41 @@ interface CauseText {
   hint: string;
 }
 
+const LOST_CHARACTER: { en: CauseText; ja: CauseText } = {
+  en: { name: "A letter is missing", hint: "“{x}” is not in the PDF: write its LaTeX command between dollar signs, such as $\\star$ for ☆, or say it in words" },
+  ja: { name: "文字が抜けています", hint: "「{x}」はPDFに出ていないので、$\\star$（☆）のようにLaTeXの命令を「$」ではさんで書くか、言葉に置き換えてください" },
+};
+
+// A letter of a script has no LaTeX command, and it is no mistake of the author.
+const NO_FONT_HERE: { en: CauseText; ja: CauseText } = {
+  en: { name: "A letter is missing", hint: "This server has no font that can show “{x}”. Your paper is not wrong. Please tell us" },
+  ja: { name: "文字が抜けています", hint: "「{x}」を表示できる書体がサーバーにありません。論文の間違いではありません。お知らせください。" },
+};
+const NO_FONT_ON_OWN_COMPUTER: { en: CauseText; ja: CauseText } = {
+  en: { name: "A letter is missing", hint: "The fonts in use cannot show “{x}”. Your paper is not wrong. Install a font that has it on this computer{package}, then make the PDF again" },
+  ja: { name: "文字が抜けています", hint: "「{x}」を表示できる書体がありません。論文の間違いではありません。この文字のある書体{package}をこのパソコンに入れて、もう一度PDFを作ってください。" },
+};
+const CJK_PACKAGE = { en: " (package fonts-noto-cjk)", ja: "（パッケージ fonts-noto-cjk）" };
+
+/** Kanji, kana, Hangul, Thai, Cyrillic, ...: neither Latin, Greek nor a sign. */
+function isScriptLetter(text: string): boolean {
+  const code = text.codePointAt(0) ?? 0;
+  const [mathStart, mathEnd] = [0x1d400, 0x1d7ff];
+  if (code < 0x400 || (code >= 0x1d00 && code < 0x2c00) || (code >= mathStart && code <= mathEnd)) return false;
+  return /^(?![\p{Script=Latin}\p{Script=Greek}])[\p{L}\p{Nl}\p{M}]/u.test(text);
+}
+
+function noFontText(letter: string): CauseText {
+  const language = isJapanese() ? "ja" : "en";
+  if (!isOwnComputer()) return NO_FONT_HERE[language];
+  const { name, hint } = NO_FONT_ON_OWN_COMPUTER[language];
+  const eastAsian = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}ー]/u;
+  return { name, hint: hint.replace("{package}", eastAsian.test(letter) ? CJK_PACKAGE[language] : "") };
+}
+
 const CAUSES: Record<string, { en: CauseText; ja: CauseText }> = {
-  "missing-character": {
-    en: { name: "A letter is missing", hint: "“{x}” is not in the PDF, because the font has no such letter. Write it in another way" },
-    ja: { name: "文字が抜けています", hint: "「{x}」は、使っている書体にないためPDFに出ていません。別の書き方にしてください" },
-  },
-  "unicode-char-not-set-up": {
-    en: { name: "A letter is missing", hint: "“{x}” is not in the PDF, because LaTeX does not know this letter. Write it in another way" },
-    ja: { name: "文字が抜けています", hint: "「{x}」は、LaTeXにない文字のためPDFに出ていません。別の書き方にしてください" },
-  },
+  "missing-character": LOST_CHARACTER,
+  "unicode-char-not-set-up": LOST_CHARACTER,
   "citation-undefined": {
     en: { name: "A reference is missing", hint: "“{x}” is not in your reference list, so the PDF shows [?]. Add the paper, or correct its key" },
     ja: { name: "引用文献がありません", hint: "「{x}」が文献リストにないため、PDFでは [?] になっています。文献を追加するか、キーを直してください" },
@@ -123,10 +167,24 @@ const SUBJECT = [
 
 /** Name and next step of a cause; null when only the server words it. */
 export function causeText(item: { cause: string; message: string }): CauseText | null {
-  const known = CAUSES[item.cause]?.[isJapanese() ? "ja" : "en"];
-  if (!known) return null;
+  const cause = CAUSES[item.cause];
+  if (!cause) return null;
   const subject = SUBJECT.map((pattern) => pattern.exec(item.message)?.[1]).find(Boolean);
-  return subject ? { name: known.name, hint: known.hint.split("{x}").join(subject) } : null;
+  if (!subject) return null;
+  const letter = cause === LOST_CHARACTER && isScriptLetter(subject);
+  const known = letter ? noFontText(subject) : cause[isJapanese() ? "ja" : "en"];
+  return { name: known.name, hint: known.hint.split("{x}").join(subject) };
+}
+
+/** What to do when nothing but such letters is missing: no text to correct. */
+export function onlyNoFont(items: Array<{ cause: string; severity: string; message: string }>): string | null {
+  const lost = items.filter((item) => losesText([item]));
+  const letters = lost.map((item) =>
+    CAUSES[item.cause] === LOST_CHARACTER
+      ? SUBJECT.map((pattern) => pattern.exec(item.message)?.[1]).find(Boolean) ?? ""
+      : "");
+  if (!letters.length || !letters.every(isScriptLetter)) return null;
+  return noFontText(letters[0]).hint.split("{x}").join([...new Set(letters)].join(isJapanese() ? "」「" : "”, “"));
 }
 
 const LOSES_TEXT = new Set([

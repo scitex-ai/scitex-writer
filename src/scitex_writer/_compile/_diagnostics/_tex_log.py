@@ -59,6 +59,11 @@ def unwrap_tex_log(text: str) -> list[str]:
     joined: list[str] = []
     pending = ""
     for raw in text.splitlines():
+        if raw.startswith("Missing character: ") and pending:
+            # TeX always begins a line for it: a line before it that happens to
+            # be as long as the print width must not hide it.
+            joined.append(pending)
+            pending = ""
         pending += raw
         # Error excerpts ("l.12 ..." and its indented remainder) are padded, not wrapped.
         is_excerpt = raw.startswith((" ", "l."))

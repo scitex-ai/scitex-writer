@@ -163,6 +163,16 @@
 
 %% --- Text highlighting ---
 \usepackage{soul}
+%% soul typesets every word once in a box of its own to find its syllables. Newer
+%% LaTeX ends that box with \par, and lineno 5.5 (TeX Live 2025) has put its own
+%% \par there: soul then finds nothing, and the text of \hl, \ul, \st and \so is
+%% missing from the PDF, without a message. In that box the original \par holds.
+\makeatletter
+\ifdefined\SOUL@tt
+  \let\scitex@SOUL@tt\SOUL@tt
+  \def\SOUL@tt{\scitex@SOUL@tt\ifdefined\@@@par\let\par\@@@par\fi}
+\fi
+\makeatother
 \sethlcolor{yellow}
 
 %% --- Reference handling ---

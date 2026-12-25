@@ -5,13 +5,23 @@
  */
 
 import type { MissingPart } from "./api";
-import { isJapanese } from "./compile-diagnostics-i18n";
+import { isJapanese, isOwnComputer } from "./compile-diagnostics-i18n";
 
 const LANGUAGES_JA: Record<string, string> = {
   ja: "日本語", "zh-hans": "中国語", "zh-hant": "中国語", ko: "韓国語",
 };
 
+/** What is missing and, on the author's own computer, what to install. */
 export function missingPartText(part: MissingPart): string {
+  const words = whatIsMissing(part);
+  if (!isOwnComputer() || !part.packages.length) return words;
+  const names = part.packages.join(isJapanese() ? "、" : ", ");
+  return isJapanese()
+    ? `${words}次のパッケージを入れると作れます: ${names}`
+    : `${words}. To make it, install these packages: ${names}`;
+}
+
+function whatIsMissing(part: MissingPart): string {
   if (!isJapanese()) return part.message;
   if (part.key === "pdf")
     return "このサーバーにはLaTeXが入っていないため、PDFを作れません。文章はそのまま書けて、保存されます。";

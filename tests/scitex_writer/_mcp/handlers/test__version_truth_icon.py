@@ -8,6 +8,8 @@ with the footer on, and draws it only when the file is there.
 
 import hashlib
 import json
+import sys
+import xml.etree.ElementTree as ET
 
 from scitex_writer._mcp.handlers._version_truth import (
     WRITER_ICON_PDF,
@@ -16,6 +18,13 @@ from scitex_writer._mcp.handlers._version_truth import (
     project_stamp_tex,
     version_stamp_tex,
 )
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:  # pragma: no cover
+    import tomli as tomllib
+
+ASSETS = WRITER_ICON_PDF.parent
 
 
 def test_stamp_with_footer_names_the_icon():
@@ -82,8 +91,43 @@ def test_icon_pdf_was_converted_from_the_shipped_svg():
     sidecar = json.loads(
         WRITER_ICON_PDF.with_name(WRITER_ICON_PDF.name + ".source.json").read_text()
     )
-    svg = WRITER_ICON_PDF.with_suffix(".svg")
+    svg = ASSETS / "icon.svg"
     # Act
     current = hashlib.sha256(svg.read_bytes()).hexdigest()
     # Assert -- reconvert the PDF when the mark changes
     assert sidecar["source_sha256"] == current
+
+
+# The icon file and what icon.toml says about it.
+
+
+def _meta() -> dict:
+    with open(ASSETS / "icon.toml", "rb") as fh:
+        return tomllib.load(fh)["icon"]
+
+
+def test_icon_metadata_declares_licence_and_source():
+    # Arrange
+    meta = _meta()
+    # Act
+    declared = (bool(meta.get("licence")), meta.get("source"))
+    # Assert
+    assert declared == (True, "font-awesome-free")
+
+
+def test_icon_file_is_an_svg_document():
+    # Arrange
+    icon = ASSETS / _meta().get("file", "icon.svg")
+    # Act
+    root = ET.parse(icon).getroot()
+    # Assert
+    assert root.tag == "{http://www.w3.org/2000/svg}svg"
+
+
+def test_icon_file_has_no_embedded_raster():
+    # Arrange
+    icon = ASSETS / _meta().get("file", "icon.svg")
+    # Act
+    tags = {el.tag.rsplit("}", 1)[-1] for el in ET.parse(icon).getroot().iter()}
+    # Assert
+    assert not tags & {"image", "foreignObject", "script"}
