@@ -50,29 +50,24 @@ function cleanup() {
     # Ensure logging directory
     mkdir -p "$LOG_DIR"
 
-    # Remove all bak files from the repository (recursive by design; bypass local find guard)
-    command find "$SCITEX_WRITER_ROOT_DIR" -type f -name "*bak*" -exec rm {} \;
+    # Only what LaTeX writes beside the PDF, by full name: <document>.<ext> and
+    # <document>_diff.<ext>. Every other file is the author's and stays, whatever
+    # it is called: "*bak*" and "*_v*.tex" deleted response_v2.tex and
+    # discussion_bak.tex. The same list: _mcp/handlers/_cleanup.py.
+    local doc ext made
+    for doc in "$SCITEX_WRITER_DOC_TYPE" "${SCITEX_WRITER_DOC_TYPE}_diff"; do
+        # The compile before this one left a copy of its .aux beside the PDF, for
+        # the references of the main text. It must not replace the .aux written
+        # just now.
+        made="$SCITEX_WRITER_ROOT_DIR/$doc.aux"
+        if [ "$LOG_DIR/$doc.aux" -nt "$made" ]; then rm -f "$made"; fi
 
-    # Remove Emacs temporary files (recursive by design; bypass local find guard)
-    command find "$SCITEX_WRITER_ROOT_DIR" -type f -name "#*#" -exec rm {} \;
-
-    # The compile before this one left a copy of its .aux beside the PDF, for the
-    # references of the main text. It must not replace the .aux written just now.
-    local aux
-    for aux in "$SCITEX_WRITER_ROOT_DIR"/*.aux; do
-        if [ "$LOG_DIR/${aux##*/}" -nt "$aux" ]; then rm -f "$aux"; fi
+        for ext in log out bbl blg spl dvi toc stderr stdout aux fls fdb_latexmk cb cb2; do
+            made="$SCITEX_WRITER_ROOT_DIR/$doc.$ext"
+            if [ -f "$made" ]; then mv -f "$made" "$LOG_DIR"/; fi
+        done
     done
-
-    # Move files with these extensions to LOG_DIR
-    for ext in log out bbl blg spl dvi toc bak stderr stdout aux fls fdb_latexmk cb cb2; do
-        find "$SCITEX_WRITER_ROOT_DIR" -maxdepth 1 -type f -name "*.$ext" -exec mv {} "$LOG_DIR"/ \; 2>/dev/null
-    done
-
-    # Remove progress.log files (from parallel commands; recursive by design; bypass local find guard)
-    command find "$SCITEX_WRITER_ROOT_DIR" -name "progress.log" -type f -delete 2>/dev/null
-
-    echo_info "    Removing versioned files from current directory..."
-    rm -f ./*_v*.pdf ./*_v*.tex 2>/dev/null
+    return 0
 }
 
 # Main

@@ -2,7 +2,7 @@
 # File: tests/scripts/shell/modules/test_cleanup.py
 # Test file for: scripts/shell/modules/cleanup.sh
 
-"""The label numbers of the last compile survive the clean-up. Real cleanup.sh."""
+"""The clean-up keeps the author's files and the new label numbers. Real cleanup.sh."""
 
 import os
 import shutil
@@ -29,7 +29,10 @@ def clean(tmp_path):
     in_the_logs = root / "02_supplementary" / "logs" / "supplementary.aux"
     in_the_logs.parent.mkdir(exist_ok=True)
 
-    def run(copy, written):
+    def run(copy, written, author=None):
+        if author is not None:
+            (root / author).parent.mkdir(parents=True, exist_ok=True)
+            (root / author).write_text("my work", encoding="utf-8")
         for path, state in ((beside_the_pdf, copy), (in_the_logs, written)):
             path.unlink(missing_ok=True)
             if state is not None:
@@ -51,6 +54,8 @@ def clean(tmp_path):
             text=True,
         )
         assert proc.returncode == 0, proc.stdout + proc.stderr
+        if author is not None:
+            return (root / author).is_file()
         return in_the_logs.read_text(encoding="utf-8")
 
     return run
@@ -72,6 +77,27 @@ def test_numbers_written_beside_the_document_go_to_the_logs(clean):
     kept = clean(copy, None)
     # Assert
     assert kept == NEW
+
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "response_v2.tex",
+        "supplier_volume.pdf",
+        "02_supplementary/contents/discussion_bak.tex",
+        "02_supplementary/contents/figures/caption_and_media/02_subakut.tif",
+        "02_supplementary/contents/#discussion.tex#",
+        "02_supplementary/minutes_of_the_meeting.log",
+    ],
+)
+def test_a_file_of_the_author_stays_whatever_its_name(clean, name):
+    # Arrange
+    numbers = (NEW, 2_000_000)
+    # Act
+    stayed = clean(numbers, None, author=name)
+    # Assert
+    assert stayed
 
 
 # EOF

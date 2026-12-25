@@ -18,13 +18,12 @@ def register_tools(mcp: FastMCP) -> None:
     ) -> dict:
         """Sweep LaTeX build artefacts for a document type.
 
-        Removes *bak* and Emacs temp (#*#) files recursively, moves top-level
-        aux/log files into the project's doc_log_dir, removes progress.log
-        files, and removes versioned *_v*.pdf / *_v*.tex files -- never touching
-        anything outside the project root. doc_type: 'manuscript' (default),
-        'supplementary', or 'revision'. dry_run=True previews (nothing mutated).
-        Returns {success, bak_removed, emacs_removed, aux_moved,
-        progress_removed, versioned_removed, log_dir, dry_run, error}.
+        Moves the files LaTeX wrote beside the PDF (<doc_type>.aux, .log, ...)
+        into the project's doc_log_dir. Deletes nothing: files that look like old
+        copies (*bak*, #*#, *_v*.tex) stay and are named in left_in_place.
+        doc_type: 'manuscript' (default), 'supplementary', or 'revision'.
+        dry_run=True previews (nothing mutated). Returns {success, aux_moved,
+        left_in_place, log_dir, dry_run, error}.
         """
         return _clean(project_dir, doc_type, dry_run)
 

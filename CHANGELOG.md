@@ -54,6 +54,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   can become wider and a text can say 0.04996 where the PDF said 0.0500: read your numbers once.
   To round as before, put `\sisetup{round-mode=figures,round-precision=3}` in
   `00_shared/preamble.tex`.
+- A compile no longer deletes files because of their names. `response_v2.tex`,
+  `supplier_volume.pdf`, `contents/discussion_bak.tex` and a figure `02_subakut.tif` were deleted
+  for good at the end of each compile. Only the files LaTeX writes beside the PDF are moved to the
+  log folder now. `scitex-writer clean-artifacts` does the same and names the files that look like
+  old copies instead of deleting them; its `*_removed` counts are always 0.
 
 ## [2.61.0] - 2026-12-25
 
