@@ -21,6 +21,14 @@ jobs:
   latex:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      TEX_PACKAGES: >-
+        texlive-latex-extra texlive-fonts-recommended texlive-fonts-extra
+        texlive-science texlive-publishers texlive-bibtex-extra
+        texlive-xetex texlive-lang-japanese texlive-extra-utils
+        latexmk latexdiff cm-super fonts-noto-cjk
+        latex-cjk-common latex-cjk-japanese latex-cjk-japanese-wadalab
+        poppler-utils ghostscript imagemagick parallel postgresql
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,17 +38,42 @@ jobs:
         with:
           python-version: "3.12"
 
+      # 1.35 GB of packages, kept between runs of this job. Only a run of develop
+      # (or one started by hand) keeps them; a pull request reads them. A job that
+      # builds or publishes the package never reads a kept file.
+      - name: Name the kept packages
+        id: tex
+        run: |
+          echo "folder=$HOME/tex-packages" >>"$GITHUB_OUTPUT"
+          echo "list=tex-packages-$(echo $TEX_PACKAGES | sha256sum | cut -c1-16)" >>"$GITHUB_OUTPUT"
+          echo "image=$ImageOS-$ImageVersion" >>"$GITHUB_OUTPUT"
+
+      - name: Fetch the kept packages
+        id: kept
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.tex.outputs.folder }}
+          key: ${{ steps.tex.outputs.list }}-${{ steps.tex.outputs.image }}
+          restore-keys: ${{ steps.tex.outputs.list }}-
+
       - name: Install TeX
         timeout-minutes: 15
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            texlive-latex-extra texlive-fonts-recommended texlive-fonts-extra \
-            texlive-science texlive-publishers texlive-bibtex-extra \
-            texlive-xetex texlive-lang-japanese texlive-extra-utils \
-            latexmk latexdiff cm-super fonts-noto-cjk \
-            latex-cjk-common latex-cjk-japanese latex-cjk-japanese-wadalab \
-            poppler-utils ghostscript imagemagick parallel postgresql
+          # apt itself would take a changed file of the same size
+          sudo .github/ci/checked_debs.sh "$TEX_FOLDER" $TEX_PACKAGES
+          sudo apt-get -o Dir::Cache::Archives="$TEX_FOLDER" -o APT::Keep-Downloaded-Packages=true \
+            install -y --no-install-recommends $TEX_PACKAGES
+          sudo chmod -R a+rX "$TEX_FOLDER"
+        env:
+          TEX_FOLDER: ${{ steps.tex.outputs.folder }}
+
+      - name: Keep the packages for the next run
+        if: github.event_name != 'pull_request' && steps.kept.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.tex.outputs.folder }}
+          key: ${{ steps.kept.outputs.cache-primary-key }}
 
       - name: Install the package
         run: pip install -e ".[dev]" pypdf scitex-live-paper
