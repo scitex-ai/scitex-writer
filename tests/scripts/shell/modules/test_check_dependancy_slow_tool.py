@@ -116,6 +116,32 @@ def test_a_broken_tool_is_still_missing(tmp_path):
     assert "- pdflatex\n" in report
 
 
+# A process of its own that the tool leaves behind, as a TeX container on a busy
+# machine does. It keeps the tool's output open for a minute, then leaves a mark.
+LEFT_BEHIND = 'setsid bash -c "sleep 60; touch $0.left" & '
+
+
+def test_a_process_left_behind_does_not_hold_the_check(tmp_path):
+    # Arrange
+    answer = LEFT_BEHIND + "echo pdfTeX 3.14"
+    # Act
+    _report(tmp_path, 30, answer)
+    # Assert: the check ended before that process did
+    assert not (tmp_path / "bin/pdflatex.left").exists()
+
+
+def test_the_limit_holds_when_a_process_is_left_behind(tmp_path):
+    # Arrange
+    answer = LEFT_BEHIND + "sleep 60"
+    # Act
+    _, report = _report(tmp_path, 1, answer)
+    # Assert
+    assert (
+        "no answer within 1 s" in report,
+        (tmp_path / "bin/pdflatex.left").exists(),
+    ) == (True, False)
+
+
 def test_only_slow_tools_give_the_code_for_try_again(tmp_path):
     # Arrange: every TeX tool is there and slow, so nothing is missing
     limit = 1
