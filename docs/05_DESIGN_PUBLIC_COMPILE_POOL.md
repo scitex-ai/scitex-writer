@@ -48,6 +48,13 @@ writer API does, so the web process never runs it.
    - a wall clock of 120 s (public) or 300 s (member), enforced by killing
      the process group.
 
+   A job stopped by either time limit fails with `writer.time_limit_reached`
+   and says the time; `limit` is `cpu_seconds` or `wall_seconds`. The CPU
+   limit stops TeX, not latexmk, which then ends with code 12 as for any
+   mistake. The worker therefore reads the program's return code (152, from
+   SIGXCPU) in latexmk's last summary, and checks that the programs used that
+   much CPU time.
+
    The page count is read from pdfTeX's `Output written on ... (N pages, B
    bytes)` log line. A PDF over 50 pages or 20 MB (public) fails the job
    with `writer.limits_exceeded`, and the problem's `limit` names which

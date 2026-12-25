@@ -12,6 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The part of the editor that saves without overwriting others comes from
   scitex-sdk now, which other apps can use too. Nothing changes on the page, and
   unsaved text a browser already keeps is found. Needs scitex-sdk 0.5.40.
+- API: a compile stopped by a time limit answers `writer.time_limit_reached` instead
+  of `writer.limits_exceeded`, and says the time. `limit` still names which one.
+
+### Fixed
+
+- A paper that never ends and is stopped at the processor-time limit says so. It said
+  `writer.compile_failed`, as if the text had a mistake.
+- In Japanese, the message after a compile that took too long says what to look for.
 
 ## [2.61.0] - 2026-12-25
 
