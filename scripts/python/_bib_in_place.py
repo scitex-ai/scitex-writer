@@ -11,7 +11,10 @@ the entries. Here only what the merge changed is changed: an entry that got new
 fields, a repeated entry, and new entries at the end.
 """
 
+import os
 import re
+import shutil
+import tempfile
 from pathlib import Path
 from typing import List, Optional, Tuple
 
@@ -104,6 +107,39 @@ def keep_copy(path: Path) -> Path:
     return copy
 
 
-__all__ = ["edited", "keep_copy"]
+def line_end(path: Path) -> str:
+    """The line end most lines of ``path`` have; ``\\n`` for a new file."""
+    data = path.read_bytes() if path.is_file() else b""
+    windows = data.count(b"\r\n")
+    return "\r\n" if windows > data.count(b"\n") - windows else "\n"
+
+
+def put(path: Path, text: str) -> None:
+    """Replace ``path`` in one step, with its line ends and its rights.
+
+    A compile that is stopped leaves the old file or the new one, never a part.
+    A link stays a link.
+    """
+    real = path.resolve()
+    end = line_end(real)
+    handle, name = tempfile.mkstemp(prefix=f".{real.name}.", suffix=".tmp", dir=real.parent)
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8", newline=end) as file:
+            file.write(text)
+            file.flush()
+            os.fsync(file.fileno())
+        if real.exists():
+            shutil.copymode(real, name)
+        else:
+            mask = os.umask(0)
+            os.umask(mask)
+            os.chmod(name, 0o666 & ~mask)
+        os.replace(name, real)
+    except BaseException:
+        Path(name).unlink(missing_ok=True)
+        raise
+
+
+__all__ = ["edited", "keep_copy", "line_end", "put"]
 
 # EOF
