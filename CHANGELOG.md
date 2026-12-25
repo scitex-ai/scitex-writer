@@ -91,6 +91,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A deleted panel disappears from the composed figure. For panels made by an earlier version the compile names the leftover file to delete.
 - Cropping never changes the author's picture: a copy is cropped. A picture put into `jpg_for_compilation/` by hand is not cropped, and the compile says so.
 - `manuscript-latest.pdf` (and the one of the supplement and the revision) always shows the PDF of the last compile; in projects with old archives it showed a PDF from long ago.
+- Removing a reference (`bib remove`) leaves the comment and the entries behind it, and the rest of the file, exactly as they are. An entry without a closing brace is not removed; the message says so.
+- `bib merge` adds new references to `bibliography.bib` and leaves what is there as it is, comments too. A reference that says something else in another file is not taken over; the result names it (`differs`, `message`).
 
 ## [2.61.0] - 2026-12-25
 
