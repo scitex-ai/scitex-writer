@@ -8,6 +8,7 @@ became a comment, and the PDF was made without that text. The real flattener on
 made-up papers.
 """
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -128,6 +129,47 @@ def test_a_style_file_is_read_once(tmp_path):
     done, text = _flatten(tmp_path, methods=twice)
     # Assert
     assert (done.returncode, text.count("\\newcommand{\\mine}")) == (0, 1)
+
+
+@pytest.mark.parametrize(
+    "folder, name",
+    [
+        ("01_manuscript", "manuscript"),
+        ("02_supplementary", "supplementary"),
+        ("03_revision", "revision"),
+    ],
+)
+def test_the_template_as_shipped_is_not_stopped(tmp_path, folder, name):
+    # Arrange
+    parts = ("00_shared", "01_manuscript", "02_supplementary", "03_revision")
+    for part in parts:
+        shutil.copytree(_SCRIPTS.parents[1] / part, tmp_path / part, symlinks=True)
+    for compiled in tmp_path.glob("0*/contents/tables/compiled/[0-9]*.tex"):
+        compiled.unlink()
+    # Act
+    done = subprocess.run(
+        [sys.executable, str(_SCRIPTS / "compile_tex_structure.py"),
+         f"{folder}/base.tex", f"{folder}/{name}.tex"],
+        cwd=tmp_path, capture_output=True, text=True,
+    )  # fmt: skip
+    # Assert
+    assert done.returncode == 0, done.stderr
+
+
+def test_a_mistyped_name_in_a_revision_is_still_named(tmp_path):
+    # Arrange
+    (tmp_path / "03_revision").mkdir()
+    (tmp_path / "03_revision/base.tex").write_text(
+        "\\input{./03_revision/contents/reviewer1/R1_01_respnse}\n", encoding="utf-8"
+    )
+    # Act
+    done = subprocess.run(
+        [sys.executable, str(_SCRIPTS / "compile_tex_structure.py"),
+         "03_revision/base.tex", "03_revision/revision.tex"],
+        cwd=tmp_path, capture_output=True, text=True,
+    )  # fmt: skip
+    # Assert
+    assert done.returncode == 1 and "R1_01_respnse" in done.stdout + done.stderr
 
 
 # EOF

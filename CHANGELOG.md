@@ -7,46 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-- A Japanese paper is counted in characters (文字数): every printed character counts as one,
-  punctuation, Latin letters and digits included, white space not. The first page, the compile
-  output, `count_words` and `check-limits` say the unit. The first page of such a paper has its line
-  in Japanese. Before, `texcount` counted a kana or kanji as one "word" and left out punctuation.
-  Papers in other languages are counted in words as before. `limits.unit: characters | words | auto`
-  overrides the choice.
-- `limits.characters` in `config/config_manuscript.yaml`: the limits of a text counted in
-  characters. `limits.words` is not applied to it, and `check-limits` says so.
-- `limits.words` and `limits.characters` take any section file: `<name>: 200` for
-  `contents/<name>.tex`.
-
-### Changed
-
-- The abstract and the sections open as plain text: the LaTeX lines around it are hidden and stay in the
-  file. "Edit as LaTeX" shows them. A sentence says that the sample text can be deleted.
-- "Cite" offers a search for a new paper in Scholar when nothing matches.
-- After a change is saved, a line above the PDF says that the page shows an older text. Its button makes
-  the page again.
-- "Compile" makes the whole paper and shows it, also when a section was shown before. A message
-  says when the PDF is ready. The choice beside the button still shows one section.
-- The part of the editor that saves without overwriting others comes from
-  scitex-sdk now, which other apps can use too. Nothing changes on the page, and
-  unsaved text a browser already keeps is found. Needs scitex-sdk 0.5.40.
-- API: a compile stopped by a time limit answers `writer.time_limit_reached` instead
-  of `writer.limits_exceeded`, and says the time. `limit` still names which one.
-- `contents/wordcount.tex` has the place for the Japanese line. `update-project` brings it into a
-  project whose file nobody changed. A line you changed stays, and the compile says that it may still
-  call the characters words.
-
 ### Fixed
 
-- Ctrl+A selects the whole text. It went to the start of the line.
-- The quick preview in the dark look prints header, footnotes and page number in light letters. They
-  were black on dark grey.
-- A paper that never ends and is stopped at the processor-time limit says so. It said
-  `writer.compile_failed`, as if the text had a mistake.
-- In Japanese, the message after a compile that took too long says what to look for.
-- The release checks no longer fail on a busy machine: their own Git and shell calls
-  have 120 seconds instead of 3 to 7.
 - Numbers are printed as they are written. The template rounded every number in `\num`, `\SI`,
   `\qty` and `S` columns to three figures, without a word: 12345 patients became 12 300, the year
   2024 became 2020, 1234.5 mg became 1230 mg, and 0.04996 became 0.0500. After
@@ -97,6 +59,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Claims: the writer warns when a number of a statistic is not printed (a `t` without `df`, `W`, `ci`) and when a template names a field the claim does not have. What is printed has not changed.
 - Tables from CSV print names and codes as they are written (`007`, `1e5`, `NA`, long identifiers); decimal numbers are still rounded to 3 places and lined up. A cell `...` is a cell, and the note on omitted rows counts them correctly (it said one too many). An empty cell still prints `--`; `NA` now prints `NA`.
 - CSV to LaTeX (`csv_to_latex` in Python, the command line and MCP): special characters of a cell or header are escaped, so `5% lower` no longer hides the rest of the row, and `007` stays `007`. A cell with `$` or a backslash is taken as LaTeX.
+
+## [2.61.1] - 2026-12-25
+
+Not published: its changes are part of 2.62.0.
+
+### Added
+- A Japanese paper is counted in characters (文字数): every printed character counts as one,
+  punctuation, Latin letters and digits included, white space not. The first page, the compile
+  output, `count_words` and `check-limits` say the unit. The first page of such a paper has its line
+  in Japanese. Before, `texcount` counted a kana or kanji as one "word" and left out punctuation.
+  Papers in other languages are counted in words as before. `limits.unit: characters | words | auto`
+  overrides the choice.
+- `limits.characters` in `config/config_manuscript.yaml`: the limits of a text counted in
+  characters. `limits.words` is not applied to it, and `check-limits` says so.
+- `limits.words` and `limits.characters` take any section file: `<name>: 200` for
+  `contents/<name>.tex`.
+
+### Changed
+
+- The abstract and the sections open as plain text: the LaTeX lines around it are hidden and stay in the
+  file. "Edit as LaTeX" shows them. A sentence says that the sample text can be deleted.
+- "Cite" offers a search for a new paper in Scholar when nothing matches.
+- After a change is saved, a line above the PDF says that the page shows an older text. Its button makes
+  the page again.
+- "Compile" makes the whole paper and shows it, also when a section was shown before. A message
+  says when the PDF is ready. The choice beside the button still shows one section.
+- The part of the editor that saves without overwriting others comes from
+  scitex-sdk now, which other apps can use too. Nothing changes on the page, and
+  unsaved text a browser already keeps is found. Needs scitex-sdk 0.5.40.
+- API: a compile stopped by a time limit answers `writer.time_limit_reached` instead
+  of `writer.limits_exceeded`, and says the time. `limit` still names which one.
+- `contents/wordcount.tex` has the place for the Japanese line. `update-project` brings it into a
+  project whose file nobody changed. A line you changed stays, and the compile says that it may still
+  call the characters words.
+
+### Fixed
+
+- Ctrl+A selects the whole text. It went to the start of the line.
+- The quick preview in the dark look prints header, footnotes and page number in light letters. They
+  were black on dark grey.
+- A paper that never ends and is stopped at the processor-time limit says so. It said
+  `writer.compile_failed`, as if the text had a mistake.
+- In Japanese, the message after a compile that took too long says what to look for.
+- The release checks no longer fail on a busy machine: their own Git and shell calls
+  have 120 seconds instead of 3 to 7.
 
 ## [2.61.0] - 2026-12-25
 
