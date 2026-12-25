@@ -212,26 +212,9 @@ compile_with_lock() {
             # shellcheck source=/dev/null
             source "$SCITEX_WRITER_ENGINE_ROOT/config/load_config.sh" manuscript >/dev/null 2>&1
 
-            # Update symlink to latest archive version (prevents viewing corrupted PDFs during compilation)
-            local archive_dir="${SCITEX_WRITER_VERSIONS_DIR}"
-            local latest_archive
-            latest_archive=$(find "$archive_dir" -maxdepth 1 -name "${SCITEX_WRITER_DOC_TYPE}_v[0-9]*.pdf" 2>/dev/null | grep -v "_diff.pdf" | sort -V | tail -1)
-
-            if [ -n "$latest_archive" ]; then
-                # Create relative symlink to archive
-                (
-                    cd "${SCITEX_WRITER_ROOT_DIR}" || exit 1
-                    ln -sf "archive/$(basename "$latest_archive")" "${SCITEX_WRITER_DOC_TYPE}-latest.pdf"
-                )
-                echo_info "    Symlink updated: ${SCITEX_WRITER_DOC_TYPE}-latest.pdf -> archive/$(basename "$latest_archive")"
-            else
-                # Fallback if no archive exists
-                (
-                    cd "${SCITEX_WRITER_ROOT_DIR}" || exit 1
-                    ln -sf "${SCITEX_WRITER_DOC_TYPE}.pdf" "${SCITEX_WRITER_DOC_TYPE}-latest.pdf"
-                )
-                echo_info "    Symlink updated: ${SCITEX_WRITER_DOC_TYPE}-latest.pdf -> ${SCITEX_WRITER_DOC_TYPE}.pdf (no archive yet)"
-            fi
+            # shellcheck source=/dev/null
+            source "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/latest_pdf.sh"
+            echo_info "    $(link_latest_pdf "${SCITEX_WRITER_ROOT_DIR}/${SCITEX_WRITER_DOC_TYPE}.pdf") shows this PDF"
         else
             echo_error "$(date '+%H:%M:%S') - Compilation failed"
         fi
