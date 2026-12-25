@@ -87,6 +87,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Import of a Word paper: a citation number now means the reference with that number, also when one was deleted from the list. Two numbers that are a result ("IQR [2, 5]", "95% CI [2, 4]") and powers ("χ²", "R²") stay as they are. The import lists every number that became a citation, and every number in brackets that did not, for you to check.
 - Import of a Word paper: text that was moved while changes were tracked is imported at its new place (it was missing) and counts as a tracked change.
 - LaTeX table to CSV: the header, the first and the last row of a table with `\toprule`, `\midrule` and `\bottomrule` are kept (they were dropped and the second row became the header). Merged cells, colours and `\&` are read as well.
+- A corrected picture is printed also when its file date is older than the last compile (copied with `cp -p` or `rsync -a`): the writer compares contents, not dates. Where a JPG or PNG that the writer may not have made shows something else than its source, it stays and the compile names it.
+- A deleted panel disappears from the composed figure. For panels made by an earlier version the compile names the leftover file to delete.
+- Cropping never changes the author's picture: a copy is cropped. A picture put into `jpg_for_compilation/` by hand is not cropped, and the compile says so.
 
 ## [2.61.0] - 2026-12-25
 
