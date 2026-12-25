@@ -90,6 +90,24 @@ _stxw_setting_inside() {
     [ "$place" = "$root" ] || [ "${place#"$root"/}" != "$place" ]
 }
 
+# stxw_take_image NAME VALUE: the image a project's settings name, unless
+# something stronger has named one. For Python: print_image.sh.
+stxw_take_image() {
+    local name="$1" value="$2"
+    # On a server the images are the server's own.
+    stxw_on_a_server && return 0
+    # An image the person names in the environment wins.
+    if [ -n "${!name:-}" ]; then
+        [ -f "${!name}" ] || echo_warning "$name names no file: ${!name}" >&2
+        return 0
+    fi
+    # shellcheck disable=SC2016,SC2088
+    case "$value" in '$HOME/'* | '~/'*) value="$HOME/${value#*/}" ;; esac
+    printf -v "$name" '%s' "$value"
+    # shellcheck disable=SC2163  # the variable named by $name
+    export "$name"
+}
+
 # stxw_read_settings FILE PROJECT: assign and export every setting above.
 # Returns 1 and says which setting it is when a value cannot be used.
 stxw_read_settings() {
@@ -120,21 +138,13 @@ stxw_read_settings() {
             continue
         fi
         if [ "$kind" = image ]; then
-            # On a server the images are the server's own.
-            [ "$confined" = true ] && continue
-            # An image the person names in the environment wins.
-            if [ -n "${!name:-}" ]; then
-                [ -f "${!name}" ] || echo_warning "$name names no file: ${!name}" >&2
-                continue
-            fi
+            stxw_take_image "$name" "$value"
+            continue
         fi
         case "$value" in
         "" | null) ;;
         *)
-            if [ "$kind" = image ]; then
-                # shellcheck disable=SC2016,SC2088
-                case "$value" in '$HOME/'* | '~/'*) value="$HOME/${value#*/}" ;; esac
-            elif [ "$kind" = path ] && [ "$confined" = true ] &&
+            if [ "$kind" = path ] && [ "$confined" = true ] &&
                 ! _stxw_setting_inside "$project" "$value"; then
                 echo_error "config $file: ${key#.} leads outside the project: $value"
                 bad=1
