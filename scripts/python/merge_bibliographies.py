@@ -14,7 +14,8 @@ Deduplication strategy:
 4. Merges metadata from duplicates
 
 Entries that say they are different papers (another DOI, other authors) are
-never merged.
+never merged. When one cite key stands for two papers the merge stops, names
+both and writes nothing: BibTeX would print one of them for both.
 
 STUB-VS-REAL PRECEDENCE
 -----------------------
@@ -58,6 +59,7 @@ except ImportError as exc:
 
 
 from _bib_dedup import (  # noqa: E402,F401 - re-exported (public API of this script)
+    KeyConflict,
     deduplicate_entries,
     get_doi,
     is_stub,
@@ -249,6 +251,7 @@ def merge_bibtex_files(
 
     # Load and parse all files
     all_entries = []
+    sources = []
     written = None  # (text, entries) of the output file, when it is an input
     failed = []
     for bib_file in bib_files:
@@ -260,6 +263,7 @@ def merge_bibtex_files(
             failed.append(bib_file)
             continue
         all_entries.extend(entries)
+        sources.extend([bib_file.name] * len(entries))
         if bib_file == output_path:
             written = (text, [dict(e) for e in entries])
         if verbose:
@@ -277,7 +281,19 @@ def merge_bibtex_files(
         return False
 
     # Deduplicate (keeping the key spellings the manuscript cites)
-    unique_entries, stats = deduplicate_entries(all_entries, cited_keys(bib_dir))
+    try:
+        unique_entries, stats = deduplicate_entries(
+            all_entries, cited_keys(bib_dir), sources
+        )
+    except KeyConflict as conflict:
+        print(f"ERROR: {conflict}")
+        print(
+            "  Two papers: give one of them another key, in the .bib file and in "
+            "the text.\n"
+            "  One paper: make the two entries agree, or delete one of them.\n"
+            f"  Until then {output_path} is left unchanged."
+        )
+        return False
 
     # The author's own bibliography.bib is edited in place: comments and order
     # stay. Another output is written anew, sorted by citation key.

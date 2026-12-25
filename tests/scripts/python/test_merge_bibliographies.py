@@ -23,6 +23,7 @@ pytest.importorskip("bibtexparser")
 # handled by importorskip above, so any OTHER import failure here is a real
 # breakage of the module under test and must FAIL loudly, never skip.
 from merge_bibliographies import (  # noqa: E402
+    KeyConflict,
     deduplicate_entries,
     get_doi,
     is_stub,
@@ -337,19 +338,17 @@ class TestDeduplicateEntries:
             and (stats["duplicates_merged"] == 1)
         )
 
-    def test_deduplicate_cite_key_takes_precedence_over_differing_content(self):
-        """A repeated cite key collapses even when DOI/title differ."""
+    def test_one_key_for_two_papers_names_both(self):
+        """One key, two DOIs: BibTeX would print one paper for both."""
         # Arrange
         entries = [
             {"ID": "dupkey", "doi": "10.1/a", "title": "Title A", "year": "2023"},
             {"ID": "dupkey", "doi": "10.2/b", "title": "Title B", "year": "2024"},
         ]
-
         # Act
-        unique, stats = deduplicate_entries(entries)
-
         # Assert
-        assert len(unique) == 1
+        with pytest.raises(KeyConflict, match='dupkey(.|\n)*"Title A"(.|\n)*"Title B"'):
+            deduplicate_entries(entries)
 
     def test_deduplicate_distinct_cite_keys_kept(self):
         """Distinct cite keys with no DOI/title overlap must both survive."""

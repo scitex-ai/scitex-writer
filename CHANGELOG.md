@@ -67,6 +67,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A compile keeps the comments, `@string` lines and order in `bibliography.bib`: it adds new
   references at the end, adds missing fields, and removes a repeated entry. It wrote the file anew,
   sorted and without comments.
+- When one cite key stands for two different papers, the compile stops and names both with their
+  files. It kept one of them, called the other a duplicate, and `\cite` printed the wrong paper. This
+  can stop a project that compiled before, also when a key has the DOI of the preprint in one file
+  and the DOI of the journal in another: give one of them another key, or make the entries agree.
 
 ## [2.61.0] - 2026-12-25
 

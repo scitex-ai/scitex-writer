@@ -8,7 +8,8 @@
 An entry may be the same as another by cite key (compared as BibTeX does,
 ignoring case), DOI, or normalized title and year; _bib_same_paper.py then says
 whether it is. Duplicates are merged with real-beats-stub precedence; see
-merge_bibliographies.py for the rationale.
+merge_bibliographies.py for the rationale. One key for two papers raises
+:class:`KeyConflict`.
 """
 
 import re
@@ -18,8 +19,12 @@ from typing import Iterable, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 # The SSoT for "what is a scholar stub" (check_citations.py gates on it).
-from _bib_same_paper import doi_id, same_paper  # noqa: E402
+from _bib_same_paper import described, doi_id, same_paper  # noqa: E402
 from check_citations import STUB_JOURNAL_MARKERS, STUB_NOTE_MARKERS  # noqa: E402
+
+
+class KeyConflict(ValueError):
+    """A cite key stands for two different papers; the text names both."""
 
 
 def normalize_title(title: str) -> str:
@@ -126,6 +131,7 @@ def merge_duplicate_pair(existing: dict, duplicate: dict) -> dict:
 def deduplicate_entries(
     entries: List[dict],
     cited: Optional[Iterable[str]] = None,
+    sources: Optional[List[str]] = None,
 ) -> tuple[List[dict], dict]:
     """
     Deduplicate BibTeX entries by cite key, DOI, and title.
@@ -140,7 +146,8 @@ def deduplicate_entries(
     it undefined and the reference missing from the PDF.
 
     Entries that say they are different papers (see _bib_same_paper.py) are
-    never merged.
+    never merged. Under one key they raise :class:`KeyConflict`, which names
+    both and their files (``sources``, one name per entry).
 
     Returns:
         (unique_entries, stats)
@@ -150,11 +157,14 @@ def deduplicate_entries(
     id_index = {}  # cite key, lower-cased (BibTeX identity) -> index in unique
     doi_index = {}  # DOI -> indexes in unique list
     title_index = {}  # (normalized_title, year) -> indexes in unique list
+    origin = []  # index in unique -> (the entry as written, its file)
+    conflicts = []
     duplicates_found = 0
     duplicates_merged = 0
     keys_kept = 0  # same work under another cite key, kept
 
-    for entry in entries:
+    for number, entry in enumerate(entries):
+        source = sources[number] if sources else ""
         doi = doi_id(entry)
         title = entry.get("title", "")
         year = entry.get("year", "")
@@ -173,6 +183,15 @@ def deduplicate_entries(
         if cite_key and key_id in id_index:
             merge_with_idx = id_index[key_id]
             same_key = True
+            stored = unique[merge_with_idx]
+            if not same_paper(stored, entry, True, is_stub(stored) or is_stub(entry)):
+                first, first_file = origin[merge_with_idx]
+                conflicts.append(
+                    f'the key "{cite_key}" stands for two different papers:\n'
+                    f"    {described(first, first_file)}\n"
+                    f"    {described(entry, source)}"
+                )
+                continue
         # Check by DOI (most reliable content match), then by title + year
         else:
             alike = doi_index.get(doi, []) if doi else []
@@ -188,6 +207,7 @@ def deduplicate_entries(
             # New unique entry, indexed by position
             new_idx = len(unique)
             unique.append(entry)
+            origin.append((entry, source))
             if cite_key:
                 id_index[key_id] = new_idx
             if doi:
@@ -218,7 +238,11 @@ def deduplicate_entries(
             alias["ID"] = cite_key
             id_index[key_id] = len(unique)
             unique.append(alias)
+            origin.append((entry, source))
             keys_kept += 1
+
+    if conflicts:
+        raise KeyConflict("\n".join(conflicts))
 
     stats = {
         "total_input": len(entries),

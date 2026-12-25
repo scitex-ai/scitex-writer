@@ -201,6 +201,10 @@ authors: many papers are called "Editorial" in the same year.
 # → Merged (no DOI available, using title+year and authors)
 ```
 
+**One key, two papers**: when one key stands for two different papers, the compile stops and
+names both, because BibTeX would print one of them for both. Give one of them another key, in the
+`.bib` file and in the text. If it is one paper, make the two entries agree or delete one.
+
 ### Metadata Merging
 
 When duplicates are found, metadata is merged:
