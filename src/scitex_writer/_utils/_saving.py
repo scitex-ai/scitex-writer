@@ -56,11 +56,13 @@ def save_float(
     other: str,
     data: bytes,
     version: Optional[str] = None,
+    link_to: Optional[Path] = None,
 ) -> dict:
     """Write the caption file and the data or image beside it, together.
 
     ``version`` is the :func:`float_version` this is based on; ``"none"``
-    refuses a taken name. Without it both files are replaced. Returns
+    refuses a taken name. Without it both files are replaced. With ``link_to``
+    the second file is a link to it instead of a copy of ``data``. Returns
     ``{"version": ..., "replaced": whether something was there}``.
     """
     files = WorkspaceFiles(folder)
@@ -71,7 +73,10 @@ def save_float(
         before["version"] = current = float_version(folder, names)
         if version is not None and version != current:
             raise FileChanged(current, expected=version, path=caption)
-        files.replace_entry(other, data)
+        if link_to is None:
+            files.replace_entry(other, data)
+        else:
+            files.link_entry(other, link_to)
         return caption_text.encode("utf-8")
 
     files.change(caption, change)

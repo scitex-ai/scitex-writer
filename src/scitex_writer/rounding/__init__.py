@@ -46,7 +46,8 @@ def _workspace(project: Path) -> tuple[Path, Path]:
     """The folder of the documents, and the folder no link may leave."""
     project = project.resolve()
     inner = project / ".scitex" / "writer"
-    if not (project / "00_shared").is_dir() and (inner / "00_shared").is_dir():
+    own = project / "01_manuscript" / "base.tex", project / "config/config_manuscript.yaml"
+    if (inner / "00_shared").is_dir() and not any(path.is_file() for path in own):
         return inner.resolve(), project
     if project.parts[-2:] == (".scitex", "writer"):
         return project, project.parents[1]

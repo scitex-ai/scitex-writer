@@ -11,6 +11,7 @@ Thin wrapper delegating to _compile.content for business logic.
 from typing import Literal, Optional
 
 from .._compile.content import compile_content as _compile_content
+from .utils import resolve_project_path
 
 
 def compile_content(
@@ -29,7 +30,7 @@ def compile_content(
     """
     return _compile_content(
         latex_content,
-        project_dir=project_dir,
+        project_dir=str(resolve_project_path(project_dir)) if project_dir else None,
         color_mode=color_mode,
         name=name,
         timeout=timeout,

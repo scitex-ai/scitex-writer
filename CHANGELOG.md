@@ -30,6 +30,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A table is shrunk until it fits the page, also to letters nobody can read. `check-overflow`, which
   runs with each compile, names a table whose letters are smaller than 6pt (`overflow.min_font_pt`) and
   says what to do. With the level `error` this stops a compile that passed before.
+- **Look beside the writer folder of your projects: tables, figures and references may lie there that
+  are in no PDF.** `tables add`, `figures add` and `bib add` wrote into `<project>/01_manuscript` and
+  `<project>/00_shared` when they were run from the project folder or with `-p <project>`; the compile
+  reads `<project>/.scitex/writer`. Listing, archiving, rendering, checks, export and the MCP tools did
+  not find the paper there either. Every command, function and MCP tool now finds it as the compile does.
+  - **Files that already lie in the wrong place**: each command names them once and gives the line that
+    copies these files over. Nothing is moved, and a file with other content on the right side is not replaced.
+  - A folder that holds no paper is refused; before, a new `01_manuscript` was made in it.
+- `tables add` and `figures add` link a file from the project's `scripts/`, as the editor does, so that
+  it reaches the PDF when your code writes it again. Other files are copied; when your setting
+  `media_provenance: error` will refuse the copy, the command says so at once and not only the compile.
+- `tables add` with the name of a CSV file that does not exist is an error. The name itself was stored
+  as the table.
 - The PDF that compares two versions is built with the same container image as the manuscript.
   `scitex-writer compile diff` did not read `paths.texlive_apptainer_sif` in the project's settings and
   took the image in the home folder. When `SCITEX_WRITER_TEXLIVE_APPTAINER_SIF` names no file, this

@@ -21,6 +21,8 @@ import re
 from pathlib import Path
 from typing import TypedDict
 
+from .._mcp.utils import resolve_project_path
+
 # Default data directory
 _DEFAULT_DATA_DIR = Path(__file__).parent / "data"
 
@@ -271,7 +273,7 @@ def generate_ai2_prompt(
         SCITEX_WRITER_PROMPT_ASTA_RELATED: Custom template for related papers
         SCITEX_WRITER_PROMPT_ASTA_COAUTHORS: Custom template for collaborators
     """
-    project_path = Path(project_path)
+    project_path = resolve_project_path(project_path)
 
     # Validate search_type and get template
     try:
