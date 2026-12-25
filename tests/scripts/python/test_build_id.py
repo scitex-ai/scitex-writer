@@ -121,3 +121,13 @@ def test_legacy_builds_migrated_to_runtime(tmp_path):
         b["build_id"] for b in json.loads(runtime_json.read_text())["builds"]
     ]
     assert "legacy1" in migrated_ids
+
+
+def test_a_build_notes_the_version_of_the_writer(tmp_path):
+    # Arrange
+    out = Path("out.tex")
+    # Act
+    register_build("a1", "manuscript", out, project_root=tmp_path, writer_version="2.64.0")
+    # Assert
+    held = tmp_path / ".scitex/writer/runtime/builds/builds.json"
+    assert json.loads(held.read_text())["builds"][0]["writer"] == "2.64.0"

@@ -26,6 +26,7 @@ three decimal places. A new compile prints them as they are written; the report
 names them (``cells_changed``) because a paper that is sent still shows them.
 """
 
+import json
 from pathlib import Path
 from typing import Iterable, Optional, Union
 
@@ -103,6 +104,9 @@ def printed_numbers(
         2.63.0 printed with another value (0.04996 as 0.05), ``cells_zeros`` :
         with other zeros (0.5 as 0.50). Not in a PDF this version makes.
 
+        ``compiled_before`` : whether such a writer is known to have
+        compiled this paper here, so that a PDF with these cells existed.
+
         ``own_rounding`` : where a ``\\sisetup`` of the author switches
         rounding on.
 
@@ -119,6 +123,20 @@ def _read(project_dir, documents) -> Reader:
     for name in documents or DOCUMENTS:
         reader.document(DOCUMENTS[name])
     return reader
+
+
+def _compiled_before(reader: Reader) -> bool:
+    """Did a writer up to 2.63.0 compile here? Only later ones note their version."""
+    store = reader.root / ".scitex" / "writer"
+    for folder in (store / "runtime" / "builds", store / "builds"):
+        held = reader.file(folder / "builds.json")
+        try:
+            builds = json.loads(held.read_bytes())["builds"] if held else []
+            if any("writer" not in build for build in builds):
+                return True
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return False
 
 
 def _report(reader: Reader) -> dict:
@@ -146,6 +164,7 @@ def _report(reader: Reader) -> dict:
         "commas": commas,
         "cells_changed": cells[True],
         "cells_zeros": cells[False],
+        "compiled_before": _compiled_before(reader),
         "relying": reader.relying,
         "unread": reader.unread,
         "old_line_in": reader.old_line,
@@ -266,17 +285,23 @@ def cell_lines(report: dict) -> list[str]:
     cells, zeros = report["cells_changed"], len(report["cells_zeros"])
     if not cells:
         return []
+    before = report["compiled_before"]
+    have, printed = ("have", "was") if before else ("would have", "would have been")
     lines = [
-        f"{len(cells)} table cell(s) have another value in a PDF made with writer "
+        f"{len(cells)} table cell(s) {have} another value in a PDF made with writer "
         "2.0.0 to 2.63.0:"
     ]
     lines += [
-        f"  {e['file']}:{e['line']}  {e['written']} was printed as {e['printed']}"
+        f"  {e['file']}:{e['line']}  {e['written']} {printed} printed as {e['printed']}"
         for e in cells
     ]
     if zeros:
-        lines.append(f"  and {zeros} more had only other zeros")
-    lines.append("This version prints a table as its CSV is written: compile again.")
+        lines.append(f"  and {zeros} more {'had' if before else 'with'} only other zeros")
+    now = "This version prints a table as its CSV is written"
+    if before:
+        lines.append(f"{now}: compile again.")
+    else:
+        lines.append(f"{now}. No compile with such a writer is known in this folder.")
     return lines
 
 

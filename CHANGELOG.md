@@ -36,6 +36,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   command says so now, as a compile does.
 - An image in the project's settings that is not there is reported, by a compile and by
   `compile diff`. The image in the home folder was taken without a word.
+- A paper with a CSV table was refused without the tool `csv2latex`, which nothing uses. It is not asked
+  for any more, and `xlsx2csv` only for Excel tables.
+- "Missing required tools" names the tools in the same line, also in the short error of a command.
+- `check-overflow` said PASS without a PDF, and after a compile that failed. It says now that there is
+  nothing to judge and why; with `--strict` or the level `error` that is an error.
+- `check-printed-numbers` says "was printed as" only when a writer up to 2.63.0 is known to have compiled
+  the paper in this folder, otherwise "would have been printed as". A compile notes its version for that.
 
 ## [2.63.0] - 2026-12-26
 

@@ -70,7 +70,6 @@ From: ubuntu:24.04
     # Install Python packages
     pip3 install --no-cache-dir \
         xlsx2csv>=0.8.0 \
-        csv2latex>=0.1.0 \
         pyyaml>=6.0
 
     # Clean up

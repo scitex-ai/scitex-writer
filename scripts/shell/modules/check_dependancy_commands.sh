@@ -116,42 +116,15 @@ check_yq() {
 }
 
 check_xlsx2csv() {
-    # Table conversion is only exercised when the manuscript actually contains
-    # xlsx/csv table sources (process_tables reads
-    # 01_manuscript/contents/tables/...). A default manuscript has none, so a
-    # fresh env missing xlsx2csv must not hard-fail every compile (2026-09-14
-    # repro: "Missing required tools: xlsx2csv, csv2latex" on a table-less doc).
-    # Only require the tool when a table source is present.
-    local _has_table_src=false
-    if [ -d 01_manuscript ]; then
-        # shellcheck disable=SC2012
-        if find 01_manuscript -type f \( -name '*.xlsx' -o -name '*.xls' -o -name '*.csv' \) -print -quit 2>/dev/null | grep -q .; then
-            _has_table_src=true
-        fi
-    fi
-    if [ "$_has_table_src" = true ] && ! command -v xlsx2csv &>/dev/null && ! stxw_run_installed python3 --has xlsx2csv &>/dev/null 2>&1; then
+    # Only for tables that are Excel files: a CSV is read without another tool.
+    local excel
+    excel=$(find 01_manuscript -type f \( -name '*.xlsx' -o -name '*.xls' \) -print -quit 2>/dev/null)
+    if [ -n "$excel" ] && ! command -v xlsx2csv &>/dev/null && ! stxw_run_installed python3 --has xlsx2csv &>/dev/null 2>&1; then
         echo "- xlsx2csv"
         echo "    - pip install xlsx2csv"
         if [ "$PKG_MANAGER" = "apt" ]; then
             echo "    - Or: ${SUDO_PREFIX}apt install xlsx2csv"
         fi
-        return 1
-    fi
-    return 0
-}
-
-check_csv2latex() {
-    # See check_xlsx2csv: only required when the manuscript has table sources.
-    local _has_table_src=false
-    if [ -d 01_manuscript ]; then
-        # shellcheck disable=SC2012
-        if find 01_manuscript -type f \( -name '*.xlsx' -o -name '*.xls' -o -name '*.csv' \) -print -quit 2>/dev/null | grep -q .; then
-            _has_table_src=true
-        fi
-    fi
-    if [ "$_has_table_src" = true ] && ! command -v csv2latex &>/dev/null && ! stxw_run_installed python3 --has csv2latex &>/dev/null 2>&1; then
-        echo "- csv2latex"
-        echo "    - pip install csv2latex"
         return 1
     fi
     return 0
@@ -292,10 +265,6 @@ check_all_dependencies() {
         echo $? >"$temp_dir/req_xlsx2csv.exit"
     ) &
     (
-        check_csv2latex >"$temp_dir/req_csv2latex" 2>&1
-        echo $? >"$temp_dir/req_csv2latex.exit"
-    ) &
-    (
         check_parallel >"$temp_dir/opt_parallel" 2>&1
         echo $? >"$temp_dir/opt_parallel.exit"
     ) &
@@ -340,8 +309,9 @@ check_all_dependencies() {
     declare -A tool_status
     local only_slow=true
     local slow_output=""
+    local missing="" slow=""
     local exit_code
-    for tool in pdflatex bibtex latexdiff texcount yq xlsx2csv csv2latex bibtexparser; do
+    for tool in pdflatex bibtex latexdiff texcount yq xlsx2csv bibtexparser; do
         exit_code=$(cat "$temp_dir/req_${tool}.exit" 2>/dev/null || echo 1)
         if [ "$exit_code" -eq 0 ]; then
             tool_status[$tool]="✓"
@@ -349,10 +319,12 @@ check_all_dependencies() {
             has_missing_required=true
             tool_status[$tool]="✗"
             if [ "$exit_code" -eq 2 ]; then
+                slow="${slow:+$slow, }$tool"
                 slow_output="${slow_output}$(cat "$temp_dir/req_${tool}")\n"
                 continue
             fi
             only_slow=false
+            missing="${missing:+$missing, }$tool"
             if [ -s "$temp_dir/req_${tool}" ]; then
                 required_output="${required_output}$(cat "$temp_dir/req_${tool}")\n"
             fi
@@ -384,11 +356,11 @@ check_all_dependencies() {
         # stdout, into result.error / the UI). A stdout-only message reads as
         # "exit 1" with no cause (the 2026-09-14 repro saw stderr_tail: null).
         if [ "$only_slow" = false ]; then
-            echo_error "    Missing required tools:"
+            echo_error "    Missing required tools: $missing"
             echo -e "$required_output" >&2
         fi
         if [ -n "$slow_output" ]; then
-            echo_error "    The check of required tools took too long:"
+            echo_error "    The check of required tools took too long: $slow"
             echo -e "$slow_output" >&2
         fi
         # 75 = EX_TEMPFAIL: nothing is missing, the same compile may work later
@@ -403,7 +375,6 @@ check_all_dependencies() {
         printf "      %-20s %s\n" "texcount" "${tool_status[texcount]}"
         printf "      %-20s %s\n" "yq" "${tool_status[yq]}"
         printf "      %-20s %s\n" "xlsx2csv" "${tool_status[xlsx2csv]}"
-        printf "      %-20s %s\n" "csv2latex" "${tool_status[csv2latex]}"
         printf "      %-20s %s\n" "bibtexparser" "${tool_status[bibtexparser]}"
     fi
 

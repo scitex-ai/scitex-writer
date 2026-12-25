@@ -49,7 +49,7 @@ def _report(
     tools = tmp_path / "bin"
     tools.mkdir()
     slow = ("pdflatex", "bibtex", "latexdiff", "texcount") if everything else ("pdflatex",)
-    quick = ("xlsx2csv", "csv2latex") if everything else ()
+    quick = ("xlsx2csv",) if everything else ()
     for name in (*slow, *quick):
         tool = tools / name
         tool.write_text(f"#!/bin/bash\n{answer if name in slow else 'echo 1.0'}\n")
@@ -96,6 +96,25 @@ def test_slow_tools_do_not_stand_under_missing_tools(tmp_path):
     _, report = _report(tmp_path, limit, everything=True)
     # Assert
     assert "Missing required tools" not in report
+
+
+def test_the_first_line_names_the_slow_tools(tmp_path):
+    # Arrange
+    limit = 1
+    # Act
+    _, report = _report(tmp_path, limit, everything=True)
+    # Assert
+    assert "took too long: pdflatex, bibtex, latexdiff, texcount" in report
+
+
+def test_the_first_line_names_the_missing_tools(tmp_path):
+    # Arrange: tools that answer with an error
+    limit = 5
+    # Act
+    _, report = _report(tmp_path, limit, answer="exit 1", everything=True)
+    # Assert
+    line = next(line for line in report.splitlines() if "Missing required tools" in line)
+    assert "pdflatex, bibtex" in line
 
 
 def test_a_slow_tool_comes_with_what_to_do(tmp_path):

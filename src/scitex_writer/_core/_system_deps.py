@@ -50,7 +50,6 @@ _PACKAGES: list[tuple[str, str]] = [
     ("texlive-lang-cjk", "xeCJK -- better typesetting of these letters"),
     ("texlive-lang-chinese", "ctexhook.sty, which xeCJK loads"),
     ("latexmk", "compile orchestrator"),
-    ("csv2latex", "tables from .csv files (checked before the compile)"),
     ("latexdiff", "tracked-changes (revision) diff"),
     ("chktex", "LaTeX linter"),
     ("texlive-extra-utils", "texcount and other LaTeX utilities"),

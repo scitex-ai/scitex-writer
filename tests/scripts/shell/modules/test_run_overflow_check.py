@@ -112,6 +112,15 @@ def test_missing_log_reports_could_not_check(tmp_path):
     assert "No .log found" in result.stdout
 
 
+def test_a_log_without_boxes_passes_right_after_the_compile(tmp_path):
+    # Arrange
+    project = _project_with_log(tmp_path, "[1] [2] )\n")
+    # Act
+    result = _run(project)
+    # Assert
+    assert "[PASS]" in result.stdout
+
+
 def test_missing_log_does_not_crash(tmp_path):
     # Arrange
     project = _project_without_log(tmp_path)

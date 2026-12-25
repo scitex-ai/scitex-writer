@@ -61,7 +61,7 @@ assert_failure() {
 # The real functions are EXTRACTED from the committed module at test time (not
 # re-typed), so these regression-test the actual guard logic. Tool *absence* is
 # made deterministic with a restricted PATH that has find/grep but no
-# xlsx2csv/csv2latex and a python3 stub that always exits 1 (so
+# xlsx2csv and a python3 stub that always exits 1 (so
 # `python3 -c "import xlsx2csv"` fails regardless of what the host python has).
 # ---------------------------------------------------------------------------
 MODULE="scripts/shell/modules/check_dependancy_commands.sh"
@@ -82,7 +82,7 @@ extract_fn() {
 }
 
 # A PATH that has find/grep (needed by the guard) but NO table tools, plus a
-# python3 stub whose import of xlsx2csv/csv2latex always fails.
+# python3 stub whose import of xlsx2csv always fails.
 restricted_path() {
     local bin
     bin=$(mktemp -d)
@@ -100,11 +100,10 @@ load_module_functions() {
     PKG_MANAGER="apt"
     SUDO_PREFIX=""
     eval "$(extract_fn check_xlsx2csv)"
-    eval "$(extract_fn check_csv2latex)"
     eval "$(extract_fn echo_error)"
 }
 
-# Contract 1: a table-less manuscript does NOT require xlsx2csv/csv2latex.
+# Contract 1: a table-less manuscript does NOT require xlsx2csv.
 test_table_less_workspace_does_not_require_table_tools() {
     # Arrange
     local d rb
@@ -114,25 +113,24 @@ test_table_less_workspace_does_not_require_table_tools() {
     # even though the tools are guaranteed absent under the restricted PATH.
     assert_success "( cd '$d' && PATH='$rb' && check_xlsx2csv >/dev/null 2>&1 )" \
         "table-less: check_xlsx2csv is NOT required"
-    assert_success "( cd '$d' && PATH='$rb' && check_csv2latex >/dev/null 2>&1 )" \
-        "table-less: check_csv2latex is NOT required"
+    echo "1,2" > "$d/01_manuscript/contents/1_tab.csv"
+    assert_success "( cd '$d' && PATH='$rb' && check_xlsx2csv >/dev/null 2>&1 )" \
+        "a CSV table: check_xlsx2csv is NOT required"
     rm -rf "$d" "$rb"
 }
 
-# Contract 2: a workspace containing xlsx/xls/csv table sources STILL requires
-# them when unavailable.
+# Contract 2: a workspace with an Excel table STILL requires
+# it when unavailable.
 test_with_table_source_still_requires_tools_when_unavailable() {
     # Arrange
     local d rb
     d=$(mktemp -d); mkdir -p "$d/01_manuscript/contents/tables/caption_and_media"
-    echo "1,2" > "$d/01_manuscript/contents/tables/caption_and_media/1_tab.csv"
+    echo "1,2" > "$d/01_manuscript/contents/tables/caption_and_media/1_tab.xlsx"
     rb=$(restricted_path)
     # Act + Assert: a table source is present AND the tools are unavailable,
     # so the guard returns 1 (required) — it must not silently drop them.
     assert_failure "( cd '$d' && PATH='$rb' && check_xlsx2csv >/dev/null 2>&1 )" \
         "with-table: check_xlsx2csv IS required when absent"
-    assert_failure "( cd '$d' && PATH='$rb' && check_csv2latex >/dev/null 2>&1 )" \
-        "with-table: check_csv2latex IS required when absent"
     rm -rf "$d" "$rb"
 }
 
