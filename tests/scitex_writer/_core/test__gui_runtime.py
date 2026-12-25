@@ -13,6 +13,12 @@ import pytest
 
 from scitex_writer._core import _gui_runtime
 
+#: How long a process started here may take to start or to end. It only catches a
+#: hang: each wait returns when the process has ended. 5 s were not enough for
+#: ``python -c pass`` on a busy machine. The processes to be stopped live 600 s, so
+#: none of them ends by itself while a test waits.
+HANG_BOUND_S = 60.0
+
 
 @pytest.fixture
 def state_file(tmp_path):
@@ -158,22 +164,22 @@ def test_stop_without_state_is_idempotent(state_file):
 
 def test_stop_terminates_recorded_process(state_file):
     # Arrange
-    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"])
     _gui_runtime.write_state(child.pid, 31298, "127.0.0.1", "/proj", state_file)
     # Act
-    result = _gui_runtime.stop(state_file, timeout=5.0)
-    child.wait(timeout=5)
+    result = _gui_runtime.stop(state_file, timeout=HANG_BOUND_S)
+    child.wait(timeout=HANG_BOUND_S)
     # Assert
     assert result["stopped"] and result["terminated"]
 
 
 def test_stop_clears_state_file(state_file):
     # Arrange
-    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"])
     _gui_runtime.write_state(child.pid, 31298, "127.0.0.1", "/proj", state_file)
     # Act
-    _gui_runtime.stop(state_file, timeout=5.0)
-    child.wait(timeout=5)
+    _gui_runtime.stop(state_file, timeout=HANG_BOUND_S)
+    child.wait(timeout=HANG_BOUND_S)
     # Assert
     assert not state_file.exists()
 
@@ -238,18 +244,18 @@ def test_port_holder_returns_none_when_port_is_free():
 
 def test_terminate_kills_a_live_process(state_file):
     # Arrange
-    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"])
     # Act
-    _gui_runtime.terminate(child.pid)
+    _gui_runtime.terminate(child.pid, timeout=HANG_BOUND_S)
     # Assert
     assert not _gui_runtime.pid_alive(child.pid)
 
 
 def test_terminate_reports_success_when_the_process_is_gone(state_file):
     # Arrange
-    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"])
     # Act
-    result = _gui_runtime.terminate(child.pid)
+    result = _gui_runtime.terminate(child.pid, timeout=HANG_BOUND_S)
     # Assert
     assert result is True
 
@@ -257,7 +263,7 @@ def test_terminate_reports_success_when_the_process_is_gone(state_file):
 def test_terminate_is_idempotent_on_an_already_dead_pid(state_file):
     # Arrange
     child = subprocess.Popen([sys.executable, "-c", "pass"])
-    child.wait(timeout=5)
+    child.wait(timeout=HANG_BOUND_S)
     # Act
     result = _gui_runtime.terminate(child.pid)
     # Assert
