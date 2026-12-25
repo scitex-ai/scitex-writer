@@ -1,4 +1,7 @@
 /* "Import paper" (frontend/src/import-paper.ts). */
+#btn-import-paper {
+  gap: 6px;
+}
 .import-paper {
   width: min(640px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);

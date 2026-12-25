@@ -11,7 +11,9 @@ the links and the right to run survive an installer.
 
 from __future__ import annotations
 
+import importlib.util
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -40,6 +42,19 @@ def _run(*command, **options) -> None:
     assert done.returncode == 0, (done.stdout + done.stderr)[-3000:]
 
 
+def _install(wheel: Path, site: Path) -> None:
+    """The wheel alone, into *site*; by uv where this Python has no pip."""
+    options = ("install", "--no-deps", "--no-index", "--target", site, wheel)
+    if importlib.util.find_spec("pip"):
+        return _run("-m", "pip", *options)
+    uv = shutil.which("uv")
+    if uv is None:
+        pytest.skip("needs pip or uv")
+    command = [uv, "pip", options[0], "--python", sys.executable, *options[1:]]
+    done = subprocess.run([*map(str, command)], capture_output=True, text=True)
+    assert done.returncode == 0, (done.stdout + done.stderr)[-3000:]
+
+
 @pytest.fixture(scope="module")
 def project(tmp_path_factory) -> Path:
     """A project made by the wheel: sdist, wheel, install, no network."""
@@ -47,8 +62,10 @@ def project(tmp_path_factory) -> Path:
     _run("-m", "build", "--outdir", work / "dist", ROOT)
     (wheel,) = (work / "dist").glob("*.whl")
     site = work / "site"
-    _run("-m", "pip", "install", "--no-deps", "--no-index", "--target", site, wheel)
-    env = {**os.environ, "PYTHONPATH": str(site), "GIT_ALLOW_PROTOCOL": "none"}
+    _install(wheel, site)
+    # The wheel first; what it needs may be on PYTHONPATH alone.
+    path = os.pathsep.join(filter(None, [str(site), os.environ.get("PYTHONPATH")]))
+    env = {**os.environ, "PYTHONPATH": path, "GIT_ALLOW_PROTOCOL": "none"}
     env |= {name: "http://127.0.0.1:9" for name in ("https_proxy", "HTTPS_PROXY")}
     env.pop("SCITEX_WRITER_TEMPLATE_URL", None)
     _run("-c", MAKE, site, work / "paper", env=env, cwd=work)

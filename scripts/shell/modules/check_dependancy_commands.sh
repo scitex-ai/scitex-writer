@@ -215,7 +215,7 @@ check_xlsx2csv() {
             _has_table_src=true
         fi
     fi
-    if [ "$_has_table_src" = true ] && ! command -v xlsx2csv &>/dev/null && ! python3 -c "import xlsx2csv" &>/dev/null 2>&1; then
+    if [ "$_has_table_src" = true ] && ! command -v xlsx2csv &>/dev/null && ! stxw_run_installed python3 --has xlsx2csv &>/dev/null 2>&1; then
         echo "- xlsx2csv"
         echo "    - pip install xlsx2csv"
         if [ "$PKG_MANAGER" = "apt" ]; then
@@ -235,7 +235,7 @@ check_csv2latex() {
             _has_table_src=true
         fi
     fi
-    if [ "$_has_table_src" = true ] && ! command -v csv2latex &>/dev/null && ! python3 -c "import csv2latex" &>/dev/null 2>&1; then
+    if [ "$_has_table_src" = true ] && ! command -v csv2latex &>/dev/null && ! stxw_run_installed python3 --has csv2latex &>/dev/null 2>&1; then
         echo "- csv2latex"
         echo "    - pip install csv2latex"
         return 1
@@ -260,7 +260,7 @@ check_parallel() {
 
 check_opencv() {
     if command -v python3 &>/dev/null; then
-        if ! python3 -c "import cv2" &>/dev/null 2>&1; then
+        if ! stxw_run_installed python3 --has cv2 &>/dev/null 2>&1; then
             echo "- opencv-python (optional, for --crop_tif)"
             echo "    - pip install opencv-python"
             return 1
@@ -271,7 +271,7 @@ check_opencv() {
 
 check_numpy() {
     if command -v python3 &>/dev/null; then
-        if ! python3 -c "import numpy" &>/dev/null 2>&1; then
+        if ! stxw_run_installed python3 --has numpy &>/dev/null 2>&1; then
             echo "- numpy (optional, for --crop_tif)"
             echo "    - pip install numpy"
             return 1
@@ -300,7 +300,7 @@ check_mmdc() {
 
 check_bibtexparser() {
     if command -v python3 &>/dev/null; then
-        if ! python3 -c "import bibtexparser" &>/dev/null 2>&1; then
+        if ! stxw_run_installed python3 --has bibtexparser &>/dev/null 2>&1; then
             echo "- bibtexparser (for bibliography analysis tools)"
             echo "    - pip install bibtexparser"
             return 1

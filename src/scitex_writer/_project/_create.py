@@ -17,7 +17,6 @@ from __future__ import annotations
 import os
 import re
 import shutil
-import subprocess
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -315,12 +314,9 @@ def _clone_template(
 
 def _run_git(args: list, cwd: Optional[Path] = None) -> bool:
     """Run ``git <args>``; log stderr and return False on failure."""
-    result = subprocess.run(
-        ["git", *args],
-        cwd=str(cwd) if cwd else None,
-        capture_output=True,
-        text=True,
-    )
+    from .._utils._git_run import run_git
+
+    result = run_git(args, cwd or Path.cwd(), capture_output=True, text=True)
     if result.returncode != 0:
         logger.error(f"git {args[0]} failed: {result.stderr.strip()}")
         return False

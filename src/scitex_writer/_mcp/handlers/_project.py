@@ -4,7 +4,6 @@
 
 """Project management handlers: clone, info, PDF paths, document types."""
 
-import subprocess
 from typing import Literal, Optional
 
 from ..._project._create import clone_writer_project
@@ -78,9 +77,11 @@ def get_project_info(project_dir: str) -> dict:
 
         git_root = None
         try:
-            result = subprocess.run(
-                ["git", "rev-parse", "--show-toplevel"],
-                cwd=str(project_path),
+            from ..._utils._git_run import run_git
+
+            result = run_git(
+                ["rev-parse", "--show-toplevel"],
+                project_path,
                 capture_output=True,
                 text=True,
             )

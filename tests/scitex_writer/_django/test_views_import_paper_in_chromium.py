@@ -80,6 +80,15 @@ def test_the_paper_is_in_the_project_after_two_clicks(page, tmp_path):
     assert "Brought in." in section.read_text()
 
 
+def test_the_old_text_leaves_the_editor_after_the_import(page, tmp_path):
+    # Arrange
+    old = page.locator(".view-lines", has_text="We measured sleep")
+    # Act
+    _bring_in(page, tmp_path)
+    # Assert
+    old.wait_for(state="hidden", timeout=PATIENCE_MS)
+
+
 def test_a_file_that_is_no_paper_is_refused_in_words(page, tmp_path):
     # Arrange
     wrong = tmp_path / "old.docx"

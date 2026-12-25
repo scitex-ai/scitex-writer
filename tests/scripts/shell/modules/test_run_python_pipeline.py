@@ -94,7 +94,7 @@ class TestTableStageReachesPythonEngine:
         # Act
         printed = result.stdout
         # Assert
-        assert "-m scitex_writer tables render" in printed
+        assert "scitex_writer tables render" in printed
 
     def test_table_stage_preserves_the_inline_math_cell(self, rendered):
         # Arrange

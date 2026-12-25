@@ -7,8 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.60.0] - 2026-12-25
-
 ### Added
 - "Import paper" in the editor brings in a finished paper: the ZIP of an Overleaf
   project or of any LaTeX folder, a Word file (`.docx`) or one `.tex` file. Title,
@@ -28,6 +26,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A figure of the project takes its caption where it is inserted.
 - `00_shared/preamble.tex` (optional): own commands and packages for the full
   compile and for the preview of a section.
+
+### Fixed
+- A reference cited from the Scholar library keeps its volume, issue and pages.
+- Figures written in the text itself count in the line "2 figures, 1 table, ...".
+- "Insert" behind a typed "Figure" adds the number only, not a second "Figure".
+- `\includegraphics{figures/leaf.pdf}` finds the file in the main folder of the
+  project, in the full compile and in the preview of a section. LaTeX looked for
+  it below `.scitex/writer` only. `\input` looks there too.
+- A .bib file in the main folder of the project is read. Only files in
+  `00_shared/bib_files` were, so an uploaded one left "[?]" in the PDF.
+- The messages about a missing file and a missing citation key say where the
+  files belong.
+- A paper whose pictures are all PDF files no longer fails with "the PDF embeds
+  ZERO images".
+- `migration.from_overleaf` uses the same reader as the editor. Pictures keep
+  the path they have in the paper, so `\includegraphics` finds them; they were
+  all moved into `caption_and_media`. It says what was not brought in.
+- **The PDF outline shows the author's own words in figure and table titles.** A command that prints a
+  term (`\method{}`) was dropped from the title: "One , its parts".
+
+## [2.60.2] - 2026-12-25
+
+The changes of 2.60.0 and 2.60.1 on PyPI. Since 2.60.1 only tests changed: they also hold where the package
+is found through `PYTHONPATH` alone, without `pip`, and on a busy machine.
+
+## [2.60.1] - 2026-12-25
+
+Tagged, not published on PyPI. Its changes reach PyPI with 2.60.2.
+
+### Changed
+- **Settings are read as data.** The engine takes a fixed list of settings from `config/config_*.yaml`
+  and uses each value as it is written. A value that cannot be used (a path that begins with `-` or holds
+  one of `: $ " \` or a backtick, a number or colour that is none) ends the compile with the name of the setting.
+  Variables such as `$HOME` are no longer filled in, except at the start of a container image.
+- On a server for its users (`SCITEX_WRITER_CONFINE_LINKS=refuse`), a path setting has to stay in the
+  project, and container images and the settings of git come from the server. The standalone editor keeps
+  those of the person.
+- Comparisons with the history are git's own, without an external program for them.
+
+### Fixed
+- File names with spaces, quotes or other signs reach mermaid, ImageMagick, texcount and the LaTeX programs whole.
+- The engine's Python steps use installed modules, also when a file of the same name lies in the project.
+- Settings load with one start of `yq` instead of 36, and GNU parallel is not needed for it.
+
+## [2.60.0] - 2026-12-25
+
+Tagged, not published on PyPI. Its changes reach PyPI with 2.60.2.
+
+### Added
 - `scitex_writer.claims`: `load_claims`, `add_claims` and `render_claims` for all claims of a workspace, and
   `scitex_writer.compile.finished_jobs` for the PDF compiles of the API that are still kept. A host
   program needs no private module for either any more.
@@ -80,18 +127,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   their own `config/config_manuscript.yaml`.
 
 ### Fixed
-- A reference cited from the Scholar library keeps its volume, issue and pages.
-- Figures written in the text itself count in the line "2 figures, 1 table, ...".
-- "Insert" behind a typed "Figure" adds the number only, not a second "Figure".
-- `\includegraphics{figures/leaf.pdf}` finds the file in the main folder of the
-  project, in the full compile and in the preview of a section. LaTeX looked for
-  it below `.scitex/writer` only. `\input` looks there too.
-- A .bib file in the main folder of the project is read. Only files in
-  `00_shared/bib_files` were, so an uploaded one left "[?]" in the PDF.
-- The messages about a missing file and a missing citation key say where the
-  files belong.
-- A paper whose pictures are all PDF files no longer fails with "the PDF embeds
-  ZERO images".
 - Highlighted, underlined, struck-out and spaced words (`\hl`, `\ul`, `\st`, `\so`) were missing
   from the PDF, without a message, with TeX Live 2025 when the lines are numbered, as they are
   in the template. They are printed again.
@@ -277,9 +312,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Needs scitex-sdk 0.5.37.
-- `migration.from_overleaf` uses the same reader as the editor. Pictures keep
-  the path they have in the paper, so `\includegraphics` finds them; they were
-  all moved into `caption_and_media`. It says what was not brought in.
 - `bib.merge` keeps entries that are only in the merged file, as the merge of
   the compile does. The editor adds papers there, and they were lost.
 

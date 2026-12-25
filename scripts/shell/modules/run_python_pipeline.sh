@@ -44,6 +44,10 @@ usage() {
 
 SCITEX_WRITER_PYTHON="${SCITEX_WRITER_PYTHON:-python3}"
 
+# How the engine starts Python and git.
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/confine.src"
+
 ensure_python_engine() {
     if ! command -v "$SCITEX_WRITER_PYTHON" >/dev/null 2>&1; then
         echo_error "Python interpreter not found: $SCITEX_WRITER_PYTHON"
@@ -51,7 +55,7 @@ ensure_python_engine() {
         echo_error "  Install Python 3, or point SCITEX_WRITER_PYTHON at your interpreter."
         return 1
     fi
-    if ! "$SCITEX_WRITER_PYTHON" -c "import scitex_writer" >/dev/null 2>&1; then
+    if ! stxw_run_installed "$SCITEX_WRITER_PYTHON" --has scitex_writer >/dev/null 2>&1; then
         echo_error "The scitex-writer Python package is not importable by $SCITEX_WRITER_PYTHON"
         echo_error "  The compile engine's figure/table/diff/archive stages live in that package."
         echo_error "  Fix: pip install -U scitex-writer"
@@ -66,7 +70,7 @@ run_stage() {
     shift
 
     local doc_type="${SCITEX_WRITER_DOC_TYPE:-manuscript}"
-    local -a cmd=("$SCITEX_WRITER_PYTHON" -m scitex_writer)
+    local -a cmd=(stxw_run_installed "$SCITEX_WRITER_PYTHON" scitex_writer)
 
     case "$stage" in
     figures)

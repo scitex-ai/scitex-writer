@@ -28,12 +28,12 @@ compile_with_tectonic() {
     # --keep-intermediates: the .aux carries the \vclaim position records that
     # emit_claim_anchors.py turns into <pdf stem>.pdf-anchors.json.
     # --untrusted: no shell escape or other insecure feature (modules/confine.src).
-    local opts="--untrusted --keep-logs --keep-intermediates"
+    local -a opts=(--untrusted --keep-logs --keep-intermediates)
 
     # Output directory (use configured LOG_DIR for clean separation)
     # Tectonic requires absolute paths for --outdir
     local abs_log_dir="$(cd "$(dirname "$LOG_DIR")" && pwd)/$(basename "$LOG_DIR")"
-    opts="$opts --outdir=$abs_log_dir"
+    opts+=("--outdir=$abs_log_dir")
 
     # Tectonic resolves \input / \includegraphics against the directory of the
     # .tex it compiles, not the working directory. The generated .tex names
@@ -41,7 +41,7 @@ compile_with_tectonic() {
     # other engine resolves from, so put the project root (cwd) on tectonic's
     # search path -- on the command line, never as an absolute path written
     # into the tracked .tex.
-    opts="$opts -Z search-path=$(pwd)"
+    opts+=(-Z "search-path=$(pwd)")
 
     # Incremental mode (use cache)
     if [ "$SCITEX_WRITER_TECTONIC_INCREMENTAL" = "true" ]; then
@@ -54,7 +54,7 @@ compile_with_tectonic() {
 
     # Bundle directory (offline mode)
     if [ -n "$SCITEX_WRITER_TECTONIC_BUNDLE_DIR" ] && [ -d "$SCITEX_WRITER_TECTONIC_BUNDLE_DIR" ]; then
-        opts="$opts --bundle=$SCITEX_WRITER_TECTONIC_BUNDLE_DIR"
+        opts+=("--bundle=$SCITEX_WRITER_TECTONIC_BUNDLE_DIR")
         echo_info "    Using offline bundle: $SCITEX_WRITER_TECTONIC_BUNDLE_DIR"
     fi
 
@@ -62,11 +62,11 @@ compile_with_tectonic() {
     # Default to 1 rerun (2 total passes) which is sufficient for most documents
     # Can be overridden with SCITEX_WRITER_TECTONIC_RERUNS environment variable
     local reruns="${SCITEX_WRITER_TECTONIC_RERUNS:-1}"
-    opts="$opts --reruns=$reruns"
+    opts+=("--reruns=$reruns")
 
     # Verbosity
     if [ "$SCITEX_WRITER_VERBOSE_TECTONIC" != "true" ]; then
-        opts="$opts --print=error"
+        opts+=("--print=error")
     fi
 
     # Use relative path for tex file to maintain proper working directory
@@ -74,7 +74,7 @@ compile_with_tectonic() {
 
     # Run compilation
     local start=$(date +%s)
-    echo_info "    Running: $tectonic_cmd $opts $tex_file"
+    echo_info "    Running: $tectonic_cmd ${opts[*]} $tex_file"
 
     # Optional timeout (set by diff compilation to prevent infinite loops)
     local timeout_prefix=""
@@ -84,7 +84,7 @@ compile_with_tectonic() {
     fi
 
     # Run tectonic with relative path (maintains project root as working directory)
-    local output=$($timeout_prefix $tectonic_cmd $opts "$tex_file" 2>&1)
+    local output=$($timeout_prefix $tectonic_cmd "${opts[@]}" "$tex_file" 2>&1)
     local exit_code=$?
 
     # Check for timeout (exit code 124)

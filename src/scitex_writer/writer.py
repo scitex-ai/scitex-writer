@@ -11,7 +11,6 @@ Provides object-oriented interface to scitex-writer functionality.
 from __future__ import annotations
 
 import shutil
-import subprocess
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -27,6 +26,7 @@ from ._dataclasses import ManuscriptTree, RevisionTree, SupplementaryTree
 from ._dataclasses.config import DOC_TYPE_DIRS
 from ._dataclasses.tree import ScriptsTree, SharedTree
 from ._project._create import clone_writer_project
+from ._utils._git_run import run_git
 from ._utils._watch import watch_manuscript
 
 logger = getLogger(__name__)
@@ -35,9 +35,9 @@ logger = getLogger(__name__)
 def _find_git_root(project_dir: Path) -> Optional[Path]:
     """Find git root for project directory."""
     try:
-        result = subprocess.run(
-            ["git", "rev-parse", "--show-toplevel"],
-            cwd=str(project_dir),
+        result = run_git(
+            ["rev-parse", "--show-toplevel"],
+            project_dir,
             capture_output=True,
             text=True,
             timeout=5,

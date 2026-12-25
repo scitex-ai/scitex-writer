@@ -80,7 +80,7 @@ mmd2png() {
     # sandbox SIGSEGV, etc.), fail LOUD here with an actionable hint
     # rather than letting mmdc silently write a corrupted PNG.
     if command -v python3 &>/dev/null; then
-        if ! python3 -c "from scitex_writer._utils._mermaid_precheck import check_mmdc_or_raise; check_mmdc_or_raise()" 2>/tmp/.mmdc_precheck.$$.err; then
+        if ! stxw_run_installed python3 scitex_writer._utils._mermaid_precheck:check_mmdc_or_raise 2>/tmp/.mmdc_precheck.$$.err; then
             echo_error "    mmdc precheck failed:"
             sed 's/^/        /' /tmp/.mmdc_precheck.$$.err >&2
             rm -f /tmp/.mmdc_precheck.$$.err
@@ -97,7 +97,10 @@ mmd2png() {
         jpg_file="$SCITEX_WRITER_FIGURE_JPG_DIR/$(basename "${mmd_file%.mmd}.jpg")"
 
         echo_info "    Converting $(basename "$mmd_file") to PNG..."
-        eval "$mmdc_cmd -i \"$mmd_file\" -o \"$png_file\"" >/dev/null 2>&1
+        # The command may be several words (a container); names are not split.
+        local -a mmdc_words convert_words
+        read -ra mmdc_words <<<"$mmdc_cmd"
+        "${mmdc_words[@]}" -i "$mmd_file" -o "$png_file" >/dev/null 2>&1
 
         if [ -f "$png_file" ]; then
             echo_success "    Created: $(basename "$png_file")"
@@ -107,7 +110,8 @@ mmd2png() {
             convert_cmd=$(get_cmd_convert "$ORIG_DIR")
             if [ -n "$convert_cmd" ]; then
                 echo_info "    Converting to JPG..."
-                eval "$convert_cmd \"$png_file\" \"$jpg_file\"" 2>/dev/null
+                read -ra convert_words <<<"$convert_cmd"
+                "${convert_words[@]}" "$png_file" "$jpg_file" 2>/dev/null
                 if [ -f "$jpg_file" ]; then
                     echo_success "    Created: $(basename "$jpg_file")"
                 fi

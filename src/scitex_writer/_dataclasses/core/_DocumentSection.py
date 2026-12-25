@@ -21,6 +21,13 @@ from scitex_sdk.file_versions import file_version
 logger = getLogger(__name__)
 
 
+def run_git(args, cwd, **more):
+    """:func:`scitex_writer._utils._git_run.run_git`, whose package imports this one."""
+    from ..._utils._git_run import run_git as run
+
+    return run(args, cwd, **more)
+
+
 def _git_retry(func, max_retries=3, delay=0.5):
     """Simple retry wrapper for git operations that may encounter lock files."""
     for attempt in range(max_retries):
@@ -136,9 +143,9 @@ class DocumentSection:
         try:
             rel_path = self.path.relative_to(self.git_root)
 
-            result = subprocess.run(
-                ["git", "log", "--oneline", str(rel_path)],
-                cwd=self.git_root,
+            result = run_git(
+                ["log", "--oneline", str(rel_path)],
+                self.git_root,
                 capture_output=True,
                 text=True,
                 timeout=5,
@@ -158,6 +165,9 @@ class DocumentSection:
 
     def diff(self, ref: str = "HEAD") -> str:
         """Get diff against git reference (default: HEAD)."""
+        if ref.startswith("-"):
+            logger.error(f"Not a git reference: {ref}")
+            return ""
         if not self.git_root:
             logger.debug(f"No git repository for {self.path}")
             return ""
@@ -165,9 +175,9 @@ class DocumentSection:
         try:
             rel_path = self.path.relative_to(self.git_root)
 
-            result = subprocess.run(
-                ["git", "diff", ref, str(rel_path)],
-                cwd=self.git_root,
+            result = run_git(
+                ["diff", ref, str(rel_path)],
+                self.git_root,
                 capture_output=True,
                 text=True,
                 timeout=5,
@@ -213,14 +223,13 @@ class DocumentSection:
 
             rel_path = self.path.relative_to(self.git_root)
 
-            result = subprocess.run(
+            result = run_git(
                 [
-                    "git",
                     "diff",
                     f"{resolved_ref1}..{resolved_ref2}",
                     str(rel_path),
                 ],
-                cwd=self.git_root,
+                self.git_root,
                 capture_output=True,
                 text=True,
                 timeout=5,
@@ -284,13 +293,13 @@ class DocumentSection:
 
     def _is_valid_git_ref(self, ref: str) -> bool:
         """Check if reference exists in git repository."""
-        if not self.git_root:
+        if not self.git_root or ref.startswith("-"):
             return False
 
         try:
-            result = subprocess.run(
-                ["git", "rev-parse", "--verify", ref],
-                cwd=self.git_root,
+            result = run_git(
+                ["rev-parse", "--verify", ref],
+                self.git_root,
                 capture_output=True,
                 timeout=2,
             )
@@ -369,15 +378,14 @@ class DocumentSection:
             timestamp_str = target_datetime.strftime("%Y-%m-%d %H:%M:%S")
 
             # Find commit at or before this timestamp
-            result = subprocess.run(
+            result = run_git(
                 [
-                    "git",
                     "log",
                     "--format=%H",
                     "--before=" + timestamp_str,
                     "-1",  # Get only the most recent one
                 ],
-                cwd=self.git_root,
+                self.git_root,
                 capture_output=True,
                 text=True,
                 timeout=5,
@@ -403,15 +411,15 @@ class DocumentSection:
 
         def _do_commit():
             rel_path = self.path.relative_to(self.git_root)
-            subprocess.run(
-                ["git", "add", str(rel_path)],
-                cwd=self.git_root,
+            run_git(
+                ["add", str(rel_path)],
+                self.git_root,
                 check=True,
                 timeout=5,
             )
-            subprocess.run(
-                ["git", "commit", "-m", message],
-                cwd=self.git_root,
+            run_git(
+                ["commit", "-m", message],
+                self.git_root,
                 check=True,
                 timeout=5,
             )
@@ -429,6 +437,9 @@ class DocumentSection:
 
     def checkout(self, ref: str = "HEAD") -> bool:
         """Checkout file from git reference."""
+        if ref.startswith("-"):
+            logger.error(f"Not a git reference: {ref}")
+            return False
         if not self.git_root:
             logger.warning(f"No git repository found for {self.path}")
             return False
@@ -436,9 +447,9 @@ class DocumentSection:
         try:
             rel_path = self.path.relative_to(self.git_root)
 
-            result = subprocess.run(
-                ["git", "checkout", ref, str(rel_path)],
-                cwd=self.git_root,
+            result = run_git(
+                ["checkout", ref, str(rel_path)],
+                self.git_root,
                 capture_output=True,
                 timeout=5,
             )
