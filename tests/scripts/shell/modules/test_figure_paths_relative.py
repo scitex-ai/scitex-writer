@@ -6,7 +6,7 @@ ABSOLUTE image paths when the engine was tectonic, so a compile wrote
 tracked, flattened ``manuscript.tex``: the author's home directory leaked into
 committed output, and the file broke on any other checkout. Measured on a real
 paper compiled by a host interpreter that still had writer 2.45.3. Tectonic now
-resolves the relative path through ``-Z search-path`` (engines/compile_tectonic.sh).
+gets a folder that looks like the project folder (engines/compile_tectonic.sh).
 
 These run the real module from a project directory, with ``jpg_dir`` as the
 project config writes it (``./01_manuscript/...``), once per engine selector.
