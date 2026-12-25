@@ -8,7 +8,7 @@ import csv
 
 import pytest
 
-from scitex_writer._mcp.handlers._tables import latex_to_csv
+from scitex_writer._mcp.handlers._tables import csv_to_latex, latex_to_csv
 
 _BOOKTABS = r"""\begin{table}
 \begin{tabular}{@{}lrr@{}}
@@ -71,6 +71,25 @@ def test_a_row_keeps_its_cells(tmp_path, row, cells):
     _, rows = _as_csv(tmp_path, latex)
     # Assert
     assert rows[1] == cells
+
+
+@pytest.mark.parametrize(
+    "cell, printed",
+    [
+        ("5% lower", r"5\% lower"),
+        ("R&D_1", r"R\&D\_1"),
+        ("007", "007"),
+        ("$p<0.05$, 5%", r"$p<0.05$, 5\%"),
+        ("", "--"),
+    ],
+)
+def test_a_cell_is_printed_as_it_is_written(tmp_path, cell, printed):
+    # Arrange
+    (tmp_path / "t.csv").write_text(f'Change %,N\n"{cell}",9\n', encoding="utf-8")
+    # Act
+    latex = csv_to_latex(str(tmp_path / "t.csv"))["latex_content"]
+    # Assert
+    assert f"{printed} & 9 \\\\" in latex and r"\textbf{Change \%}" in latex
 
 
 # EOF

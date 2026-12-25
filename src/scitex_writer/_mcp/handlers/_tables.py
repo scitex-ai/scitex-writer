@@ -17,24 +17,34 @@ def csv_to_latex(
     longtable: bool = False,
     auto_fit: bool = True,
 ) -> dict:
-    """Convert CSV file to LaTeX table."""
+    r"""Convert CSV file to LaTeX table.
+
+    Cells are printed as they are written, their special characters escaped. A
+    cell with ``$`` or ``\`` is LaTeX of the author and is passed on.
+    """
     try:
-        import pandas as pd
+        from ..._utils._csv_table import (
+            escape_latex,
+            is_number_column,
+            is_verbatim,
+            protect_verbatim,
+            read_table,
+        )
 
         csv_file = Path(csv_path)
         if not csv_file.exists():
             return {"success": False, "error": f"CSV file not found: {csv_path}"}
 
-        df = pd.read_csv(csv_file)
+        df = read_table(csv_file)
         base_name = csv_file.stem
 
         alignments = []
         for col in df.columns:
-            try:
-                pd.to_numeric(df[col], errors="raise")
-                alignments.append("r")
-            except Exception:
-                alignments.append("l")
+            alignments.append("r" if is_number_column(df[col]) else "l")
+
+        def printed(cell) -> str:
+            text = str(cell).strip()
+            return protect_verbatim(text) if is_verbatim(text) else escape_latex(text)
 
         lines = []
         if longtable:
@@ -49,11 +59,11 @@ def csv_to_latex(
             )
 
         lines.append("\\toprule")
-        lines.append(" & ".join([f"\\textbf{{{col}}}" for col in df.columns]) + " \\\\")
+        lines.append(" & ".join([f"\\textbf{{{printed(col)}}}" for col in df.columns]) + " \\\\")
         lines.append("\\midrule")
 
         for _, row in df.iterrows():
-            values = [str(v) if pd.notna(v) else "--" for v in row]
+            values = [printed(v) or "--" for v in row]
             lines.append(" & ".join(values) + " \\\\")
 
         lines.append("\\bottomrule")
