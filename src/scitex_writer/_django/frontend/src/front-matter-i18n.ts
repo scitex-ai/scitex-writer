@@ -18,6 +18,8 @@ const STRINGS = {
     remove: "Remove",
     asLatex: "Edit as LaTeX",
     asFields: "Edit as fields",
+    asText: "Edit as text",
+    sample: "This is a sample text. You can delete it.",
   },
   ja: {
     title: "論文のタイトル",
@@ -36,6 +38,8 @@ const STRINGS = {
     remove: "削除",
     asLatex: "LaTeXで編集",
     asFields: "入力欄で編集",
+    asText: "本文だけを編集",
+    sample: "これは見本の文です。消してかまいません。",
   },
 } as const;
 

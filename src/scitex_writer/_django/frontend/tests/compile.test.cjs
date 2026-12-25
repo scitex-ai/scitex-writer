@@ -72,7 +72,7 @@ function loadController(statusPayload, { respond = null, section = null, lang = 
   }
   const root = document.querySelector(".writer-app");
   // The PDF pane: `pdfs` names the PDFs the server has; `shown` is what the pane ends up with.
-  const pane = { shown: null, empty: null };
+  const pane = { shown: null, empty: null, broughtIntoView: 0 };
   const show = (name) => { pane.shown = pdfs.includes(name) ? name : null; return pane.shown !== null; };
   const pdf = {
     clear() { pane.shown = null; },
@@ -94,6 +94,8 @@ function loadController(statusPayload, { respond = null, section = null, lang = 
     modeToggleBtn: null,
     modeSelect: root.querySelector("#compile-mode-select"),
     pdf,
+    showPdf: () => { pane.broughtIntoView += 1; },
+    onOlder: (older) => { pane.older = older; },
     getSection: () => section,
     getDocType: () => "manuscript",
   });
@@ -220,7 +222,7 @@ test("a failed automatic preview leaves the log panel closed", async (t) => {
 test("a failed preview the user asked for opens the log with the located error", async (t) => {
   const fixture = loadController(null, { respond: () => answer(200, PREVIEW_LATEX_FAILURE), section: SECTION });
   t.after(() => fixture.dom.window.close());
-  await fixture.controller.compile();
+  await fixture.controller.remake();
   const diagnostics = fixture.document.querySelector("#log-diagnostics").textContent;
   assert.deepEqual(
     {
@@ -642,4 +644,110 @@ test("opening Writer again with the whole paper says Full", async (t) => {
   const fixture = await openedAgain(true);
   t.after(() => fixture.dom.window.close());
   assert.equal(fixture.root.querySelector("#compile-mode-select").value, "full");
+});
+
+// --- Compile makes the whole paper ------------------------------------------
+
+const WHOLE_PAPER = {
+  compiling: false, failure: null, log: "",
+  result: { success: true, diagnostics: { ...PREVIEW_LATEX_FAILURE.diagnostics, items: [] } },
+};
+
+/** A section is shown, then the person presses Compile. */
+async function compiledFromASection(status, pdfs, lang = "en") {
+  const fixture = loadController(null, {
+    respond: (pathname) => answer(200, pathname.endsWith("api/preview")
+      ? { success: true, preview_id: "section", section_path: SECTION.path }
+      : status),
+    section: SECTION, lang, pdfs: ["section", ...pdfs],
+  });
+  await fixture.controller.sectionChanged();
+  await fixture.controller.compile();
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  return fixture;
+}
+
+test("Compile shows the whole paper when a section was shown before", async (t) => {
+  const fixture = await compiledFromASection(WHOLE_PAPER, ["manuscript"]);
+  t.after(() => fixture.dom.window.close());
+  assert.equal(fixture.pane.shown, "manuscript");
+});
+
+test("after Compile the choice beside the button says that the whole paper is shown", async (t) => {
+  const fixture = await compiledFromASection(WHOLE_PAPER, ["manuscript"]);
+  t.after(() => fixture.dom.window.close());
+  assert.equal(fixture.root.querySelector("#compile-mode-select").value, "full");
+});
+
+test("Compile brings the PDF into view", async (t) => {
+  const fixture = await compiledFromASection(WHOLE_PAPER, ["manuscript"]);
+  t.after(() => fixture.dom.window.close());
+  assert.equal(fixture.pane.broughtIntoView, 1);
+});
+
+for (const [lang, words] of [["en", "The PDF is ready"], ["ja", "PDFができました"]]) {
+  test(`a message says when the PDF is ready (${lang})`, async (t) => {
+    const fixture = await compiledFromASection(WHOLE_PAPER, ["manuscript"], lang);
+    t.after(() => fixture.dom.window.close());
+    assert.equal(fixture.document.querySelector("#compile-status-text").textContent, words);
+  });
+}
+
+test("a paper that could not be made is not called ready", async (t) => {
+  const fixture = await compiledFromASection(REFUSED_STATUS, []);
+  t.after(() => fixture.dom.window.close());
+  assert.doesNotMatch(fixture.document.querySelector("#compile-status-text").textContent, /ready/);
+});
+
+// --- a page older than the text ---------------------------------------------
+
+test("after a change is saved the whole PDF is called older", async (t) => {
+  const fixture = await compiledFromASection(WHOLE_PAPER, ["manuscript"]);
+  t.after(() => fixture.dom.window.close());
+  fixture.controller.textSaved();
+  assert.equal(fixture.pane.older, true);
+});
+
+test("the ready message goes when the PDF is older than the text", async (t) => {
+  const fixture = await compiledFromASection(WHOLE_PAPER, ["manuscript"]);
+  t.after(() => fixture.dom.window.close());
+  fixture.controller.textSaved();
+  assert.equal(fixture.document.querySelector("#compile-status-text").textContent, "");
+});
+
+test("a PDF just made is not called older", async (t) => {
+  const fixture = await compiledFromASection(WHOLE_PAPER, ["manuscript"]);
+  t.after(() => fixture.dom.window.close());
+  assert.equal(fixture.pane.older, false);
+});
+
+test("the preview of a section is called older when its text was changed and saved", async (t) => {
+  const section = { ...SECTION };
+  const fixture = loadController(null, {
+    respond: () => answer(200, { success: true, preview_id: "section", section_path: section.path }),
+    section, pdfs: ["section"],
+  });
+  t.after(() => fixture.dom.window.close());
+  await fixture.controller.sectionChanged();
+  section.content += " One more sentence.";
+  fixture.controller.textSaved();
+  assert.equal(fixture.pane.older, true);
+});
+
+test("without a PDF nothing is called older", async (t) => {
+  const fixture = await compiledFromASection(REFUSED_STATUS, []);
+  t.after(() => fixture.dom.window.close());
+  fixture.controller.textSaved();
+  assert.equal(fixture.pane.older, false);
+});
+
+test("a text saved while the PDF is made is not in it", async (t) => {
+  const fixture = loadController(null, {
+    respond: () => answer(200, WHOLE_PAPER), section: SECTION, pdfs: ["manuscript"],
+  });
+  t.after(() => fixture.dom.window.close());
+  await fixture.controller.compile();
+  fixture.controller.textSaved();
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  assert.equal(fixture.pane.older, true);
 });
