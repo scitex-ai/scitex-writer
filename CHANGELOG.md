@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.62.0] - 2026-12-25
+
 ### Fixed
 
 - **Numbers were printed rounded; look at the papers you made with any version since 1.0.0
