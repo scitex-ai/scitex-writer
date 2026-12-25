@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.62.1] - 2026-12-25
+
 ### Changed
 
 - A release test no longer fails because a busy machine needs longer than ten seconds to delete the
