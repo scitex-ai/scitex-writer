@@ -59,7 +59,10 @@ jobs:
       - name: Install TeX
         timeout-minutes: 15
         run: |
-          sudo apt-get update
+          # The lists with the checksums are fetched in every run and signed; they
+          # are never kept. Without the ones of the runner a failed fetch shows.
+          sudo rm -rf /var/lib/apt/lists
+          sudo apt-get -o Acquire::Retries=3 update
           # apt itself would take a changed file of the same size
           sudo .github/ci/checked_debs.sh "$TEX_FOLDER" $TEX_PACKAGES
           sudo apt-get -o Dir::Cache::Archives="$TEX_FOLDER" -o APT::Keep-Downloaded-Packages=true \
