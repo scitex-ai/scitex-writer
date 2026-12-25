@@ -25,6 +25,7 @@ class TestWordCountResultToDict:
         assert payload == {
             "success": True,
             "doc_type": "manuscript",
+            "unit": "words",
             "counts": {"abstract": 120, "imrd": 3400},
             "total": 3400,
             "output_files": ["/p/abstract_count.txt"],
