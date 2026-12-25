@@ -22,7 +22,6 @@ from scitex_writer._django import views
 
 _DJANGO_DIR = Path(__file__).resolve().parents[3] / "src" / "scitex_writer" / "_django"
 _NARROW_CSS = _DJANGO_DIR / "static" / "writer" / "css" / "editor-narrow-and-dock.css"
-_FILE_SAVING_TS = _DJANGO_DIR / "frontend" / "src" / "file-saving.ts"
 _INDEX_JS = _DJANGO_DIR / "static" / "writer" / "assets" / "index.js"
 
 
@@ -182,28 +181,6 @@ def test_reading_a_file_returns_cjk_content_intact(project_dir):
     response = views.api_dispatch(request, "api/file")
     # Assert
     assert "「x」" in json.loads(response.content)["content"]
-
-
-def test_autosave_ignores_the_change_event_of_loading_a_file():
-    # Arrange
-    source = _FILE_SAVING_TS.read_text(encoding="utf-8")
-    # Act
-    handler = source[source.index("private typed(): void {") :]
-    # Assert
-    assert handler.index("if (this.showing) return;") < handler.index("queue.typed(")
-
-
-def test_loading_a_file_raises_the_loading_flag_around_set_value():
-    # Arrange
-    source = _FILE_SAVING_TS.read_text(encoding="utf-8")
-    # Act
-    guarded = re.search(
-        r"this\.showing = true;\s*try \{\s*this\.editor\.setValue\(content\);"
-        r"\s*\} finally \{\s*this\.showing = false;",
-        source,
-    )
-    # Assert
-    assert guarded is not None
 
 
 def test_shipped_bundle_was_rebuilt_with_the_autosave_guard():

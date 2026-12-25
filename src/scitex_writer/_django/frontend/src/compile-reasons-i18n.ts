@@ -72,7 +72,7 @@ const REASONS: Record<string, { en?: ReasonText; ja: ReasonText }> = {
   timeout: {
     ja: {
       title: "時間がかかりすぎたため、止めました",
-      nextStep: "文章は保存されています。もう一度お試しください。くり返すときはご連絡ください",
+      nextStep: "文章は保存されています。終わらない命令や図がないか確かめて、もう一度PDFを作ってください",
     },
   },
 };

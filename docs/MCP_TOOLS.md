@@ -27,7 +27,7 @@ scitex-writer mcp install       # Show Claude Desktop config guide
 |------|-------------|
 | `writer_checks_caption_footnote` | Lint: flag `\footnote`/`\footnotetext` inside a `\caption{}` |
 | `writer_checks_float_order` | Audit float (figure/table) numbering order |
-| `writer_checks_limits` | Validate per-section word limits + the reference cap (`limits:` block) |
+| `writer_checks_limits` | Validate per-section length limits (words; characters for a Japanese text) + the reference cap (`limits:` block) |
 | `writer_checks_media_provenance` | Verify manuscript media are symlinks chained to the producing code |
 | `writer_checks_number_literals` | Report numbers typed by hand into the manuscript text |
 | `writer_checks_overflow` | Detect off-page content (wide tables/figures, over-tall pages) |
@@ -57,7 +57,7 @@ scitex-writer mcp install       # Show Claude Desktop config guide
 | `writer_compile_manuscript` | Compile manuscript LaTeX document to PDF |
 | `writer_compile_revision` | Compile revision document to PDF with change tracking |
 | `writer_compile_supplementary` | Compile supplementary materials to PDF |
-| `writer_count_words` | Count words + figure/table elements per section and write count files |
+| `writer_count_words` | Count words (a Japanese text: characters) + figure/table elements per section and write count files |
 
 ### article (3 tools)
 | Tool | Description |

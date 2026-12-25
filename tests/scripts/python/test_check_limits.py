@@ -160,3 +160,88 @@ def test_a_new_paper_starts_with_the_default_limits():
         limits["words"]["abstract"],
         limits["words"]["main_text"],
     ) == (False, 300, 3500)
+
+
+# ============================================================================
+# Characters (a Japanese text) and other section files
+# ============================================================================
+
+
+def _run_limits(tmp_path, limits, **sections):
+    """``(exit code, output)`` of a check of ``sections`` against ``limits``."""
+    contents = tmp_path / "01_manuscript" / "contents"
+    contents.mkdir(parents=True)
+    for name, text in sections.items():
+        (contents / f"{name}.tex").write_text(text, encoding="utf-8")
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "config_manuscript.yaml").write_text(
+        f"limits:\n{limits}", encoding="utf-8"
+    )
+    proc = subprocess.run(
+        [sys.executable, str(_SCRIPT), str(tmp_path)], capture_output=True, text=True
+    )
+    return proc.returncode, proc.stdout + proc.stderr
+
+
+def test_a_japanese_text_is_compared_in_characters(tmp_path):
+    # Arrange
+    limits = "  characters:\n    abstract: 10\n"
+    # Act
+    _, output = _run_limits(tmp_path, limits, abstract="本研究では、AI を使った。")
+    # Assert
+    assert "Abstract: 13/10 characters — over by 3" in output
+
+
+def test_a_strict_character_limit_stops_the_build(tmp_path):
+    # Arrange
+    limits = "  strict: true\n  characters:\n    main_text: 3\n"
+    # Act
+    code, _ = _run_limits(tmp_path, limits, methods="手順を。", results="結果。")
+    # Assert
+    assert code == 1
+
+
+def test_any_section_file_can_have_a_character_limit(tmp_path):
+    # Arrange
+    limits = "  characters:\n    motivation: 5\n"
+    # Act
+    _, output = _run_limits(tmp_path, limits, motivation="志望の理由。")
+    # Assert
+    assert "Motivation: 6/5 characters" in output
+
+
+def test_a_word_limit_is_not_applied_to_characters(tmp_path):
+    # Arrange
+    limits = "  words:\n    abstract: 2\n"
+    # Act
+    _, output = _run_limits(tmp_path, limits, abstract="本研究では使った。")
+    # Assert
+    assert "[WARN]" in output and "limits.words does not apply" in output
+
+
+def test_the_default_word_limits_warn_nobody(tmp_path):
+    # Arrange
+    limits = "  words:\n    abstract: 300\n    main_text: 3500\n"
+    # Act
+    _, output = _run_limits(tmp_path, limits, abstract="本研究では使った。")
+    # Assert
+    assert "[WARN]" not in output and "abstract 9, main text 0" in output
+
+
+def test_a_unit_that_is_none_fails_loudly(tmp_path):
+    # Arrange
+    limits = "  unit: letters\n  words:\n    abstract: 2\n"
+    # Act
+    code, output = _run_limits(tmp_path, limits, abstract="One.")
+    # Assert
+    assert code == 1 and "use characters, words or auto" in output
+
+
+@pytest.mark.skipif(shutil.which("texcount") is None, reason="texcount not installed")
+def test_any_section_file_can_have_a_word_limit(tmp_path):
+    # Arrange
+    limits = "  words:\n    motivation: 2\n"
+    # Act
+    _, output = _run_limits(tmp_path, limits, abstract="One.", motivation="One two six.")
+    # Assert
+    assert "Motivation: 3/2 words" in output

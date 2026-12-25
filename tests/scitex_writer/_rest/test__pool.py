@@ -270,6 +270,110 @@ def test_too_many_pages_fail_with_limits_exceeded(tmp_path):
     )
 
 
+#: A document that never ends, and one with a real mistake.
+ENDLESS = (
+    b"\\documentclass{article}\\begin{document}\\loop\\iftrue\\repeat\\end{document}\n"
+)
+MISTAKE = b"\\documentclass{article}\\begin{document}\\notacommand\\end{document}\n"
+
+
+@TEX
+@pytest.mark.parametrize("program", ["pdflatex", "xelatex"])
+def test_a_paper_that_never_ends_names_the_time_limit(tmp_path, program):
+    # Arrange: the limit stops the TeX program; latexmk above it ends with 12.
+    created = _pool.iso(_pool.utcnow())
+    record = _record(
+        "c" * 22, "public", created, pool="public", cpu_seconds=2, program=program
+    )
+    # Act
+    error = _run_once(tmp_path, record, ENDLESS)["error"]
+    # Assert
+    assert (error["code"], error["limit"], error["detail"]) == (
+        "writer.time_limit_reached",
+        "cpu_seconds",
+        "The PDF was not finished after 2 seconds of computing, so it was stopped. "
+        "Look for a command that never ends.",
+    )
+
+
+@TEX
+def test_a_paper_that_waits_too_long_names_the_time_limit(tmp_path):
+    # Arrange
+    created = _pool.iso(_pool.utcnow())
+    record = _record("w" * 22, "public", created, pool="public", wall_seconds=3)
+    # Act
+    error = _run_once(tmp_path, record, ENDLESS)["error"]
+    # Assert
+    assert (error["code"], error["limit"]) == (
+        "writer.time_limit_reached",
+        "wall_seconds",
+    )
+
+
+@TEX
+def test_a_mistake_in_the_text_stays_compile_failed(tmp_path):
+    # Arrange: latexmk ends with the same code 12 as for a stopped program.
+    created = _pool.iso(_pool.utcnow())
+    record = _record("e" * 22, "public", created, pool="public")
+    # Act
+    error = _run_once(tmp_path, record, MISTAKE)["error"]
+    # Assert
+    assert (error["code"], error["detail"].split(";")[0]) == (
+        "writer.compile_failed",
+        "latexmk exited with status 12",
+    )
+
+
+@TEX
+def test_a_text_that_prints_the_words_of_latexmk_is_no_time_limit(tmp_path):
+    # Arrange: the words alone, without the computing time.
+    words = b"\\typeout{  pdflatex: Command for 'pdflatex' gave return code 152}"
+    source = MISTAKE.replace(b"\\notacommand", words + b"\\notacommand")
+    created = _pool.iso(_pool.utcnow())
+    record = _record("t" * 22, "public", created, pool="public")
+    # Act
+    error = _run_once(tmp_path, record, source)["error"]
+    # Assert
+    assert error["code"] == "writer.compile_failed"
+
+
+SUMMARY = "Collected error summary (may duplicate other messages):\n  {}\n"
+
+
+@pytest.mark.parametrize(
+    "said, used, stopped",
+    [
+        ("pdflatex: Command for 'pdflatex' gave return code 152", 240.1, True),
+        ("bibtex main: Command for 'bibtex main' gave return code 152", 240.1, True),
+        # Many runs of a long paper add up to the limit; the last has a mistake.
+        ("pdflatex: Command for 'pdflatex' gave return code 1", 300.0, False),
+        # Stopped by something else, such as the memory limit of the machine.
+        ("pdflatex: Command for 'pdflatex' gave return code 137", 300.0, False),
+        ("pdflatex: Command for 'pdflatex' gave return code 152", 10.0, False),
+    ],
+)
+def test_a_stopped_program_needs_its_signal_and_the_time(said, used, stopped):
+    # Arrange
+    output = SUMMARY.format(said)
+    # Act
+    seen = _pool.stopped_by_cpu_limit(12, output, used, 240)
+    # Assert
+    assert seen is stopped
+
+
+@pytest.mark.parametrize(
+    "seconds, words",
+    [(240, "4 minutes"), (60, "1 minute"), (90, "90 seconds"), (120.0, "2 minutes")],
+)
+def test_a_time_limit_is_said_in_minutes(seconds, words):
+    # Arrange
+    limit = seconds
+    # Act
+    said = _pool.duration(limit)
+    # Assert
+    assert said == words
+
+
 def test_the_worker_parser_accepts_a_container_command():
     # Arrange
     command = ["--spool", "/spool", "--pool", "member"]

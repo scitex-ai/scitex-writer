@@ -16,6 +16,8 @@ import pytest
 pytest.importorskip("django")
 
 from django.test import RequestFactory, override_settings
+from django.utils.crypto import salted_hmac
+from scitex_sdk import host
 from scitex_sdk.file_versions import file_version
 from scitex_sdk.testing.saving import assert_second_save_is_refused
 
@@ -198,49 +200,14 @@ def test_a_busy_folder_is_answered_with_busy(workspace):
     assert (response.status_code, answer(response)["code"]) == (503, "file_busy")
 
 
-def person(key):
-    return views._person(SimpleNamespace(user=SimpleNamespace(pk=key)))
-
-
 @override_settings(SCITEX_APP_MODE="hub")
-def test_two_accounts_are_two_persons_for_the_page():
+def test_the_page_names_an_account_as_before_so_kept_texts_are_found():
     # Arrange
-    first = person(1)
+    known = salted_hmac("scitex_writer.unsaved-text", "41").hexdigest()
     # Act
-    second = person(2)
+    word = host.person_word(SimpleNamespace(pk=41))
     # Assert
-    assert first != second
-
-
-@override_settings(SCITEX_APP_MODE="hub")
-def test_one_account_is_the_same_person_on_every_visit():
-    # Arrange
-    first = person(1)
-    # Act
-    again = person(1)
-    # Assert
-    assert first == again
-
-
-@override_settings(SCITEX_APP_MODE="hub")
-def test_the_page_does_not_tell_the_account(workspace):
-    # Arrange
-    key = "account-4711"
-    # Act
-    word = person(key)
-    # Assert
-    assert len(word) >= 32 and key not in word
-
-
-@override_settings(SCITEX_APP_MODE="hub")
-@pytest.mark.parametrize("user", [None, SimpleNamespace(), SimpleNamespace(pk=None)])
-def test_an_account_without_a_key_is_nobody_for_the_page(user):
-    # Arrange
-    request = SimpleNamespace(user=user)
-    # Act
-    word = views._person(request)
-    # Assert
-    assert word == ""
+    assert word == known
 
 
 def test_the_app_alone_has_one_local_person(workspace):

@@ -4,7 +4,7 @@
  */
 
 import type { SectionEntry } from "./api";
-import { changedFileText } from "./changed-file-i18n";
+import { controlsTranslate } from "./controls-i18n";
 import type { UiTheme } from "./host-theme-fallback";
 import { sectionLabel } from "./sections";
 import {
@@ -19,7 +19,7 @@ type ThemeHandler = (mode: UiTheme) => void;
 export interface ToolbarHandles {
   setWordCount: (count: number) => void;
   setSavedStatus: (
-    status: "saved" | "saving" | "error" | "changed" | "",
+    status: "saved" | "saving" | "error" | "changed" | "unsaved" | "",
   ) => void;
 }
 
@@ -78,8 +78,8 @@ export function mountToolbar(
       } else if (status === "error") {
         saved.textContent = "Save failed";
         saved.classList.add("error");
-      } else if (status === "changed") {
-        saved.textContent = changedFileText("notSaved");
+      } else if (status === "changed" || status === "unsaved") {
+        saved.textContent = controlsTranslate("notSaved");
         saved.classList.add("error");
       } else {
         saved.textContent = "";

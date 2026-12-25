@@ -10,12 +10,13 @@ import {
   waitForMonaco,
 } from "@scitex/sdk/ui/monaco-editor";
 
-import { PROJECT_DIR, projectInfo } from "./api";
+import { PERSON, PROJECT_DIR, PROJECT_ID, projectInfo } from "./api";
 import type { SectionEntry } from "./api";
 import { SectionTabs } from "./sections";
 import { countWords, mountToolbar, updateCompileModeLabels } from "./toolbar";
 import { wireHostThemeToggle } from "./host-theme-fallback";
 import { LeftOutLine } from "./left-out-line";
+import { OlderTextLine } from "./earlier-text-line";
 import { MobileLayout, compactPhoneEditor, isMobileViewport } from "./mobile";
 import { PDFViewer } from "./pdf-viewer";
 import { type AnnotationUIHandle, mountAnnotationUI } from "./annotation-ui";
@@ -32,12 +33,15 @@ import { wireFontZoom } from "./editor-font-zoom";
 import { wireInsertDrop } from "./editor-insert-drop";
 import { mountLinkToSource, revealClaim } from "./editor-claims";
 import { wirePdfControls } from "./pdf-controls";
-import { FileSaving } from "./file-saving";
+import { FileSaving } from "@scitex/sdk/ui/file-saving";
+import "@scitex/sdk/ui/css/app/file-saving.css";
+import { fileServer } from "./file-server";
 import { ImportPaper, importPaperEntry, offerPapersThere } from "./import-paper";
 import { importExportEntries } from "./import-export";
 import { importPaperText } from "./import-paper-i18n";
 import { showMissingParts } from "./missing-parts-banner";
 import { FrontMatterForm } from "./front-matter-form";
+import { PlainSection } from "./plain-section";
 
 async function bootstrap(): Promise<void> {
   const root = document.querySelector<HTMLElement>(".writer-app");
@@ -80,6 +84,20 @@ async function bootstrap(): Promise<void> {
     tabSize: 2,
   });
   await editor.initialize();
+  let plain: PlainSection | null = null;
+  // The shared editor starts with Emacs keys, where Ctrl+A goes to the start of
+  // the line. In a text people expect it to select everything.
+  editor.addKeybinding(monaco.KeyMod.CtrlCmd, monaco.KeyCode.KeyA, () => {
+    const model = editor.getEditor()?.getModel();
+    if (!model) return;
+    // Not the LaTeX lines around the text while they are hidden.
+    const own = plain?.shown;
+    editor.getEditor()?.setSelection(
+      own
+        ? new monaco.Range(own.first, 1, own.last, model.getLineMaxColumn(own.last))
+        : model.getFullModelRange(),
+    );
+  });
 
   // Force layout once after the shell has stabilised — automaticLayout
   // via ResizeObserver misses the initial container-size flip when
@@ -157,6 +175,7 @@ async function bootstrap(): Promise<void> {
       })
     : null;
 
+  let olderText: OlderTextLine | null = null;
   // Compile controller — pushes lamp status into the Details panel so
   // Compilation-Preview / Compilation-Full show live status dots.
   const compile = pdf
@@ -182,6 +201,8 @@ async function bootstrap(): Promise<void> {
           root.querySelector<HTMLSelectElement>("#doc-type-select")?.value ||
           "manuscript",
         beforeCompile: () => saving.settled(),
+        showPdf: () => showPreviewView("pdf"),
+        onOlder: (older) => olderText?.show(older),
         onStatusChange: (mode, status) => {
           details?.setCompileStatus(mode, status);
         },
@@ -367,10 +388,29 @@ async function bootstrap(): Promise<void> {
   let currentDocType = documentType?.value || "manuscript";
   let sectionLoadSequence = 0;
   const frontMatter = new FrontMatterForm(editor, host);
+  plain = new PlainSection(editor, host);
+  /** Sections somebody has changed since the page was opened. */
+  const written = new Set<string>();
+  let lastState = "";
   const saving = new FileSaving({
     editor,
     before: editorContainer,
-    onState: (state) => toolbar.setSavedStatus(state),
+    server: fileServer,
+    drafts: {
+      // Browsers keep texts under this name: a new one would lose them.
+      name: "writer-unsaved",
+      person: PERSON,
+      project: PROJECT_ID || PROJECT_DIR,
+    },
+    container: root,
+    onState: (state) => {
+      toolbar.setSavedStatus(state);
+      if (state === "saved" && lastState === "saving") {
+        if (currentPath) written.add(currentPath);
+        compile?.textSaved();
+      }
+      lastState = state;
+    },
     onCopied: async (path, open) => {
       await sections?.refresh(currentDocType);
       const copy = open && sections?.findByFile(path);
@@ -400,6 +440,7 @@ async function bootstrap(): Promise<void> {
       currentDocType = "manuscript";
       if (!(await sections?.load(currentDocType))) saving.stay();
       insert?.invalidate(currentDocType);
+      compile?.textSaved();
     },
     makePdf: () => {
       const mode = root.querySelector<HTMLSelectElement>("#compile-mode-select");
@@ -423,6 +464,8 @@ async function bootstrap(): Promise<void> {
   const leftOut = pdfContainer
     ? new LeftOutLine(pdfContainer, (file) => void openFile(file))
     : null;
+  if (pdfContainer)
+    olderText = new OlderTextLine(pdfContainer, () => void compile?.remake());
 
   // Claims tab (Living Paper #133): render claim cards with verification
   // badges + DAG; clicking "Find in source" searches the current file for
@@ -478,7 +521,7 @@ async function bootstrap(): Promise<void> {
   const docSelect = root.querySelector<HTMLSelectElement>("#doc-type-select");
   if (docSelect) docSelect.value = initialDocType;
   currentDocType = initialDocType;
-  void leftOut?.refresh(initialDocType);
+  void leftOut?.refresh(initialDocType).then(tellSample);
   if (info.whole_pdfs?.includes(initialDocType)) compile?.openWithWholePaper();
   await sections?.load(initialDocType);
   // loadSection shows the whole paper, or a preview of the section when no
@@ -504,6 +547,8 @@ async function bootstrap(): Promise<void> {
       currentPath = section.path;
       currentSection = section;
       frontMatter.opened(section.path);
+      plain?.opened();
+      tellSample();
       updateWordCount();
       const currentFileEl = root?.querySelector<HTMLElement>("#current-file");
       if (currentFileEl) currentFileEl.textContent = section.filename;
@@ -514,6 +559,14 @@ async function bootstrap(): Promise<void> {
       toolbar.setSavedStatus("error");
       return false;
     }
+  }
+
+  /** Says that the open text is only a sample, until somebody changes it. */
+  function tellSample(): void {
+    if (!currentPath || written.has(currentPath)) return;
+    const open = currentPath;
+    if (leftOut?.files.some((file) => sections?.findByFile(file)?.path === open))
+      plain?.markSample();
   }
 
   // Reveal a hint's source location: switch to the section that owns the file
@@ -530,6 +583,7 @@ async function bootstrap(): Promise<void> {
       if (!(await loadSection(match))) return;
       sections?.markActive(match);
     }
+    plain?.reveal(line);
     mEditor.revealLineInCenter(line);
     mEditor.setPosition({ lineNumber: line, column: 1 });
     mEditor.focus();

@@ -8,7 +8,6 @@ import type { SectionEntry } from "./api";
 import { listSections } from "./api";
 import { controlsTranslate } from "./controls-i18n";
 import { sectionNameInPageLanguage } from "./front-matter-i18n";
-import { changedFileText } from "./changed-file-i18n";
 
 type SectionSelectHandler = (section: SectionEntry) => void;
 
@@ -150,7 +149,10 @@ export class SectionTabs {
 export function sectionLabel(section: SectionEntry): string {
   const name = (raw: string) => sectionNameInPageLanguage(raw) ?? humanize(raw);
   if (!section.copy_of) return name(section.name);
-  const copy = changedFileText("copyLabel", { n: String(section.copy_number) });
+  const copy = controlsTranslate("copyLabel").replace(
+    "{n}",
+    String(section.copy_number),
+  );
   return `${name(section.copy_of)} (${copy})`;
 }
 

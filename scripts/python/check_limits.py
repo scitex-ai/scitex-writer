@@ -3,7 +3,8 @@
 # ROLE: engine — runs from the INSTALLED scitex-writer package against the
 # project it is pointed at; it is never copied into a project.
 # File: scripts/python/check_limits.py
-# Purpose: Fast pre-compile validation of per-section word limits and the
+# Purpose: Fast pre-compile validation of per-section length limits (words,
+#          or characters for a Japanese text) and the
 #          reference (citation) cap declared in config/config_<doctype>.yaml
 #          under the `limits:` block. Designed to run at the START of
 #          compilation, before any heavy pdflatex work (fail-fast).
@@ -18,7 +19,8 @@
 #
 # Word counts use the SAME `texcount ... -inc -1 -sum` invocation as
 # scripts/shell/modules/count_words.sh, so the numbers match what the
-# manuscript prints. References are unique \cite* keys in the source .tex
+# manuscript prints; characters come from _character_count.py, as there.
+# References are unique \cite* keys in the source .tex
 # (the same family of commands check_references.py recognises).
 
 import argparse
@@ -28,6 +30,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _character_count import count_document  # noqa: E402
 from _severity import resolve_level  # noqa: E402
 
 # ANSI colors (match check_references.py)
@@ -45,6 +48,9 @@ FAIL_COUNT = 0
 # IMRD sections + abstract. main_text limit is compared against the IMRD sum.
 _IMRD = ["introduction", "methods", "results", "discussion"]
 _SECTIONS = ["abstract"] + _IMRD
+
+#: What config_manuscript.yaml of the template sets for a new paper.
+_DEFAULT_WORDS = {"abstract": 300, "main_text": 3500}
 
 _DOC_DIRS = {
     "manuscript": "01_manuscript",
@@ -194,9 +200,77 @@ def check_limit(label, value, limit, strict, unit):
     (log_fail if strict else log_warn)(msg)
 
 
+def _set(block):
+    """The limits of a ``words:`` / ``characters:`` block that hold a number."""
+    return {k: v for k, v in (block or {}).items() if v is not None}
+
+
+def _count_section(texcount, contents, name):
+    """Words of ``contents/<name>.tex``; ``None`` when there is no such file."""
+    if not re.fullmatch(r"[\w-]+", str(name)):
+        return None
+    return count_words(texcount, contents / f"{name}.tex")
+
+
+def check_length(project_dir, doc_type, limits, strict):
+    """Compare the length of the text with ``limits.words`` or ``.characters``.
+
+    A Japanese text is counted in characters, any other in words, unless
+    ``limits.unit`` says which (``_character_count.py``); only the block of that
+    unit applies. False when ``limits.unit`` is no unit.
+    """
+    blocks = {name: _set(limits.get(name)) for name in ("words", "characters")}
+    if not any(blocks.values()):
+        return True
+    try:
+        counted = count_document(project_dir, doc_type, limits)
+    except ValueError as e:
+        print(f"{RED}ERROR:{NC} {e}", file=sys.stderr)
+        return False
+    unit, counts = counted.unit, dict(counted.sections)
+    applied = blocks[unit]
+    other = "words" if unit == "characters" else "characters"
+
+    if unit == "words" and applied:
+        texcount = resolve_texcount()
+        if not texcount:
+            (log_fail if strict else log_warn)(
+                "texcount not found — cannot enforce word limits. "
+                "Fix: install texlive-binaries (provides texcount) or add it to PATH."
+            )
+            return True
+        contents = project_dir / _DOC_DIRS[doc_type] / "contents"
+        names = dict.fromkeys([*_SECTIONS, *applied])
+        names.pop("main_text", None)
+        counts = {name: _count_section(texcount, contents, name) for name in names}
+
+    imrd = [counts[s] for s in _IMRD if counts.get(s) is not None]
+    total = sum(imrd) if imrd else None
+    if unit == "characters":
+        print(
+            f"  {DIM}[INFO]{NC} The text is counted in characters (punctuation "
+            f"included, no spaces): abstract {counts.get('abstract') or 0}, "
+            f"main text {total or 0}."
+        )
+    if blocks[other] and not applied:
+        # The template's own word limits are nobody's decision.
+        given = other == "characters" or blocks[other] != _DEFAULT_WORDS
+        (log_warn if given else log_detail)(
+            f"limits.{other} does not apply: this text is counted in {unit}. "
+            f"Set limits.{unit}, or limits.unit: {other}."
+        )
+    for name in [s for s in _SECTIONS if s in applied] + [
+        name for name in applied if name not in (*_SECTIONS, "main_text")
+    ]:
+        label = str(name).capitalize()
+        check_limit(label, counts.get(name), applied[name], strict, unit)
+    check_limit("Main text (IMRD)", total, applied.get("main_text"), strict, unit)
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="Validate per-section word limits + reference cap "
+        description="Validate per-section length limits + reference cap "
         "(fast, runs before compilation)."
     )
     parser.add_argument("project_dir", nargs="?", default=".")
@@ -259,32 +333,8 @@ def main():
         print(f"{RED}ERROR:{NC} {doc_dir} not found", file=sys.stderr)
         return 1
 
-    words = limits.get("words") or {}
-    word_limits_set = words.get("main_text") is not None or any(
-        words.get(s) is not None for s in _SECTIONS
-    )
-
-    # --- Word limits (need texcount; only resolve it if any are set) ---------
-    if word_limits_set:
-        texcount = resolve_texcount()
-        if not texcount:
-            (log_fail if strict else log_warn)(
-                "texcount not found — cannot enforce word limits. "
-                "Fix: install texlive-binaries (provides texcount) or add it to PATH."
-            )
-        else:
-            counts = {}
-            for sec in _SECTIONS:
-                counts[sec] = count_words(texcount, doc_dir / "contents" / f"{sec}.tex")
-                check_limit(
-                    sec.capitalize(), counts[sec], words.get(sec), strict, "words"
-                )
-            if words.get("main_text") is not None:
-                imrd = [counts[s] for s in _IMRD if counts.get(s) is not None]
-                total = sum(imrd) if imrd else None
-                check_limit(
-                    "Main text (IMRD)", total, words.get("main_text"), strict, "words"
-                )
+    if not check_length(project_dir, args.doc_type, limits, strict):
+        return 1
 
     # --- Reference cap (unique \cite* keys) ----------------------------------
     if limits.get("references") is not None:

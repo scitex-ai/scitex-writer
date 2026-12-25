@@ -263,3 +263,39 @@ def test_every_text_stands_out_in_the_dark_pdf(dark, part):
     pale = [(text, contrast) for text, contrast in texts if contrast < _ENOUGH]
     # Assert
     assert pale == []
+
+
+_PREVIEWED = r"""\documentclass{article}
+\usepackage[table,svgnames]{xcolor}
+\begin{document}
+Bodyword.\footnote{Footword.}
+\end{document}
+"""
+
+
+def _preview(root: Path, text: str) -> Path:
+    """The PDF of ``text`` with the colours of the editor's quick preview, dark."""
+    runner = _runner(root)
+    if runner is None:
+        pytest.skip("no pdflatex on PATH and no texlive SIF + apptainer")
+    build = [sys.executable, str(_REPO / "scripts/python/tex_snippet2full.py")]
+    build += ["--complete-document", "--color-mode", "dark", "--output", "doc.tex"]
+    subprocess.run(
+        [*build, "--body-text", text],
+        cwd=root, check=True, capture_output=True, text=True, timeout=120,
+    )  # fmt: skip
+    latex = subprocess.run(
+        [*runner, "pdflatex", "-interaction=nonstopmode", "doc.tex"],
+        cwd=root, capture_output=True, text=True, errors="replace", timeout=300,
+    )  # fmt: skip
+    assert (root / "doc.pdf").is_file(), latex.stdout[-3000:]
+    return root / "doc.pdf"
+
+
+def test_footnote_and_page_number_stand_out_in_the_dark_preview(tmp_path):
+    # Arrange
+    pdf = _preview(tmp_path, _PREVIEWED)
+    # Act
+    contrast = {_letters(text) or text.strip(): value for text, value in _texts(pdf)}
+    # Assert
+    assert min(contrast[text] for text in ("Bodyword", "Footword", "1")) >= _ENOUGH

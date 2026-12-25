@@ -38,6 +38,12 @@ if not __debug__:
 #: a loaded runner (three matrix jobs on one host) before any signal was sent.
 READINESS_BOUND_S = 60
 
+#: How long a fixture's own git, Python or shell call, or the end of a child it
+#: has just stopped, may take. It only catches a hang; no test measures it. A 7 s
+#: limit on ``git archive`` failed the 2.61.0 release on a busy host, where three
+#: workers exported the same commit at once.
+HANG_BOUND_S = 120
+
 HERE = Path(__file__).parent
 REPOSITORY = HERE.parent.parent
 HELPER = HERE / "release-identity.py"
@@ -62,7 +68,7 @@ def git(*arguments):
         ["/usr/bin/git", "-C", str(REPOSITORY), *arguments],
         check=True,
         capture_output=True,
-        timeout=7,
+        timeout=HANG_BOUND_S,
         env={
             "PATH": "/usr/bin:/bin",
             "LANG": "C.UTF-8",
@@ -373,7 +379,7 @@ def source_commit_with_project(project):
                 input=body,
                 check=True,
                 capture_output=True,
-                timeout=7,
+                timeout=HANG_BOUND_S,
                 env=environment,
             ).stdout
 
@@ -2689,7 +2695,9 @@ class OwnedProcessObservation(unittest.TestCase):
             observed = []
             # Act: the old interpreter path loads site; the actual shebang skips it.
             for command in ([DRIVER_PYTHON, str(stub)], [str(stub)]):
-                subprocess.run(command, env=environment, check=True, timeout=5)
+                subprocess.run(
+                    command, env=environment, check=True, timeout=HANG_BOUND_S
+                )
                 event = json.loads(log.read_text().splitlines()[-1])
                 observed.append((event["isolated"], event["no_site"], marker.exists()))
                 marker.unlink(missing_ok=True)
@@ -2704,7 +2712,7 @@ class OwnedProcessObservation(unittest.TestCase):
             root = Path(directory)
             recorder = root / "recorder.sh"
             recorder.write_text(DRIVER_REMOVER)
-            child = subprocess.Popen(["/usr/bin/sleep", "20"], start_new_session=True)
+            child = subprocess.Popen(["/usr/bin/sleep", "600"], start_new_session=True)
             try:
                 birth = fixture_birth({"pid": child.pid})[0]
                 identity = root / "grandchild.identity"
@@ -2719,13 +2727,13 @@ class OwnedProcessObservation(unittest.TestCase):
                     identity.write_text(f"{child.pid} {expected_birth}\n")
                     if terminate:
                         child.terminate()
-                        child.wait(timeout=3)
+                        child.wait(timeout=HANG_BOUND_S)
                     result = subprocess.run(
                         ["/bin/bash", str(recorder), "--version"],
                         env=environment,
                         capture_output=True,
                         text=True,
-                        timeout=3,
+                        timeout=HANG_BOUND_S,
                     )
                     statuses.append(result.returncode)
                     values.append(
@@ -2738,24 +2746,24 @@ class OwnedProcessObservation(unittest.TestCase):
             finally:
                 if child.poll() is None:
                     child.kill()
-                    child.wait(timeout=3)
+                    child.wait(timeout=HANG_BOUND_S)
 
     def test_reaped_task_proc_handle_is_gone_without_killing_the_observer(self):
         # Arrange: use the actual kernel proc descriptor, not a mocked errno.
-        child = subprocess.Popen(["/usr/bin/sleep", "20"], start_new_session=True)
+        child = subprocess.Popen(["/usr/bin/sleep", "600"], start_new_session=True)
         try:
             alive = fixture_birth({"pid": child.pid})
             with (Path("/proc") / str(child.pid) / "stat").open() as stream:
                 # Act: reap after opening; Linux reports ESRCH when this fd reads.
                 child.terminate()
-                child.wait(timeout=3)
+                child.wait(timeout=HANG_BOUND_S)
                 gone = fixture_fields_from_stream(stream)
             # Assert
             assert (alive is not None, gone) == (True, None)
         finally:
             if child.poll() is None:
                 child.kill()
-                child.wait(timeout=3)
+                child.wait(timeout=HANG_BOUND_S)
 
 
 def fixture_reap(metadata):
@@ -3167,7 +3175,7 @@ class ShellCancellation(unittest.TestCase):
                     reaper.join(timeout=1)
                 if owner.poll() is None:
                     os.kill(owner.pid, signal.SIGKILL)
-                    owner.wait(timeout=5)
+                    owner.wait(timeout=HANG_BOUND_S)
                 for item in records:
                     observed = fixture_birth(item)
                     if (
@@ -3182,7 +3190,7 @@ class ShellCancellation(unittest.TestCase):
 
                     shutil.rmtree(root)
                 unrelated.terminate()
-                unrelated.wait(timeout=5)
+                unrelated.wait(timeout=HANG_BOUND_S)
 
     def test_payload_extinction_precedes_separately_held_filesystem_cleanup(self):
         # Arrange: exercise the real driver with its scratch retained by a barrier.

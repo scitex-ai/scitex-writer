@@ -90,6 +90,60 @@ class TestUnwrittenSections:
         # Assert
         assert result["total"] == 0
 
+    def test_an_english_paper_says_words(self, tmp_path):
+        # Arrange
+        for name in ("config", "00_shared", "01_manuscript"):
+            shutil.copytree(REPO / name, tmp_path / name, symlinks=True)
+        abstract = tmp_path / "01_manuscript/contents/abstract.tex"
+        abstract.write_text("One two three.")
+        # Act
+        result = _wordcount.count_words(str(tmp_path), "manuscript")
+        # Assert
+        assert (result["unit"], result["counts"]["abstract"]) == ("words", 3)
+
+
+class TestJapaneseText:
+    """Counted in characters; texcount is not needed."""
+
+    @pytest.fixture
+    def result(self, tmp_path):
+        for name in ("config", "00_shared", "01_manuscript"):
+            shutil.copytree(REPO / name, tmp_path / name, symlinks=True)
+        contents = tmp_path / "01_manuscript" / "contents"
+        abstract = "\\begin{abstract}本研究では、AI を使った。\\end{abstract}"
+        (contents / "abstract.tex").write_text(abstract, encoding="utf-8")
+        methods = "\\section{方法}手順を書く。"
+        (contents / "methods.tex").write_text(methods, encoding="utf-8")
+        return _wordcount.count_words(str(tmp_path), "manuscript")
+
+    def test_the_result_says_the_unit(self, result):
+        # Arrange
+        key = "unit"
+        # Act
+        unit = result[key]
+        # Assert
+        assert unit == "characters"
+
+    def test_the_counts_are_characters(self, result):
+        # Arrange
+        keys = ("abstract", "methods", "imrd")
+        # Act
+        counts = tuple(result["counts"][key] for key in keys)
+        # Assert
+        assert counts == (13, 8, 8)
+
+    def test_a_wrong_unit_is_an_error_that_names_it(self, tmp_path):
+        # Arrange
+        for name in ("config", "00_shared", "01_manuscript"):
+            shutil.copytree(REPO / name, tmp_path / name, symlinks=True)
+        config = tmp_path / "config" / "config_manuscript.yaml"
+        text = config.read_text(encoding="utf-8")
+        config.write_text(text.replace("unit: auto", "unit: pages"), encoding="utf-8")
+        # Act
+        result = _wordcount.count_words(str(tmp_path), "manuscript")
+        # Assert
+        assert result["success"] is False and "'pages'" in result["error"]
+
 
 if __name__ == "__main__":
     import sys

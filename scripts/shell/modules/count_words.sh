@@ -184,7 +184,38 @@ count_IMRaD() {
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/count_words_display.src"
 
+# A Japanese text is counted in characters (_character_count.py says when and
+# how). With a folder the counts are written there. Prints the unit.
+count_characters() {
+    local out status
+    out="$("${SCITEX_WRITER_PYTHON:-python3}" \
+        "$SCITEX_WRITER_ENGINE_ROOT/scripts/python/_character_count.py" \
+        "${SCITEX_WRITER_PROJECT_ROOT:-${PROJECT_ROOT:-$PWD}}" \
+        "$SCITEX_WRITER_DOC_TYPE" "$@")"
+    status=$?
+    # 2: a wrong limits.unit, already said. The rest must not stop a compile.
+    [ "$status" -eq 2 ] && return 2
+    if [ "$status" -ne 0 ]; then
+        echo_warning "Word count: the characters could not be counted; words are" >&2
+        echo "words"
+        return 0
+    fi
+    sed -n 's/^unit\t//p' <<<"$out"
+}
+
 main() {
+    local unit
+    unit="$(count_characters)" || return 1
+
+    if [ "$unit" = "characters" ]; then
+        init
+        count_tables
+        count_figures
+        count_characters "$SCITEX_WRITER_WORDCOUNT_DIR" >/dev/null || return 1
+        display_counts
+        return
+    fi
+
     # Resolve texcount command once at startup
     TEXCOUNT_CMD=$(get_cmd_texcount "$ORIG_DIR")
 
