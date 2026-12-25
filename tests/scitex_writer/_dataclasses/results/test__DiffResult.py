@@ -101,6 +101,7 @@ class TestSerialization:
             "pdf_bytes",
             "skipped",
             "error",
+            "warnings",
         }
 
     def test_str_of_failure_names_the_error(self):
