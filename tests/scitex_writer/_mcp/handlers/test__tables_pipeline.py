@@ -362,4 +362,34 @@ if __name__ == "__main__":
 
     sys.exit(pytest.main([__file__, "-v"]))
 
+
+@pytest.mark.parametrize(
+    ("said", "package"),
+    [
+        ("`Import python-calamine` failed.  Use pip, conda, or", "python-calamine"),
+        ("Missing optional dependency 'openpyxl'.  Use pip or conda", "openpyxl"),
+    ],
+)
+def test_a_missing_excel_reader_is_named_with_the_file(tmp_path, said, package):
+    # Arrange: both forms in which pandas says it
+    excel = tmp_path / "02_supplementary/contents/tables/caption_and_media/03_old.xls"
+    # Act
+    error = str(_tables_pipeline._cannot_read(excel, ImportError(said)))
+    # Assert
+    assert error == (
+        "Excel table 02_supplementary/contents/tables/caption_and_media/03_old.xls "
+        f"cannot be read: {package} is not installed. Run: pip install {package}"
+    )
+
+
+def test_an_excel_file_that_cannot_be_read_is_named(tmp_path):
+    # Arrange
+    excel = tmp_path / "03_old.xls"
+    excel.write_bytes(bytes.fromhex("d0cf11e0a1b11ae1") + bytes(2040))
+    # Act
+    with pytest.raises(RuntimeError, match="03_old.xls cannot be read"):
+        # Assert
+        _tables_pipeline.xlsx_to_csv(excel, tmp_path / "03_old.csv")
+
+
 # EOF

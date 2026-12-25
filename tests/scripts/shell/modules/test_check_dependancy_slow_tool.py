@@ -49,10 +49,9 @@ def _report(
     tools = tmp_path / "bin"
     tools.mkdir()
     slow = ("pdflatex", "bibtex", "latexdiff", "texcount") if everything else ("pdflatex",)
-    quick = ("xlsx2csv",) if everything else ()
-    for name in (*slow, *quick):
+    for name in slow:
         tool = tools / name
-        tool.write_text(f"#!/bin/bash\n{answer if name in slow else 'echo 1.0'}\n")
+        tool.write_text(f"#!/bin/bash\n{answer}\n")
         tool.chmod(0o755)
     for name, code in (("yq", YQ), ("parallel", PARALLEL)):
         (tools / f"{name}.py").write_text(code)

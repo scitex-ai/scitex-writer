@@ -82,14 +82,11 @@ _OLD = {"build_id": "a1", "doc_type": "manuscript"}
 
 
 @pytest.mark.parametrize(
-    "builds",
-    [None, (), ({**_OLD, "writer": "2.64.0"},)],
-    ids=["never-compiled", "empty-list", "only-this-version"],
+    "builds", [(), ({**_OLD, "writer": "2.64.0"},)], ids=["empty-list", "only-this-version"]
 )
 def test_without_an_older_compile_it_says_what_would_have_been(project, builds):
     # Arrange
-    if builds is not None:
-        _built(project, *builds)
+    _built(project, *builds)
     # Act
     said = checks.printed_numbers(project)["stdout"]
     # Assert
@@ -98,6 +95,15 @@ def test_without_an_older_compile_it_says_what_would_have_been(project, builds):
         for part in ("0.04996 would have been printed as 0.05", "was printed", "compile again")
     ]
     assert found == [True, False, False]
+
+
+def test_a_paper_never_compiled_here_was_not_printed(project):
+    # Arrange
+    expected = False
+    # Act
+    report = rounding.printed_numbers(project)
+    # Assert
+    assert report["compiled_before"] is expected
 
 
 def test_a_new_compile_does_not_hide_the_older_one(project):

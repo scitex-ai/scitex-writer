@@ -50,7 +50,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An image in the project's settings that is not there is reported, by a compile and by
   `compile diff`. The image in the home folder was taken without a word.
 - A paper with a CSV table was refused without the tool `csv2latex`, which nothing uses. It is not asked
-  for any more, and `xlsx2csv` only for Excel tables.
+  for any more, nor is `xlsx2csv`.
+- An Excel table that cannot be read stops the compile with its file name, what is missing and how to
+  install it, in the manuscript, the supplementary and the revision. The short error named neither.
 - "Missing required tools" names the tools in the same line, also in the short error of a command.
 - `check-overflow` said PASS without a PDF, and after a compile that failed. It says now that there is
   nothing to judge and why; with `--strict` or the level `error` that is an error.

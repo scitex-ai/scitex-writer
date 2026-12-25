@@ -115,21 +115,6 @@ check_yq() {
     return 0
 }
 
-check_xlsx2csv() {
-    # Only for tables that are Excel files: a CSV is read without another tool.
-    local excel
-    excel=$(find 01_manuscript -type f \( -name '*.xlsx' -o -name '*.xls' \) -print -quit 2>/dev/null)
-    if [ -n "$excel" ] && ! command -v xlsx2csv &>/dev/null && ! stxw_run_installed python3 --has xlsx2csv &>/dev/null 2>&1; then
-        echo "- xlsx2csv"
-        echo "    - pip install xlsx2csv"
-        if [ "$PKG_MANAGER" = "apt" ]; then
-            echo "    - Or: ${SUDO_PREFIX}apt install xlsx2csv"
-        fi
-        return 1
-    fi
-    return 0
-}
-
 check_parallel() {
     # No compile step uses it: only the stand-alone png2tif_all.sh and
     # pptx2tif_all.sh do. A missing one must not stop a compile (issue #505).
@@ -261,10 +246,6 @@ check_all_dependencies() {
     local start_checks
     start_checks=$(date +%s%N)
     (
-        check_xlsx2csv >"$temp_dir/req_xlsx2csv" 2>&1
-        echo $? >"$temp_dir/req_xlsx2csv.exit"
-    ) &
-    (
         check_parallel >"$temp_dir/opt_parallel" 2>&1
         echo $? >"$temp_dir/opt_parallel.exit"
     ) &
@@ -311,7 +292,7 @@ check_all_dependencies() {
     local slow_output=""
     local missing="" slow=""
     local exit_code
-    for tool in pdflatex bibtex latexdiff texcount yq xlsx2csv bibtexparser; do
+    for tool in pdflatex bibtex latexdiff texcount yq bibtexparser; do
         exit_code=$(cat "$temp_dir/req_${tool}.exit" 2>/dev/null || echo 1)
         if [ "$exit_code" -eq 0 ]; then
             tool_status[$tool]="✓"
@@ -374,7 +355,6 @@ check_all_dependencies() {
         printf "      %-20s %s\n" "latexdiff" "${tool_status[latexdiff]}"
         printf "      %-20s %s\n" "texcount" "${tool_status[texcount]}"
         printf "      %-20s %s\n" "yq" "${tool_status[yq]}"
-        printf "      %-20s %s\n" "xlsx2csv" "${tool_status[xlsx2csv]}"
         printf "      %-20s %s\n" "bibtexparser" "${tool_status[bibtexparser]}"
     fi
 
