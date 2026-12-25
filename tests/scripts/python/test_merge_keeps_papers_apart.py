@@ -18,6 +18,7 @@ sys.path.insert(0, str(_SCRIPTS))
 
 pytest.importorskip("bibtexparser")
 
+from _bib_in_place import edited, keep_copy  # noqa: E402
 from _bibtex_compat import parse_entries  # noqa: E402
 
 SMITH = """@article{Smith2020,
@@ -127,16 +128,26 @@ def test_a_repeated_entry_goes_and_the_comment_between_stays(tmp_path):
     ).read_text(encoding="utf-8") == SMITH + COMMENT + TANAKA
 
 
-def test_a_file_that_cannot_be_edited_is_copied_first(tmp_path):
-    # Arrange: a comment that reads like the start of an entry
-    bibliography = "% old: @article{ Smith2020\n" + SMITH + SMITH
+def test_a_file_that_is_not_read_the_same_way_is_not_edited():
+    # Arrange: the parser saw one entry, the text holds two
+    text = SMITH + SMITH.replace("Smith2020", "Smith2021")
+    parsed = parse_entries(SMITH)
     # Act
-    _, folder = _compile_merge(tmp_path, bibliography=bibliography)
+    result = edited(text, parsed, parsed)
     # Assert
-    kept = [
-        p for p in folder.iterdir() if p.read_text(encoding="utf-8") == bibliography
-    ]
-    assert kept
+    assert result is None
+
+
+def test_every_copy_of_the_file_is_kept(tmp_path):
+    # Arrange
+    path = tmp_path / "bibliography.bib"
+    copies = []
+    # Act
+    for version in ("first", "second"):
+        path.write_text(version, encoding="utf-8")
+        copies.append(keep_copy(path))
+    # Assert
+    assert [c.read_text(encoding="utf-8") for c in copies] == ["first", "second"]
 
 
 # EOF
