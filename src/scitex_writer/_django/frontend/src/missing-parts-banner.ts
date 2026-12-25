@@ -36,11 +36,12 @@ function whatIsMissing(part: MissingPart): string {
 export function showMissingParts(before: HTMLElement, parts: MissingPart[] | undefined): void {
   for (const part of parts ?? []) {
     const line = document.createElement("div");
-    line.className = "changed-file-line needs-choice missing-part-line";
+    line.className = 
+      "stx-app-file-saving__line stx-app-file-saving__line--choice missing-part-line";
     line.setAttribute("role", "status");
     line.dataset.part = part.key;
     const words = document.createElement("p");
-    words.className = "changed-file-words";
+    words.className = "stx-app-file-saving__words";
     words.textContent = missingPartText(part);
     line.append(words);
     before.before(line);

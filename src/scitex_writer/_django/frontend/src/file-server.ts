@@ -1,7 +1,11 @@
 /** Reading and saving one file over the Writer API, for the save queue. */
 
 import { HttpError, getFile, saveFile } from "./api";
-import { FileBusyError, FileChangedError, type FileServer } from "./save-queue";
+import {
+  FileBusyError,
+  FileChangedError,
+  type FileServer,
+} from "@scitex/sdk/ui/file-saving";
 
 /** One save goes at a time, so a request that never ends would stop them all. */
 const GIVE_UP_AFTER_MS = 20000;

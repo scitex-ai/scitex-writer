@@ -14,7 +14,6 @@ import os
 
 from django.http import HttpResponse, JsonResponse
 from django.template.loader import render_to_string
-from django.utils.crypto import salted_hmac
 from django.views.decorators.csrf import ensure_csrf_cookie
 from scitex_logging import getLogger
 from scitex_sdk import host
@@ -226,21 +225,6 @@ def _v2_api_base(request, view_path):
     return mount.mount_prefix(request, view_path=view_path) + "/v2/"
 
 
-def _person(request) -> str:
-    """Whose unsaved text the page may keep in the browser and show again.
-
-    An opaque word, the same for one account on every visit. ``"local"`` when
-    the app runs alone, without accounts. Empty when the host has accounts and
-    this one has no key: the page then keeps nothing.
-    """
-    if standalone():
-        return "local"
-    key = getattr(getattr(request, "user", None), "pk", None)
-    if key is None:
-        return ""
-    return salted_hmac("scitex_writer.unsaved-text", str(key)).hexdigest()
-
-
 def _editor_context(request, project):
     """Editor fields shared by full pages and the hosted content fragment."""
     return {
@@ -249,7 +233,7 @@ def _editor_context(request, project):
         "project_id": getattr(
             getattr(request, "writer_project_access", None), "id", ""
         ),
-        "person": _person(request),
+        "person": host.person_word(getattr(request, "user", None)),
         "dark_mode": project.dark_mode if project else False,
         **_leaf_identity(),
         "project_picker_available": _project_picker_available(),
@@ -271,7 +255,7 @@ def editor_page(request, *, view_path="", api_base=None):
             "project_id": getattr(
                 getattr(request, "writer_project_access", None), "id", ""
             ),
-            "person": _person(request),
+            "person": host.person_word(getattr(request, "user", None)),
             "dark_mode": project.dark_mode if project else False,
             # The leaf header: our title + OUR version, and the picker slot only
             # when the host registered its tag library.

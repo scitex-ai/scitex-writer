@@ -10,7 +10,7 @@ import {
   waitForMonaco,
 } from "@scitex/sdk/ui/monaco-editor";
 
-import { PROJECT_DIR, projectInfo } from "./api";
+import { PERSON, PROJECT_DIR, PROJECT_ID, projectInfo } from "./api";
 import type { SectionEntry } from "./api";
 import { SectionTabs } from "./sections";
 import { countWords, mountToolbar, updateCompileModeLabels } from "./toolbar";
@@ -32,7 +32,9 @@ import { wireFontZoom } from "./editor-font-zoom";
 import { wireInsertDrop } from "./editor-insert-drop";
 import { mountLinkToSource, revealClaim } from "./editor-claims";
 import { wirePdfControls } from "./pdf-controls";
-import { FileSaving } from "./file-saving";
+import { FileSaving } from "@scitex/sdk/ui/file-saving";
+import "@scitex/sdk/ui/css/app/file-saving.css";
+import { fileServer } from "./file-server";
 import { ImportPaper, importPaperEntry, offerPapersThere } from "./import-paper";
 import { importExportEntries } from "./import-export";
 import { importPaperText } from "./import-paper-i18n";
@@ -370,6 +372,14 @@ async function bootstrap(): Promise<void> {
   const saving = new FileSaving({
     editor,
     before: editorContainer,
+    server: fileServer,
+    drafts: {
+      // Browsers keep texts under this name: a new one would lose them.
+      name: "writer-unsaved",
+      person: PERSON,
+      project: PROJECT_ID || PROJECT_DIR,
+    },
+    container: root,
     onState: (state) => toolbar.setSavedStatus(state),
     onCopied: async (path, open) => {
       await sections?.refresh(currentDocType);
