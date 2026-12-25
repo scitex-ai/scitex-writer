@@ -107,12 +107,17 @@ def _page_text(project: Path, engine: str) -> str:
         cwd=str(project), capture_output=True, text=True, check=True,
     )  # fmt: skip
     env = {"PATH": os.environ.get("PATH", os.defpath), "HOME": str(project)}
+    # Where a container finds more fonts (APPTAINER_BIND, APPTAINERENV_...).
+    env |= {k: v for k, v in os.environ.items() if k.startswith("APPTAINER")}
     for _ in range(2):
         subprocess.run(
             [*runner, engine, "-interaction=nonstopmode",
              "-output-directory=01_manuscript", "01_manuscript/manuscript.tex"],
             cwd=str(project), capture_output=True, text=True, env=env,
         )  # fmt: skip
+    log = project / "01_manuscript" / "manuscript.log"
+    if "packages are missing on this server" in log.read_text(errors="replace"):
+        pytest.skip(f"{engine} finds no Japanese font here")
     pdf = project / "01_manuscript" / "manuscript.pdf"
     assert pdf.is_file(), "no PDF was produced"
     return subprocess.run(
