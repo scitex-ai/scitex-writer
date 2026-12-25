@@ -218,12 +218,13 @@ def bring_in(
     paper: Paper,
     version: Optional[str] = None,
     original: Optional[bytes] = None,
+    ending: str = ".zip",
 ) -> tuple:
     """Do what :func:`plan_import` says. Returns ``(plan, archive folder)``.
 
     ``version`` is the one of the plan the person agreed to; another state of
-    the project raises :class:`ProjectChanged`. ``original`` (the ZIP) is kept
-    beside the replaced files.
+    the project raises :class:`ProjectChanged`. ``original`` (the bytes of
+    the paper's file, which ends in ``ending``) is kept beside the replaced files.
     """
     from scitex_sdk.file_versions import FileChanged
 
@@ -237,7 +238,7 @@ def bring_in(
             place = "project" if file.in_project else "writer"
             files.write_bytes(f"{kept}/{place}/{file.name}", old)
     if original is not None:
-        files.write_bytes(f"{kept}/imported.zip", original)
+        files.write_bytes(f"{kept}/imported{ending}", original)
     done: list = []
     try:
         for file, old in plan.steps:

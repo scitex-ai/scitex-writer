@@ -46,11 +46,17 @@ REFUSALS = {
     "zip_link": "This ZIP has a link in place of a file: {name}",
     "zip_twice": "This ZIP has two files with the same name: {name}",
     "zip_too_many": "This ZIP has more than {limit} files.",
-    "zip_too_large": "This ZIP is larger than {limit} MB.",
-    "zip_unpacks_too_large": "The files in this ZIP are larger than {limit} MB.",
+    "zip_too_large": "This file is larger than {limit} MB.",
+    "zip_unpacks_too_large": "Unpacked, this file is larger than {limit} MB.",
     "no_paper": (
-        "This ZIP has no LaTeX paper: no .tex file in it has \\documentclass."
+        "No LaTeX paper was found: no .tex file here has \\documentclass."
     ),
+    "not_there": "This file is not in your project.",
+    "paper_type": "Choose a {kinds} file.",
+    "word_broken": (
+        "This Word file cannot be read. Save it in Word as .docx, without a password."
+    ),
+    "word_empty": "This Word file has no text.",
     "text_too_large": "The text of this paper is too long to bring in.",
 }
 

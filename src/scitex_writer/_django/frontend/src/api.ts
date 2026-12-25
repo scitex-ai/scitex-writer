@@ -295,10 +295,21 @@ export interface PaperImport {
   /** Folder with the files that were replaced, from the project's main folder. */
   kept_in?: string;
 }
-/** Without `version` the ZIP is only read; with it the paper is brought in. */
-export function importPaper(zip: File, version = ""): Promise<PaperImport> {
+/** Papers (ZIP, Word) in the project's main folder; `imported`: one was brought in. */
+export interface PapersThere {
+  files: string[];
+  imported: boolean;
+}
+export function papersThere(): Promise<PapersThere> {
+  return apiGet<PapersThere>("api/import/paper");
+}
+/**
+ * `paper`: a chosen file, or the path of one in the project. Without `version`
+ * it is only read; with it the paper is brought in.
+ */
+export function importPaper(paper: File | string, version = ""): Promise<PaperImport> {
   const form = new FormData();
-  form.append("paper", zip);
+  form.append(typeof paper === "string" ? "path" : "paper", paper);
   if (version) form.append("version", version);
   return apiPostForm<PaperImport>("api/import/paper", form);
 }
@@ -360,10 +371,12 @@ export function listProjectFigures(docType: string): Promise<ProjectFiguresRespo
 export function addProjectFigure(
   path: string,
   docType: string,
+  caption = "",
 ): Promise<AddProjectFigureResponse> {
   return apiPost<AddProjectFigureResponse>("api/project-figures/add", {
     path,
     doc_type: docType,
+    ...(caption ? { caption } : {}),
   });
 }
 export function listTables(docType: string): Promise<TablesResponse> {

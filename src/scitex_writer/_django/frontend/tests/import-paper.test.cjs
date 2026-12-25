@@ -21,12 +21,12 @@ const FOUND = {
 };
 
 /** The dialog of a page in `lang`, with the server `importPaper`. */
-function dialog(importPaper, lang = "en") {
+function dialog(importPaper, lang = "en", files = []) {
   const dom = new JSDOM(`<html lang="${lang}"><body></body></html>`);
   const { document, HTMLDialogElement } = dom.window;
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   HTMLDialogElement.prototype.close = function () { this.open = false; };
-  const modules = { "./api": { HttpError, importPaper } };
+  const modules = { "./api": { HttpError, importPaper, papersThere: async () => ({ files, imported: false }) } };
   const load = (name) => {
     const source = fs.readFileSync(path.join(__dirname, "../src", name), "utf8");
     const compiled = ts.transpileModule(source, {
@@ -97,4 +97,16 @@ test("a refused ZIP is explained in the language of the page", async () => {
   await page.choose();
   // Assert
   assert.match(page.text(), /リンクが入っています：x/);
+});
+
+test("a paper that lies in the project is read with one click", async () => {
+  // Arrange
+  const read = [];
+  const page = dialog(async (paper) => (read.push(paper), FOUND), "en", ["draft.docx"]);
+  await settle();
+  // Act
+  page.press("draft.docx");
+  await settle();
+  // Assert
+  assert.deepEqual(read, ["draft.docx"]);
 });

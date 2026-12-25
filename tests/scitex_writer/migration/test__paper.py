@@ -119,7 +119,7 @@ def test_references_written_in_the_text_become_a_bib_file(tmp_path):
     paper = read_paper(_write(tmp_path, {"main.tex": body}))
     # Assert
     assert paper.bibliographies["references_of_the_paper.bib"] == (
-        "@misc{x,\n  note = {A. One. A book.}\n}\n"
+        "@misc{x,\n  key = {x},\n  note = {A. One. A book.}\n}\n"
     )
 
 

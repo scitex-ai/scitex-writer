@@ -2,24 +2,17 @@
 # -*- coding: utf-8 -*-
 # File: src/scitex_writer/migration/_overleaf_import.py
 
-"""Import logic: Overleaf ZIP -> scitex-writer project."""
+"""Import logic: a finished paper (Overleaf ZIP, Word, .tex) -> new project."""
 
 import shutil
 import tempfile
 from pathlib import Path
 from typing import Callable, Optional
 
-from ._paper import Paper, read_paper
+from ._paper import Paper
+from ._paper_file import read_paper_file
 from ._parsing import find_style_files
-from ._zip_files import MAX_ZIP_BYTES, ZipRefused, unpack
-
-
-def read_overleaf_zip(source, folder) -> Paper:
-    """The paper in the ZIP ``source``, unpacked below the empty ``folder``.
-
-    ``source`` is a path or an open file. Raises :class:`ZipRefused`.
-    """
-    return read_paper(unpack(source, folder))
+from ._zip_files import ZipRefused
 
 
 def from_overleaf(
@@ -30,12 +23,13 @@ def from_overleaf(
     force: bool = False,
     clone_fn: Optional[Callable[..., bool]] = None,
 ) -> dict:
-    """Import an Overleaf ZIP export into a new scitex-writer project.
+    """Import a finished paper into a new scitex-writer project.
 
     Parameters
     ----------
     zip_path : str
-        Path to the Overleaf ZIP file.
+        Path to the ZIP of an Overleaf project (or of any LaTeX folder), to a
+        Word file (``.docx``) or to one ``.tex`` file.
     output_dir : str, optional
         Directory to create the project in. Defaults to ./<project_name>.
     project_name : str, optional
@@ -49,15 +43,12 @@ def from_overleaf(
         the output directory. Signature ``(project_dir: str, *,
         git_strategy: str) -> bool``. Defaults to
         :func:`scitex_writer._project._create.clone_writer_project` (which
-        clones the template repo over the network). Tests inject a local
-        skeleton-creator so the import runs fully offline.
+        copies the template out of the installed package, without a network).
     """
     try:
         zip_obj = Path(zip_path).resolve()
         if not zip_obj.exists():
             return {"success": False, "error": f"ZIP file not found: {zip_path}"}
-        if zip_obj.stat().st_size > MAX_ZIP_BYTES:
-            raise ZipRefused("zip_too_large", limit=MAX_ZIP_BYTES // (1024 * 1024))
 
         if not project_name:
             project_name = zip_obj.stem
@@ -73,7 +64,8 @@ def from_overleaf(
 
         with tempfile.TemporaryDirectory(prefix="scitex_overleaf_import_") as tmp:
             try:
-                paper = read_overleaf_zip(zip_obj, Path(tmp))
+                with zip_obj.open("rb") as source:
+                    paper = read_paper_file(source, zip_obj.name, Path(tmp))
             except ZipRefused as refusal:
                 if refusal.code == "zip_broken":
                     return {

@@ -25,7 +25,7 @@ from ._parsing import detect_main_tex, read_tex
 from ._tex_scan import commands, cut, environments, mask, plain
 from ._zip_files import ZipRefused
 
-__all__ = ["MAX_TEXT", "NOTES", "Note", "Paper", "read_paper"]
+__all__ = ["MAX_TEXT", "NOTES", "PICTURES", "Note", "Paper", "listed", "read_paper"]
 
 #: Characters of LaTeX, all \\input files together. A book has about a million.
 MAX_TEXT = 3_000_000
@@ -48,13 +48,13 @@ NOTES = {
     ),
     "section_placed": "The section \"{names}\" is in the file {place}.",
     "left_out": "Settings of your paper that are not used: {names}.",
-    "input_missing": "Your paper reads files that are not in the ZIP: {names}.",
-    "picture_missing": "Pictures that are not in the ZIP: {names}.",
+    "input_missing": "Your paper reads files that did not come with it: {names}.",
+    "picture_missing": "Pictures that did not come with your paper: {names}.",
     "picture_format": (
         "Pictures that cannot be printed in this format: {names}. "
         "Save them as PDF or PNG."
     ),
-    "bib_missing": "Reference files that are not in the ZIP: {names}.",
+    "bib_missing": "Reference files that did not come with your paper: {names}.",
     "references_written": (
         "The references written in the text are now in the file {names}."
     ),
@@ -62,6 +62,23 @@ NOTES = {
     "authors_missing": "No authors were found. The authors of your project stay.",
     "abstract_missing": "No abstract was found. The abstract is empty now.",
     "title_note": "The note at the title was left out: {names}.",
+    "title_first_line": "The first line was taken as the title. Please check it.",
+    "authors_check": "Taken as the authors: {names}. Please check them.",
+    "layout_word": (
+        "The page layout is the one of SciTeX Writer, not the one of your Word file."
+    ),
+    "references_not_cited": (
+        "References that no number in the text points to: {names}. They are printed "
+        "in the list."
+    ),
+    "word_drawings": "Drawings or charts made in Word that were left out: {names}.",
+    "word_pictures": "Pictures that could not be taken over: {names}.",
+    "word_equations": "Equations that need a check, some signs may be missing: {names}.",
+    "word_symbols": "Signs of a special symbol font that were left out: {names}.",
+    "word_tables": "Tables inside tables that were left out: {names}.",
+    "word_text_boxes": "Text boxes, now ordinary text: {names}.",
+    "word_changes": "Tracked changes, taken as accepted: {names}.",
+    "word_comments": "The comments of the Word file were left out.",
     "other_papers": "Other documents in the ZIP were not brought in: {names}.",
 }
 
@@ -96,7 +113,7 @@ class Paper:
     notes: list = field(default_factory=list)
 
 
-def _listed(names) -> str:
+def listed(names) -> str:
     """Up to eight names in a sentence."""
     names = list(dict.fromkeys(names))
     more = f" (+{len(names) - 8})" if len(names) > 8 else ""
@@ -106,8 +123,8 @@ def _listed(names) -> str:
 class _Folder:
     """The files of the ZIP, by the path the paper gives them."""
 
-    def __init__(self, root: Path, main: Path):
-        self.root = root
+    def __init__(self, root: Path, main: Path, beside: Optional[Path] = None):
+        self.root, self.beside = root, beside
         self.base = main.parent
         self.graphics = ["."]
 
@@ -125,6 +142,16 @@ class _Folder:
                     if path.is_relative_to(self.root) and path.is_file():
                         return path
         return None
+
+    def is_beside(self, written: str, endings=("",)) -> bool:
+        """Whether the project already has the file ``written``."""
+        if self.beside is None or "\x00" in written or os.path.isabs(written):
+            return False
+        for ending in endings:
+            path = Path(os.path.normpath(self.beside / (written + ending)))
+            if path.is_relative_to(self.beside) and path.is_file():
+                return True
+        return False
 
 
 class _Text:
@@ -184,7 +211,7 @@ def _read_title(text: str, paper: Paper) -> None:
         return
     title, thanks = _without(found[-1], ["thanks", "footnote", "tnoteref"])
     if thanks:
-        paper.notes.append(Note("title_note", _listed(map(plain, thanks))))
+        paper.notes.append(Note("title_note", listed(map(plain, thanks))))
     title = re.sub(r"\\\\\*?(?:\[[^\]]*\])?", " ", mask(title))
     paper.title = " ".join(title.split())
 
@@ -240,7 +267,7 @@ def _written_references(body: str, masked: str) -> tuple:
                 depth.count("{") != depth.count("}")
             ):
                 break
-            written.append(f"@misc{{{key},\n  note = {{{text}}}\n}}")
+            written.append(f"@misc{{{key},\n  key = {{{key}}},\n  note = {{{text}}}\n}}")
         else:
             entries += written
             spans.append((one.start, one.end))
@@ -255,7 +282,8 @@ def _read_bibliographies(text: str, folder: _Folder, paper: Paper) -> None:
     for written in filter(None, dict.fromkeys(wanted)):
         path = folder.find(written, (".bib", ""))
         if path is None:
-            missing.append(written)
+            if not folder.is_beside(written, (".bib", "")):
+                missing.append(written)
         else:
             found.append(path)
     for path in dict.fromkeys(found):
@@ -265,7 +293,7 @@ def _read_bibliographies(text: str, folder: _Folder, paper: Paper) -> None:
             name = f"{path.stem}_{number}.bib"
         paper.bibliographies[name] = read_tex(path)
     if missing:
-        paper.notes.append(Note("bib_missing", _listed(missing)))
+        paper.notes.append(Note("bib_missing", listed(missing)))
 
 
 def _graphics_folders(preamble: str) -> list:
@@ -287,6 +315,8 @@ def _with_found_pictures(text: str, folder: _Folder, seen: dict) -> str:
         if "\\" in written or "#" in written:
             continue
         path = folder.find(written, ("", *PICTURES), folder.graphics)
+        if path is None and folder.is_beside(written, ("", *PICTURES)):
+            continue
         if path is None:
             other = folder.find(written, UNPRINTABLE, folder.graphics)
             seen["unprintable" if other else "missing"].append(written)
@@ -329,13 +359,16 @@ def _other_papers(folder: _Folder, used: set) -> list:
     return others
 
 
-def read_paper(root: Path) -> Paper:
-    """Read the paper in the folder ``root``. Raises :class:`ZipRefused`."""
+def read_paper(root: Path, beside: Optional[Path] = None) -> Paper:
+    """Read the paper in the folder ``root``. Raises :class:`ZipRefused`.
+
+    ``beside`` is the project it goes into: what lies there is not missing.
+    """
     root = Path(root).resolve()
     main = detect_main_tex(root)
     if main is None:
         raise ZipRefused("no_paper")
-    folder = _Folder(root, main)
+    folder = _Folder(root, main, beside)
     text = _Text(folder)
     whole = text.read(main)
     head, body = _body_of(whole)
@@ -387,7 +420,7 @@ def read_paper(root: Path) -> Paper:
         ("picture_format", seen["unprintable"]),
         ("other_papers", _other_papers(folder, text.used)),
     ]
-    paper.notes += [Note(code, _listed(names)) for code, names in notes if names]
+    paper.notes += [Note(code, listed(names)) for code, names in notes if names]
     paper.notes += [
         Note("section_placed", heading, f"{name}.tex")
         for heading, name in paper.sections.placed

@@ -91,3 +91,30 @@
     margin-bottom: 8px;
   }
 }
+
+.import-paper-there {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.import-paper-there .btn {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* The caption of a project figure, beside its Insert button. */
+.insert-item-caption {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 4px 0;
+  padding: 4px 6px;
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  resize: vertical;
+}

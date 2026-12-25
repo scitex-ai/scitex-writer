@@ -19,30 +19,41 @@ from dataclasses import dataclass, field
 
 from ._tex_scan import commands, cut, mask, plain
 
-__all__ = ["ALL_SECTIONS", "BODY_SECTIONS", "Sections", "running_text", "split_sections"]
+__all__ = [
+    "ALL_SECTIONS",
+    "BODY_SECTIONS",
+    "Sections",
+    "is_known_heading",
+    "running_text",
+    "split_sections",
+]
 
 #: The files of the running text, in the order they are printed.
 BODY_SECTIONS = ("introduction", "methods", "results", "discussion")
 ALL_SECTIONS = (*BODY_SECTIONS, "data_availability", "additional_info")
 
 _BODY_HEADINGS = {
-    "introduction": r"\bintroduction\b|^background\b|^motivation\b",
+    "introduction": r"\bintroduction\b|^background\b|^motivation\b"
+    r"|緒言|はじめに|序論|^序$|^背景|まえがき",
     "methods": (
         r"\bmethods?\b|\bmethodology\b|^materials\b|^procedures?\b"
         r"|\bexperimental (?:setup|design|procedures?|section)\b"
+        r"|方法|手法|材料"
     ),
-    "results": r"\bresults?\b|^findings\b",
-    "discussion": r"\bdiscussion\b|\bconclusions?\b|^concluding\b|^outlook\b",
+    "results": r"\bresults?\b|^findings\b|結果|^成績",
+    "discussion": r"\bdiscussion\b|\bconclusions?\b|^concluding\b|^outlook\b"
+    r"|考察|結論|結語|おわりに|まとめ",
 }
 _BACK_HEADINGS = {
     "data_availability": (
         r"\b(?:data|code|materials?|software)\b.*\bavailability\b"
-        r"|\bavailability of\b"
+        r"|\bavailability of\b|データ.*(?:公開|利用|入手)"
     ),
     "additional_info": (
         r"^acknowledge?ments?\b|^funding\b|^financial\b|\bauthors?.* contributions?\b"
         r"|\bcontributions? of (?:the )?authors?\b|\bcompeting\b"
         r"|\bconflicts? of interests?\b|^declarations?\b|^ethic"
+        r"|謝辞|利益相反|^資金|研究費|助成|著者.*(?:貢献|役割)|^倫理"
     ),
 }
 _PAGE_BREAK = re.compile(r"\\(?:clearpage|newpage|cleardoublepage)(?![A-Za-z@])")
@@ -76,6 +87,11 @@ def _kind(heading: str) -> str:
         if (match := re.search(pattern, lowered))
     ]
     return min(found)[1] if found else ""
+
+
+def is_known_heading(heading: str) -> bool:
+    """Whether a file of the writer is named by ``heading`` and nothing else."""
+    return len(heading.split()) <= 6 and bool(_kind(heading))
 
 
 def _top_level(masked: str, found: list) -> list:

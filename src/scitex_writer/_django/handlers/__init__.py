@@ -51,7 +51,7 @@ HANDLERS = {
     "api/sections":           (handle_sections,       ("GET",)),
 
     # A finished paper (Overleaf ZIP)
-    "api/import/paper":       (handle_import_paper,   ("POST",)),
+    "api/import/paper":       (handle_import_paper,   ("GET", "POST")),
 
     # Compile
     "api/compile":            (handle_compile,        ("POST",)),

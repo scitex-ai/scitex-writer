@@ -41,6 +41,15 @@ def test_a_package_the_writer_loads_is_not_loaded_again():
     assert (kept.tex, kept.left_out) == ("", [])
 
 
+def test_numbers_are_not_rounded_by_the_template():
+    # Arrange
+    preamble = r"\usepackage[separate-uncertainty]{siunitx}"
+    # Act
+    kept = _read(preamble)
+    # Assert
+    assert kept.tex == r"\sisetup{round-mode=none,separate-uncertainty}"
+
+
 def test_a_name_the_writer_has_is_defined_by_the_paper():
     # Arrange
     preamble = r"\newcommand{\ph}{pH}"

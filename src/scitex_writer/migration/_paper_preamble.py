@@ -125,6 +125,10 @@ def _packages(option: str, names: str, result: Preamble, style_of, depth) -> lis
                 pieces += [r"\makeatletter", *own, r"\makeatother"]
         elif name in _LAYOUT:
             result.left_out.append(name)
+        elif name == "siunitx":
+            # The template rounds to three figures: 1234.5 would print as 1230.
+            settings = ["round-mode=none", *filter(None, [option.strip("[]")])]
+            pieces.append(rf"\sisetup{{{','.join(settings)}}}")
         elif name not in _LOADED:
             pieces.append(rf"\usepackage{option}{{{name}}}")
     return pieces

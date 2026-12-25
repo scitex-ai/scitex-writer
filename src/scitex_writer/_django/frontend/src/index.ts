@@ -22,6 +22,7 @@ import { type AnnotationUIHandle, mountAnnotationUI } from "./annotation-ui";
 import { CompileController } from "./compile";
 import { InsertPanel, type InsertPaneId } from "./insert-panel";
 import { DetailsPanel } from "./details-panel";
+import { withoutTypedWord } from "./typed-word";
 import { controlsTranslate } from "./controls-i18n";
 import { registerCiteProviders } from "./cite-completion";
 import { ClaimsTab } from "./claims-tab";
@@ -32,7 +33,7 @@ import { wireInsertDrop } from "./editor-insert-drop";
 import { mountLinkToSource, revealClaim } from "./editor-claims";
 import { wirePdfControls } from "./pdf-controls";
 import { FileSaving } from "./file-saving";
-import { ImportPaper, importPaperEntry } from "./import-paper";
+import { ImportPaper, importPaperEntry, offerPapersThere } from "./import-paper";
 import { importExportEntries } from "./import-export";
 import { importPaperText } from "./import-paper-i18n";
 import { showMissingParts } from "./missing-parts-banner";
@@ -328,10 +329,12 @@ async function bootstrap(): Promise<void> {
             const mEditor = editor.getEditor();
             if (!mEditor) return;
             const selection = mEditor.getSelection();
+            const line = selection && mEditor.getModel()?.getLineContent(selection.startLineNumber);
+            const before = line ? line.slice(0, selection.startColumn - 1) : "";
             mEditor.executeEdits("insert-panel", [
               {
                 range: selection,
-                text: snippet,
+                text: withoutTypedWord(before, snippet),
                 forceMoveMarkers: true,
               },
             ]);
@@ -408,6 +411,13 @@ async function bootstrap(): Promise<void> {
     },
   });
   importButton?.addEventListener("click", () => importPaper.open());
+  // A link of the host's file page names the paper: ?import_paper=<path>.
+  const named = new URLSearchParams(window.location.search).get("import_paper");
+  if (named && PROJECT_DIR) importPaper.open(named);
+  else if (PROJECT_DIR)
+    offerPapersThere(editorContainer, PROJECT_DIR, (path) => importPaper.open(path)).catch(
+      (error) => console.error("[writer] papers in the project:", error),
+    );
 
   // The sections that are not in the PDF yet, each a way to its text.
   const leftOut = pdfContainer

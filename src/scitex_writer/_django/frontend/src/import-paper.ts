@@ -1,11 +1,12 @@
 /**
- * "Import paper": a researcher with a finished LaTeX paper brings its ZIP.
+ * "Import paper": a researcher brings a finished paper, as the ZIP of a LaTeX
+ * folder, a Word file or one .tex file, chosen here or already in the project.
  *
- * The server reads the ZIP and says what it found and what it would replace;
+ * The server reads it and says what it found and what it would replace;
  * nothing is written before the person agrees to exactly that.
  */
 
-import { HttpError, importPaper, type PaperImport } from "./api";
+import { HttpError, importPaper, papersThere, type PaperImport } from "./api";
 import type { ImportExportEntry } from "./import-export";
 import { importPaperText as t, serverSentence } from "./import-paper-i18n";
 
@@ -47,17 +48,19 @@ export class ImportPaper {
   private readonly actions = element("div", "import-paper-actions");
   private readonly input = element("input");
   private busy = false;
+  private atStart = false;
+  private there: string[] = [];
 
   constructor(private readonly deps: ImportPaperDeps) {
     this.dialog.setAttribute("aria-label", t("heading"));
     this.body.setAttribute("aria-live", "polite");
     this.input.type = "file";
-    this.input.accept = ".zip,application/zip";
+    this.input.accept = ".zip,.docx,.tex";
     this.input.hidden = true;
     this.input.addEventListener("change", () => {
-      const zip = this.input.files?.[0];
+      const file = this.input.files?.[0];
       this.input.value = ""; // the same file can be chosen again
-      if (zip) void this.read(zip);
+      if (file) void this.read(file);
     });
     this.dialog.addEventListener("cancel", (event) => {
       if (this.busy) event.preventDefault();
@@ -71,9 +74,32 @@ export class ImportPaper {
     document.body.append(this.dialog);
   }
 
-  open(): void {
+  /** With `path`, a file of the project, that paper is read at once. */
+  open(path = ""): void {
     this.start();
     this.dialog.showModal();
+    if (path) void this.read(path);
+    else void this.lookThere();
+  }
+
+  /** Offer the papers that are already in the project. */
+  private async lookThere(): Promise<void> {
+    try {
+      this.there = (await papersThere()).files;
+    } catch (error) {
+      console.error("[import-paper] the project's files could not be listed", error);
+      return;
+    }
+    if (this.atStart && this.there.length) this.start();
+  }
+
+  private fromProject(): HTMLElement {
+    const made = element("div", "import-paper-there");
+    made.append(
+      element("p", "import-paper-name", t("inProject")),
+      ...this.there.map((name) => button(name, false, () => void this.read(name))),
+    );
+    return made;
   }
 
   private start(error = ""): void {
@@ -84,10 +110,12 @@ export class ImportPaper {
       said.setAttribute("role", "alert");
       lines.unshift(said);
     }
+    if (this.there.length) lines.push(this.fromProject());
     this.show(lines, [
       button(t("cancel"), false, () => this.dialog.close()),
       button(t("choose"), true, () => this.input.click()),
     ]);
+    this.atStart = true;
   }
 
   private wait(text: string): void {
@@ -96,11 +124,12 @@ export class ImportPaper {
   }
 
   private show(body: HTMLElement[], actions: HTMLElement[]): void {
+    this.atStart = false;
     this.body.replaceChildren(...body);
     this.actions.replaceChildren(...actions);
   }
 
-  private async read(zip: File): Promise<void> {
+  private async read(paper: File | string): Promise<void> {
     this.wait(t("reading"));
     // First, so the answer is about the text as it is on the screen.
     if (!(await this.deps.beforeImport())) {
@@ -109,7 +138,7 @@ export class ImportPaper {
       return;
     }
     try {
-      this.ask(zip, await importPaper(zip));
+      this.ask(paper, await importPaper(paper));
     } catch (error) {
       this.start(said(error));
     } finally {
@@ -117,11 +146,11 @@ export class ImportPaper {
     }
   }
 
-  private ask(zip: File, paper: PaperImport): void {
+  private ask(source: File | string, paper: PaperImport): void {
     this.busy = false;
     const gone = [...paper.replaced, ...paper.taken_out];
     const lines: HTMLElement[] = [
-      element("p", "import-paper-name", t("found", { name: zip.name })),
+      element("p", "import-paper-name", t("found", { name: nameOf(source) })),
       foundTable(paper),
     ];
     if (gone.length) {
@@ -138,12 +167,12 @@ export class ImportPaper {
       button(t("cancel"), false, () => this.dialog.close()),
       button(t("chooseOther"), false, () => this.input.click()),
       button(t(gone.length ? "confirmReplace" : "confirm"), true, () => {
-        void this.bringIn(zip, paper.version);
+        void this.bringIn(source, paper.version);
       }),
     ]);
   }
 
-  private async bringIn(zip: File, version: string): Promise<void> {
+  private async bringIn(source: File | string, version: string): Promise<void> {
     this.wait(t("importing"));
     if (!(await this.deps.beforeImport())) {
       this.busy = false;
@@ -152,7 +181,7 @@ export class ImportPaper {
     }
     let paper: PaperImport;
     try {
-      paper = await importPaper(zip, version);
+      paper = await importPaper(source, version);
     } catch (error) {
       this.start(said(error));
       await this.deps.afterImport(false);
@@ -175,6 +204,40 @@ export class ImportPaper {
       ],
     );
   }
+}
+
+const nameOf = (paper: File | string): string =>
+  typeof paper === "string" ? paper : paper.name;
+
+/**
+ * A line above the text while a paper lies in the project unused: whoever
+ * uploads a paper to the project's files expects it here. Gone after an import
+ * and after "Not now".
+ */
+export async function offerPapersThere(
+  before: HTMLElement,
+  project: string,
+  open: (path: string) => void,
+): Promise<void> {
+  const { files, imported } = await papersThere();
+  const [name] = files;
+  const refused = `writer-paper-not-now:${project}:${files.join("|")}`;
+  if (!name || imported || localStorage.getItem(refused)) return;
+  const line = element("div", "changed-file-line needs-choice import-paper-offer");
+  line.setAttribute("role", "status");
+  const close = (): void => line.remove();
+  line.append(
+    element("p", "changed-file-words", t(files.length > 1 ? "offerSome" : "offer", { name })),
+    button(t("button"), true, () => {
+      close();
+      open(files.length > 1 ? "" : name);
+    }),
+    button(t("notNow"), false, () => {
+      localStorage.setItem(refused, "1");
+      close();
+    }),
+  );
+  before.before(line);
 }
 
 /** The way in from the side panel; its button opens the same dialog. */

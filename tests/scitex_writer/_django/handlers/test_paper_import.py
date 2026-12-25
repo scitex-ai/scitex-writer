@@ -124,4 +124,51 @@ def test_a_request_without_a_file_is_refused(project):
     assert response.status_code == 400
 
 
+def _there(project):
+    response = handle_import_paper(RequestFactory().get("/api/import/paper"), project)
+    return json.loads(response.content)
+
+
+def test_a_paper_in_the_projects_files_is_offered(project):
+    # Arrange
+    top = project.project_dir.parents[1]
+    (top / "paper.zip").write_bytes(_zip({"main.tex": _MAIN}))
+    # Act
+    answer = _there(project)
+    # Assert
+    assert answer == {"files": ["paper.zip"], "imported": False}
+
+
+def test_a_paper_in_the_projects_files_is_read_by_its_path(project):
+    # Arrange
+    top = project.project_dir.parents[1]
+    (top / "paper.zip").write_bytes(_zip({"main.tex": _MAIN}))
+    request = RequestFactory().post("/api/import/paper", {"path": "paper.zip"})
+    # Act
+    response = handle_import_paper(request, project)
+    # Assert
+    assert json.loads(response.content)["title"] == "Shade"
+
+
+def test_a_path_outside_the_project_is_refused(project):
+    # Arrange
+    outside = project.project_dir.parents[2] / "other.zip"
+    outside.write_bytes(_zip({"main.tex": _MAIN}))
+    request = RequestFactory().post("/api/import/paper", {"path": "../other.zip"})
+    # Act
+    response = handle_import_paper(request, project)
+    # Assert
+    assert json.loads(response.content)["code"] == "not_there"
+
+
+def test_after_an_import_the_page_does_not_offer_again(project):
+    # Arrange
+    data = _zip({"main.tex": _MAIN})
+    _post(project, data, version=_post(project, data)[1]["version"])
+    # Act
+    answer = _there(project)
+    # Assert
+    assert answer["imported"]
+
+
 # EOF
