@@ -131,6 +131,17 @@ def test_add_writes_a_caption_recording_source_recipe_and_label(project):
     ] == [True, True, True, True]
 
 
+def test_add_keeps_the_caption_the_author_wrote(project):
+    # Arrange
+    _, ws, media = project
+    # Act
+    add_project_figure(ws, "new_figure_001.png", caption="Growth of 5% in sun.")
+    # Assert
+    assert "\\caption{Growth of 5\\% in sun.}" in (
+        media / "03_new_figure_001.tex"
+    ).read_text()
+
+
 def test_listing_marks_an_added_figure_with_its_label(project):
     # Arrange
     _, ws, _ = project

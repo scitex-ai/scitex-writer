@@ -23,8 +23,13 @@ def bib_texts(files):
     """
     from scitex_writer._ports.project_figures import project_root_of
 
+    seen = set()  # a link in the bibliography folder may lead to the other one
     for folder in (BIB_DIR, project_root_of(files.workspace)):
         for name, text in files.texts(folder, "*.bib", errors="replace"):
+            real = (files.workspace / folder / name).resolve()
+            if real in seen:
+                continue
+            seen.add(real)
             yield name, f"{BIB_DIR}/{name}" if folder == BIB_DIR else name, text
 
 

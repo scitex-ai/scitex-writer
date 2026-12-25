@@ -161,9 +161,16 @@ def handle_add_project_figure(request, project):
     )
     if not isinstance(source, str) or not source:
         return JsonResponse({"error": "path is required"}, status=400)
+    caption = data.get("caption") or ""
+    if not isinstance(caption, str):
+        return JsonResponse({"error": "caption must be text"}, status=400)
     try:
         result = add_project_figure(
-            project.project_dir, source, _project_root(request, project), doc_type
+            project.project_dir,
+            source,
+            _project_root(request, project),
+            doc_type,
+            caption,
         )
     except ProjectFigureError as exc:
         return JsonResponse({"error": str(exc)}, status=400)

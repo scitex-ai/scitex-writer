@@ -243,6 +243,14 @@ def format_bib_entry(key: str, md: dict) -> str:
         fields.append(f"  year    = {{{_tex_value(basic['year'])}}}")
     if pub.get("journal"):
         fields.append(f"  journal = {{{_tex_value(pub['journal'])}}}")
+    if pub.get("volume"):
+        fields.append(f"  volume  = {{{_tex_value(pub['volume'])}}}")
+    if pub.get("issue"):
+        fields.append(f"  number  = {{{_tex_value(pub['issue'])}}}")
+    first, last = pub.get("first_page"), pub.get("last_page")
+    pages = f"{first}--{last}" if first and last and first != last else first
+    if pages := pages or pub.get("pages"):
+        fields.append(f"  pages   = {{{_tex_value(pages)}}}")
     if id_.get("doi"):
         fields.append(
             f"  doi     = {{{str(id_['doi']).replace('{', '').replace('}', '')}}}"
