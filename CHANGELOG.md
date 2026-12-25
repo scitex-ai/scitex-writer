@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A compile uses the TeX or Mermaid image that `SCITEX_WRITER_TEXLIVE_APPTAINER_SIF` or
+  `SCITEX_WRITER_MERMAID_APPTAINER_SIF` names, as its error message says. The settings of the project
+  replaced it by the image in the home folder.
+
+### Changed
+
+- A release test no longer fails because a busy machine needs longer than ten seconds to delete the
+  temporary folder of the job. It has two minutes now. This changes nothing in the package itself.
+
+## [2.62.0] - 2026-12-25
+
+Tagged, not published on PyPI. Its changes reach PyPI with 2.62.1.
+
+### Fixed
+
 - **Numbers were printed rounded; look at the papers you made with any version since 1.0.0
   (2025-10-29), also those already sent.** The template rounded every number in `\num`, `\SI`,
   `\qty`, their lists and ranges (`\numlist`, `\SIrange`, ...), `\ang`, `\tablenum` and `S` columns to
@@ -87,13 +102,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A compile of a paper with many claims no longer waits minutes for each figure. Every figure claim
   rewrote the whole `claims.json`; measured in a project with 2,136 claims: 2 to 3 minutes per
   figure, after the PDF was finished. It is written once now, after the last figure.
-- A compile uses the TeX or Mermaid image that `SCITEX_WRITER_TEXLIVE_APPTAINER_SIF` or
-  `SCITEX_WRITER_MERMAID_APPTAINER_SIF` names, as its error message says. The settings of the project
-  replaced it by the image in the home folder.
 
 ## [2.61.1] - 2026-12-25
 
-Not published: its changes are part of 2.62.0.
+Not published: its changes are part of 2.62.0 and reach PyPI with 2.62.1.
 
 ### Added
 - A Japanese paper is counted in characters (文字数): every printed character counts as one,

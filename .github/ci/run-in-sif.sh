@@ -72,7 +72,7 @@ cleanup_owned_tmp() {
             # The SIF's virtualenv copies some pip directories with read-only
             # modes. Repair only directories owned by this user within this
             # verified run's scratch, with symlinks and other mounts excluded.
-            /usr/bin/timeout --signal=TERM --kill-after=2s 10s bash -eu -c '
+            /usr/bin/timeout --signal=TERM --kill-after=2s 120s bash -eu -c '
                 find -P "$1" -xdev -type d -uid "$(id -u)" ! -perm -u=w \
                     -exec chmod u+w -- {} +
                 /usr/bin/rm -rf --one-file-system -- "$1"
