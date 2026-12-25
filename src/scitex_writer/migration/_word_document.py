@@ -196,8 +196,9 @@ class _Reader:
         if not path.is_file():
             return None
         data = path.read_bytes()
-        # Word writes neither; both can make a small file unpack without end.
-        if b"<!DOCTYPE" in data or b"<!ENTITY" in data:
+        # Word writes UTF-8 and none of these: the last two can make a small file
+        # unpack without end, and in UTF-16 (with its NUL bytes) they are not seen.
+        if any(sign in data for sign in (b"\x00", b"<!DOCTYPE", b"<!ENTITY")):
             raise ZipRefused("word_broken")
         try:
             return ET.fromstring(data)

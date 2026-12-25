@@ -248,4 +248,23 @@ def test_an_xml_file_that_defines_entities_is_refused(tmp_path):
     assert refused.code == "word_broken"
 
 
+def test_a_part_in_another_encoding_that_defines_entities_is_refused(tmp_path):
+    # Arrange: whole and readable but for its encoding, which hides the words.
+    import zipfile
+
+    space = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    text = (
+        '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE d [<!ENTITY a "b">]>'
+        f'<w:document xmlns:w="{space}"><w:body><w:p><w:r><w:t>&a;</w:t></w:r>'
+        "</w:p></w:body></w:document>"
+    )
+    source = io.BytesIO()
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("word/document.xml", text.encode("utf-16"))
+    # Act
+    refused = _refusal(read_word_paper, source, tmp_path)
+    # Assert
+    assert refused.code == "word_broken"
+
+
 # EOF
