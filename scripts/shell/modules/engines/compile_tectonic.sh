@@ -15,7 +15,7 @@ source "${THIS_DIR}/../command_switching.src"
 # the text $1 names from the project folder: a link to each entry there. The
 # project is checked first, as in every compile.
 tectonic_root() {
-    local root="$2" entry copy name
+    local root="$2" entry copy name from to
     local tex="$root/$(basename "$1")"
     "${SCITEX_WRITER_PYTHON:-python3}" "$STXW_TECTONIC_RULE" "$PWD" || return 1
     for entry in "$PWD"/*; do
@@ -29,7 +29,11 @@ tectonic_root() {
         if [ ! -f "$copy" ]; then continue; fi
         name="${copy#00_shared/made_by_compile/}"
         name="${name%.bib}"
-        sed "/\\\\bibliography{/s|\\([{,]\\)$name\\([,}]\\)|\\1${copy%.bib}\\2|" "$tex" \
+        # A name is text: no character of it means anything to sed.
+        if [[ "$name" = *$'\n'* ]]; then continue; fi
+        from=$(sed 's/[][\.*^$|]/\\&/g' <<<"$name")
+        to=$(sed 's/[\&|]/\\&/g' <<<"${copy%.bib}")
+        sed "/\\\\bibliography{/s|\\([{,]\\)$from\\([,}]\\)|\\1$to\\2|" "$tex" \
             >"$tex.new" && mv -f "$tex.new" "$tex" || return 1
     done
 }

@@ -148,4 +148,19 @@ def test_a_folder_with_a_link_to_another_place_stays(tmp_path, project):
     assert left == ["config"]
 
 
+@pytest.mark.parametrize("name", ["a&b", "a.b[1]", "a|b", "a^b$c*"])
+def test_a_bibliography_is_found_by_any_name(name, tmp_path, project):
+    # Arrange
+    copy = project / f"00_shared/made_by_compile/01_manuscript/contents/{name}.bib"
+    copy.parent.mkdir(parents=True)
+    copy.write_text("% a copy\n")
+    asked = f"\\bibliography{{01_manuscript/contents/{name},other}}\n"
+    (project / "01_manuscript" / "m.tex").write_text(asked)
+    # Act
+    _, _, folder = _fill(tmp_path)
+    # Assert
+    made = asked.replace("01_", "00_shared/made_by_compile/01_")
+    assert (folder / "m.tex").read_text() == made
+
+
 # EOF

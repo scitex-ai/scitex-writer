@@ -60,6 +60,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   nothing to judge and why; with `--strict` or the level `error` that is an error.
 - `check-printed-numbers` says "was printed as" only when a writer up to 2.63.0 is known to have compiled
   the paper in this folder, otherwise "would have been printed as". A compile notes its version for that.
+- With Tectonic, a bibliography file may have any name; with `&`, `|`, `[` or `*` in it the name was
+  read wrongly.
 
 ## [2.63.0] - 2026-12-26
 
