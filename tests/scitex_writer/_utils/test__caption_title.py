@@ -233,7 +233,7 @@ def test_outline_shows_the_words_of_the_authors_own_command(tmp_path):
     # Arrange
     title = caption_title(r"\caption{\textbf{One \method{}, its \texttt{parts}.} body}")
     lines = float_bookmark("figure", title, "one")
-    body = "\n".join([*lines, r"\begin{figure}x\caption{y}\end{figure}"])
+    body = "\n".join([*lines, r"\begin{figure}x\caption{y}\end{figure}", "Text."])
     # Act
     outline = _compile_outline(tmp_path, r"\newcommand{\method}{claim graph}", body)
     # Assert
