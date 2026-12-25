@@ -334,6 +334,13 @@ test("a lost letter comes with what to write instead", async (t) => {
   );
 });
 
+test("a compile that took too long says in Japanese what to look for", async (t) => {
+  const failure = { ...OURS.failure, reason: "timeout", server_side: false };
+  const fixture = await fullCompile({ ...OURS, failure }, { lang: "ja" });
+  t.after(() => fixture.dom.window.close());
+  assert.match(fixture.document.querySelector("#log-diagnostics").textContent, /終わらない命令や図がないか/);
+});
+
 for (const [mode, lang, words] of [
   ["standalone", "en", /Install the packages fonts-noto-cjk, texlive-xetex/],
   ["standalone", "ja", /パッケージ fonts-noto-cjk、texlive-xetex/],

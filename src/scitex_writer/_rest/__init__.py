@@ -79,8 +79,11 @@ UNAVAILABLE = ApiError(
     "No compile worker, or compiling is turned off; retry after Retry-After",
 )
 QUEUE_FULL = ApiError("writer.queue_full", 503, "The compile queue is full")
-LIMITS = ApiError(
-    "writer.limits_exceeded", 422, "Job error: a page, size, wall or CPU limit"
+LIMITS = ApiError("writer.limits_exceeded", 422, "Job error: a page or size limit")
+TIME = ApiError(
+    "writer.time_limit_reached",
+    422,
+    "Job error: the compile was stopped at its time limit (`limit`: wall or CPU)",
 )
 FAILED = ApiError("writer.compile_failed", 422, "Job error: TeX did not produce a PDF")
 INTERNAL = ApiError("writer.internal_error", 500, "Job error: the worker failed")
@@ -109,7 +112,16 @@ OPERATIONS = (
             ApiField("main", "string", True, "Path of the main .tex file in files"),
         ),
         response=JOB,
-        errors=(INVALID, TOO_LARGE, FORBIDDEN, UNAVAILABLE, QUEUE_FULL, LIMITS, FAILED),
+        errors=(
+            INVALID,
+            TOO_LARGE,
+            FORBIDDEN,
+            UNAVAILABLE,
+            QUEUE_FULL,
+            LIMITS,
+            TIME,
+            FAILED,
+        ),
         compute_cost="heavy",
         exposure="public_eligible",
     ),
@@ -119,7 +131,7 @@ OPERATIONS = (
         "get",
         "scitex_writer._rest._handlers:get_job",
         summary="Progress and result of a compile job",
-        errors=(LIMITS, FAILED, INTERNAL, UNAVAILABLE),
+        errors=(LIMITS, TIME, FAILED, INTERNAL, UNAVAILABLE),
         exposure="public_eligible",
     ),
     ApiOperation(
@@ -170,7 +182,16 @@ OPERATIONS = (
             ),
         ),
         response=ARTICLE_JOB,
-        errors=(INVALID, TOO_LARGE, FORBIDDEN, UNAVAILABLE, QUEUE_FULL, LIMITS, FAILED),
+        errors=(
+            INVALID,
+            TOO_LARGE,
+            FORBIDDEN,
+            UNAVAILABLE,
+            QUEUE_FULL,
+            LIMITS,
+            TIME,
+            FAILED,
+        ),
         compute_cost="heavy",
         exposure="public_eligible",
     ),

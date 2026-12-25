@@ -86,6 +86,10 @@ LOG_TAIL_BYTES = 4096
 #: Per-process limits applied in the TeX child (preexec_fn).
 RLIMIT_AS_BYTES = 2 * 1024**3
 RLIMIT_CPU_SECONDS = 240
+#: The kernel stops a program with SIGXCPU at the limit, and with SIGKILL only
+#: this much later: SIGKILL alone could also come from the memory limit of the
+#: container, SIGXCPU comes from nothing but the processor-time limit.
+RLIMIT_CPU_GRACE_SECONDS = 5
 RLIMIT_FSIZE_BYTES = 64 * 1024**2
 JOB_ID_RE = re.compile(r"^[A-Za-z0-9_-]{20,64}$")
 _OUTPUT_RE = re.compile(r"Output written on .*?\((\d+) pages?, (\d+) bytes\)")
@@ -225,14 +229,14 @@ def submit(spool: Path, pool: str, record: dict, files: list, owner=None) -> Pat
 # -------------------------------------------------------------------- worker
 
 
-def _limits(wall: float):
+def _limits(cpu: int):
     def apply():  # runs in the child between fork and exec
         import resource
 
         os.setsid()
         resource.setrlimit(resource.RLIMIT_AS, (RLIMIT_AS_BYTES, RLIMIT_AS_BYTES))
-        cpu = RLIMIT_CPU_SECONDS
-        resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu))
+        hard = cpu + RLIMIT_CPU_GRACE_SECONDS
+        resource.setrlimit(resource.RLIMIT_CPU, (cpu, hard))
         resource.setrlimit(
             resource.RLIMIT_FSIZE, (RLIMIT_FSIZE_BYTES, RLIMIT_FSIZE_BYTES)
         )
@@ -283,9 +287,52 @@ def _beat(heartbeat: Path) -> None:
     os.utime(heartbeat, None)
 
 
+def cpu_limit(job: dict) -> int:
+    """The processor time each program of the job may use, in seconds."""
+    return int(job.get("cpu_seconds", RLIMIT_CPU_SECONDS))
+
+
+def _children_cpu_seconds() -> float:
+    """Processor time of the ended children and of the programs below them."""
+    import resource
+
+    used = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return used.ru_utime + used.ru_stime
+
+
+def stopped_by_cpu_limit(code: int, output: str, used: float, limit: float) -> bool:
+    """Whether the processor-time limit ended latexmk or a program below it.
+
+    The limit stops TeX itself; latexmk lives on and ends with code 12, as it
+    does for every mistake in the text. Two facts together tell them apart:
+
+    * latexmk's last summary names the return code of the program it ran, and
+      the shell between them makes 128 + SIGXCPU of the signal. Only this limit
+      sends SIGXCPU (see ``RLIMIT_CPU_GRACE_SECONDS``).
+    * the programs together used at least the limit. The kernel counts it, so a
+      text that prints the same words is not believed.
+
+    The time alone is no proof: many runs of a long paper add up to it.
+    """
+    if code == -signal.SIGXCPU:
+        return True
+    summary = output.rpartition("Collected error summary")[2]
+    codes = re.findall(r"Command for '[^'\n]+' gave return code (\d+)", summary)
+    return str(128 + signal.SIGXCPU) in codes and used >= limit
+
+
+def duration(seconds: float) -> str:
+    """A time limit in words: whole minutes as minutes."""
+    minutes, rest = divmod(int(seconds), 60)
+    number, unit = (int(seconds), "second") if rest else (minutes, "minute")
+    return f"{number} {unit}" + ("" if number == 1 else "s")
+
+
 def _run_tex(job: dict, workdir: Path, heartbeat: Path) -> tuple:
     """Run latexmk; ``(returncode, reason)`` with reason wall/cpu/None."""
     wall = float(job["wall_seconds"])
+    cpu = cpu_limit(job)
+    used_before = _children_cpu_seconds()
     with open(workdir / "latexmk.out", "wb") as out:
         proc = subprocess.Popen(
             latexmk_command(job["main"], job.get("program", "pdflatex")),
@@ -294,7 +341,7 @@ def _run_tex(job: dict, workdir: Path, heartbeat: Path) -> tuple:
             stdin=subprocess.DEVNULL,
             stdout=out,
             stderr=subprocess.STDOUT,
-            preexec_fn=_limits(wall),
+            preexec_fn=_limits(cpu),
         )
         started = time.monotonic()
         last_beat = started
@@ -308,7 +355,9 @@ def _run_tex(job: dict, workdir: Path, heartbeat: Path) -> tuple:
                 _beat(heartbeat)
                 last_beat = now
             time.sleep(0.1)
-    if proc.returncode in (-signal.SIGXCPU, -signal.SIGKILL):
+    output = (workdir / "latexmk.out").read_text(errors="replace")
+    used = _children_cpu_seconds() - used_before
+    if stopped_by_cpu_limit(proc.returncode, output, used, cpu):
         return proc.returncode, "cpu_seconds"
     return proc.returncode, None
 
@@ -352,14 +401,15 @@ def compile_job(job_dir: Path, job: dict, heartbeat: Path) -> dict:
         (job_dir / "log.txt").write_text(tail, encoding="utf-8")
         pdf = workdir / "src" / (main[: -len(".tex")] + ".pdf")
         if reason is not None:
-            limit = (
-                job["wall_seconds"] if reason == "wall_seconds" else RLIMIT_CPU_SECONDS
-            )
+            waited = reason == "wall_seconds"
+            limit = job["wall_seconds"] if waited else cpu_limit(job)
+            after = duration(limit) + ("" if waited else " of computing")
             return _finish(
                 job,
                 error=_problem(
-                    "writer.limits_exceeded",
-                    f"the compile exceeded the {reason} limit ({limit})",
+                    "writer.time_limit_reached",
+                    f"The PDF was not finished after {after}, so it was stopped. "
+                    "Look for a command that never ends.",
                     limit=reason,
                     **{reason: limit},
                 ),
