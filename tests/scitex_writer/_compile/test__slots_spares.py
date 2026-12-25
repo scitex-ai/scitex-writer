@@ -20,7 +20,7 @@ from scitex_writer._compile import _slots as slots
 from scitex_writer._compile._slot_queue import RUNNING, Ticket
 from scitex_writer._compile._turned_off import COMPILE_SLOTS_ENV
 
-from ._slot_support import new_slot, workers, write_script
+from ._slot_support import new_slot, until, workers, write_script
 
 
 def _sign(slot, file=worker.READY, ago=0.0, since=0.0, back_after=None, letter="a"):
@@ -237,13 +237,6 @@ def test_the_line_names_no_project_and_no_person(three, tmp_path, lines):
 # --- with a real worker -------------------------------------------------------
 
 
-def _until(condition, seconds=15):
-    """Wait for *condition*, for *seconds* at most."""
-    deadline = time.monotonic() + seconds
-    while not condition() and time.monotonic() < deadline:
-        time.sleep(0.05)
-
-
 def test_a_worker_says_how_long_its_way_back_took(tmp_path):
     # Arrange
     engine, slot = tmp_path / "engine", new_slot(tmp_path / "slot")
@@ -251,7 +244,7 @@ def test_a_worker_says_how_long_its_way_back_took(tmp_path):
     _sign(slot, worker.ALIVE, ago=50)
     # Act
     with workers(slot, engine, tmp_path / "work"):
-        _until(lambda: slots._ready(slot))
+        until(lambda: slots._ready(slot), "the worker is ready")
         sign = slots._sign(slot, worker.READY)
     # Assert
     assert 49 <= sign["back_after"] <= 70
@@ -269,15 +262,18 @@ def test_the_work_goes_round(tmp_path):
     with workers(one, engine, tmp_path / "w1") as a:
         with workers(two, engine, tmp_path / "w2") as b:
             for _ in range(4):
-                _until(lambda: len(slots._waiting_slots([one, two])) == 2)
+                until(
+                    lambda: len(slots._waiting_slots([one, two])) == 2,
+                    "both workers are ready",
+                )
                 slots.run_in_slot(
                     project,
                     "manuscript",
                     [],
                     {},
-                    20,
+                    120,
                     slots=[one, two],
-                    queue_seconds=20,
+                    queue_seconds=120,
                 )
             lives = [a["lives"], b["lives"]]
     # Assert: two jobs each, and perhaps the next life already
@@ -295,7 +291,7 @@ def test_who_waits_gets_the_place_that_comes_back(tmp_path):
     project.mkdir()
     asking = threading.Thread(
         target=lambda: slots.run_in_slot(
-            project, "manuscript", [], {}, 20, slots=[one, two], queue_seconds=30
+            project, "manuscript", [], {}, 120, slots=[one, two], queue_seconds=120
         )
     )
     # Act

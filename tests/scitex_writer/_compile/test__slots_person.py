@@ -8,7 +8,6 @@ Real worker processes with a small engine, and the real request handlers.
 import asyncio
 import json
 import threading
-import time
 from types import SimpleNamespace
 
 import pytest
@@ -28,7 +27,7 @@ from scitex_writer._django._host_boundary import project_boundary
 from scitex_writer._django.handlers.compile import handle_compile
 from scitex_writer._django.services import ProjectState
 
-from ._slot_support import new_slot, workers, write_script
+from ._slot_support import new_slot, until, workers, write_script
 from .test__turned_off import environ, project, started  # noqa: F401 -- fixtures
 
 #: Notes that it came and that it went, in one list for all compiles of a test.
@@ -116,9 +115,7 @@ def test_the_editors_compile_waits_in_the_name_of_the_person(
         anns = Ticket(silent_place, "/another", "document", "x").data["person"]
         # Act
         handle_compile(request, ProjectState(project))
-    deadline = time.monotonic() + 10
-    while len(tickets(silent_place)) < 2 and time.monotonic() < deadline:
-        time.sleep(0.05)
+    until(lambda: len(tickets(silent_place)) >= 2, "the compile is in the line")
     # Assert
     assert [ticket["person"] for ticket in tickets(silent_place)] == [anns, anns]
 
