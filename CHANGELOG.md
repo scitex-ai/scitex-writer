@@ -77,6 +77,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   line. Files a compile generates may still be absent.
 - A file that is input twice is printed twice, as in LaTeX. The second one was left out as a
   "circular reference".
+- "Add to manuscript" from Scholar no longer makes a citation print another paper. Beside your
+  `hill2020` a new paper got the key `Hill2020`, which BibTeX reads as the same key; it is
+  `Hill2020a` now.
 
 ## [2.61.0] - 2026-12-25
 

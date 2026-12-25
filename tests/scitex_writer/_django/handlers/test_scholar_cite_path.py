@@ -126,6 +126,22 @@ def test_citing_a_saved_paper_writes_its_entry_to_bibliography(hub):
     assert "@article{Hill1910," in bib and DOI in bib
 
 
+def test_a_key_that_differs_only_in_case_is_taken(hub):
+    """BibTeX reads hill1910 and Hill1910 as one key and prints one paper."""
+    # Arrange
+    project = ProjectState(project_dir=hub["workspace"])
+    bib = hub["workspace"] / "00_shared/bib_files/bibliography.bib"
+    bib.write_text("@article{hill1910,\n  title = {Sleep in mice},\n}\n")
+    # Act
+    with _hub_settings():
+        answer = handle_scholar_add_to_manuscript(
+            _post(hub, "/api/scholar/add-to-manuscript", {"paper_id": PAPER_ID}),
+            project,
+        )
+    # Assert
+    assert json.loads(answer.content)["citation_key"] == "Hill1910a"
+
+
 def test_citing_twice_reuses_the_key_without_a_duplicate_entry(hub):
     # Arrange
     project = ProjectState(project_dir=hub["workspace"])
