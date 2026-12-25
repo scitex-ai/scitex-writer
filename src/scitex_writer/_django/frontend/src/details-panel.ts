@@ -38,6 +38,8 @@ export interface DetailsPanelOptions {
   onJumpToLocation?: (file: string, line: number) => void;
   /** Jump the PDF viewer to a page (1-based). Wired where a PDF viewer exists. */
   onJumpToPage?: (page: number) => void;
+  /** Open the dialog that brings in a finished paper. */
+  onImportPaper?: () => void;
 }
 
 export class DetailsPanel {
@@ -51,11 +53,13 @@ export class DetailsPanel {
   private hints: HintsFeed | null = null;
   private onJumpToLocation: ((file: string, line: number) => void) | undefined;
   private onJumpToPage: ((page: number) => void) | undefined;
+  private onImportPaper: (() => void) | undefined;
 
   constructor(container: HTMLElement, options: DetailsPanelOptions = {}) {
     this.container = container;
     this.onJumpToLocation = options.onJumpToLocation;
     this.onJumpToPage = options.onJumpToPage;
+    this.onImportPaper = options.onImportPaper;
     // Declutter mandate 2026-10-16: the right inspector starts collapsed
     // (first visit) so the editor/PDF own the width. A stored preference
     // still wins — collapsing by default is not resetting the user.
@@ -306,6 +310,9 @@ export class DetailsPanel {
         ${content}
       </div>
     `;
+    this.container
+      .querySelector<HTMLElement>("[data-import-paper]")
+      ?.addEventListener("click", () => this.onImportPaper?.());
     this.container
       .querySelectorAll<HTMLElement>("[data-toggle]")
       .forEach((el) => {

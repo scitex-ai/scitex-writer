@@ -20,14 +20,14 @@ def register_tools(mcp: FastMCP) -> None:
         dry_run: bool = False,
         force: bool = False,
     ) -> dict:
-        """Import an Overleaf ZIP export into a scitex-writer project.
+        """Import a finished paper (Overleaf ZIP, Word .docx, .tex) into a new project.
 
         Analyzes the Overleaf project structure, maps sections to IMRAD format,
         and creates a complete scitex-writer project with figures, bibliography,
         and content properly placed.
 
         Args:
-            zip_path: Path to the Overleaf ZIP file.
+            zip_path: Path to the ZIP, the .docx or the .tex file.
             output_dir: Where to create the project (default: ./<zip_name>).
             project_name: Name for the project (default: derived from ZIP).
             dry_run: If True, show mapping without creating files.

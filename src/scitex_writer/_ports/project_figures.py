@@ -40,6 +40,7 @@ from typing import Iterator, Optional, Union
 
 from scitex_sdk.file_versions import NO_FILE, FileChanged, save_below
 
+from .._utils._tex_text import escape
 from .._utils._workspace_files import WorkspaceFiles
 from ..workspace_layout import WORKSPACE_RELPATH
 
@@ -252,7 +253,15 @@ def _tex_escape(text: str) -> str:
     return re.sub(r"([\\{}_&%$#^~])", r"\\\1", text)
 
 
-def _caption(name: str, title: str, source: str, recipe: Optional[str]) -> str:
+def _caption(
+    name: str, title: str, source: str, recipe: Optional[str], written: str = ""
+) -> str:
+    if written:
+        return (
+            f"{SOURCE_MARKER} {source}\n"
+            f"\\caption{{{escape(' '.join(written.split()))}}}\n"
+            f"\\label{{fig:{name}}}\n"
+        )
     origin = f"\\texttt{{{_tex_escape(source)}}}"
     if recipe:
         origin += f" (recipe \\texttt{{{_tex_escape(recipe)}}})"
@@ -285,6 +294,7 @@ def add_project_figure(
     source: str,
     project_root: Optional[PathLike] = None,
     doc_type: str = "manuscript",
+    caption: str = "",
 ) -> dict:
     """Link a project image into the manuscript and return its reference.
 
@@ -299,6 +309,9 @@ def add_project_figure(
         Default :func:`project_root_of` ``workspace``.
     doc_type : str
         Target document.
+    caption : str
+        The caption as plain text. Without one, a draft is made from the name
+        of the file. A figure that was added before keeps the caption it has.
 
     Returns
     -------
@@ -338,9 +351,9 @@ def add_project_figure(
             title = image.stem.replace("_", " ").strip().capitalize() or "Figure"
             while True:
                 name = f"{_next_number(folder):02d}_{_slug(image.stem)}"
-                caption = _caption(name, title, rel, recipe_rel).encode("utf-8")
+                text = _caption(name, title, rel, recipe_rel, caption.strip())
                 try:
-                    save_below(folder, f"{name}.tex", caption, expected=NO_FILE)
+                    save_below(folder, f"{name}.tex", text.encode(), expected=NO_FILE)
                     break
                 except FileChanged:  # somebody took the name just now
                     continue

@@ -24,6 +24,12 @@ Verify their responses and the displayed users before claiming it works.
 Presence does not establish real-time co-editing or inline comments. History
 still displays an explicit future-integration placeholder.
 
+"Import paper" beside the sections brings in a finished paper (`.zip`, `.docx`,
+`.tex`); replaced files are kept in `archive/before-import-<time>/`. A paper in the
+project's main folder is offered above the text. A host links to it with
+`?import_paper=<path>` and offers that link for the files whose suffix is in
+`scitex_writer.migration.PAPER_SUFFIXES`.
+
 The preview rail has PDF, Cite, Fig, Table, Collab and History. PDF remains
 active after initialization, and Ctrl+wheel over Monaco changes the toolbar
 font size through a capture listener. The shared theme control should update

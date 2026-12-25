@@ -92,7 +92,7 @@ scitex-writer mcp install       # Show Claude Desktop config guide
 ### migration (2 tools)
 | Tool | Description |
 |------|-------------|
-| `writer_migration_from_overleaf` | Import an Overleaf ZIP into a scitex-writer project |
+| `writer_migration_from_overleaf` | Import a finished paper (Overleaf ZIP, .docx, .tex) into a new project |
 | `writer_migration_to_overleaf` | Export a scitex-writer project as an Overleaf-compatible ZIP |
 
 ### project (4 tools)

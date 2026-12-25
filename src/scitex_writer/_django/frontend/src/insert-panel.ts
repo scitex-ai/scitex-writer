@@ -209,6 +209,9 @@ export class InsertPanel {
             <div class="insert-item-label">${escapeHtml(figure.name)}</div>
             <div class="insert-item-sub" title="${escapeAttr(figure.path)}">${escapeHtml(figure.path)}</div>
             ${status}
+            ${figure.label ? "" : `<textarea class="insert-item-caption" rows="2" data-project-caption
+              placeholder="${escapeAttr(controlsTranslate("captionDraft"))}"
+              aria-label="${escapeAttr(controlsTranslate("caption"))}"></textarea>`}
             <button type="button" class="insert-item-action" data-project-insert>${figure.label ? "Insert reference" : "Insert"}</button>
           </div>
         </div>`;
@@ -230,7 +233,8 @@ export class InsertPanel {
           action.disabled = true;
           action.textContent = "Inserting…";
           try {
-            const result = await addProjectFigure(figure.path, docType);
+            const caption = el.querySelector<HTMLTextAreaElement>("[data-project-caption]");
+            const result = await addProjectFigure(figure.path, docType, caption?.value.trim());
             this.opts.insertAtCursor(result.insert);
             this.invalidate(docType);
             if (this.active === "fig" || this.active === null) void this.renderFig();

@@ -43,6 +43,18 @@ MERGE_SCRIPT="$SCITEX_WRITER_ENGINE_ROOT/scripts/python/merge_bibliographies.py"
 # let the duplicate reach bibtex at all, so: if there is any .bib, de-duplicate it.
 bib_file_count=$(find "$BIB_DIR" -maxdepth 1 -name "*.bib" -type f 2>/dev/null | wc -l)
 
+# The .bib files in the project's main folder count too: that is where an
+# author uploads one (scripts/python/_project_bibs.py).
+PROJECT_DIR="."
+case "$(pwd -P)" in
+*/.scitex/writer) PROJECT_DIR="../.." ;;
+esac
+PROJECT_BIBS=()
+for _bib in "$PROJECT_DIR"/*.bib; do
+    [ -f "$_bib" ] && PROJECT_BIBS+=("$_bib")
+done
+bib_file_count=$((bib_file_count + ${#PROJECT_BIBS[@]}))
+
 if [ "$bib_file_count" -gt 0 ]; then
     if [ -f "$MERGE_SCRIPT" ]; then
         # --include-output: bibliography.bib is CONSUMER-OWNED (the manuscript
@@ -81,7 +93,7 @@ fi
 if [ -n "${LOG_DIR:-}" ] && [ -n "${SCITEX_WRITER_DOC_TYPE:-}" ]; then
     _bbl="${LOG_DIR}/${SCITEX_WRITER_DOC_TYPE}.bbl"
     if [ -f "$_bbl" ]; then
-        for _bib in "$BIB_DIR"/*.bib ./"$BIB_OUTPUT"; do
+        for _bib in "$BIB_DIR"/*.bib ./"$BIB_OUTPUT" "${PROJECT_BIBS[@]}"; do
             [ -f "$_bib" ] || continue
             if [ "$_bib" -nt "$_bbl" ]; then
                 echo_info "Source bib $_bib newer than $_bbl → clearing stale .bbl to force bibtex"
