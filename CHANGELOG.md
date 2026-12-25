@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A paper that never ends and is stopped at the processor-time limit says so. It said
   `writer.compile_failed`, as if the text had a mistake.
 - In Japanese, the message after a compile that took too long says what to look for.
+- The release checks no longer fail on a busy machine: their own Git and shell calls
+  have 120 seconds instead of 3 to 7.
 
 ## [2.61.0] - 2026-12-25
 
