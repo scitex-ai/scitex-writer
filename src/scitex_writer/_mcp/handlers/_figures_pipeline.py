@@ -46,6 +46,12 @@ from pathlib import Path
 from typing import Optional
 
 from ..._dataclasses import FiguresResult
+from ..._utils._gone_links import (
+    CAPTIONS,
+    FIGURES,
+    LinkedFileGone,
+    refuse_gone_links,
+)
 from ..utils import resolve_project_path
 from ._figures_media import (
     cleanup_panel_captions,
@@ -219,6 +225,9 @@ def process(
         jpg_dir = paths["jpg_dir"]
         compiled_dir = paths["compiled_dir"]
 
+        refuse_gone_links(
+            caption_media_dir, FIGURES, boundary, CAPTIONS if no_figs else None
+        )
         warnings = init_figures(
             paths["figure_dir"], caption_media_dir, jpg_dir, compiled_dir
         )
@@ -276,6 +285,8 @@ def process(
         )
         result.validate()
         return result.to_dict()
+    except LinkedFileGone as gone:
+        return {"success": False, "error": str(gone)}
     except Exception as e:
         return {"success": False, "error": f"{type(e).__name__}: {e}"}
 

@@ -31,6 +31,8 @@ from typing import Iterable, Mapping, Optional
 
 from scitex_logging import getLogger
 
+from .._dataclasses.config import DOC_TYPE_DIRS
+from .._utils._gone_links import gone_in_document
 from . import _slot_queue as queue
 from ._slot_content import NAME as SNIPPET_NAME
 from ._slot_content import RESULT, SUFFIXES
@@ -156,6 +158,15 @@ def run_in_slot(
         "settings": {k: v for k, v in settings.items() if SETTINGS.fullmatch(k) and v},
         "timeout": timeout,
     }
+    flags = job["flags"]
+    gone = gone_in_document(
+        project,
+        DOC_TYPE_DIRS.get(doc_type, doc_type),
+        no_figs=bool({"--no_figs", "--no-figs", "-nf"} & {*flags}),
+        no_tables=bool({"--no_tables", "--no-tables", "-nt"} & {*flags}),
+    )
+    if gone:
+        return subprocess.CompletedProcess(["compile.sh", doc_type], 1, "", gone)
     before: dict = {}
     left_out: list = []
 

@@ -49,6 +49,7 @@ from ..._utils._same_number import same_number_warnings
 from ..._utils._tex_paths import tex_path
 from ..._utils._unwritten_caption import without_placeholder
 from ...rounding import rounded_in
+from ..._utils._gone_links import TABLES, refuse_gone_links
 from ..utils import resolve_project_path
 
 DOC_DIRS = {
@@ -462,6 +463,7 @@ def process(
                 ),
             }
 
+        refuse_gone_links(paths["caption_media_dir"], TABLES, boundary)
         rounded = rounded_before(paths["caption_media_dir"], paths["compiled_dir"])
         init_tables(
             paths["table_dir"],

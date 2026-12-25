@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 from typing import List, Literal, Optional, Union
 
+from ..._utils._gone_links import ENDINGS, FIGURES, fault, gone_links, problem
 from ..utils import resolve_project_path
 
 
@@ -67,6 +68,7 @@ def list_figures(project_dir: str, extensions: Optional[List[str]] = None) -> di
     """List figures in project."""
     try:
         project_path = resolve_project_path(project_dir)
+        all_kinds = extensions is None
         if extensions is None:
             extensions = [
                 ".png",
@@ -91,6 +93,8 @@ def list_figures(project_dir: str, extensions: Optional[List[str]] = None) -> di
             if fig_dir.exists():
                 for ext in extensions:
                     for fig_path in fig_dir.rglob(f"*{ext}"):
+                        if fig_path.is_symlink() and fault(fig_path):
+                            continue  # named below
                         figures.append(
                             {
                                 "path": str(fig_path),
@@ -99,6 +103,18 @@ def list_figures(project_dir: str, extensions: Optional[List[str]] = None) -> di
                                 "size_bytes": fig_path.stat().st_size,
                             }
                         )
+
+            kinds = ENDINGS[FIGURES] if all_kinds else extensions
+            for link in gone_links(fig_dir / "caption_and_media", kinds):
+                figures.append(
+                    {
+                        "path": str(link),
+                        "name": link.name,
+                        "extension": link.suffix,
+                        "size_bytes": None,
+                        "problem": problem(link, FIGURES, project_path),
+                    }
+                )
 
         return {"success": True, "figures": figures, "count": len(figures)}
     except Exception as e:

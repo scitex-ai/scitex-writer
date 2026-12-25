@@ -12,7 +12,13 @@ from pathlib import Path
 import click
 
 from .._core import main_group
-from .._helpers import _DOC_TYPE, _DOC_TYPE_RW, _emit_json
+from .._helpers import (
+    _DOC_TYPE,
+    _DOC_TYPE_RW,
+    _emit_json,
+    _say_linked,
+    _say_problems,
+)
 
 # =========================================================================
 # tables group
@@ -61,7 +67,9 @@ def tables_list(project, doc_type, as_json):
     click.echo("|------|-----|---------|")
     for t in result["tables"]:
         has_cap = "yes" if t["has_caption"] else ""
-        click.echo(f"| {t['name']} | yes | {has_cap} |")
+        has_csv = "" if t.get("problem") else "yes"
+        click.echo(f"| {t['name']} | {has_csv} | {has_cap} |")
+    _say_problems(result["tables"])
     return 0
 
 
@@ -115,6 +123,7 @@ def tables_add(name, csv_src, caption, label, project, doc_type, dry_run, yes, a
     click.echo(f"  CSV:     {result['csv_path']}")
     click.echo(f"  Caption: {result['caption_path']}")
     click.echo(f"  Label:   {result['label']}")
+    _say_linked(result)
     if result.get("warning"):
         click.echo(f"Warning: {result['warning']}", err=True)
     return 0
