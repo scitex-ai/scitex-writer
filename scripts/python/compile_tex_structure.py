@@ -336,7 +336,9 @@ def compile_tex_structure(
         # Record the build (#77). doc_type is derived from the
         # SCITEX_WRITER_DOC_TYPE env var that compile.sh sets.
         doc_type = os.getenv("SCITEX_WRITER_DOC_TYPE", "unknown")
-        register_build(build_id, doc_type, output_tex)
+        register_build(
+            build_id, doc_type, output_tex, writer_version=resolve_writer_version()
+        )
 
         return True
 

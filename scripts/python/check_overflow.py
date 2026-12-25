@@ -19,6 +19,8 @@
 #          Boxes at or below `overflow.max_pt` (default 5pt) are treated as
 #          cosmetic and ignored. Anything larger ->
 #            WARNING with a hint (compilation already finished).
+#          Without a PDF of the last compile there is nothing to judge: that is a
+#          warning too, never a PASS.
 #          With --strict (or overflow.strict: true, or
 #          SCITEX_WRITER_LINT_STRICT=1) -> ERROR + non-zero exit.
 #
@@ -30,8 +32,10 @@
 # check_limits.py which runs before. Self-contained: stdlib + optional PyYAML.
 
 import argparse
+import json
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -159,11 +163,8 @@ def load_overflow_config(config_path):
 
 
 def resolve_log(doc_dir, doc_type):
-    """Locate the .log produced by the last compile.
-
-    Looks in ``<doc>/logs/<doc>.log`` first (the standard location), then a
-    couple of fallbacks. Returns the Path or ``None`` if no log exists yet.
-    """
+    """The LaTeX .log of the document, or ``None``. No other .log will do: the
+    one of the compile script holds no boxes, so it always looked fine."""
     candidates = [
         doc_dir / "logs" / f"{doc_type}.log",
         doc_dir / f"{doc_type}.log",
@@ -171,9 +172,50 @@ def resolve_log(doc_dir, doc_type):
     for c in candidates:
         if c.exists():
             return c
-    # last resort: any *.log under the doc dir, newest first
-    logs = sorted(doc_dir.rglob("*.log"), key=lambda p: p.stat().st_mtime, reverse=True)
-    return logs[0] if logs else None
+    return None
+
+
+_NO_PDF_RE = re.compile(r"no output PDF file produced|Emergency stop\.|No pages of output")
+_EVENTS_TAIL = 400_000
+
+
+def _last_compile(project_dir, doc_type):
+    """(start, succeeded) of the last compile in the event log, or ``None``."""
+    try:
+        with open(project_dir / "logs" / "compile-events.jsonl", "rb") as events:
+            events.seek(0, 2)
+            events.seek(max(0, events.tell() - _EVENTS_TAIL))
+            lines = events.read().decode("utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    start, name, succeeded = None, None, False
+    for line in lines:
+        try:
+            event = json.loads(line)
+            if event["doc_type"] != doc_type:
+                continue
+            if event["kind"] == "attempt":
+                start = datetime.fromisoformat(event["ts"]).timestamp()
+                name, succeeded = event["attempt_id"], False
+            elif event["kind"] == "success" and event["attempt_id"] == name:
+                succeeded = True
+        except (ValueError, KeyError, TypeError):
+            continue  # a cut line, or a record of another kind
+    return None if start is None else (start, succeeded)
+
+
+def why_not_checked(project_dir, doc_dir, doc_type, log_text):
+    """Why the .log does not tell how the pages look now; ``None`` when it does."""
+    pdf = doc_dir / f"{doc_type}.pdf"
+    if not pdf.is_file():
+        return f"there is no {doc_dir.name}/{pdf.name}"
+    if _NO_PDF_RE.search(log_text):
+        return "the last compile stopped before it made a PDF"
+    last = _last_compile(project_dir, doc_type)
+    # A second for file systems that keep no fractions.
+    if last and not last[1] and pdf.stat().st_mtime < last[0] - 1:
+        return f"the last compile made no PDF; {pdf.name} is of an earlier one"
+    return None
 
 
 def parse_overflows(log_text, min_pt):
@@ -269,6 +311,11 @@ def main():
         help=f"Ignore boxes overflowing by <= this many pt (default "
         f"{_DEFAULT_MAX_PT}; overridden by overflow.max_pt in config).",
     )
+    parser.add_argument(
+        "--just-compiled",
+        action="store_true",
+        help="The compile itself asks, right after LaTeX made the PDF.",
+    )
     args = parser.parse_args()
 
     project_dir = Path(args.project_dir).resolve()
@@ -313,17 +360,11 @@ def main():
 
     log_file = resolve_log(doc_dir, args.doc_type)
     if log_file is None:
-        print(
-            f"  {DIM}[INFO]{NC} No .log found under {doc_dir.name}/ -- compile "
-            f"first, then overflow can be checked."
-        )
-        print(
-            f"\n{BOLD}Summary:{NC} {GREEN}0 passed{NC}, "
-            f"{YELLOW}0 warnings{NC}, {RED}0 errors{NC}"
-        )
-        return 0
-
-    log_text = log_file.read_text(encoding="utf-8", errors="replace")
+        log_text, why = "", f"No .log found under {doc_dir.name}/"
+    else:
+        log_text, why = log_file.read_text(encoding="utf-8", errors="replace"), None
+        if not args.just_compiled:
+            why = why_not_checked(project_dir, doc_dir, args.doc_type, log_text)
     boxes = parse_overflows(log_text, min_pt)
 
     min_font_pt = float(cfg.get("min_font_pt") or _DEFAULT_MIN_FONT_PT)
@@ -331,9 +372,12 @@ def main():
     for name, size in small:
         report_small_table(name, size, min_font_pt, strict)
 
-    if not boxes:
+    if why:
+        (log_fail if strict else log_warn)(f"not checked: {why}")
+        log_detail("fix: compile, then check again")
+    elif not boxes:
         log_pass(f"no overflow > {min_pt:g}pt in {log_file.name}")
-    else:
+    if boxes:
         # tables first (most likely the user-visible "not shown entirely")
         boxes.sort(key=lambda b: (b["context"] != "alignment", -b["pts"]))
         for box in boxes:
@@ -344,6 +388,8 @@ def main():
         f"{BOLD}Summary:{NC} {GREEN}{PASS_COUNT} passed{NC}, "
         f"{YELLOW}{WARN_COUNT} warnings{NC}, {RED}{FAIL_COUNT} errors{NC}"
     )
+    if FAIL_COUNT + WARN_COUNT == (1 if why else 0):
+        return int(FAIL_COUNT > 0)
     if FAIL_COUNT > 0:
         print(
             f"\n{RED}Content overflows the page or is too small (strict) -- fix before submission.{NC}"

@@ -80,9 +80,10 @@ def test_apt_packages_have_what_other_letters_need():
     assert needed <= declared
 
 
-def test_apt_packages_have_what_tables_need():
-    # Arrange: check_dependancy_commands.sh stops a paper with .csv tables without it
+def test_apt_packages_have_no_tool_that_nothing_uses():
+    # Arrange: a table from a CSV is made without it
+    unused = "csv2latex"
     # Act
     declared = set(APT_PACKAGES)
     # Assert
-    assert "csv2latex" in declared
+    assert unused not in declared

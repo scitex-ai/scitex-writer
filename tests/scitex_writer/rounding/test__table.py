@@ -3,6 +3,8 @@
 
 """The table cells that writers 2.0.0 to 2.63.0 printed rounded are named."""
 
+import json
+
 import pytest
 
 from scitex_writer import checks, rounding
@@ -69,8 +71,53 @@ def test_a_row_the_table_left_out_is_not_named():
     assert lines == [*range(2, 30), 40, 41]
 
 
+def _built(project, *builds):
+    """The list of builds that the compile keeps, with these entries."""
+    store = project / ".scitex/writer/runtime/builds/builds.json"
+    store.parent.mkdir(parents=True)
+    store.write_text(json.dumps({"builds": list(builds)}))
+
+
+_OLD = {"build_id": "a1", "doc_type": "manuscript"}
+
+
+@pytest.mark.parametrize(
+    "builds", [(), ({**_OLD, "writer": "2.64.0"},)], ids=["empty-list", "only-this-version"]
+)
+def test_without_an_older_compile_it_says_what_would_have_been(project, builds):
+    # Arrange
+    _built(project, *builds)
+    # Act
+    said = checks.printed_numbers(project)["stdout"]
+    # Assert
+    found = [
+        part in said
+        for part in ("0.04996 would have been printed as 0.05", "was printed", "compile again")
+    ]
+    assert found == [True, False, False]
+
+
+def test_a_paper_never_compiled_here_was_not_printed(project):
+    # Arrange
+    expected = False
+    # Act
+    report = rounding.printed_numbers(project)
+    # Assert
+    assert report["compiled_before"] is expected
+
+
+def test_a_new_compile_does_not_hide_the_older_one(project):
+    # Arrange
+    _built(project, _OLD, {**_OLD, "writer": "2.64.0"})
+    # Act
+    report = rounding.printed_numbers(project)
+    # Assert
+    assert report["compiled_before"] is True
+
+
 def test_the_command_names_the_cells_and_the_versions(project):
     # Arrange
+    _built(project, _OLD)
     expected = [
         "All numbers are printed as they are written.",
         "PDF made with writer 2.0.0 to 2.63.0",

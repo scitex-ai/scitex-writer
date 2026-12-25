@@ -42,6 +42,26 @@ def test_an_engine_that_failed_is_our_fault(tmp_path, console):
     assert (failure["reason"], failure["server_side"]) == ("engine-failed", True)
 
 
+@pytest.mark.parametrize(
+    ("why", "cause"),
+    [
+        ("x is not installed. Run: pip install x", "engine-failed"),
+        ("File is not a zip file", "check-failed"),
+    ],
+    ids=["no-reader", "damaged-file"],
+)
+def test_an_excel_table_that_cannot_be_read_is_the_message(tmp_path, why, cause):
+    # Arrange
+    line = f"Error: Excel table a/03_former.xls cannot be read: {why}"
+    console = f"INFO: tables\n{line}\nERRO: Python tables pipeline failed (exit 1)\n"
+    # Act
+    found = diagnose_compile(
+        tmp_path, "supplementary", exit_code=1, compile_failed=True, stdout=console
+    )
+    # Assert
+    assert [(item["cause"], item["message"]) for item in found["items"]] == [(cause, line)]
+
+
 def test_our_fault_is_said_plainly(tmp_path):
     # Arrange
     console = "compile.sh: line 3: x.sh: Permission denied"

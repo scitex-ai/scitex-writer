@@ -35,6 +35,7 @@ write target is resolved and asserted to live INSIDE the project root; fail-loud
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from datetime import datetime, time
@@ -156,11 +157,22 @@ def _as_excel_shows(column: list) -> list:
     return [shown(cell) for cell in column]
 
 
+def _cannot_read(excel: Path, why: Exception) -> RuntimeError:
+    """Which Excel table stops the compile, and what to install for it."""
+    reader = re.search(r"dependency '([\w-]+)'|Import ([\w-]+)`", str(why))
+    if isinstance(why, ImportError) and reader:
+        name = reader[1] or reader[2]
+        said = f"{name} is not installed. Run: pip install {name}"
+    else:
+        said = str(why)
+    return RuntimeError(f"Excel table {'/'.join(excel.parts[-5:])} cannot be read: {said}")
+
+
 def xlsx_to_csv(xlsx_file: Path, csv_file: Path) -> None:
     """Convert one Excel file to CSV: pandas first, else the ``xlsx2csv`` binary.
 
-    Raises the underlying error when neither route works -- a table silently
-    missing from the PDF is worse than a loud failure.
+    Raises an error that names the file when neither route works -- a table
+    silently missing from the PDF is worse than a loud failure.
     """
     try:
         import pandas as pd
@@ -171,16 +183,11 @@ def xlsx_to_csv(xlsx_file: Path, csv_file: Path) -> None:
             sheet.isetitem(at, _as_excel_shows(list(sheet.iloc[:, at])))
         sheet.to_csv(csv_file, index=False)
         return
-    except Exception:
+    except Exception as why:
         binary = shutil.which("xlsx2csv")
-        if binary is None:
-            raise
-        subprocess.run(
-            [binary, str(xlsx_file), str(csv_file)],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
+        command = [binary, str(xlsx_file), str(csv_file)]
+        if binary is None or subprocess.run(command, capture_output=True).returncode:
+            raise _cannot_read(xlsx_file, why) from why
 
 
 def xlsx2csv_convert(caption_media_dir: Path) -> int:

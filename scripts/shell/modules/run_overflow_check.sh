@@ -16,8 +16,8 @@
 #   warn  -> reports, exit 0 (does NOT block) — the default
 #   error -> exit 1 (blocks, fail-loud) when content overflows the page
 # ROBUST when the .log is MISSING (an earlier compile failure produced no
-# .log): check_overflow.py reports "No .log found ... compile first, then
-# overflow can be checked." and exits 0 — no crash, no silent swallow.
+# .log): check_overflow.py warns "not checked: No .log found ..." and exits 0
+# at the level warn — no crash, no silent swallow.
 #
 # Doc-type comes from SCITEX_WRITER_DOC_TYPE (exported by each compile_*.sh);
 # defaults to manuscript when run standalone.
@@ -29,4 +29,4 @@ PY="${SCITEX_WRITER_PYTHON:-python3}"
 script="$THIS_DIR/../../python/check_overflow.py"
 [ -f "$script" ] || exit 0
 
-"$PY" "$script" "$PROJECT_ROOT" --doc-type "${SCITEX_WRITER_DOC_TYPE:-manuscript}"
+"$PY" "$script" "$PROJECT_ROOT" --doc-type "${SCITEX_WRITER_DOC_TYPE:-manuscript}" --just-compiled

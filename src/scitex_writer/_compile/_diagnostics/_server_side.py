@@ -61,6 +61,7 @@ _ENGINE_BROKEN = re.compile(
     r"|FATAL: +\S.*(?:container|image|\.sif)"
     r"|Cannot connect to the Docker daemon"
     r"|Cannot allocate memory|Out of memory|ModuleNotFoundError"
+    r"|Excel table .+ is not installed\."
     r"|not installed completely|Missing required tools|No LaTeX installation found|latexmk not available"
     r"|^(?:.*: line \d+: +\d+ )?Killed\b"
 )
@@ -68,7 +69,7 @@ _ENGINE_BROKEN = re.compile(
 #: Steps that look at the author's work and stop the compile.
 _CHECK_STOPPED = re.compile(
     r"Compile verification failed|Overflow check failed|Asset processing failed"
-    r"|Bibliography merge failed|(?:Claims|Clew) render failed"
+    r"|Bibliography merge failed|Excel table .+ cannot be read|(?:Claims|Clew) render failed"
 )
 _UNREADABLE_BIB = re.compile(r"ERROR: Failed to parse \S+\.bib: .+")
 _PARTS_MISSING = re.compile(r"(?m)^ERROR: (?P<text>.+ packages are missing.*)$")

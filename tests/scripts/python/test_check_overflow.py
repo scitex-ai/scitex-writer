@@ -2,9 +2,13 @@
 # -*- coding: utf-8 -*-
 # Test file for: check_overflow.py
 
+import json
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 # Add scripts/python to path for imports
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent.parent
@@ -247,3 +251,108 @@ def test_parse_overflows_skips_a_float_below_the_threshold():
     boxes = parse_overflows(log, 30.0)
     # Assert
     assert boxes == []
+
+
+# ============================================================================
+# nothing to judge is not PASS
+# ============================================================================
+
+_START = "2026-12-26T01:00:00.000+00:00"
+_LATER, _EARLIER = 4_000_000_000, 1_000_000_000  # mtimes around _START
+
+
+def _events(project, *kinds):
+    lines = [
+        json.dumps({"ts": _START, "kind": k, "doc_type": "manuscript", "attempt_id": "a"})
+        for k in kinds
+    ]
+    (project / "logs").mkdir()
+    (project / "logs/compile-events.jsonl").write_text("\n".join(lines) + "\n")
+
+
+def _compiled(project, log="[1] [2]\n", made=_LATER):
+    """A document with this LaTeX log and a PDF of this time."""
+    logs = project / "01_manuscript/logs"
+    logs.mkdir(parents=True)
+    (logs / "manuscript.log").write_text(log)
+    pdf = project / "01_manuscript/manuscript.pdf"
+    pdf.write_bytes(b"%PDF-1.5")
+    os.utime(pdf, (made, made))
+    return project
+
+
+def test_a_compiled_document_without_boxes_passes(tmp_path):
+    # Arrange
+    project = _compiled(tmp_path)
+    # Act
+    said = _run(project).stdout
+    # Assert
+    assert "[PASS]" in said
+
+
+def test_a_document_without_a_pdf_does_not_pass(tmp_path):
+    # Arrange
+    project = _compiled(tmp_path)
+    (project / "01_manuscript/manuscript.pdf").unlink()
+    # Act
+    said = _run(project).stdout
+    # Assert
+    assert ("[PASS]" in said, "there is no 01_manuscript/manuscript.pdf" in said) == (False, True)
+
+
+def test_the_log_of_the_compile_script_is_not_the_log_of_latex(tmp_path):
+    # Arrange
+    project = _compiled(tmp_path)
+    logs = project / "01_manuscript/logs"
+    (logs / "manuscript.log").rename(logs / "global.log")
+    # Act
+    said = _run(project).stdout
+    # Assert
+    assert ("[PASS]" in said, "not checked: No .log found" in said) == (False, True)
+
+
+@pytest.mark.parametrize(
+    "end",
+    [
+        "!  ==> Fatal error occurred, no output PDF file produced!\n",
+        "./manuscript.tex:1946: Emergency stop.\n",
+        "No pages of output.\n",
+    ],
+)
+def test_a_compile_that_latex_stopped_does_not_pass(tmp_path, end):
+    # Arrange
+    project = _compiled(tmp_path, log=end)
+    # Act
+    said = _run(project).stdout
+    # Assert
+    assert ("[PASS]" in said, "stopped before it made a PDF" in said) == (False, True)
+
+
+@pytest.mark.parametrize(
+    ("kinds", "made", "passes"),
+    [
+        (("attempt", "failure"), _EARLIER, False),
+        (("attempt",), _EARLIER, False),
+        (("attempt", "failure"), _LATER, True),
+        (("attempt", "success"), _EARLIER, True),
+    ],
+    ids=["failed", "cut-off", "made-later-by-hand", "nothing-to-do"],
+)
+def test_the_pdf_of_an_earlier_compile_does_not_pass(tmp_path, kinds, made, passes):
+    # Arrange
+    project = _compiled(tmp_path, made=made)
+    _events(project, *kinds)
+    # Act
+    said = _run(project).stdout
+    # Assert
+    assert ("[PASS]" in said) == passes
+
+
+@pytest.mark.parametrize(("strict", "code"), [((), 0), (("--strict",), 1)])
+def test_nothing_to_judge_is_an_error_only_when_strict(tmp_path, strict, code):
+    # Arrange
+    (tmp_path / "01_manuscript").mkdir()
+    # Act
+    done = subprocess.run([sys.executable, str(_SCRIPT), str(tmp_path), *strict])
+    # Assert
+    assert done.returncode == code
