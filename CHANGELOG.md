@@ -47,6 +47,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In Japanese, the message after a compile that took too long says what to look for.
 - The release checks no longer fail on a busy machine: their own Git and shell calls
   have 120 seconds instead of 3 to 7.
+- Numbers are printed as they are written. The template rounded every number in `\num`, `\SI`,
+  `\qty` and `S` columns to three figures, without a word: 12345 patients became 12 300, the year
+  2024 became 2020, 1234.5 mg became 1230 mg, and 0.04996 became 0.0500. After
+  `scitex-writer update-project` such a number has all its digits in the PDF, so a table column
+  can become wider and a text can say 0.04996 where the PDF said 0.0500: read your numbers once.
+  To round as before, put `\sisetup{round-mode=figures,round-precision=3}` in
+  `00_shared/preamble.tex`.
 
 ## [2.61.0] - 2026-12-25
 
