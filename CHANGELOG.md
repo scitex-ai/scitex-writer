@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- "Cite" offers a search for a new paper in Scholar when nothing matches.
 - After a change is saved, a line above the PDF says that the page shows an older text. Its button makes
   the page again.
 - "Compile" makes the whole paper and shows it, also when a section was shown before. A message

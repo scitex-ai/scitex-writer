@@ -40,6 +40,23 @@ import {
   manuscriptCardHtml,
 } from "./citation-cards";
 import { invalidateCitationCache } from "./cite-completion";
+import { projectRefFromLocation } from "./presence";
+
+const SEARCH = {
+  en: { none: "No match.", search: "Search for a new paper" },
+  ja: { none: "一致する文献がありません。", search: "新しい論文を検索" },
+} as const;
+
+/** Nothing matches: the way to Scholar, where the host has it. */
+function noMatchHtml(term: string): string {
+  const words = SEARCH[document.documentElement.lang.toLowerCase().startsWith("ja") ? "ja" : "en"];
+  const project = projectRefFromLocation();
+  const onHub = document.querySelector<HTMLElement>(".writer-app")?.dataset.appMode === "hub";
+  if (!onHub || !project) return words.none;
+  const query = new URLSearchParams({ project, q: term });
+  return `${words.none}</p><p class="insert-panel-empty"><a class="btn btn-primary citations-search-new"
+    href="${escapeHtml(`/apps/scholar/?${query}`)}" target="_blank" rel="noopener">${words.search}</a>`;
+}
 
 type CiteTab = "manuscript" | "library";
 
@@ -241,7 +258,7 @@ export class CitationsPanel {
       if (entries.length === 0 && saved.length === 0) {
         list.innerHTML = `<p class="insert-panel-empty">${
           this.searchTerm
-            ? "(no matches)"
+            ? noMatchHtml(this.searchTerm)
             : "No references yet. Save papers in Scholar with this project selected, and they appear here."
         }</p>`;
         return;
@@ -258,7 +275,7 @@ export class CitationsPanel {
       if (entries.length === 0) {
         list.innerHTML = `<p class="insert-panel-empty">${
           this.searchTerm
-            ? "(no matches)"
+            ? noMatchHtml(this.searchTerm)
             : this.scholarState?.library_available
               ? "Your Scholar library is empty. Search in Scholar and press Save to add papers."
               : "No Scholar library yet. Search in Scholar and press Save to start one."
