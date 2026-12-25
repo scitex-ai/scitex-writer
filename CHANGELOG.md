@@ -8,6 +8,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+
+- Numbers are printed as they are written. The template rounded every number in `\num`, `\SI`,
+  `\qty` and `S` columns to three figures, without a word: 12345 patients became 12 300, the year
+  2024 became 2020, 1234.5 mg became 1230 mg, and 0.04996 became 0.0500. After
+  `scitex-writer update-project` such a number has all its digits in the PDF, so a table column
+  can become wider and a text can say 0.04996 where the PDF said 0.0500: read your numbers once.
+  To round as before, put `\sisetup{round-mode=figures,round-precision=3}` in
+  `00_shared/preamble.tex`.
+- A compile no longer deletes files because of their names. `response_v2.tex`,
+  `supplier_volume.pdf`, `contents/discussion_bak.tex` and a figure `02_subakut.tif` were deleted
+  for good at the end of each compile. Only the files LaTeX writes beside the PDF are moved to the
+  log folder now. `scitex-writer clean-artifacts` does the same and names the files that look like
+  old copies instead of deleting them; its `*_removed` counts are always 0.
+- Two different papers are no longer made one in your `bibliography.bib`. A compile took two
+  references with the same title and year for one paper, also when their DOIs and authors differed,
+  and kept the longer value of each field: of two editorials called "Editorial" (2020) one was lost.
+  References with different DOIs, or without DOI but with different authors, are never merged.
+  What was already merged is not repaired by itself: look at references that share a title.
+- A compile keeps the comments, `@string` lines and order in `bibliography.bib`: it adds new
+  references at the end, adds missing fields, and removes a repeated entry. It wrote the file anew,
+  sorted and without comments.
+- When one cite key stands for two different papers, the compile stops and names both with their
+  files. It kept one of them, called the other a duplicate, and `\cite` printed the wrong paper. This
+  can stop a project that compiled before, also when a key has the DOI of the preprint in one file
+  and the DOI of the journal in another: give one of them another key, or make the entries agree.
+- A compile no longer makes a PDF that lacks text without a word. An `\input` of a file that does not
+  exist (a typing slip in its name), that cannot be read as UTF-8, or that inputs itself stops the
+  compile and is named. This can stop a project that compiled before: correct the name, or delete the
+  line. Files a compile generates may still be absent.
+- A file that is input twice is printed twice, as in LaTeX. The second one was left out as a
+  "circular reference".
+- "Add to manuscript" from Scholar no longer makes a citation print another paper. Beside your
+  `hill2020` a new paper got the key `Hill2020`, which BibTeX reads as the same key; it is
+  `Hill2020a` now.
+- A compile no longer deletes the legend of a figure called `3D_brain` or `03d_reconstruction`. A
+  number, a letter and `_` mean a panel of a figure to the writer, so the legend was deleted and the
+  figure was not printed, without a word. The legend stays, and the compile says how to rename the
+  files. Two pictures `04A_x.png` and `04a_x.png` both stay; the first was renamed over the second.
 - The check of the TeX tools before a compile ends at its time limit (120 s). It waited as long as a
   TeX container left a process behind, for minutes on a busy machine.
 - A tool that does not answer cannot hold the search for the tools either: every such question has

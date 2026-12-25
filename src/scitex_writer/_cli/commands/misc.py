@@ -69,13 +69,11 @@ def show_usage(as_json):
 @click.option("--yes", "-y", is_flag=True, default=False, help="Skip confirmations.")
 @click.option("--json", "as_json", is_flag=True, default=False, help="Emit JSON.")
 def clean_artifacts(project, doc_type, dry_run, yes, as_json):
-    """Sweep LaTeX build artefacts (bak, Emacs temp, aux/log, versioned).
+    """Move LaTeX build files (.aux, .log, ...) beside the PDF into the log folder.
 
-    Removes ``*bak*`` and Emacs temp (``#*#``) files recursively, moves
-    top-level aux/log files into the project's ``doc_log_dir``, removes
-    ``progress.log`` files, and removes versioned ``*_v*.pdf`` / ``*_v*.tex``
-    files -- never touching anything outside the project root. This deletes
-    files, so it refuses to run without --yes/-y (use --dry-run to preview).
+    Deletes nothing: files that look like old copies (``*bak*``, ``#*#``,
+    ``*_v*.tex``) are yours, stay, and are named in the output. Refuses to run
+    without --yes/-y (use --dry-run to preview).
 
     \b
     Example:
@@ -87,7 +85,7 @@ def clean_artifacts(project, doc_type, dry_run, yes, as_json):
 
     if not dry_run and not yes:
         click.echo(
-            "Refusing to delete build artefacts without --yes/-y "
+            "Refusing to move build files without --yes/-y "
             "(use --dry-run to preview).",
             err=True,
         )
@@ -103,10 +101,10 @@ def clean_artifacts(project, doc_type, dry_run, yes, as_json):
     prefix = "Would clean" if result.get("dry_run") else "Cleaned"
     click.echo(
         f"{prefix}: "
-        f"bak={result['bak_removed']}, emacs={result['emacs_removed']}, "
-        f"aux_moved={result['aux_moved']}, progress={result['progress_removed']}, "
-        f"versioned={result['versioned_removed']} -> log_dir {result['log_dir']}"
+        f"aux_moved={result['aux_moved']} -> log_dir {result['log_dir']}"
     )
+    for name in result["left_in_place"]:
+        click.echo(f"Left in place (not made by scitex-writer): {name}")
     return 0
 
 

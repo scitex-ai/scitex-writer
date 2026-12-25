@@ -5,23 +5,20 @@
 """Cleanup handler: sweep LaTeX build artefacts for one document type.
 
 A pure-Python port of ``scripts/shell/modules/cleanup.sh``. It resolves the
-per-doc-type paths from ``config/config_<doc_type>.yaml`` (the same keys the
-shell read via ``yq``): ``paths.doc_root_dir`` -> the shell's
-``SCITEX_WRITER_ROOT_DIR`` (the recursive-sweep root) and ``paths.doc_log_dir``
--> the shell's ``LOG_DIR`` (the move target, created if missing). It then:
+per-doc-type paths from ``config/config_<doc_type>.yaml``:
+``paths.doc_root_dir`` (where the PDF is written) and ``paths.doc_log_dir``
+(the move target, created if missing), and moves the files LaTeX wrote beside
+the PDF into the log directory: ``<doc_type>.<ext>`` and
+``<doc_type>_diff.<ext>``, by full name.
 
-1. removes ``*bak*`` files recursively under the doc root,
-2. removes Emacs temp files (``#*#``) recursively under the doc root,
-3. moves top-level-only (maxdepth 1) aux/log files into ``log_dir``,
-4. removes ``progress.log`` files recursively under the doc root,
-5. removes versioned ``*_v*.pdf`` / ``*_v*.tex`` files in the project root.
+Nothing is deleted. The sweep used to delete ``*bak*``, ``#*#``,
+``progress.log`` and ``*_v*.pdf`` / ``*_v*.tex``; the compile makes no such
+file, so all it ever deleted was the author's (``response_v2.tex``,
+``discussion_bak.tex``). Such files are named in ``left_in_place``.
 
-Robust by construction: pathlib only (never shells out to find/rm/mv); every
-unlink/move target is ``resolve()``-d and asserted to live INSIDE the project
-root before touching it (guards ``..`` escapes -- NEVER deletes outside root);
-a file that races away mid-sweep is tolerated (only what actually happened is
-counted). Fail-loud (explicit error dict + actionable hint) on a missing
-project dir / config -- never a silent fallback.
+Every move target is ``resolve()``-d and asserted to live INSIDE the project
+root. Fail-loud (explicit error dict + actionable hint) on a missing project
+dir / config -- never a silent fallback.
 """
 
 import shutil
@@ -41,7 +38,7 @@ DOC_DIRS = {
 _CFG_DOC_ROOT = ("paths", "doc_root_dir")  # -> SCITEX_WRITER_ROOT_DIR
 _CFG_LOG_DIR = ("paths", "doc_log_dir")  # -> LOG_DIR
 
-# Extensions moved (maxdepth 1) into LOG_DIR -- verbatim from cleanup.sh.
+# What LaTeX writes beside the PDF -- the same list as cleanup.sh.
 _AUX_EXTS = (
     "log",
     "out",
@@ -50,7 +47,6 @@ _AUX_EXTS = (
     "spl",
     "dvi",
     "toc",
-    "bak",
     "stderr",
     "stdout",
     "aux",
@@ -90,29 +86,18 @@ def _within(boundary: Path, target: Path) -> bool:
         return False
 
 
-def _remove_recursive(
-    boundary: Path, root: Path, pattern: str, dry_run: bool = False
-) -> int:
-    """Recursively unlink files matching ``pattern`` under ``root``; return count.
-
-    Only regular files strictly inside ``boundary`` are touched. In ``dry_run``
-    mode nothing is unlinked -- the count is what WOULD be removed. A file that
-    vanishes mid-sweep (a race) is tolerated -- it just is not counted."""
-    if not root or not root.is_dir():
-        return 0
-    n = 0
-    for f in root.rglob(pattern):
-        if not f.is_file() or not _within(boundary, f):
-            continue
-        if dry_run:
-            n += 1
-            continue
-        try:
-            f.unlink()
-            n += 1
-        except FileNotFoundError:
-            continue  # raced away -- fine
-    return n
+def _looks_disposable(project_path: Path, doc_root: Path) -> list:
+    """Files the sweep once deleted by name, relative to the project: reported."""
+    found = {f for p in ("*_v*.pdf", "*_v*.tex") for f in project_path.glob(p)}
+    if doc_root.is_dir():
+        for pattern in ("*bak*", "#*#", "progress.log"):
+            found.update(doc_root.rglob(pattern))
+    root = project_path.resolve()
+    return sorted(
+        f.resolve().relative_to(root).as_posix()
+        for f in found
+        if f.is_file() and _within(root, f)
+    )
 
 
 def clean(
@@ -127,15 +112,15 @@ def clean(
     doc_type : str
         One of 'manuscript' (default), 'supplementary', 'revision'.
     dry_run : bool
-        When True, nothing is removed/moved and no directory is created -- the
+        When True, nothing is moved and no directory is created -- the
         returned counts report what WOULD happen (a safe preview).
 
     Returns
     -------
     dict
-        ``{success, bak_removed, emacs_removed, aux_moved, progress_removed,
-        versioned_removed, log_dir, dry_run, error}`` -- the serialized
-        :class:`CleanupResult`. On failure ``error`` carries an actionable hint
+        ``{success, aux_moved, left_in_place, log_dir, dry_run, error}`` plus
+        the old ``bak_removed``, ``emacs_removed``, ``progress_removed`` and
+        ``versioned_removed``, always 0 -- the serialized :class:`CleanupResult`. On failure ``error`` carries an actionable hint
         (fail-loud, never a silent no-op).
     """
     try:
@@ -179,7 +164,7 @@ def clean(
         except yaml.YAMLError as e:
             return {"success": False, "error": f"{config_path} is not valid YAML: {e}"}
 
-        # SCITEX_WRITER_ROOT_DIR (recursive-sweep root) and LOG_DIR (move target).
+        # SCITEX_WRITER_ROOT_DIR (where the PDF is) and LOG_DIR (move target).
         doc_root = _resolve(
             project_path, _cfg_get(cfg, _CFG_DOC_ROOT, DOC_DIRS[doc_type])
         )
@@ -208,56 +193,27 @@ def clean(
         if not dry_run:
             log_dir.mkdir(parents=True, exist_ok=True)
 
-        # 1 + 2: recursive removals under the doc root.
-        bak_removed = _remove_recursive(boundary, doc_root, "*bak*", dry_run)
-        emacs_removed = _remove_recursive(boundary, doc_root, "#*#", dry_run)
-
-        # 3: move top-level-only (maxdepth 1) aux/log files into LOG_DIR.
+        # Move what LaTeX wrote beside the PDF into LOG_DIR.
         aux_moved = 0
-        if doc_root.is_dir():
+        for stem in (doc_type, f"{doc_type}_diff"):
             for ext in _AUX_EXTS:
-                for f in doc_root.glob(f"*.{ext}"):
-                    if not f.is_file() or not _within(boundary, f):
-                        continue
-                    dest = log_dir / f.name
-                    if dest.resolve() == f.resolve():
-                        continue  # already sitting in the log dir
-                    if dry_run:
-                        aux_moved += 1
-                        continue
-                    try:
-                        shutil.move(str(f), str(dest))
-                        aux_moved += 1
-                    except FileNotFoundError:
-                        continue  # raced away -- fine
-
-        # 4: recursive progress.log removal.
-        progress_removed = _remove_recursive(
-            boundary, doc_root, "progress.log", dry_run
-        )
-
-        # 5: versioned files in the project root (the shell's `./ *_v*.{pdf,tex}`).
-        versioned_removed = 0
-        for pattern in ("*_v*.pdf", "*_v*.tex"):
-            for f in project_path.glob(pattern):
+                f = doc_root / f"{stem}.{ext}"
                 if not f.is_file() or not _within(boundary, f):
                     continue
-                if dry_run:
-                    versioned_removed += 1
-                    continue
-                try:
-                    f.unlink()
-                    versioned_removed += 1
-                except FileNotFoundError:
-                    continue
+                dest = log_dir / f.name
+                if dest.resolve() == f.resolve():
+                    continue  # already sitting in the log dir
+                if not dry_run:
+                    try:
+                        shutil.move(str(f), str(dest))
+                    except FileNotFoundError:
+                        continue  # raced away -- fine
+                aux_moved += 1
 
         result = CleanupResult(
             success=True,
-            bak_removed=bak_removed,
-            emacs_removed=emacs_removed,
             aux_moved=aux_moved,
-            progress_removed=progress_removed,
-            versioned_removed=versioned_removed,
+            left_in_place=_looks_disposable(project_path, doc_root),
             log_dir=str(log_dir),
             dry_run=dry_run,
         )

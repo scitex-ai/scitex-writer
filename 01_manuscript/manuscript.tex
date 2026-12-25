@@ -55,7 +55,10 @@
 %% Mathematics
 \usepackage{amsmath, amssymb, amsthm}
 \usepackage{siunitx}
-\sisetup{round-mode=figures,round-precision=3}
+%% Numbers in \num, \SI, \qty and S columns are printed as they are written.
+%% To round them, say so in 00_shared/preamble.tex, for example:
+%% \sisetup{round-mode=figures,round-precision=3}
+\sisetup{round-mode=none}
 
 %% Graphics and figures
 \usepackage{graphicx}
