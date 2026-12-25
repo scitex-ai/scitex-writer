@@ -222,16 +222,20 @@ def process(
         warnings = init_figures(
             paths["figure_dir"], caption_media_dir, jpg_dir, compiled_dir
         )
-        renamed = ensure_lower_letter_id(caption_media_dir)
-        panel_captions_removed = cleanup_panel_captions(caption_media_dir)
+        renamed = ensure_lower_letter_id(caption_media_dir, warnings)
+        panel_captions_removed = cleanup_panel_captions(caption_media_dir, warnings)
         captions_created = ensure_caption(caption_media_dir, boundary)
 
         converted = composed = placeholders = cropped = 0
         if not no_figs:
             # Derived JPEGs (converted, composed) go to jpg_dir, never beside
             # their sources: the media-provenance gate rejects loose files there.
-            converted = convert_formats(caption_media_dir, pptx, out_dir=jpg_dir)
-            composed = compose_panels(caption_media_dir, out_dir=jpg_dir)
+            converted = convert_formats(
+                caption_media_dir, pptx, out_dir=jpg_dir, warnings=warnings
+            )
+            composed = compose_panels(
+                caption_media_dir, out_dir=jpg_dir, warnings=warnings
+            )
             warnings += link_compilation_jpgs(caption_media_dir, jpg_dir)
             placeholders = create_placeholders(
                 caption_media_dir,
@@ -239,7 +243,7 @@ def process(
                 untouched_examples(caption_media_dir, jpg_dir),
             )
             if crop:
-                cropped = crop_compilation_jpgs(jpg_dir)
+                cropped = crop_compilation_jpgs(jpg_dir, warnings)
 
         examples = untouched_examples(caption_media_dir, jpg_dir)
         compile_legends(caption_media_dir, compiled_dir, examples)
@@ -268,7 +272,7 @@ def process(
             figures_enabled=enabled,
             fallback_header=gathered["fallback_header"],
             skipped=no_figs,
-            warnings=warnings,
+            warnings=warnings + gathered["warnings"],
         )
         result.validate()
         return result.to_dict()

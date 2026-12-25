@@ -47,6 +47,7 @@ without figure claims.
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -70,6 +71,39 @@ DOC_DIRS = {
 
 #: A main figure caption (``01.tex``, ``01_Accuracy.tex``), not a panel's.
 _MAIN_CAPTION = re.compile(r"^\d+(?:_.*)?$")
+
+
+def exports_once(function):
+    """Rewrite Clew's ``claims.json`` once after *function*, not once per figure.
+
+    Each ``add_claim`` rewrites the whole file, which takes minutes per figure in
+    a project with thousands of claims. When that last rewrite fails, the claims
+    are stored all the same: it is reported, and the outcomes are returned.
+    """
+
+    @functools.wraps(function)
+    def wrapper(*args, **kwargs):
+        try:
+            import scitex_clew as clew
+        except ImportError:
+            return function(*args, **kwargs)  # says itself that Clew is missing
+        finished = False
+        outcomes = []
+        try:
+            with clew.claims_batch():
+                outcomes = function(*args, **kwargs)
+                finished = True
+        except Exception as exc:  # noqa: BLE001 - reported; the claims are stored
+            if not finished:
+                raise
+            print(
+                f"WARN:     figure claims: claims.json was not updated: "
+                f"{type(exc).__name__}: {exc}",
+                file=sys.stderr,
+            )
+        return outcomes
+
+    return wrapper
 
 
 def caption_location(figure: dict, project_root: Path) -> tuple:
@@ -207,6 +241,7 @@ def figures_from_sources(project_root: Path, doc_dir: str) -> dict:
     return figures
 
 
+@exports_once
 def register_from_sources(project_root: Path) -> list:
     """Register every document's figure claims BEFORE the compile.
 
@@ -227,6 +262,7 @@ def register_from_sources(project_root: Path) -> list:
     return outcomes
 
 
+@exports_once
 def register_figures(
     figures: dict,
     anchors: dict,
@@ -342,6 +378,7 @@ def register_figures(
     return outcomes
 
 
+@exports_once
 def refresh() -> list:
     """Re-register this script's figure claims against the images as they are NOW.
 

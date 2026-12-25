@@ -191,14 +191,20 @@ def derive_citation_key(md: dict) -> str:
 
 
 def _unique_key(existing_bib: str, key: str) -> str:
-    taken = {m.group(1) for m in _ENTRY_RE.finditer(existing_bib)}
-    if key not in taken:
+    """``key``, or with a letter behind it when the project has it already.
+
+    Compared without case, as BibTeX does: beside ``hill2020`` it drops
+    ``Hill2020`` as a repeated entry and prints Hill's paper for both.
+    """
+    taken = {m.group(1).lower() for m in _ENTRY_RE.finditer(existing_bib)}
+    low = key.lower()
+    if low not in taken:
         return key
     for suffix in "abcdefghijklmnopqrstuvwxyz":
-        if f"{key}{suffix}" not in taken:
+        if f"{low}{suffix}" not in taken:
             return f"{key}{suffix}"
     n = 2
-    while f"{key}_{n}" in taken:
+    while f"{low}_{n}" in taken:
         n += 1
     return f"{key}_{n}"
 

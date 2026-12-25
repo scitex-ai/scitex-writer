@@ -246,3 +246,18 @@ class TestContainerCompile:
             os.environ["PATH"] = saved
         # Assert
         assert pdf.is_file() and pdf.stat().st_size > 0
+
+    def test_bibtex_reads_the_copy_the_merge_made(self, tmp_path):
+        # Arrange
+        entry = "@misc{K, title={%s}, author={Lee, Ann}, year=2020}\n"
+        copy = tmp_path / "00_shared" / "made_by_compile"
+        copy.mkdir(parents=True)
+        (tmp_path / "refs.bib").write_text(entry % "Preprint")
+        (copy / "refs.bib").write_text(entry % "Journal version")
+        cite = r"\cite{K}\bibliographystyle{plain}\bibliography{refs}"
+        tex = tmp_path / "doc.tex"
+        tex.write_text(_GOOD.replace(r"\end{document}", cite + r"\end{document}"))
+        # Act
+        _latexmk.compile_tex(tex, tmp_path / "logs", project_root=tmp_path)
+        # Assert
+        assert "Journal version" in (tmp_path / "logs" / "doc.bbl").read_text()

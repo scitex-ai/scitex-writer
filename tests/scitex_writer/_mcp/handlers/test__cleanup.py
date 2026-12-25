@@ -4,6 +4,8 @@
 
 """Tests for the cleanup handler (pure-Python cleanup engine)."""
 
+import pytest
+
 from scitex_writer._mcp.handlers import _cleanup
 
 _CONFIG = (
@@ -50,25 +52,36 @@ class TestCleanupErrors:
 
 
 class TestCleanupSweeps:
-    def test_removes_bak_files_recursively(self, tmp_path):
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "01_manuscript/contents/discussion_bak.tex",
+            "01_manuscript/contents/figures/caption_and_media/02_subakut.tif",
+            "01_manuscript/contents/#discussion.tex#",
+            "01_manuscript/contents/progress.log",
+            "01_manuscript/minutes_of_the_meeting.log",
+            "response_v2.tex",
+            "supplier_volume.pdf",
+        ],
+    )
+    def test_a_file_of_the_author_stays_whatever_its_name(self, tmp_path, name):
         # Arrange
-        project, doc_root = _seed_project(tmp_path)
-        target = doc_root / "sub" / "old.bak"
-        target.write_text("x")
+        project, _ = _seed_project(tmp_path)
+        (project / name).parent.mkdir(parents=True, exist_ok=True)
+        (project / name).write_text("my work")
         # Act
-        result = _cleanup.clean(str(project), "manuscript")
+        _cleanup.clean(str(project), "manuscript")
         # Assert
-        assert result["bak_removed"] == 1 and not target.exists()
+        assert (project / name).is_file()
 
-    def test_removes_emacs_temp_files_recursively(self, tmp_path):
+    def test_a_file_that_looks_like_an_old_copy_is_named(self, tmp_path):
         # Arrange
         project, doc_root = _seed_project(tmp_path)
-        target = doc_root / "sub" / "#draft.tex#"
-        target.write_text("x")
+        (doc_root / "sub" / "old.bak").write_text("x")
         # Act
         result = _cleanup.clean(str(project), "manuscript")
         # Assert
-        assert result["emacs_removed"] == 1 and not target.exists()
+        assert result["left_in_place"] == ["01_manuscript/sub/old.bak"]
 
     def test_moves_toplevel_aux_files_to_log_dir(self, tmp_path):
         # Arrange
@@ -79,38 +92,17 @@ class TestCleanupSweeps:
         # Assert
         assert (doc_root / "logs" / "manuscript.aux").exists() and result["aux_moved"] == 1
 
-    def test_removes_progress_log_files_recursively(self, tmp_path):
-        # Arrange
-        project, doc_root = _seed_project(tmp_path)
-        target = doc_root / "sub" / "progress.log"
-        target.write_text("x")
-        # Act
-        result = _cleanup.clean(str(project), "manuscript")
-        # Assert
-        assert result["progress_removed"] == 1 and not target.exists()
-
-    def test_removes_versioned_files_in_project_root(self, tmp_path):
-        # Arrange
-        project, _ = _seed_project(tmp_path)
-        pdf = project / "manuscript_v1.pdf"
-        pdf.write_text("x")
-        (project / "draft_v2.tex").write_text("x")
-        # Act
-        result = _cleanup.clean(str(project), "manuscript")
-        # Assert
-        assert result["versioned_removed"] == 2 and not pdf.exists()
-
 
 class TestCleanupDryRun:
-    def test_dry_run_previews_without_deleting(self, tmp_path):
+    def test_dry_run_previews_without_moving(self, tmp_path):
         # Arrange
         project, doc_root = _seed_project(tmp_path)
-        target = doc_root / "sub" / "old.bak"
+        target = doc_root / "manuscript.log"
         target.write_text("x")
         # Act
         result = _cleanup.clean(str(project), "manuscript", dry_run=True)
         # Assert
-        assert result["bak_removed"] == 1 and target.exists()
+        assert result["aux_moved"] == 1 and target.exists()
 
 
 class TestCleanupRootGuard:
@@ -135,8 +127,6 @@ class TestCleanupRootGuard:
 
 if __name__ == "__main__":
     import sys
-
-    import pytest
 
     sys.exit(pytest.main([__file__, "-v"]))
 

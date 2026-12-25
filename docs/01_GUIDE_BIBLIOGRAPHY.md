@@ -125,7 +125,7 @@ vim 00_shared/bib_files/bibliography.bib
 
 ```
 00_shared/bib_files/
-├── bibliography.bib              # Auto-generated (DO NOT EDIT)
+├── bibliography.bib              # All references together: what the paper cites
 ├── .bibliography_cache.json      # Cache (auto-managed)
 ├── methods_refs.bib              # Methods and techniques
 ├── field_background.bib          # Field overview papers
@@ -152,15 +152,18 @@ vim 00_shared/bib_files/bibliography.bib
    ```
 
 **Important:**
-- **DO NOT** manually edit `bibliography.bib` (it's auto-generated)
-- Edit only the source `.bib` files
-- `bibliography.bib` is regenerated on each compilation
+- Correct a reference in the file you wrote it in
+- `bibliography.bib` is yours too: a compile adds new references at its end, adds missing
+  fields, and removes a repeated entry. Your comments and the order stay
 
 ---
 
 ## Deduplication
 
-Merge system removes duplicate entries using two-tier strategy:
+Merge system removes duplicate entries using two-tier strategy.
+
+Two references are never merged when they have different DOIs, or, without a DOI, different
+authors: many papers are called "Editorial" in the same year.
 
 ### Deduplication Strategy
 
@@ -191,12 +194,22 @@ Merge system removes duplicate entries using two-tier strategy:
 }
 
 @article{Chen2021_B,
-  author = {Chen, Wei and Zhang, L.},
+  author = {Chen, Wei},
   title = {Machine Learning for Neural Data},  # Same normalized title
   year = {2021}                                # Same year
 }
-# → Merged (no DOI available, using title+year)
+# → Merged (no DOI available, using title+year and authors)
 ```
+
+**One key, two papers**: when one key stands for two different papers, the compile stops and
+names both, because BibTeX would print one of them for both. Give one of them another key, in the
+`.bib` file and in the text. If it is one paper, make the two entries agree or delete one.
+
+**One key, preprint and journal version**: when the DOIs differ but title and authors are the same,
+it is one work. The compile goes on with a warning, changes neither entry, and prints the journal
+version (of two that are no known preprints, the first). For that it makes a copy of the
+bibliography for BibTeX in `00_shared/made_by_compile/`; you can ignore that folder. If a
+title or the authors are missing in one of the entries, the compile stops and says so.
 
 ### Metadata Merging
 

@@ -32,6 +32,7 @@ from _expand_inputs import (  # noqa: E402,F401  (re-exported)
     runtime_text,
 )
 from _figure_anchors import inject_recorder as inject_figure_recorder  # noqa: E402
+from _rounded_numbers import notice  # noqa: E402
 from _printed_claims import count_printed_claims  # noqa: E402
 from _project_pictures import link_project_pictures  # noqa: E402
 from _signature_footer import (  # noqa: E402
@@ -111,23 +112,21 @@ def compile_tex_structure(
     if verbose:
         print(f"Build ID: build:{build_id}")
 
-    # Expand all inputs recursively. A missing PREAMBLE STYLE \input is FATAL
-    # (would silently yield a broken PDF); collect any and abort below.
-    style_errors: list = []
-    expanded_content = expand_inputs(base_tex, errors=style_errors)
-    if style_errors:
-        print(
-            "ERROR: missing preamble style input(s) -- aborting (would produce "
-            "a broken PDF on exit 0):",
-            file=sys.stderr,
-        )
-        for e in style_errors:
+    # Expand all inputs recursively. A missing \input is FATAL (the PDF would
+    # silently lack its text); collect every one and abort below.
+    errors: list = []
+    expanded_content = expand_inputs(base_tex, errors=errors)
+    if errors:
+        print("ERROR: no PDF was made, because it would lack text:", file=sys.stderr)
+        for e in errors:
             print(f"  - {e}", file=sys.stderr)
-        print(
-            "  Fix: ensure 00_shared/latex_styles/ holds the style files, or "
-            "that contents/latex_styles resolves to them.",
-            file=sys.stderr,
-        )
+        print("  Correct the name in \\input{...} or add the file.", file=sys.stderr)
+        if any("latex_styles" in e for e in errors):
+            print(
+                "  Style files belong in 00_shared/latex_styles/, and "
+                "contents/latex_styles must resolve to it.",
+                file=sys.stderr,
+            )
         return False
 
     # A new paper starts from sample text; what nobody wrote is not printed.
@@ -140,6 +139,9 @@ def compile_tex_structure(
     expanded_content = inject_user_preamble(
         expanded_content, base_tex.resolve().parent.parent
     )
+    document = base_tex.resolve().parent
+    for line in notice(document.parent, document.name):
+        print(line, file=sys.stderr)
     # A picture named by its path in the project's main folder.
     expanded_content = link_project_pictures(expanded_content, base_tex)
 

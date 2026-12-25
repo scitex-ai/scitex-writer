@@ -233,7 +233,12 @@ class _Reader:
             elif child.tag == _W + "sdt":
                 content = child.find(_W + "sdtContent")
                 found += self.blocks(content) if content is not None else []
-            elif child.tag in (_W + "ins", _W + "customXml", _W + "smartTag"):
+            elif child.tag in (
+                _W + "ins",
+                _W + "moveTo",
+                _W + "customXml",
+                _W + "smartTag",
+            ):
                 found += self.blocks(child)
         return found
 
@@ -267,7 +272,8 @@ class _Reader:
                 found += self._pieces(content, boxes) if content is not None else []
             elif tag == _W + "del":
                 self._lose("changes")
-            elif tag == _W + "ins":
+            elif tag in (_W + "ins", _W + "moveTo"):
+                # Moved text stands in "moveTo"; its old place is "moveFrom".
                 self._lose("changes")
                 found += self._pieces(child, boxes)
             elif tag in (

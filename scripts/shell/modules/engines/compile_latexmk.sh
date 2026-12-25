@@ -42,6 +42,16 @@ compile_with_latexmk() {
         echo_info "    Set BIBINPUTS=${BIBINPUTS}"
     fi
 
+    # A copy of the bibliography the merge made for BibTeX (_bib_printed.py).
+    # latexmk puts the working folder before BIBINPUTS when it calls bibtex, so
+    # the copy's folder is put in front in the call itself.
+    local -a bib_copy=()
+    if [ -d "$PWD/00_shared/made_by_compile" ]; then
+        export STXW_BIB_COPY="$PWD/00_shared/made_by_compile"
+        # shellcheck disable=SC2016 # expanded by the shell latexmk starts
+        bib_copy=(-e '$bibtex = q{BIBINPUTS="$STXW_BIB_COPY:$BIBINPUTS" bibtex %O %S};')
+    fi
+
     # Build latexmk options as array for proper quoting
     local -a opts=(
         -norc
@@ -53,6 +63,7 @@ compile_with_latexmk() {
         # cost the reference list and every number. The exit code stays non-zero.
         -f
         "-output-directory=$LOG_DIR"
+        "${bib_copy[@]}"
     )
     local latex_program
     if ! latex_program=$(yq -r '.compilation.engines.latexmk.program // "pdflatex"' "$CONFIG_FILE"); then

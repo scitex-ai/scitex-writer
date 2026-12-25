@@ -13,6 +13,12 @@ Deduplication strategy:
 3. By normalized title + year
 4. Merges metadata from duplicates
 
+Entries that say they are different papers (another DOI, other authors) are
+never merged. When one cite key stands for two papers the merge stops, names
+both and writes nothing: BibTeX would print one of them for both. A preprint and
+its journal version under one key are one work: the merge warns, changes neither,
+and has the journal version printed (_bib_printed.py).
+
 STUB-VS-REAL PRECEDENCE
 -----------------------
 scitex-scholar auto-generates STUB entries for citations whose metadata it has
@@ -55,6 +61,7 @@ except ImportError as exc:
 
 
 from _bib_dedup import (  # noqa: E402,F401 - re-exported (public API of this script)
+    KeyConflict,
     deduplicate_entries,
     get_doi,
     is_stub,
@@ -63,7 +70,12 @@ from _bib_dedup import (  # noqa: E402,F401 - re-exported (public API of this sc
     normalize_title,
     strip_stub_stamps,
 )
+from _bib_in_place import edited, keep_copy, put  # noqa: E402
+from _bib_printed import put_printed, untouched_keys, warning  # noqa: E402
 from _project_bibs import project_bib_files  # noqa: E402
+
+#: Counted up when the rules of the merge change: the next compile merges again.
+RULES = 2
 
 
 def calculate_files_hash(bib_files: List[Path]) -> str:
@@ -141,7 +153,9 @@ def is_cache_valid(cache_file: Path, bib_files: List[Path], output_file: Path) -
     current_hash = calculate_files_hash(bib_files)
 
     # Compare with cached hash
-    return cache.get("input_hash") == current_hash
+    if cache.get("stats", {}).get("one_work"):
+        return False  # its warning is given at every compile
+    return cache.get("input_hash") == current_hash and cache.get("rules") == RULES
 
 
 def input_sort_key(bib_file: Path, output_name: str) -> tuple:
@@ -242,15 +256,21 @@ def merge_bibtex_files(
 
     # Load and parse all files
     all_entries = []
+    sources = []
+    written = None  # (text, entries) of the output file, when it is an input
     failed = []
     for bib_file in bib_files:
         try:
-            entries = parse_entries(bib_file.read_text(encoding="utf-8"))
+            text = bib_file.read_text(encoding="utf-8")
+            entries = parse_entries(text)
         except Exception as e:
             print(f"ERROR: Failed to parse {bib_file}: {e}")
             failed.append(bib_file)
             continue
         all_entries.extend(entries)
+        sources.extend([bib_file.name] * len(entries))
+        if bib_file == output_path:
+            written = (text, [dict(e) for e in entries])
         if verbose:
             print(f"  Loaded: {len(entries)} entries from {bib_file.name}")
 
@@ -266,16 +286,48 @@ def merge_bibtex_files(
         return False
 
     # Deduplicate (keeping the key spellings the manuscript cites)
-    unique_entries, stats = deduplicate_entries(all_entries, cited_keys(bib_dir))
+    try:
+        unique_entries, stats = deduplicate_entries(
+            all_entries, cited_keys(bib_dir), sources
+        )
+    except KeyConflict as conflict:
+        print(f"ERROR: {conflict}")
+        print(
+            "  Two papers: give one of them another key, in the .bib file and in "
+            "the text.\n"
+            "  One paper: make the two entries agree, or delete one of them.\n"
+            f"  Until then {output_path} is left unchanged."
+        )
+        return False
 
-    # Write output (2-space indentation, sorted by citation key)
-    with open(output_path, "w", encoding="utf-8") as f:
-        f.write(format_entries(unique_entries, indent="  "))
+    # The author's own bibliography.bib is edited in place: comments and order
+    # stay. Another output is written anew, sorted by citation key.
+    # An entry of a work with two DOIs is his to change: it stays as it is.
+    untouched = untouched_keys(stats["one_work"], written[1] if written else [])
+    new_text = edited(*written, unique_entries, untouched) if written else None
+    if new_text is None:
+        if written:
+            copy = keep_copy(output_path)
+            print(
+                f"WARNING: {output_path} had to be written anew; comments and order "
+                f"are lost in it. Your file as it was: {copy}"
+            )
+        kept = [e for e in written[1] if e["ID"].lower() in untouched] if written else []
+        merged = [e for e in unique_entries if e["ID"].lower() not in untouched]
+        new_text = format_entries(merged + kept, indent="  ")
+    if written is None or new_text != written[0]:
+        put(output_path, new_text)
+
+    # What BibTeX reads instead, when the author's file would print another one.
+    put_printed(output_path, new_text, unique_entries, untouched)
+    for work in stats["one_work"]:
+        print(f"WARNING: {warning(work)}")
 
     # Save cache
     input_hash = calculate_files_hash(bib_files)
     cache_data = {
         "input_hash": input_hash,
+        "rules": RULES,
         "input_files": [f.name for f in sorted(bib_files, key=lambda x: x.name)],
         "output_file": str(output_path),
         "stats": stats,

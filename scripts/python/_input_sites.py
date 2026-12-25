@@ -30,8 +30,8 @@ Two rules, both general:
 1. ``collapse_guarded_inputs``: an ``\IfFileExists{F}{\input{F}}{}`` guard
    whose only body is the ``\input`` of the same file becomes a plain
    ``\input{F}``. Existence is already the flattener's job (it inlines the file
-   or emits a "SKIPPED" comment), so the guard adds nothing and the result is
-   what the current template ships. Old projects compile without edits.
+   or emits a "SKIPPED" comment for the files a compile generates), so the
+   guard adds nothing and the result is what the current template ships. Old projects compile without edits.
 2. ``brace_depth`` lets the flattener see an ``\input`` sitting inside an open
    group of any other kind. It must not inline there; it keeps the ``\input``
    (TeX's own semantics) with the path rewritten to resolve from the compile
@@ -74,6 +74,33 @@ def in_comment(line: str, position: int) -> bool:
     return comment is not None and comment.start() < position
 
 
-__all__ = ["brace_depth", "collapse_guarded_inputs", "in_comment"]
+
+#: What decides whether TeX reads on: \if... \else \fi, not \ifthenelse or \iff.
+_SWITCH_RE = re.compile(
+    r"\\(?P<if>if(?!f(?![a-zA-Z@])|thenelse(?![a-zA-Z@]))[a-zA-Z@]*)"
+    r"|\\(?P<fi>fi)(?![a-zA-Z@])|\\(?P<begin>begin|end)\{(?P<env>comment|verbatim\*?"
+    r"|lstlisting|filecontents\*?)\}|\\end\{(?P<doc>document)\}"
+)
+
+
+def left_to_latex(before: str) -> bool:
+    r"""May TeX never reach what follows ``before``?
+
+    True inside ``\if...`` and ``comment`` or ``verbatim`` text and behind
+    ``\end{document}``. Which branch is read is LaTeX's to decide, so a missing
+    file there is LaTeX's to report.
+    """
+    depth, unread = 0, 0
+    for found in _SWITCH_RE.finditer(_COMMENT_RE.sub("", before)):
+        if found["doc"]:
+            return True
+        if found["env"]:
+            unread += 1 if found["begin"] == "begin" else -1
+        elif not unread:
+            depth = max(depth + (1 if found["if"] else -1), 0)
+    return depth > 0 or unread > 0
+
+
+__all__ = ["brace_depth", "collapse_guarded_inputs", "in_comment", "left_to_latex"]
 
 # EOF

@@ -47,20 +47,23 @@ def project_preamble(project_root: Path, document: str = "01_manuscript") -> str
     base = root / document / "base.tex"
     if not base.is_file():
         raise PreambleUnavailable(f"no {document}/base.tex in {root}")
-    errors: list = []
     previous = Path.cwd()
     # ./-prefixed inputs are relative to the project root, as in a compile.
     os.chdir(root)
     try:
-        flattened = expand_inputs(base, errors=errors)
+        flattened = expand_inputs(base)
     finally:
         os.chdir(previous)
+    match = _BEGIN_DOCUMENT.search(flattened)
+    preamble = flattened[: match.start()] if match else flattened
+    # Only what this preamble lacks: a mistyped \input in Methods must not stop
+    # the preview of the Introduction.
+    errors = re.findall(r"(?m)^% FATAL: (.*)", preamble)
     if errors:
         raise PreambleUnavailable("; ".join(errors))
-    match = _BEGIN_DOCUMENT.search(flattened)
     if match is None:
         raise PreambleUnavailable(f"{document}/base.tex has no \\begin{{document}}")
-    return flattened[: match.start()] + user_preamble(root)
+    return preamble + user_preamble(root)
 
 
 __all__ = ["DOCUMENT_DIRS", "PreambleUnavailable", "project_preamble"]

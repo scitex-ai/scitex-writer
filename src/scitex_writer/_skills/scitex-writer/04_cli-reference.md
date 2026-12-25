@@ -58,6 +58,7 @@ tags: [scitex-writer-cli-reference]
 | `check-limits`          | Length limits (words or characters), reference cap |
 | `check-overflow`        | Content that runs off the page                    |
 | `check-number-literals` | Numbers typed by hand instead of `\vclaim`        |
+| `check-printed-numbers` | Numbers the PDF shows rounded or misread           |
 | `check-paper-symlink`   | The `paper` -> `.scitex/writer` link              |
 | `clean-artifacts`       | Sweep LaTeX build files (`--dry-run` previews)    |
 

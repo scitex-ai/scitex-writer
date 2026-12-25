@@ -67,8 +67,18 @@ def _is_verbatim(value) -> bool:
     return "$" in str(value) or "\\" in str(value)
 
 
+#: Text that is a number to print as one. "007", "1e5" and "+3" are not: they
+#: may be the names of subjects, and stay as they are written.
+_NUMBER = re.compile(r"-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE]-\d+)?\Z|-?\.\d+\Z")
+_WHOLE = re.compile(r"-?(?:0|[1-9]\d*)\Z")
+
+
 def format_number(val):
     """Format numbers appropriately for LaTeX."""
+    if isinstance(val, str):
+        text = val.strip()
+        if _WHOLE.match(text) or not _NUMBER.match(text):
+            return text
     try:
         # Try to convert to float
         num = float(val)
@@ -96,6 +106,8 @@ def _value_decimals(val):
     lockstep with the per-cell display (e.g. the 3-dp cap), so alignment never
     *uncaps* precision — it only pads shorter values to the column max.
     """
+    if isinstance(val, str) and not _NUMBER.match(val.strip()):
+        return None
     try:
         num = float(val)
     except (ValueError, TypeError):
@@ -129,6 +141,8 @@ def _format_aligned(val, precision):
     precision, or for non-numbers / scientific-notation cells (left as-is)."""
     if precision is None or _value_decimals(val) is None:
         return format_number(val)
+    if isinstance(val, str) and _WHOLE.match(val.strip()):
+        return f"{val.strip()}.{'0' * precision}"  # a float would lose digits
     return f"{float(val):.{precision}f}"
 
 
@@ -145,7 +159,8 @@ def csv_to_latex(csv_file, output_file, caption=None, label=None, max_rows=30):
 
     # Read CSV with pandas for robust parsing
     try:
-        df = pd.read_csv(csv_file)
+        # As text: "007" is a name, and "NA" may be one too.
+        df = pd.read_csv(csv_file, dtype=str, keep_default_na=False)
     except Exception as e:
         print(f"Error reading CSV: {e}", file=sys.stderr)
         return False
@@ -153,6 +168,7 @@ def csv_to_latex(csv_file, output_file, caption=None, label=None, max_rows=30):
     # Store original row count for truncation message
     original_rows = len(df)
     truncated = False
+    marker = None  # the row that says how many rows are left out
 
     # Truncate if necessary
     if len(df) > max_rows:
@@ -164,6 +180,7 @@ def csv_to_latex(csv_file, output_file, caption=None, label=None, max_rows=30):
             # Create separator row with "..." in each column
             separator = pd.DataFrame([["..." for _ in df.columns]], columns=df.columns)
             df = pd.concat([df_top, separator, df_bottom], ignore_index=True)
+            marker = max_rows - 2
         else:
             df = df.head(max_rows)
 
@@ -184,7 +201,8 @@ def csv_to_latex(csv_file, output_file, caption=None, label=None, max_rows=30):
     for col in df.columns:
         # Check if column is numeric
         try:
-            pd.to_numeric(df[col], errors="raise")
+            rows = df[col] if marker is None else df[col].drop(index=marker)
+            pd.to_numeric([v for v in rows if v.strip() not in ("", "NA", "--")])
             alignments.append("r")  # Right align for numbers
         except:
             alignments.append("l")  # Left align for text
@@ -247,18 +265,14 @@ def csv_to_latex(csv_file, output_file, caption=None, label=None, max_rows=30):
     col_prec = {col: column_precision(df[col]) for col in df.columns}
     for idx, row in df.iterrows():
         values = []
-        is_separator = False
+        is_separator = idx == marker
 
         for col in df.columns:
             val = row[col]
 
-            # Check if this is the separator row
-            if str(val) == "...":
-                is_separator = True
-
             # Format the value. Pass through verbatim if it carries explicit
             # LaTeX/math ("$p<0.001$"); otherwise number-format + escape.
-            if pd.notna(val):
+            if pd.notna(val) and str(val).strip():
                 if not is_separator:
                     if _is_verbatim(val):
                         val = str(val)
@@ -277,7 +291,7 @@ def csv_to_latex(csv_file, output_file, caption=None, label=None, max_rows=30):
                 "\\multicolumn{"
                 + str(len(df.columns))
                 + "}{c}{\\textit{... "
-                + f"{original_rows - max_rows + 1} rows omitted ..."
+                + f"{original_rows - max_rows} rows omitted ..."
                 + "}} \\\\"
             )
             lines.append("\\midrule")

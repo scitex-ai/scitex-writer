@@ -93,7 +93,7 @@ fi
 if [ -n "${LOG_DIR:-}" ] && [ -n "${SCITEX_WRITER_DOC_TYPE:-}" ]; then
     _bbl="${LOG_DIR}/${SCITEX_WRITER_DOC_TYPE}.bbl"
     if [ -f "$_bbl" ]; then
-        for _bib in "$BIB_DIR"/*.bib ./"$BIB_OUTPUT" "${PROJECT_BIBS[@]}"; do
+        for _bib in "$BIB_DIR"/*.bib ./00_shared/made_by_compile/*/*/*.bib ./"$BIB_OUTPUT" "${PROJECT_BIBS[@]}"; do
             [ -f "$_bib" ] || continue
             if [ "$_bib" -nt "$_bbl" ]; then
                 echo_info "Source bib $_bib newer than $_bbl → clearing stale .bbl to force bibtex"

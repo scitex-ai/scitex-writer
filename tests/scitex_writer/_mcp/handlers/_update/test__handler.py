@@ -1,6 +1,7 @@
 """Smoke test: `scitex_writer._mcp.handlers._update._handler` imports cleanly."""
 
 import importlib
+from pathlib import Path
 
 from scitex_writer._mcp.handlers._update._handler import (
     _restamp_version_tex,
@@ -242,3 +243,12 @@ def test_restamp_version_tex_noop_without_00shared(tmp_path):
     _restamp_version_tex(tmp_path, "2.24.0")
     # Assert
     assert not target.exists()
+
+
+def test_a_clean_project_is_not_refused_because_of_the_removal(tmp_path):
+    # Arrange
+    project = _committed(_legacy_project(tmp_path))
+    # Act
+    result = update_project(str(project), dry_run=False, allow_outdated=True)
+    # Assert
+    assert result["success"], result["error"]

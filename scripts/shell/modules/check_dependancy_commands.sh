@@ -62,17 +62,23 @@ PROBE_SECONDS="${SCITEX_WRITER_TOOL_PROBE_SECONDS:-120}"
 _probe_runs() {
     local cmd="$1"
     [ -z "$cmd" ] && return 1
-    local tool out rc
+    local tool out rc answer
     tool=$(basename "${cmd##* }")
+    # The answer goes to a file: $( ) waits until every process that has the
+    # pipe is gone, and a container can leave one behind, so no limit held.
+    answer=$(mktemp) || return 1
     # shellcheck disable=SC2086  # $cmd is a multi-word resolved command line.
     if command -v timeout &>/dev/null; then
-        out=$(timeout "$PROBE_SECONDS" $cmd --version 2>&1)
+        timeout -k 5 "$PROBE_SECONDS" $cmd --version >"$answer" 2>&1
     else
-        out=$($cmd --version 2>&1)
+        $cmd --version >"$answer" 2>&1
     fi
     rc=$?
+    out=$(cat "$answer")
+    rm -f "$answer"
     [ "$rc" -eq 0 ] && return 0
-    if [ "$rc" -eq 124 ]; then
+    # 137: it did not end when asked to, and was killed
+    if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
         echo "- ${tool}: installed, but no answer within ${PROBE_SECONDS} s (the machine may be busy). Compile again."
         return 2
     fi
@@ -325,13 +331,13 @@ check_all_dependencies() {
     start_native_check=$(date +%s%N)
 
     # Check if all required native commands exist (fast check only)
-    if ! command -v pdflatex &>/dev/null || ! pdflatex --version &>/dev/null 2>&1; then
+    if ! command -v pdflatex &>/dev/null || ! _native_answers pdflatex --version; then
         all_native_available=false
-    elif ! command -v bibtex &>/dev/null || ! bibtex --version &>/dev/null 2>&1; then
+    elif ! command -v bibtex &>/dev/null || ! _native_answers bibtex --version; then
         all_native_available=false
     elif ! command -v latexdiff &>/dev/null; then
         all_native_available=false
-    elif ! command -v texcount &>/dev/null || ! texcount --version &>/dev/null 2>&1; then
+    elif ! command -v texcount &>/dev/null || ! _native_answers texcount --version; then
         all_native_available=false
     fi
 

@@ -104,16 +104,45 @@ class TestLowerLetterId:
         assert renamed == 0 and (cam / "01_Overview.png").exists()
 
 
+    def test_a_picture_is_never_renamed_over_another_one(self, tmp_path):
+        # Arrange
+        _, cam, _, _ = _dirs(tmp_path)
+        (cam / "04A_x.png").write_bytes(b"first picture")
+        (cam / "04a_x.png").write_bytes(b"second picture")
+        # Act
+        _figures_media.ensure_lower_letter_id(cam)
+        # Assert
+        assert sorted(p.read_bytes() for p in cam.glob("*.png")) == [
+            b"first picture",
+            b"second picture",
+        ]
+
+
 class TestPanelCaptions:
-    def test_stray_panel_caption_is_deleted(self, tmp_path):
+    def test_empty_panel_caption_is_deleted(self, tmp_path):
         # Arrange: a panel caption renders as a second, counter-numbered figure.
         _, cam, _, _ = _dirs(tmp_path)
         panel_caption = cam / "01a_left.tex"
-        panel_caption.write_text("\\caption{Panel}", encoding="utf-8")
+        panel_caption.write_text(
+            "%% Edit this file: x\n\\caption{\\textbf{FIGURE TITLE HERE}\\\\\n\\smallskip\n"
+            "FIGURE LEGEND HERE. Edit this caption at \\url{x}.\n}\n%%%% EOF\n",
+            encoding="utf-8",
+        )
         # Act
         removed = _figures_media.cleanup_panel_captions(cam)
         # Assert
         assert removed == 1 and not panel_caption.exists()
+
+    @pytest.mark.parametrize("name", ["03d_reconstruction", "3d_brain"])
+    def test_a_legend_somebody_wrote_is_kept(self, tmp_path, name):
+        # Arrange
+        _, cam, _, _ = _dirs(tmp_path)
+        legend = cam / f"{name}.tex"
+        legend.write_text("\\caption{The brain in three dimensions}", encoding="utf-8")
+        # Act
+        _figures_media.cleanup_panel_captions(cam)
+        # Assert
+        assert legend.is_file()
 
     def test_main_caption_is_kept(self, tmp_path):
         # Arrange
@@ -406,7 +435,8 @@ class TestCrop:
         _, cam, jpg_dir, _ = _dirs(tmp_path)
         canvas = Image.new("RGB", (60, 60), (255, 255, 255))
         canvas.paste(Image.new("RGB", (20, 20), (255, 0, 0)), (20, 20))
-        canvas.save(jpg_dir / "01_overview.jpg", "JPEG", quality=95)
+        canvas.save(cam / "01_overview.png")
+        _figures_media.png_to_jpg(cam, jpg_dir)
         # Act
         cropped = _figures_media.crop_compilation_jpgs(jpg_dir)
         # Assert

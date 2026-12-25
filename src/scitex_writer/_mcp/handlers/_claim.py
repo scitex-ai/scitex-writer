@@ -26,7 +26,7 @@ from ._claim_derived import (  # noqa: F401  (re-exported: public handlers)
     check_claim_values,
     render_claims,
 )
-from ._claim_format import CLAIM_TYPES, FORMAT_STYLES, _render_claim
+from ._claim_format import CLAIM_TYPES, FORMAT_STYLES, _render_claim, unprinted
 from ._claim_paths import (  # noqa: F401  (re-exported; tests + callers use them)
     _claim_path_roots,
     _dangling_output_error,
@@ -170,7 +170,7 @@ def add_claim(
             "supports": stored.get("supports", []),
             "previews": previews,
             "latex_usage": f"\\vclaim{{{claim_id}}}",
-            "notices": notices + more,
+            "notices": notices + more + unprinted(claim_id, stored),
         }
     except Exception as e:  # incl. ClewUnavailableError -> success False, loud
         return _failure(e)

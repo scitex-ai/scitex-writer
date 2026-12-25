@@ -109,14 +109,15 @@ def test_preprint_and_published_both_keys_survive(tmp_path, start):
     assert (_keys(first), _keys(second)) == (KEYS, KEYS)
 
 
-def test_both_starting_forms_settle_on_the_same_file(tmp_path):
+def test_both_starting_forms_settle_on_the_same_entries(tmp_path):
     # Arrange
     one = _project(tmp_path / "one", PUBLISHED)
     two = _project(tmp_path / "two", PREPRINT + "\n" + PUBLISHED)
     # Act
     settled = (_merge(one), _merge(two))
     # Assert
-    assert settled[0] == settled[1]
+    by_key = [sorted(parse_entries(t), key=lambda e: e["ID"]) for t in settled]
+    assert by_key[0] == by_key[1]
 
 
 def test_merge_entries_never_renames_the_base_entry():

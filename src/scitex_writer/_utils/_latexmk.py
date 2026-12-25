@@ -189,6 +189,12 @@ def _main_argument(tex_file: Path, work_dir: Path) -> str:
         return str(resolved)
 
 
+#: Same as in ``modules/engines/compile_latexmk.sh``.
+_BIBTEX_READS_COPY = (
+    '$bibtex = q{BIBINPUTS="$STXW_BIB_COPY:$BIBINPUTS" bibtex %O %S};'
+)
+
+
 def asks_for_xelatex(tex_file: Path) -> bool:
     """True when the document holds the line ``% !TeX program = xelatex``.
 
@@ -231,6 +237,12 @@ def compile_tex(
     env = engine_base_env()
     if project_root is not None:
         env["BIBINPUTS"] = f"{Path(project_root).resolve()}:"
+        # The copy of the bibliography a merge made for BibTeX; latexmk puts the
+        # working folder before BIBINPUTS, hence in the call of bibtex itself.
+        copy = Path(project_root).resolve() / "00_shared/made_by_compile"
+        if copy.is_dir():
+            env["STXW_BIB_COPY"] = str(copy)
+            program += ["-e", _BIBTEX_READS_COPY]
 
     command = [
         *prefix,

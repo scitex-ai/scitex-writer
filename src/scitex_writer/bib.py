@@ -223,17 +223,15 @@ def remove(project_dir: str, citation_key: str) -> dict:
         if not bib_dir.exists():
             return {"success": False, "error": "No bib_files directory found"}
 
-        key = _re.escape(citation_key)
-        pattern = _re.compile(rf"@\w+\{{{key}\s*,.*?(?=\n@|\Z)", _re.DOTALL)
-
         def without_entry(old: _Optional[bytes]) -> bytes:
             content = _text(old)
-            match = pattern.search(content)
-            if not match:
-                raise _NotThere
-            rest = content[: match.start()] + content[match.end() :]
-            rest = _re.sub(r"\n{3,}", "\n\n", rest).strip() + "\n"
-            return rest.encode("utf-8")
+            start, end = _span(content, citation_key)
+            before, after = content[:start].rstrip(" \t"), content[end:]
+            if before.endswith("\n") or not before:
+                after = _re.sub(r"\A[ \t]*\n", "", after)  # the line it stood on
+            if before.endswith("\n\n") or not before:
+                after = after.removeprefix("\n")
+            return (before + after).encode("utf-8")
 
         files = _WorkspaceFiles(project_path)
         for bib_file in sorted(bib_dir.glob("*.bib")):
@@ -260,8 +258,9 @@ def merge(
 ) -> dict:
     """Merge all .bib files into one, with optional deduplication.
 
-    An entry that is only in the output file stays in it: the editor adds
-    papers there, and the merge of the compile keeps them too.
+    The output file is the author's: what it holds stays as it is, comments
+    too, and new entries are added at its end. An entry that says something
+    else in another file is not taken over; ``differs`` names its key.
 
     Args:
         project_dir: Path to scitex-writer project.
@@ -269,8 +268,9 @@ def merge(
         deduplicate: Skip duplicate citation keys.
 
     Returns:
-        Dict with entry_count, duplicates_skipped, duplicates (the first ten)
-        and kept_from_output (entries that were only in the output file).
+        Dict with entry_count, duplicates_skipped, duplicates (the first ten),
+        kept_from_output (entries that were only in the output file) and differs
+        (``{"key", "file"}`` of entries that are not the same in the output file).
     """
     try:
         project_path = _resolve_project_path(project_dir)
@@ -283,9 +283,14 @@ def merge(
         merged_entries = []
         duplicates = []
         kept = []
+        differs = []
 
         def merged(old: _Optional[bytes]) -> bytes:
             seen_keys = set()
+            there: dict = {}
+            for citation_key, entry in _entries(old):
+                there.setdefault(citation_key, []).append(_core(entry, citation_key))
+            new = []
             for bib_file in sorted(bib_dir.glob("*.bib")):
                 if bib_file.name == output_file:
                     continue
@@ -295,14 +300,30 @@ def merge(
                         continue
                     seen_keys.add(citation_key)
                     merged_entries.append(entry)
-            for citation_key, entry in _entries(old):
+                    core = _core(entry, citation_key)
+                    if core in there.get(citation_key, ()):
+                        continue
+                    if citation_key in there and deduplicate:
+                        differs.append({"key": citation_key, "file": bib_file.name})
+                        continue
+                    new.append(entry)
+            for citation_key in there:
                 if citation_key not in seen_keys:
-                    seen_keys.add(citation_key)
                     kept.append(citation_key)
-                    merged_entries.append(entry)
-            return ("\n\n".join(merged_entries) + "\n").encode("utf-8")
+                    merged_entries.append(citation_key)
+            if old is not None and not new:
+                return old
+            text = _text(old).rstrip()
+            return ("\n\n".join([text, *new] if text else new) + "\n").encode("utf-8")
 
         _WorkspaceFiles(project_path).change(output_path, merged)
+        message = {}
+        if differs:
+            named = ", ".join(f"{d['key']} ({d['file']})" for d in differs)
+            message["message"] = (
+                f"Not the same in {output_file}, which was kept: {named}. "
+                f"Correct the wrong one by hand."
+            )
         return {
             "success": True,
             "output_file": str(output_path),
@@ -310,6 +331,8 @@ def merge(
             "duplicates_skipped": len(duplicates),
             "duplicates": duplicates[:10],
             "kept_from_output": len(kept),
+            "differs": differs,
+            **message,
         }
     except Exception as e:
         return _refused(e)
@@ -330,6 +353,32 @@ _KEY = _re.compile(r"@\w+\{([^,\s]+)")
 
 def _text(data: _Optional[bytes]) -> str:
     return (data or b"").decode("utf-8").replace("\r\n", "\n")
+
+
+def _span(content: str, citation_key: str) -> tuple:
+    """Where the entry stands, from its "@" to the brace that closes it."""
+    key = _re.escape(citation_key)
+    match = _re.search(rf"@\w+\s*\{{\s*{key}\s*,", content)
+    if not match:
+        raise _NotThere
+    depth = 0
+    for at in range(content.index("{", match.start()), len(content)):
+        depth += {"{": 1, "}": -1}.get(content[at], 0)
+        if depth == 0:
+            return match.start(), at + 1
+    raise ValueError(
+        f"The entry {citation_key} has no closing brace. Nothing was removed; "
+        f"correct the braces first."
+    )
+
+
+def _core(entry: str, citation_key: str) -> str:
+    """The entry without what follows it and without its spacing, to compare."""
+    try:
+        start, end = _span(entry, citation_key)
+    except (_NotThere, ValueError):
+        start, end = 0, len(entry)
+    return " ".join(entry[start:end].split())
 
 
 def _entries(data: _Optional[bytes]):

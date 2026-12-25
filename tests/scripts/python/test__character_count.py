@@ -38,6 +38,11 @@ COUNTS = {
 }
 
 
+needs_yq = pytest.mark.skipif(
+    shutil.which("yq") is None, reason="the engine needs yq"
+)
+
+
 def make_project(tmp_path, sections):
     """A new project from the template that holds ``sections``."""
     project = tmp_path / "paper"
@@ -169,6 +174,7 @@ def test_a_wrong_setting_is_named(tmp_path):
         count_document(project, "manuscript")
 
 
+@needs_yq
 def test_the_compile_writes_the_japanese_line(tmp_path):
     # Arrange
     project = make_project(tmp_path, JAPANESE)
@@ -183,6 +189,7 @@ def test_the_compile_writes_the_japanese_line(tmp_path):
     )
 
 
+@needs_yq
 def test_the_compile_says_the_japanese_line(tmp_path):
     # Arrange
     project = make_project(tmp_path, JAPANESE)
@@ -195,6 +202,7 @@ def test_the_compile_says_the_japanese_line(tmp_path):
     ) in output
 
 
+@needs_yq
 def test_the_current_line_needs_no_warning(tmp_path):
     # Arrange
     project = make_project(tmp_path, JAPANESE)
@@ -204,6 +212,7 @@ def test_the_current_line_needs_no_warning(tmp_path):
     assert "WARN" not in output
 
 
+@needs_yq
 def test_a_line_the_author_wrote_is_warned_about(tmp_path):
     # Arrange
     own = "\\readwordcount{./01_manuscript/contents/wordcounts/imrd_count.txt} words"
@@ -214,6 +223,7 @@ def test_a_line_the_author_wrote_is_warned_about(tmp_path):
     assert "01_manuscript/contents/wordcount.tex is an older or your own" in output
 
 
+@needs_yq
 @pytest.mark.skipif(shutil.which("texcount") is None, reason="needs texcount")
 def test_an_english_paper_has_the_same_files_as_before(tmp_path):
     # Arrange
@@ -234,6 +244,7 @@ def test_an_english_paper_has_the_same_files_as_before(tmp_path):
     }
 
 
+@needs_yq
 @pytest.mark.skipif(shutil.which("texcount") is None, reason="needs texcount")
 def test_a_paper_that_is_counted_in_words_again_loses_the_japanese_line(tmp_path):
     # Arrange
