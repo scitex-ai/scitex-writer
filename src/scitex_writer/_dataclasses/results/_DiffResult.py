@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 
@@ -38,6 +38,9 @@ class DiffResult:
     pdf_bytes: int = 0
     """Size of the compiled diff PDF (0 when no PDF was produced)."""
 
+    warnings: list = field(default_factory=list)
+    """What the author should know, such as a variable that names no image."""
+
     skipped: bool = False
     """True when the run was skipped outright (the shell's ``--no_diff``)."""
 
@@ -53,6 +56,7 @@ class DiffResult:
             "diff_tex": self.diff_tex,
             "diff_pdf": self.diff_pdf,
             "pdf_bytes": self.pdf_bytes,
+            "warnings": self.warnings,
             "skipped": self.skipped,
             "error": self.error,
         }
