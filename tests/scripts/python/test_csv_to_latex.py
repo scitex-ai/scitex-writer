@@ -9,27 +9,12 @@ from pathlib import Path
 import pytest
 
 # Add scripts/python to path for imports
-ROOT_DIR = Path(__file__).resolve().parent.parent.parent
+ROOT_DIR = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT_DIR / "scripts" / "python"))
 
 pytest.importorskip("pandas")
 
-# Try to import pandas and the functions
-try:
-    import pandas as pd  # noqa: F401
-    from csv_to_latex import (
-        column_precision,
-        csv_to_latex,
-        escape_latex,
-        format_number,
-    )
-
-    HAS_DEPS = True
-except ImportError:
-    HAS_DEPS = False
-
-# Skip all tests if pandas not available
-pytestmark = pytest.mark.skipif(not HAS_DEPS, reason="pandas not installed")
+from csv_to_latex import csv_to_latex, escape_latex  # noqa: E402
 
 
 class TestEscapeLatex:
@@ -147,99 +132,6 @@ class TestEscapeLatex:
         result = escape_latex("")
         # Assert
         assert result == ""
-
-
-class TestFormatNumber:
-    """Test number formatting."""
-
-    def test_format_number_integer(self):
-        """Should format integers without decimals."""
-        # Arrange
-        # Act
-        result = format_number("42.0")
-        # Assert
-        assert result == "42"
-
-    def test_format_number_decimal(self):
-        """Should format decimals with up to 3 places."""
-        # Arrange
-        # Act
-        result = format_number("3.14159")
-        # Assert
-        assert result == "3.142"
-
-    def test_format_number_small_scientific(self):
-        """Should use scientific notation for very small numbers."""
-        # Arrange
-        # Act
-        result = format_number("0.001")
-        # Should be in scientific notation
-        # Assert
-        assert "e" in result.lower()
-
-    def test_format_number_zero(self):
-        """Should format zero correctly."""
-        # Arrange
-        # Act
-        result = format_number("0.0")
-        # Assert
-        assert result == "0"
-
-    def test_format_number_negative(self):
-        """Should handle negative numbers."""
-        # Arrange
-        # Act
-        result = format_number("-3.14")
-        # Assert
-        assert result == "-3.14"
-
-    def test_format_number_text(self):
-        """Should return non-numeric text as-is."""
-        # Arrange
-        # Act
-        result = format_number("hello")
-        # Assert
-        assert result == "hello"
-
-    def test_format_number_strips_trailing_zeros(self):
-        """Should strip trailing zeros."""
-        # Arrange
-        # Act
-        result = format_number("3.100")
-        # Assert
-        assert result == "3.1"
-
-    def test_format_number_strips_trailing_dot(self):
-        """Should strip trailing decimal point."""
-        # Arrange
-        # Act
-        result = format_number("3.000")
-        # Assert
-        assert result == "3"
-
-    def test_format_number_large_number(self):
-        """Should format large numbers correctly."""
-        # Arrange
-        # Act
-        result = format_number("123456.789")
-        # Assert
-        assert result == "123456.789"
-
-    def test_format_number_very_small_nonzero(self):
-        """Should use scientific notation for numbers < 0.01."""
-        # Arrange
-        # Act
-        result = format_number("0.005")
-        # Assert
-        assert "e" in result.lower()
-
-    def test_format_number_boundary_0_01(self):
-        """Should use scientific notation at 0.01 boundary."""
-        # Arrange
-        # Act
-        result = format_number("0.009")
-        # Assert
-        assert "e" in result.lower()
 
 
 class TestCsvToLatex:
@@ -403,8 +295,7 @@ class TestCsvToLatex:
         assert ('\\toprule' in content) and ('\\midrule' in content) and ('\\bottomrule' in content)
 
     def test_csv_to_latex_number_formatting(self, tmp_path):
-        """Numbers format to the column precision (3.14159->3.142; the
-        integer-valued 42.0 pads to 42.000 to align with the fractional cell)."""
+        """Numbers are printed as the CSV has them."""
         # Arrange
         csv_file = tmp_path / "test.csv"
         csv_file.write_text("Value\n3.14159\n42.0")
@@ -415,7 +306,7 @@ class TestCsvToLatex:
         # Act
         content = output_file.read_text()
         # Assert
-        assert ('3.142' in content) and ('42.000' in content)
+        assert ('\n3.14159 ' in content) and ('\n42.0 ' in content)
 
     def test_csv_to_latex_column_alignment(self, tmp_path):
         """Should align numeric columns right."""
@@ -514,39 +405,11 @@ class TestCsvToLatex:
         assert ("\\rowcolor{lightgray}" in content) and ("gray!10" not in content)
 
 
-class TestColumnPrecision:
-    """Per-column decimal precision (drives alignment)."""
-
-    def test_picks_max_decimals_of_fractional_column(self):
-        """A fractional column's precision is its max decimal places."""
-        # Arrange
-        # Act
-        prec = column_precision([0.333, 0.35])
-        # Assert
-        assert prec == 3
-
-    def test_all_integer_column_returns_none(self):
-        """An all-integer column gets no precision (stays bare)."""
-        # Arrange
-        # Act
-        prec = column_precision([288, 100])
-        # Assert
-        assert prec is None
-
-    def test_skips_non_numeric_cells(self):
-        """Non-numeric markers (--/...) are ignored when sizing precision."""
-        # Arrange
-        # Act
-        prec = column_precision(["--", 0.35, "..."])
-        # Assert
-        assert prec == 2
-
-
 class TestDecimalAlignment:
-    """End-to-end: csv_to_latex aligns a column's decimals."""
+    """End-to-end: the numbers of a column are not padded."""
 
-    def test_pads_shorter_value_to_column_precision(self, tmp_path):
-        """0.35 renders as 0.350 when the column also has 0.333."""
+    def test_a_shorter_value_gets_no_zeros(self, tmp_path):
+        """0.35 stays 0.35 when the column also has 0.333."""
         # Arrange
         csv_file = tmp_path / "auc.csv"
         csv_file.write_text("AUC\n0.333\n0.35")
@@ -555,7 +418,7 @@ class TestDecimalAlignment:
         # Act
         content = output_file.read_text()
         # Assert
-        assert "0.350" in content
+        assert "0.35 " in content and "0.350" not in content
 
     def test_all_integer_column_not_padded(self, tmp_path):
         """A pure count column keeps bare integers (no 288.000)."""

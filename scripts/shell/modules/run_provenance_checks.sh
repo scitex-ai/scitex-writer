@@ -36,15 +36,9 @@
 # of buried in the log. Runs automatically (opt-out = level=off); defaults to
 # error for research projects, warn otherwise (a normal single-target compile in
 # a non-research project still succeeds with a loud warning).
-# table_decimals is the DECIMAL-CONSISTENCY safety-net (card
-# writer-table-decimal-alignment SECONDARY): it reads the COMPILED table .tex and
-# warns when a numeric column's cells disagree on decimal places. The PRIMARY fix
-# (PR #185) makes csv_to_latex.py per-column decimal-pad, but that auto-pad runs
-# ONLY on the pandas backend -- the external csv2latex binary (chosen BEFORE
-# pandas) and the AWK fallback do not pad, and hand-authored .tex tables are never
-# converted. Reading the compiled output means it never re-flags what the auto-pad
-# already normalized; it fires exactly on the un-normalized paths. Defaults to
-# warn (a safety net; the auto-pad is the systemic prevention).
+# table_decimals reads the COMPILED tables and warns when the numbers of a column
+# have different numbers of decimal places. A table prints its CSV as it is
+# written, so only the author can make them equal. Defaults to warn.
 # number_literals reports numbers typed into the text instead of cited with
 # \vclaim: such a number has no source, and nothing notices when it is wrong.
 # Opt-in (default off); numbers that are no results are allowed by kind in

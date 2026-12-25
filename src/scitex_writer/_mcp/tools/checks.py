@@ -222,7 +222,8 @@ def register_tools(mcp: FastMCP) -> None:
 
         The template of 1.0.0 to 2.61 rounded ``\\num``, ``\\SI``, ``\\qty`` and
         ``S`` columns to three figures (12345 as 12 300, 5 as 5.00). Also names
-        numbers such as 1,234, which siunitx reads as 1.234. Reads only.
+        numbers such as 1,234, which siunitx reads as 1.234. ``cells_changed`` names the cells of tables from a
+        CSV that writers 2.0.0 to 2.63.0 cut to three decimal places. Reads only.
         """
         return _check_printed_numbers(project_dir, strict)
 

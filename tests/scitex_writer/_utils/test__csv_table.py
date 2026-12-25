@@ -95,14 +95,6 @@ class TestNumberFormatting:
         # Assert
         assert "288.000" not in latex
 
-    def test_decimal_column_pads_to_max_precision(self, tmp_path):
-        # Arrange
-        csv_file = _write_csv(tmp_path, "model,score\nA,0.333\nB,0.35\n")
-        # Act
-        latex = render_csv_table(csv_file)
-        # Assert
-        assert "0.350" in latex
-
     def test_numeric_column_is_right_aligned(self, tmp_path):
         # Arrange
         csv_file = _write_csv(tmp_path, "model,score\nA,0.5\n")

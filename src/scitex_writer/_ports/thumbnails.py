@@ -205,9 +205,11 @@ def _render_data_preview(source: Path, target: Path) -> None:
     ext = source.suffix.lower()
     try:
         if ext == ".csv":
-            df = pd.read_csv(source, nrows=5)
+            df = pd.read_csv(source, nrows=5, dtype=str, keep_default_na=False)
         elif ext == ".tsv":
-            df = pd.read_csv(source, sep="\t", nrows=5)
+            df = pd.read_csv(
+                source, sep="\t", nrows=5, dtype=str, keep_default_na=False
+            )
         elif ext in (".xlsx", ".xls"):
             df = pd.read_excel(source, nrows=5)
         elif ext == ".ods":

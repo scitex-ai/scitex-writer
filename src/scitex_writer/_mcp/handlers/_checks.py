@@ -365,21 +365,14 @@ def check_table_decimals(
 ) -> dict:
     """Safety-net lint: warn on inconsistent per-column decimals in compiled tables.
 
-    The PRIMARY fix (PR #185) makes ``csv_to_latex.py`` per-column decimal-pad
-    (``0.35`` -> ``0.350`` so a column aligns), but that auto-pad runs ONLY on
-    the pandas backend of the CSV->LaTeX pipeline. The external ``csv2latex``
-    binary (chosen with HIGHER priority than pandas) and the AWK fallback do NOT
-    pad, and hand-authored ``.tex`` tables are never touched -- so a real table
-    can still ship mismatched decimals. This lint reads the COMPILED table
-    ``.tex`` (not the source CSV): on the pandas path the cells are already
-    padded uniform, so it does NOT re-flag what the auto-pad fixed; it fires
-    exactly on the un-normalized backends + hand-authored tables.
+    A table from a CSV prints its numbers as they are written, neither rounded nor
+    padded, so a column of ``0.333`` and ``0.35`` does not line up. This reads the
+    COMPILED tables, hand-written ones too, and names such a column.
 
     Severity precedence (highest -> lowest): ``level`` arg, env
     ``SCITEX_WRITER_TABLE_DECIMALS``, project ``./config.yaml``
     (``table_decimals.level``), user ``~/.scitex/writer/config.yaml``, default
-    ``warn`` (a safety net; the auto-pad is the systemic prevention, so this
-    never blocks by default).
+    ``warn`` (never blocks by default).
 
     Args:
         project_dir: Project root.
@@ -448,12 +441,14 @@ def check_printed_numbers(project_dir: str, strict: bool = False) -> dict:
             "three figures.\nTo print the numbers as they are written: "
             "scitex-writer update-project --yes"
         )
+    lines = lines or ["All numbers are printed as they are written."]
+    lines += rounding.cell_lines(report)
     wrong = len(report["changed"]) + len(report["commas"])
     failed = strict and wrong > 0
     return {
         "success": not failed,
         "exit_code": int(failed),
-        "stdout": "\n".join(lines or ["All numbers are printed as they are written."]),
+        "stdout": "\n".join(lines),
         "stderr": "",
         "summary": {
             "passed": int(not wrong),
