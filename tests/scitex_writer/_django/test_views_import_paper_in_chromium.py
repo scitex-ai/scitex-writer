@@ -85,8 +85,9 @@ def test_the_old_text_leaves_the_editor_after_the_import(page, tmp_path):
     old = page.locator(".view-lines", has_text="We measured sleep")
     # Act
     _bring_in(page, tmp_path)
-    # Assert
     old.wait_for(state="hidden", timeout=PATIENCE_MS)
+    # Assert
+    assert not old.is_visible()
 
 
 def test_a_file_that_is_no_paper_is_refused_in_words(page, tmp_path):
