@@ -94,6 +94,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Removing a reference (`bib remove`) leaves the comment and the entries behind it, and the rest of the file, exactly as they are. An entry without a closing brace is not removed; the message says so.
 - `bib merge` adds new references to `bibliography.bib` and leaves what is there as it is, comments too. A reference that says something else in another file is not taken over; the result names it (`differs`, `message`).
 - Two tables (or figures) whose file names begin with the same number: `\scitextab{01}` / `\scitexfig{01}` prints both, and the compile names them. One of them was never printed.
+- Claims: the writer warns when a number of a statistic is not printed (a `t` without `df`, `W`, `ci`) and when a template names a field the claim does not have. What is printed has not changed.
 
 ## [2.61.0] - 2026-12-25
 
