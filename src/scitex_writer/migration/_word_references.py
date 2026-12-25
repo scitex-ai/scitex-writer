@@ -5,8 +5,6 @@
 r"""The reference list of a Word paper, and the numbers in the text.
 
 Every reference becomes a BibTeX entry that prints the text as it was typed.
-(Its ``key`` field is for natbib: without one, entries whose names begin with the
-same three letters get a letter to tell them apart, printed as a stray ".")
 "[1, 3-5]" in the text becomes ``\citep{...}`` when all these numbers are in
 the list. Raised numbers are citations only in a paper without bracketed ones:
 "cm²" and "10⁵" stay as they are.
@@ -26,6 +24,12 @@ _RAISED = re.compile(
 )
 _UNITS = frozenset("m cm mm km µm μm nm s ms h kg g mol l dm in ft R r n x y".split())
 _NUMBER = re.compile(r"^\s*(?:[\[［(（]\d+[\]］)）]|\d+[.．)）、])[\s　]*")
+
+
+def _key(number: int) -> str:
+    """The number first: natbib prints a stray "." in front of entries whose
+    keys begin with the same three letters."""
+    return f"{number:03d}-ref"
 
 
 def read_entries(texts: list) -> list:
@@ -59,13 +63,14 @@ class References:
 
     def bib(self) -> str:
         return "".join(
-            f"@misc{{ref{number},\n  key = {{ref{number}}},\n  note = {{{text}}}\n}}\n"
+            f"@misc{{{_key(number)},\n  note = {{{text}}}\n}}\n"
             for number, text in enumerate(self.entries, 1)
         )
 
-    def not_cited(self) -> list:
+    def not_cited(self) -> dict:
+        """Number -> key of the references no number in the text points to."""
         numbers = range(1, len(self.entries) + 1)
-        return [number for number in numbers if number not in self.cited]
+        return {n: _key(n) for n in numbers if n not in self.cited}
 
     def linked(self, texts: list) -> list:
         """``texts`` with the numbers that point to the list as citations."""
@@ -77,7 +82,7 @@ class References:
         if not numbers or not all(1 <= n <= len(self.entries) for n in numbers):
             return None
         self.cited.update(numbers)
-        return r"\citep{" + ",".join(f"ref{number}" for number in numbers) + "}"
+        return r"\citep{" + ",".join(map(_key, numbers)) + "}"
 
     def _raised(self, match: re.Match) -> str:
         word = match["word"]

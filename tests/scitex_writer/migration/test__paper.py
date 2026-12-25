@@ -34,6 +34,15 @@ def _write(root, files):
     return root
 
 
+def _refusal(read, *arguments) -> ZipRefused:
+    """What ``read`` refuses with."""
+    try:
+        read(*arguments)
+    except ZipRefused as refused:
+        return refused
+    raise AssertionError("not refused")
+
+
 @pytest.fixture
 def paper(tmp_path):
     return read_paper(
@@ -119,7 +128,7 @@ def test_references_written_in_the_text_become_a_bib_file(tmp_path):
     paper = read_paper(_write(tmp_path, {"main.tex": body}))
     # Assert
     assert paper.bibliographies["references_of_the_paper.bib"] == (
-        "@misc{x,\n  key = {x},\n  note = {A. One. A book.}\n}\n"
+        "@misc{x,\n  note = {A. One. A book.}\n}\n"
     )
 
 
@@ -166,10 +175,9 @@ def test_a_folder_without_a_paper_is_refused(tmp_path):
     # Arrange
     root = _write(tmp_path, {"notes.tex": "No class here."})
     # Act
-    with pytest.raises(ZipRefused) as refused:
-        read_paper(root)
+    refused = _refusal(read_paper, root)
     # Assert
-    assert refused.value.code == "no_paper"
+    assert refused.code == "no_paper"
 
 
 def test_files_that_multiply_the_text_are_refused(tmp_path):
@@ -179,10 +187,26 @@ def test_files_that_multiply_the_text_are_refused(tmp_path):
         files[f"f{n}.tex"] = f"\\input{{f{n + 1}}}" * 10
     files["f9.tex"] = "x" * (MAX_TEXT // 1000)
     # Act
-    with pytest.raises(ZipRefused) as refused:
-        read_paper(_write(tmp_path, files))
+    refused = _refusal(read_paper, _write(tmp_path, files))
     # Assert
-    assert refused.value.code == "text_too_large"
+    assert refused.code == "text_too_large"
+
+
+def test_keys_that_begin_alike_are_told_apart_where_they_are_cited(tmp_path):
+    # Arrange
+    body = (
+        "\\documentclass{article}\\begin{document}\\section{Introduction}"
+        "\\cite{smith10,hill}\\cite[p.~1]{smith12}\\begin{thebibliography}{9}"
+        "\\bibitem{smith10} One.\\bibitem{smith12} Two.\\bibitem{hill} Three."
+        "\\end{thebibliography}\\end{document}"
+    )
+    # Act
+    paper = read_paper(_write(tmp_path, {"main.tex": body}))
+    # Assert
+    assert (
+        r"\cite{001-smith10,hill}\cite[p.~1]{002-smith12}"
+        in paper.sections.texts["introduction"]
+    )
 
 
 # EOF

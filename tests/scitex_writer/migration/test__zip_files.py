@@ -40,6 +40,15 @@ def _link(name: str) -> zipfile.ZipInfo:
     return info
 
 
+def _refusal(read, *arguments) -> ZipRefused:
+    """What ``read`` refuses with."""
+    try:
+        read(*arguments)
+    except ZipRefused as refused:
+        return refused
+    raise AssertionError("not refused")
+
+
 @pytest.mark.parametrize(
     "name", ["../evil.tex", "a/../../evil.tex", "/etc/evil.tex", "C:/evil.tex"]
 )
@@ -141,10 +150,9 @@ def test_the_reason_is_one_sentence_with_the_name(tmp_path):
     # Arrange
     source = _zip(("../evil.tex", "evil"))
     # Act
-    with pytest.raises(ZipRefused) as refused:
-        unpack(source, tmp_path)
+    refused = _refusal(unpack, source, tmp_path)
     # Assert
-    assert str(refused.value).endswith("outside your project: ../evil.tex")
+    assert str(refused).endswith("outside your project: ../evil.tex")
 
 
 # EOF

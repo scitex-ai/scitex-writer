@@ -267,7 +267,7 @@ def read_word_paper(source, folder: Path, name: str = "") -> Paper:
     paper.abstract = "\n\n".join(texts[: len(summary.parts)])
     text = "\n\n".join(texts[len(summary.parts) :])
     if silent := references.not_cited():
-        text += "\n\n\\nocite{" + ",".join(f"ref{n}" for n in silent) + "}"
+        text += "\n\n\\nocite{" + ",".join(silent.values()) + "}"
         paper.notes.append(Note("references_not_cited", listed(map(str, silent))))
     paper.sections = split_sections(text)
 

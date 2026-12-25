@@ -34,6 +34,15 @@ def _zip(**files) -> io.BytesIO:
     return stream
 
 
+def _refusal(read, *arguments) -> ZipRefused:
+    """What ``read`` refuses with."""
+    try:
+        read(*arguments)
+    except ZipRefused as refused:
+        return refused
+    raise AssertionError("not refused")
+
+
 def test_a_host_learns_which_files_are_papers():
     # Arrange
     expected = (".zip", ".docx")
@@ -78,10 +87,9 @@ def test_another_kind_of_file_is_refused(tmp_path):
     # Arrange
     source = io.BytesIO(b"%PDF")
     # Act
-    with pytest.raises(ZipRefused) as refused:
-        read_paper_file(source, "paper.pdf", tmp_path)
+    refused = _refusal(read_paper_file, source, "paper.pdf", tmp_path)
     # Assert
-    assert str(refused.value) == "Choose a .zip, .docx or .tex file."
+    assert str(refused) == "Choose a .zip, .docx or .tex file."
 
 
 def test_a_zip_of_data_is_not_offered_as_a_paper(tmp_path):

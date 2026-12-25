@@ -53,6 +53,15 @@ def paper(tmp_path):
     )
 
 
+def _fails(kind, *arguments) -> bool:
+    """Whether the import stops with an error of this kind."""
+    try:
+        bring_in(*arguments)
+    except kind:
+        return True
+    return False
+
+
 def test_the_plan_names_what_is_replaced(files, paper):
     # Arrange
     expected = [_INTRO]
@@ -121,10 +130,9 @@ def test_a_text_changed_after_the_plan_is_not_replaced(files, paper):
     plan = plan_import(files, paper)
     files.write_text(_INTRO, "Newer words.")
     # Act
-    with pytest.raises(ProjectChanged):
-        bring_in(files, paper, plan.version)
+    refused = _fails(ProjectChanged, files, paper, plan.version)
     # Assert
-    assert files.read_text(_INTRO) == "Newer words."
+    assert (refused, files.read_text(_INTRO)) == (True, "Newer words.")
 
 
 def test_a_failed_import_puts_everything_back(files, paper, project):
@@ -133,11 +141,10 @@ def test_a_failed_import_puts_everything_back(files, paper, project):
     folder.mkdir()
     folder.chmod(0o500)
     # Act
-    with pytest.raises(OSError):
-        bring_in(files, paper)
+    failed = _fails(OSError, files, paper)
     folder.chmod(0o700)
     # Assert
-    assert files.read_text(_INTRO) == "My own words."
+    assert (failed, files.read_text(_INTRO)) == (True, "My own words.")
 
 
 def test_a_link_among_the_figures_goes_and_its_picture_stays(files, paper, project):

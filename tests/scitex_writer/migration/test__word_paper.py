@@ -18,6 +18,15 @@ from scitex_writer.migration._word_paper import read_word_paper
 from scitex_writer.migration._zip_files import ZipRefused
 
 
+def _refusal(read, *arguments) -> ZipRefused:
+    """What ``read`` refuses with."""
+    try:
+        read(*arguments)
+    except ZipRefused as refused:
+        return refused
+    raise AssertionError("not refused")
+
+
 @pytest.fixture
 def paper(tmp_path):
     return read_word_paper(japanese_paper(), tmp_path)
@@ -92,7 +101,7 @@ def test_a_greek_letter_and_a_minus_sign_survive(paper):
 
 def test_a_bracketed_number_cites_its_reference(paper):
     # Arrange
-    expected = r"睡眠は反応に影響する \citep{ref1}。装置は簡便である \citep{ref2}。"
+    expected = r"睡眠は反応に影響する \citep{001-ref}。装置は簡便である \citep{002-ref}。"
     # Act
     introduction = paper.sections.texts["introduction"]
     # Assert
@@ -106,15 +115,6 @@ def test_a_reference_is_kept_as_it_was_typed(paper):
     bib = paper.bibliographies["references_of_the_paper.bib"]
     # Assert
     assert typed in bib
-
-
-def test_every_reference_has_a_label_of_its_own(paper):
-    # Arrange
-    expected = "@misc{ref1,\n  key = {ref1},"
-    # Act
-    bib = paper.bibliographies["references_of_the_paper.bib"]
-    # Assert
-    assert expected in bib
 
 
 def test_a_table_keeps_its_cells_and_its_caption(paper):
@@ -202,7 +202,7 @@ def test_a_reference_nobody_cites_is_still_printed(tmp_path):
     # Act
     paper = _results(tmp_path, *blocks)
     # Assert
-    assert r"\nocite{ref1}" in paper.sections.texts["results"]
+    assert r"\nocite{001-ref}" in paper.sections.texts["results"]
 
 
 def test_headings_without_a_style_are_found_by_their_words(tmp_path):
@@ -230,10 +230,9 @@ def test_a_file_word_cannot_have_made_is_refused(tmp_path, data):
     # Arrange
     source = io.BytesIO(data)
     # Act
-    with pytest.raises(ZipRefused) as refused:
-        read_word_paper(source, tmp_path)
+    refused = _refusal(read_word_paper, source, tmp_path)
     # Assert
-    assert refused.value.code == "word_broken"
+    assert refused.code == "word_broken"
 
 
 def test_an_xml_file_that_defines_entities_is_refused(tmp_path):
@@ -244,10 +243,9 @@ def test_an_xml_file_that_defines_entities_is_refused(tmp_path):
     with zipfile.ZipFile(source, "w") as archive:
         archive.writestr("word/document.xml", '<!DOCTYPE d [<!ENTITY a "b">]><d>&a;</d>')
     # Act
-    with pytest.raises(ZipRefused) as refused:
-        read_word_paper(source, tmp_path)
+    refused = _refusal(read_word_paper, source, tmp_path)
     # Assert
-    assert refused.value.code == "word_broken"
+    assert refused.code == "word_broken"
 
 
 # EOF

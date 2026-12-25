@@ -267,11 +267,43 @@ def _written_references(body: str, masked: str) -> tuple:
                 depth.count("{") != depth.count("}")
             ):
                 break
-            written.append(f"@misc{{{key},\n  key = {{{key}}},\n  note = {{{text}}}\n}}")
+            written.append(f"@misc{{{key},\n  note = {{{text}}}\n}}")
         else:
             entries += written
             spans.append((one.start, one.end))
     return "\n\n".join(entries), spans
+
+
+_NAMES = re.compile(r"\{([^{}\\]+)\}")
+
+
+def _distinct_keys(keys: list) -> dict:
+    """Old -> new name for the keys that begin with the same three letters.
+
+    natbib tells entries without author and year apart by these letters, and
+    prints a stray "." in front of the text of those that share them.
+    """
+    starts = [key[:3].lower() for key in keys]
+    return {
+        key: f"{number:03d}-{key}"
+        for number, key in enumerate(keys, 1)
+        if starts.count(key[:3].lower()) > 1
+    }
+
+
+def _renamed(text: str, names: dict, known: set) -> str:
+    r"""``text`` with the new names in every ``{..}`` that lists only keys.
+
+    Not in ``\cite`` alone: a paper may cite with a command of its own.
+    """
+
+    def new(match: re.Match) -> str:
+        keys = [key.strip() for key in match[1].split(",")]
+        if not set(keys) <= known:
+            return match[0]
+        return "{" + ",".join(names.get(key, key) for key in keys) + "}"
+
+    return _NAMES.sub(new, text) if names else text
 
 
 def _read_bibliographies(text: str, folder: _Folder, paper: Paper) -> None:
@@ -395,6 +427,10 @@ def read_paper(root: Path, beside: Optional[Path] = None) -> Paper:
     references, written = _written_references(body, masked)
     if references:
         name = "references_of_the_paper.bib"
+        keys = re.findall(r"^@misc\{([^,]+),$", references, re.M)
+        names = _distinct_keys(keys)
+        for old, new in names.items():
+            references = references.replace(f"@misc{{{old},\n", f"@misc{{{new},\n")
         paper.bibliographies[name] = references + "\n"
         paper.notes.append(Note("references_written", name))
         spans += written
@@ -403,6 +439,9 @@ def read_paper(root: Path, beside: Optional[Path] = None) -> Paper:
     seen: dict = {"missing": [], "unprintable": [], "used": set()}
     running = _with_found_pictures(running_text(body, masked, spans), folder, seen)
     paper.abstract = _with_found_pictures(paper.abstract, folder, seen)
+    if references:
+        running = _renamed(running, names, set(keys))
+        paper.abstract = _renamed(paper.abstract, names, set(keys))
     paper.sections = split_sections(running)
     paper.files = _files_along(folder, main, seen["used"])
 

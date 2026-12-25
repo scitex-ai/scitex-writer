@@ -104,7 +104,7 @@ export class ImportPaper {
 
   private start(error = ""): void {
     this.busy = false;
-    const lines = [element("p", "", t("intro"))];
+    const lines: HTMLElement[] = [element("p", "", t("intro"))];
     if (error) {
       const said = element("p", "import-paper-error", error);
       said.setAttribute("role", "alert");
