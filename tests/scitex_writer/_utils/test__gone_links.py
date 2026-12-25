@@ -141,19 +141,26 @@ def test_a_long_list_of_links_is_cut(project):
     assert (error.count("that file is gone"), "(and 2 more)" in error) == (5, True)
 
 
-@pytest.mark.parametrize("kind", ["tables", "figures"])
-def test_a_link_whose_file_is_there_is_printed(project, kind):
+def test_a_linked_table_whose_file_is_there_is_printed(project):
     # Arrange
-    made = project / "scripts/out" / ("03_x.csv" if kind == "tables" else "03_x.png")
-    if kind == "tables":
-        made.write_text("a,b\n1,2\n", encoding="utf-8")
-    else:
-        Image.new("RGB", (30, 20), (200, 0, 0)).save(made)
-    _link(_media(project, kind), made.name, made)
+    made = project / "scripts/out/03_x.csv"
+    made.write_text("a,b\n1,2\n", encoding="utf-8")
+    _link(_media(project, "tables"), made.name, made)
     # Act
-    answer = _RENDER[kind](str(project))
+    answer = tables.render(str(project))
     # Assert
-    assert (answer["success"], answer[f"{kind}_compiled"]) == (True, 1)
+    assert (answer["success"], answer["tables_compiled"]) == (True, 1)
+
+
+def test_a_linked_figure_whose_file_is_there_is_printed(project):
+    # Arrange
+    made = project / "scripts/out/03_x.png"
+    Image.new("RGB", (30, 20), (200, 0, 0)).save(made)
+    _link(_media(project, "figures"), made.name, made)
+    # Act
+    answer = figures.render(str(project))
+    # Assert
+    assert (answer["success"], answer["figures_compiled"]) == (True, 1)
 
 
 def test_a_draft_without_figures_does_not_need_the_pictures(project):
