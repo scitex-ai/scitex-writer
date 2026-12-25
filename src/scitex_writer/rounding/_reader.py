@@ -8,6 +8,7 @@ commands count, so a number is judged by the settings that hold where it
 stands. Only files inside the project are read; nothing is written or started.
 """
 
+import os
 import re
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -29,8 +30,13 @@ from ._tex import (
 OLD_LINE = r"\sisetup{round-mode=figures,round-precision=3}"
 _OLD = settings(OLD_LINE[9:-1])
 
+#: ``missing``: a named file that is not there (also those a compile makes);
+#: ``not_utf8``: read all the same, other bytes than UTF-8 are lost.
+NOT_READ = ("missing", "outside", "too_large", "too_many", "no_access", "not_utf8")
+
 _LARGEST = 4_000_000
 _MOST_FILES = 3000
+_MOST_LETTERS = 10_000_000
 _DEEPEST = 40
 
 #: Command -> how many arguments hold numbers, and what stands between numbers.
@@ -113,7 +119,10 @@ class Reader:
         self.decimal_commas = False
         self.old_line: list[str] = []
         self.documents: list[str] = []
+        #: Why a file was not read, or not as it is: kind -> files.
+        self.not_read: dict[str, set] = {kind: set() for kind in NOT_READ}
         self._seen: set = set()
+        self._left = _MOST_LETTERS
         self._texts: dict[Path, Optional[str]] = {}
 
     # -- files ----------------------------------------------------------------
@@ -122,19 +131,35 @@ class Reader:
         """The real file behind ``path`` when it lies inside the project."""
         try:
             real = path.resolve()
-            held = real.is_file() and real.stat().st_size <= _LARGEST
+            held = real.is_relative_to(self.inside)
+            if not held:
+                # Only a link leads out; "../x" of a wrong folder does not count.
+                if path.is_symlink() or path.parent.resolve() != real.parent:
+                    self.not_read["outside"].add(path)
+                return None
+            if not real.is_file():
+                return None
+            if real.stat().st_size > _LARGEST:
+                self.not_read["too_large"].add(real)
+                return None
         except (OSError, RuntimeError, ValueError):
+            self.not_read["no_access"].add(path)
             return None
-        return real if held and real.is_relative_to(self.inside) else None
+        return real
 
     def text(self, real: Path) -> str:
         if real not in self._texts:
             if len(self._texts) >= _MOST_FILES:
+                self.not_read["too_many"].add(real)
                 return ""
             try:
-                held = real.read_text(encoding="utf-8", errors="replace")
+                held = real.read_bytes().decode("utf-8")
+            except UnicodeDecodeError as wrong:
+                self.not_read["not_utf8"].add(real)
+                held = wrong.object.decode("utf-8", errors="replace")
             except OSError:
-                held = ""
+                self.not_read["no_access"].add(real)
+                return ""
             self._texts[real] = held if real.suffix == ".csv" else read_by_tex(held)
         return self._texts[real] or ""
 
@@ -170,16 +195,27 @@ class Reader:
         name = name.strip().strip('"')
         if not name or "\\" in name or "#" in name:
             return
+        there = False
         for folder in (self.root, self.root / self._folder, self._open[-1].parent):
             for ending in (".tex", ""):
-                real = self.file(folder / f"{name}{ending}")
+                path = folder / f"{name}{ending}"
+                real = self.file(path)
                 if real:
                     return self._read_file(real)
+                there = there or os.path.lexists(path)
         # Not compiled yet: the numbers stand in the files it is made from.
         found = _PLACES.search(f"{name}.tex")
-        if found and name.endswith(("FINAL", "FINAL.tex")):
+        if found:
+            stem = Path(name).name.removesuffix(".tex")
             for real in self._media(found[1]):
-                self._read_file(real)
+                if stem in ("FINAL", real.stem):
+                    self._read_file(real)
+        elif not there:
+            self.not_read["missing"].add(name)
+
+    @property
+    def files_read(self) -> int:
+        return len(self._texts)
 
     def _media(self, kind: str) -> list[Path]:
         folder = self.root / self._folder / "contents" / kind / "caption_and_media"
@@ -194,6 +230,11 @@ class Reader:
 
     def _read(self, text: str, where: Callable, depth: int) -> None:
         """Follow ``text``; ``where`` gives file and line of a position."""
+        # Commands and files that call one another twice grow without end.
+        self._left -= len(text) + 1
+        if self._left < 0:
+            self.not_read["too_many"].add("text")
+            return
         at, floor = 0, len(self._stack)
         while not self._ended and depth < 12:
             step = _STEP.search(text, at)
@@ -428,13 +469,16 @@ class Reader:
                 self._own[known] = (int(count) if count.isdigit() else 0, first, body)
         return end
 
-    def _reaches_a_number(self, body: str, depth: int = 0) -> bool:
-        if _BY_US.search(body):
-            return True
-        names = set(re.findall(r"\\([a-zA-Z@]+)", body)) & self._own.keys()
-        return depth < 6 and any(
-            self._reaches_a_number(self._own[name][2], depth + 1) for name in names
-        )
+    def _reaches_a_number(self, body: str) -> bool:
+        seen, bodies = set(), [body]
+        while bodies:
+            body = bodies.pop()
+            if _BY_US.search(body):
+                return True
+            names = set(re.findall(r"\\([a-zA-Z@]+)", body)) & self._own.keys()
+            bodies += [self._own[name][2] for name in names - seen]
+            seen |= names
+        return False
 
     def _expand(self, name, text, at, start, where, depth) -> int:
         count, first, body = self._own[name]
@@ -466,6 +510,6 @@ class Reader:
         return written
 
 
-__all__ = ["OLD_LINE", "Reader"]
+__all__ = ["NOT_READ", "OLD_LINE", "Reader"]
 
 # EOF

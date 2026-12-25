@@ -118,11 +118,17 @@ def test_the_text_of_the_template_is_not_listed(tmp_path):
     assert (lists, len(report["old_line_in"])) == ([[]] * 5, 1)
 
 
-def test_a_table_that_is_not_compiled_yet_is_read_from_its_csv(tmp_path):
+@pytest.mark.parametrize("listed", [False, True])
+def test_a_table_that_is_not_compiled_yet_is_read_from_its_csv(tmp_path, listed):
     # Arrange
     project = _project(tmp_path, "")
     tables = project / "01_manuscript/contents/tables"
-    shutil.rmtree(tables / "compiled")
+    if not listed:
+        shutil.rmtree(tables / "compiled")
+    else:
+        (tables / "compiled/FINAL.tex").write_text(
+            "\\input{./01_manuscript/contents/tables/compiled/02_dose.tex}\n"
+        )
     (tables / "caption_and_media/02_dose.csv").write_text("a,b\nx,\\num{12345}\n")
     # Act
     (entry,) = rounding.printed_numbers(project)["changed"]
@@ -167,6 +173,20 @@ def test_a_folder_without_a_paper_gets_no_good_news(tmp_path):
     said = rounding.as_lines(report)
     # Assert
     assert (report["documents"], said[0][:19]) == ([], "Nothing was checked")
+
+
+def test_commands_that_call_one_another_twice_come_to_an_end(tmp_path):
+    # Arrange: \l prints 40^11 numbers
+    names = "abcdefghijkl"
+    text = "\\newcommand{\\a}{\\num{12345}}\n" + "".join(
+        f"\\newcommand{{\\{late}}}{{{(chr(92) + early + ' ') * 40}}}\n"
+        for early, late in zip(names, names[1:])
+    )
+    project = _project(tmp_path, text + "\\l")
+    # Act
+    report = rounding.printed_numbers(project)
+    # Assert
+    assert [e["written"] for e in report["changed"]] in ([], ["12345"])
 
 
 def test_nothing_is_written(tmp_path):

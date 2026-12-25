@@ -19,7 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     you wrote it and as it was printed (`--json` for programs; `scitex_writer.rounding` in Python;
     `writer_checks_printed_numbers` for agents). It only reads, and needs no LaTeX. Numbers with
     another value come first, numbers that only got other zeros (5 as 5.00) have their own list.
-    Every compile of such a paper names them too.
+    Every compile of such a paper names them too. `--counts` (in Python `rounding.count_numbers`)
+    gives only how many, without a file name, number or text of the paper.
   - **Repair it**: `scitex-writer update-project <project> --yes`, then compile. The new version alone
     does not repair an existing paper, because it keeps its own `packages.tex`. The update replaces the
     line in `00_shared/latex_styles/` and in the copy of the revision. After it a number has all its

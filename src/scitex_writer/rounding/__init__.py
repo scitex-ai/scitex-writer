@@ -25,7 +25,7 @@ project. Standard library only: the compile loads this folder by its path.
 from pathlib import Path
 from typing import Iterable, Optional, Union
 
-from ._reader import OLD_LINE, Reader
+from ._reader import NOT_READ, OLD_LINE, Reader
 
 DOCUMENTS = {
     "manuscript": "01_manuscript",
@@ -96,10 +96,18 @@ def printed_numbers(
 
     Numbers rounded by the author's own setting are not listed.
     """
+    return _report(_read(project_dir, documents))
+
+
+def _read(project_dir, documents) -> Reader:
     root, inside = _workspace(Path(project_dir))
     reader = Reader(root, inside)
     for name in documents or DOCUMENTS:
         reader.document(DOCUMENTS[name])
+    return reader
+
+
+def _report(reader: Reader) -> dict:
     commas = [] if reader.decimal_commas else reader.thousands
     misread = {(e["file"], e["line"], e["written"]) for e in commas}
     for entry in commas:
@@ -124,6 +132,48 @@ def printed_numbers(
         "old_line_in": reader.old_line,
         "documents": reader.documents,
     }
+
+
+def count_numbers(
+    project_dir: Union[str, Path], documents: Optional[Iterable[str]] = None
+) -> dict[str, int]:
+    """How many numbers :func:`printed_numbers` lists, and nothing else.
+
+    For a service that may not see the papers it checks: the result holds
+    integers under fixed names, never a file name, a number or a text of the
+    project. Nothing is raised or printed either; ``failed`` is 1 when the
+    check broke off, and then the other counts are 0 and mean nothing.
+
+    Returns
+    -------
+    dict
+        ``values_changed``, ``commas_misread``, ``zeros_added``,
+        ``numbers_not_read``, ``documents_read``, ``files_read``, ``failed``,
+        and for each reason a file was not read ``files_missing``,
+        ``files_outside`` (a link out of the project), ``files_too_large``,
+        ``files_too_many``, ``files_no_access``, ``files_not_utf8`` (read, but
+        with characters lost).
+    """
+    counts = dict.fromkeys(_COUNTS, 0)
+    try:
+        reader = _read(project_dir, documents)
+        report = _report(reader)
+        found = {name: len(report[key]) for name, key in _LISTS.items()}
+        found["files_read"] = reader.files_read
+        found |= {f"files_{kind}": len(reader.not_read[kind]) for kind in NOT_READ}
+    except Exception:  # noqa: BLE001 - its text could name a file of the author
+        return {**counts, "failed": 1}
+    return {**counts, **found}
+
+
+_LISTS = {
+    "values_changed": "changed",
+    "commas_misread": "commas",
+    "zeros_added": "zeros",
+    "numbers_not_read": "unread",
+    "documents_read": "documents",
+}
+_COUNTS = (*_LISTS, "files_read", *(f"files_{kind}" for kind in NOT_READ), "failed")
 
 
 def value_changed(project_dir: Union[str, Path]) -> bool:
@@ -187,6 +237,7 @@ __all__ = [
     "DOCUMENTS",
     "OLD_LINE",
     "as_lines",
+    "count_numbers",
     "printed_numbers",
     "value_changed",
     "zeros_added",
