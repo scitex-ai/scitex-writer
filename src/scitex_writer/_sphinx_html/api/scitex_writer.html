@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer &mdash; SciTeX Writer v2.63.0</title>
+  <title>scitex_writer &mdash; SciTeX Writer v2.64.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=89bf609b"></script>
+      <script src="../_static/documentation_options.js?v=07e49155"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1212,7 +1212,7 @@ kept_from_output (entries that were only in the output file) and differs
 
 <dl class="py function">
 <dt class="sig sig-object py" id="scitex_writer.tables.add">
-<span class="sig-prename descclassname"><span class="pre">scitex_writer.tables.</span></span><span class="sig-name descname"><span class="pre">add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">csv_content</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">caption</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">doc_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'manuscript'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">version</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/tables.html#add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.tables.add" title="Link to this definition"></a></dt>
+<span class="sig-prename descclassname"><span class="pre">scitex_writer.tables.</span></span><span class="sig-name descname"><span class="pre">add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">csv_content</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">caption</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">doc_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'manuscript'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">version</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/tables.html#add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.tables.add" title="Link to this definition"></a></dt>
 <dd><p>Add a new table (CSV + caption) to the project.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1226,13 +1226,17 @@ kept_from_output (entries that were only in the output file) and differs
 <li><p><strong>version</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – The version of the table (from <code class="docutils literal notranslate"><span class="pre">list</span></code> or the last <code class="docutils literal notranslate"><span class="pre">add</span></code>)
 this is based on: refused when it changed since. “none” refuses a
 taken name. Without it a table of this name is replaced.</p></li>
+<li><p><strong>source</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – The file csv_content was read from. One in the project’s
+scripts/ is linked instead of copied, when csv_content is its text.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Dict with csv_path, caption_path, label, version, replaced.</p>
+<dd class="field-odd"><p>Dict with csv_path, caption_path, label, version, replaced, and
+<code class="docutils literal notranslate"><span class="pre">warning</span></code> when csv_content is not the text of <code class="docutils literal notranslate"><span class="pre">source</span></code>, or when
+the author’s own rule will refuse the copy.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1391,7 +1395,8 @@ comment-only fallback header – never a placeholder float.</p>
 source path is a user-owned file outside the project, and the
 project must remain self-contained after ingestion. Symlinking
 here would create a dangling reference if the user later moves
-or deletes the source.</p>
+or deletes the source. An image in the project’s own <code class="docutils literal notranslate"><span class="pre">scripts/</span></code>
+is linked, as in the editor.</p>
 <p>In contrast, figure <em>placement into jpg_for_compilation</em>
 (<cite>scripts/shell/modules/process_figures_modules/02_format_conversion.src</cite>)
 was switched to a symlink — that target lives entirely inside the
@@ -1417,7 +1422,8 @@ name. Without it a figure of this name is replaced.</p></li>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Dict with image_path, caption_path, label, version, replaced.</p>
+<dd class="field-odd"><p>Dict with image_path, caption_path, label, version, replaced, and
+<code class="docutils literal notranslate"><span class="pre">warning</span></code> when the author’s own rule will refuse the copy.</p>
 </dd>
 </dl>
 </dd></dl>
