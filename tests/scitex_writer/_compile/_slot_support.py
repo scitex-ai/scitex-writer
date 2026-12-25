@@ -38,6 +38,18 @@ def write_script(path: Path, body: str) -> None:
     path.chmod(0o755)
 
 
+def until(condition, what: str, seconds: float = 60) -> None:
+    """Wait until *condition* holds; *what* is said when it does not in time.
+
+    The limit only ends a hang: a slow machine may need many seconds.
+    """
+    deadline = time.monotonic() + seconds
+    while not condition():
+        if time.monotonic() > deadline:
+            raise AssertionError(f"not within {seconds:g} s: {what}")
+        time.sleep(0.02)
+
+
 @contextmanager
 def workers(slot: Path, engine: Path, work: Path):
     """Workers one after another, as a container's restarts give them.

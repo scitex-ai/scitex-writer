@@ -11,7 +11,8 @@
 #
 #   path    a place in the project: no leading "-", none of : $ " \ `
 #   image   a container image: like path; "~/" and "$HOME/" at the start are
-#           the home folder
+#           the home folder. A variable of that name that is already set wins,
+#           as the message about a missing image says.
 #   style   a bibliography style name
 #   number  a plain number
 #   color   a colour name or hex code
@@ -118,12 +119,19 @@ stxw_read_settings() {
             bad=1
             continue
         fi
+        if [ "$kind" = image ]; then
+            # On a server the images are the server's own.
+            [ "$confined" = true ] && continue
+            # An image the person names in the environment wins.
+            if [ -n "${!name:-}" ]; then
+                [ -f "${!name}" ] || echo_warning "$name names no file: ${!name}" >&2
+                continue
+            fi
+        fi
         case "$value" in
         "" | null) ;;
         *)
             if [ "$kind" = image ]; then
-                # On a server the images are the server's own.
-                [ "$confined" = true ] && continue
                 # shellcheck disable=SC2016,SC2088
                 case "$value" in '$HOME/'* | '~/'*) value="$HOME/${value#*/}" ;; esac
             elif [ "$kind" = path ] && [ "$confined" = true ] &&

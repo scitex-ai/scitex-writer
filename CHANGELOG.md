@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.63.0] - 2026-12-26
+
+### Fixed
+
+- The check of the TeX tools at the start of a compile starts each container image once. It started the
+  container once per tool, all at the same moment. On a busy machine the check was seen to take almost
+  three minutes, and once it ended a compile. Which tools were found, and which are missing, is
+  reported as before.
+- When that check takes too long, the message says so and what to do: compile again, or give it more
+  time with `SCITEX_WRITER_TOOL_PROBE_SECONDS`. Such a tool no longer stands under "Missing required
+  tools".
+- `SCITEX_WRITER_TEXLIVE_APPTAINER_SIF` and `SCITEX_WRITER_MERMAID_APPTAINER_SIF` choose the container
+  image, as the message about a missing image advises. The path in the project's settings file replaced
+  them. A variable that names no file is reported. On a server nothing changes.
+- A paper compiled with Tectonic has its reference list. It was missing, each citation was printed as
+  `[?]`, and the compile ended as a success. Figures and your own `.sty` and `.bst` files are found
+  now too; before, Tectonic stopped at them.
+- With every engine, a compile that prints none of the cited references stops and says so. This can
+  stop a project that compiled before: its PDF had no reference list. When only some are missing, the
+  compile goes on and names their keys.
+
 ## [2.62.1] - 2026-12-25
 
 ### Changed

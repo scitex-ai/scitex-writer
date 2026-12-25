@@ -44,46 +44,8 @@ source "$SCITEX_WRITER_ENGINE_ROOT/config/load_config.sh" "$SCITEX_WRITER_DOC_TY
 source "$(dirname "${BASH_SOURCE[0]}")/command_switching.src"
 log_info "Running ${BASH_SOURCE[0]}..."
 
-# Verify a RESOLVED command actually executes -- not merely that get_cmd_*
-# returned a non-empty string. Probes through the full command incl. any
-# container-exec prefix, so a present-but-unmountable .sif (squashfuse
-# 'fuse: device not found') fails here instead of being greenlit as a working
-# engine. Returns 0 when the probe runs to a 0 exit within the timeout, or --
-# for tools whose --version exits non-zero (latexdiff 1.3.1a in writer's own
-# TeX Live SIF exits 255) -- when it did not time out and its output names the
-# tool together with a version number (issue #505). An error such as
-# "latexdiff: not found" names the tool but carries no version, so it fails.
-#
-# Returns 2, and says so, when the tool gave no answer in time. TeX from a
-# container needs more than 20 s to start on a busy machine; calling that
-# "missing" stopped the compile and told the user to install what was there.
-# The probes run in parallel, so a tool that hangs costs this limit once.
-PROBE_SECONDS="${SCITEX_WRITER_TOOL_PROBE_SECONDS:-120}"
-_probe_runs() {
-    local cmd="$1"
-    [ -z "$cmd" ] && return 1
-    local tool out rc answer
-    tool=$(basename "${cmd##* }")
-    # The answer goes to a file: $( ) waits until every process that has the
-    # pipe is gone, and a container can leave one behind, so no limit held.
-    answer=$(mktemp) || return 1
-    # shellcheck disable=SC2086  # $cmd is a multi-word resolved command line.
-    if command -v timeout &>/dev/null; then
-        timeout -k 5 "$PROBE_SECONDS" $cmd --version >"$answer" 2>&1
-    else
-        $cmd --version >"$answer" 2>&1
-    fi
-    rc=$?
-    out=$(cat "$answer")
-    rm -f "$answer"
-    [ "$rc" -eq 0 ] && return 0
-    # 137: it did not end when asked to, and was killed
-    if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
-        echo "- ${tool}: installed, but no answer within ${PROBE_SECONDS} s (the machine may be busy). Compile again."
-        return 2
-    fi
-    printf '%s\n' "$out" | grep -iqE "${tool}.*[0-9]+\.[0-9]+"
-}
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/probe_tools.src"
 
 # Detect package manager
 detect_package_manager() {
@@ -111,86 +73,32 @@ if has_sudo; then
     SUDO_PREFIX="sudo "
 fi
 
+# _report_tex_tool TOOL APT_PACKAGE YUM_PACKAGE: read what probe_tools found.
+_report_tex_tool() {
+    local code
+    code=$(cat "$TOOL_PROBES/$1.code" 2>/dev/null || echo 1)
+    [ "$code" -eq 0 ] && return 0
+    if [ "$code" -eq 2 ]; then
+        say_slow "$1"
+        return 2
+    fi
+    cat "$TOOL_PROBES/$1.said"
+    echo "- $1"
+    if [ "$PKG_MANAGER" = "apt" ]; then
+        echo "    - ${SUDO_PREFIX}apt install $2"
+    elif [ "$PKG_MANAGER" = "yum" ]; then
+        echo "    - ${SUDO_PREFIX}yum install $3"
+    fi
+    echo "    - Or use: module load texlive"
+    echo "    - Or use: scitex-writer containers install texlive -y"
+    return 1
+}
+
 # Standalone checker for each tool
-check_pdflatex() {
-    local cmd
-    cmd=$(get_cmd_pdflatex "$ORIG_DIR")
-    local probe=0
-    _probe_runs "$cmd" || probe=$?
-    [ "$probe" -eq 2 ] && return 2
-    if [ "$probe" -ne 0 ]; then
-        echo "- pdflatex"
-        if [ "$PKG_MANAGER" = "apt" ]; then
-            echo "    - ${SUDO_PREFIX}apt install texlive-latex-base"
-        elif [ "$PKG_MANAGER" = "yum" ]; then
-            echo "    - ${SUDO_PREFIX}yum install texlive-latex"
-        fi
-        echo "    - Or use: module load texlive"
-        echo "    - Or use: scitex-writer containers install texlive -y"
-        return 1
-    fi
-    return 0
-}
-
-check_bibtex() {
-    local cmd
-    cmd=$(get_cmd_bibtex "$ORIG_DIR")
-    local probe=0
-    _probe_runs "$cmd" || probe=$?
-    [ "$probe" -eq 2 ] && return 2
-    if [ "$probe" -ne 0 ]; then
-        echo "- bibtex"
-        if [ "$PKG_MANAGER" = "apt" ]; then
-            echo "    - ${SUDO_PREFIX}apt install texlive-bibtex-extra"
-        elif [ "$PKG_MANAGER" = "yum" ]; then
-            echo "    - ${SUDO_PREFIX}yum install texlive-bibtex"
-        fi
-        echo "    - Or use: module load texlive"
-        echo "    - Or use: scitex-writer containers install texlive -y"
-        return 1
-    fi
-    return 0
-}
-
-check_latexdiff() {
-    local cmd
-    cmd=$(get_cmd_latexdiff "$ORIG_DIR")
-    local probe=0
-    _probe_runs "$cmd" || probe=$?
-    [ "$probe" -eq 2 ] && return 2
-    if [ "$probe" -ne 0 ]; then
-        echo "- latexdiff"
-        if [ "$PKG_MANAGER" = "apt" ]; then
-            echo "    - ${SUDO_PREFIX}apt install latexdiff"
-        elif [ "$PKG_MANAGER" = "yum" ]; then
-            echo "    - ${SUDO_PREFIX}yum install texlive-latexdiff"
-        fi
-        echo "    - Or use: module load texlive"
-        echo "    - Or use: scitex-writer containers install texlive -y"
-        return 1
-    fi
-    return 0
-}
-
-check_texcount() {
-    local cmd
-    cmd=$(get_cmd_texcount "$ORIG_DIR")
-    local probe=0
-    _probe_runs "$cmd" || probe=$?
-    [ "$probe" -eq 2 ] && return 2
-    if [ "$probe" -ne 0 ]; then
-        echo "- texcount"
-        if [ "$PKG_MANAGER" = "apt" ]; then
-            echo "    - ${SUDO_PREFIX}apt install texlive-extra-utils"
-        elif [ "$PKG_MANAGER" = "yum" ]; then
-            echo "    - ${SUDO_PREFIX}yum install texlive-texcount"
-        fi
-        echo "    - Or use: module load texlive"
-        echo "    - Or use: scitex-writer containers install texlive -y"
-        return 1
-    fi
-    return 0
-}
+check_pdflatex() { _report_tex_tool pdflatex texlive-latex-base texlive-latex; }
+check_bibtex() { _report_tex_tool bibtex texlive-bibtex-extra texlive-bibtex; }
+check_latexdiff() { _report_tex_tool latexdiff latexdiff texlive-latexdiff; }
+check_texcount() { _report_tex_tool texcount texlive-extra-utils texlive-texcount; }
 
 check_yq() {
     # yq is invoked directly by config/load_config.sh to read every YAML path.
@@ -287,12 +195,14 @@ check_numpy() {
 }
 
 check_mmdc() {
-    local cmd
-    cmd=$(get_cmd_mmdc "$ORIG_DIR")
-    local probe=0
-    _probe_runs "$cmd" || probe=$?
-    [ "$probe" -eq 2 ] && return 2
-    if [ "$probe" -ne 0 ]; then
+    local code
+    code=$(cat "$TOOL_PROBES/mmdc.code" 2>/dev/null || echo 1)
+    if [ "$code" -eq 2 ]; then
+        say_slow mmdc
+        return 2
+    fi
+    if [ "$code" -ne 0 ]; then
+        cat "$TOOL_PROBES/mmdc.said"
         echo "- mmdc (optional, for Mermaid diagrams)"
         if ! command -v npm &>/dev/null; then
             echo "    - First install npm/nodejs"
@@ -321,6 +231,7 @@ check_all_dependencies() {
     local has_missing_optional=false
     local required_output=""
     local optional_output=""
+    local optional_slow=""
 
     # Log run timestamp
     echo "=== $(date '+%Y-%m-%d %H:%M:%S') ===" >>"$LOG_PATH"
@@ -377,22 +288,6 @@ check_all_dependencies() {
     local start_checks
     start_checks=$(date +%s%N)
     (
-        check_pdflatex >"$temp_dir/req_pdflatex" 2>&1
-        echo $? >"$temp_dir/req_pdflatex.exit"
-    ) &
-    (
-        check_bibtex >"$temp_dir/req_bibtex" 2>&1
-        echo $? >"$temp_dir/req_bibtex.exit"
-    ) &
-    (
-        check_latexdiff >"$temp_dir/req_latexdiff" 2>&1
-        echo $? >"$temp_dir/req_latexdiff.exit"
-    ) &
-    (
-        check_texcount >"$temp_dir/req_texcount" 2>&1
-        echo $? >"$temp_dir/req_texcount.exit"
-    ) &
-    (
         check_xlsx2csv >"$temp_dir/req_xlsx2csv" 2>&1
         echo $? >"$temp_dir/req_xlsx2csv.exit"
     ) &
@@ -422,13 +317,18 @@ check_all_dependencies() {
         check_numpy >"$temp_dir/opt_numpy" 2>&1
         echo $? >"$temp_dir/opt_numpy.exit"
     ) &
-    (
-        check_mmdc >"$temp_dir/opt_mmdc" 2>&1
-        echo $? >"$temp_dir/opt_mmdc.exit"
-    ) &
+    # The tools that may live in a container: one start per image
+    TOOL_PROBES="$temp_dir/probes"
+    mkdir "$TOOL_PROBES"
+    probe_tools "$TOOL_PROBES" pdflatex bibtex latexdiff texcount mmdc &
 
     # Wait for all background jobs
     wait
+    local name
+    for name in req_pdflatex req_bibtex req_latexdiff req_texcount opt_mmdc; do
+        "check_${name#*_}" >"$temp_dir/$name" 2>&1
+        echo $? >"$temp_dir/$name.exit"
+    done
     local end_checks
     end_checks=$(date +%s%N)
     local checks_ms
@@ -439,6 +339,7 @@ check_all_dependencies() {
     # Collect required results with exit codes
     declare -A tool_status
     local only_slow=true
+    local slow_output=""
     local exit_code
     for tool in pdflatex bibtex latexdiff texcount yq xlsx2csv csv2latex bibtexparser; do
         exit_code=$(cat "$temp_dir/req_${tool}.exit" 2>/dev/null || echo 1)
@@ -446,8 +347,12 @@ check_all_dependencies() {
             tool_status[$tool]="✓"
         else
             has_missing_required=true
-            [ "$exit_code" -eq 2 ] || only_slow=false
             tool_status[$tool]="✗"
+            if [ "$exit_code" -eq 2 ]; then
+                slow_output="${slow_output}$(cat "$temp_dir/req_${tool}")\n"
+                continue
+            fi
+            only_slow=false
             if [ -s "$temp_dir/req_${tool}" ]; then
                 required_output="${required_output}$(cat "$temp_dir/req_${tool}")\n"
             fi
@@ -459,7 +364,9 @@ check_all_dependencies() {
     for result_file in "$temp_dir"/opt_*.exit; do
         tool=$(basename "$result_file" .exit | sed 's/opt_//')
         exit_code=$(cat "$result_file" 2>/dev/null || echo 1)
-        if [ "$exit_code" -ne 0 ]; then
+        if [ "$exit_code" -eq 2 ]; then
+            optional_slow="${optional_slow}$(cat "${result_file%.exit}")\n"
+        elif [ "$exit_code" -ne 0 ]; then
             has_missing_optional=true
             if [ -s "${result_file%.exit}" ]; then
                 optional_output="${optional_output}$(cat "${result_file%.exit}")\n"
@@ -476,12 +383,14 @@ check_all_dependencies() {
         # compile result's stderr_tail (run_compile_script captures stderr, not
         # stdout, into result.error / the UI). A stdout-only message reads as
         # "exit 1" with no cause (the 2026-09-14 repro saw stderr_tail: null).
-        if [ "$only_slow" = true ]; then
-            echo_error "    Required tools gave no answer in time:"
-        else
+        if [ "$only_slow" = false ]; then
             echo_error "    Missing required tools:"
+            echo -e "$required_output" >&2
         fi
-        echo -e "$required_output" >&2
+        if [ -n "$slow_output" ]; then
+            echo_error "    The check of required tools took too long:"
+            echo -e "$slow_output" >&2
+        fi
         # 75 = EX_TEMPFAIL: nothing is missing, the same compile may work later
         [ "$only_slow" = true ] && return 75
         return 1
@@ -501,6 +410,10 @@ check_all_dependencies() {
     if [ "$has_missing_optional" = true ]; then
         echo_warning "    Missing optional tools:"
         echo -e "$optional_output"
+    fi
+    if [ -n "$optional_slow" ]; then
+        echo_warning "    The check of optional tools took too long:"
+        echo -e "$optional_slow"
     fi
 
     return 0

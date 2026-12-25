@@ -20,7 +20,7 @@ from scitex_writer._compile import _slots as slots
 from scitex_writer._compile._confine import InputPathRefused
 from scitex_writer._compile._turned_off import COMPILE_SLOTS_ENV
 
-from ._slot_support import new_slot, workers
+from ._slot_support import new_slot, until, workers
 
 ENGINE = """#!/bin/bash
 echo "document $1 options ${*:2}"
@@ -63,7 +63,7 @@ def running(slot, life):
     return slot
 
 
-def _run(project, *places, steps=None, timeout=20, **extra):
+def _run(project, *places, steps=None, timeout=120, **extra):
     if steps is not None:
         (project / "steps.sh").write_text(steps)
     return slots.run_in_slot(
@@ -73,7 +73,7 @@ def _run(project, *places, steps=None, timeout=20, **extra):
         extra.pop("settings", {}),
         timeout,
         slots=list(places),
-        **{"queue_seconds": 20, **extra},
+        **{"queue_seconds": 120, **extra},
     )
 
 
@@ -196,20 +196,12 @@ def test_the_longest_compile_is_limited_whatever_the_caller_asks(project, runnin
     assert '"timeout": 600.0' in (project / "seen.json").read_text()
 
 
-def _wait_for(path, seconds=60):
-    """The time at which *path* is there."""
-    end = time.monotonic() + seconds
-    while not path.exists() and time.monotonic() < end:
-        time.sleep(0.02)
-    return time.monotonic()
-
-
 def _end_the_worker_once_it_compiles(life, begun):
     """End the worker when its compile has made *begun*; ``ended`` is when."""
     seen = {}
 
     def end():
-        _wait_for(begun)
+        until(begun.exists, "the compile has begun")
         life["process"].kill()
         seen["ended"] = time.monotonic()
 
@@ -226,8 +218,8 @@ def test_a_worker_that_ends_during_the_compile_is_said_at_once(
     steps = f"touch '{begun}'; sleep 60\n"
     # Act
     reason = _refusal(_run, project, slot, steps=steps, timeout=60, queue_seconds=60)
-    # Assert
-    assert (reason, time.monotonic() - seen["ended"] < 15) == (
+    # Assert: long before its silence alone would tell (LOST_SECONDS, 45)
+    assert (reason, time.monotonic() - seen["ended"] < 40) == (
         words.PLACE_LOST,
         True,
     )
@@ -314,11 +306,15 @@ def _started_holding(project, place):
     thread = threading.Thread(
         target=_run, args=(project, place), kwargs={"steps": steps}
     )
+    go = project.with_name(f"{project.name}.go")
     thread.start()
-    deadline = time.monotonic() + 10
-    while not list((place / "in").glob("job-*")) and time.monotonic() < deadline:
-        time.sleep(0.02)
-    return thread, project.with_name(f"{project.name}.go")
+    try:
+        until(lambda: list((place / "in").glob("job-*")), "the compile has its slot")
+    except AssertionError:
+        go.touch()
+        thread.join()
+        raise
+    return thread, go
 
 
 def test_a_full_server_says_busy(project, running, others):
@@ -347,16 +343,21 @@ def test_a_waiting_compile_knows_its_place(project, named, others):
     running = named
     # Arrange
     thread, go = _started_holding(project, running)
-    waiters = []
-    for other in others:
-        waiters.append(threading.Thread(target=_run, args=(other, running)))
-        waiters[-1].start()
-        time.sleep(0.4)
-    # Act
-    places = [slots.queue_place(folder) for folder in (project, *others)]
-    go.touch()
-    for each in (thread, *waiters):
-        each.join()
+    waiters = [
+        threading.Thread(target=_run, args=(other, running)) for other in others
+    ]
+    # Act: each asks when the one before it stands in the line
+    try:
+        for other, waiter in zip(others, waiters):
+            waiter.start()
+            until(lambda: slots.queue_place(other), f"{other.name} is in the line")
+        places = [slots.queue_place(folder) for folder in (project, *others)]
+    finally:
+        # Also when this fails: none may outlive the worker.
+        go.touch()
+        for each in (thread, *waiters):
+            if each.is_alive():
+                each.join()
     # Assert
     assert places == [
         None,
@@ -390,7 +391,7 @@ def test_two_slots_work_at_the_same_time(project, engine, others, tmp_path):
     # Each compile ends only when it has seen the other one run.
     for mine, other in ((project, others[0]), (others[0], project)):
         (mine / "steps.sh").write_text(
-            f'touch "{mine}.here"; for i in $(seq 200); do '
+            f'touch "{mine}.here"; for i in $(seq 1200); do '
             f'[ -e "{other}.here" ] && echo met > met.txt && exit; sleep 0.05; done\n'
         )
     # Act
@@ -625,7 +626,7 @@ def test_a_source_the_user_saved_meanwhile_is_kept(project, running, tmp_path):
     )
 
     def save():
-        _wait_for(begun)
+        until(begun.exists, "the compile has begun")
         source.write_text("typed meanwhile\n")
         typed.touch()
 

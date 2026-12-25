@@ -55,6 +55,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _reference_list import check_reference_list  # noqa: E402
 from _severity import resolve_level  # noqa: E402
 from _tex_definitions import strip_macro_definitions  # noqa: E402
 
@@ -483,6 +484,10 @@ def main():
     # --- SECONDARY: log deficiency scan ---
     _scan_log(args.log, report)
     check_table_total(args.tex_log, report)
+    if os.environ.get("SCITEX_WRITER_DRAFT_MODE") != "true":  # one pass, no list
+        listed = check_reference_list(_read_raw_tex(args.compiled_tex), args.tex_log)
+        if listed:
+            (report if listed[0] else log_warn)(listed[1])
 
     # --- TERTIARY: PDF-text completeness (signature, claim placeholders) ---
     pdf_text = extract_pdf_text(args.pdf) if args.pdf else None
