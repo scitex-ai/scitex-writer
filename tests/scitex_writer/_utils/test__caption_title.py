@@ -93,6 +93,8 @@ class TestCaptionTitle:
             (r"A $p<0.05$ effect", "A p<0.05 effect"),
             (r"100\% of runs", r"100\% of runs"),
             (r"Line\\break~here", "Line break here"),
+            (r"One \method{}, its parts", r"One \method{}, its parts"),
+            (r"\textbf{Two \method{}s} in \emph{one}", r"Two \method{}s in one"),
         ],
     )
     def test_plain_bookmark_text(self, tex, expected):
@@ -224,6 +226,18 @@ def test_outline_follows_a_supplementary_prefix(tmp_path):
     outline = _compile_outline(tmp_path, preamble, body)
     # Assert
     assert outline == ["Figure S1 — Gamma figure"]
+
+
+@pytest.mark.skipif(shutil.which("pdflatex") is None, reason="pdflatex not available")
+def test_outline_shows_the_words_of_the_authors_own_command(tmp_path):
+    # Arrange
+    title = caption_title(r"\caption{\textbf{One \method{}, its \texttt{parts}.} body}")
+    lines = float_bookmark("figure", title, "one")
+    body = "\n".join([*lines, r"\begin{figure}x\caption{y}\end{figure}"])
+    # Act
+    outline = _compile_outline(tmp_path, r"\newcommand{\method}{claim graph}", body)
+    # Assert
+    assert outline == ["Figure 1 \u2014 One claim graph, its parts"]
 
 
 # EOF

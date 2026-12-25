@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **The PDF outline shows the author's own words in figure and table titles.** A command that prints a
+  term (`\method{}`) was dropped from the title: "One , its parts".
+
 ## [2.60.2] - 2026-12-25
 
 The changes of 2.60.0 and 2.60.1 on PyPI. Since 2.60.1 only tests changed: they also hold where the package

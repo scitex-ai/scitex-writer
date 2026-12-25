@@ -25,6 +25,8 @@ from typing import Optional
 _TEXTBF_OPEN = re.compile(r"\\textbf\s*\{")
 _CAPTION_OPEN = re.compile(r"\\caption\s*(?:\[[^\]]*\])?\s*\{")
 _COMMAND = re.compile(r"\\[A-Za-z]+\*?\s*(?:\[[^\]]*\])?")
+#: A word of the author's own (``\newcommand{\method}{...}``), written ``\method{}``.
+_NAMED_TERM = re.compile(r"(\\[A-Za-z]+\{\})")
 _UNESCAPED_BRACE = re.compile(r"(?<!\\)[{}]")
 _UNESCAPED_DOLLAR = re.compile(r"(?<!\\)\$")
 
@@ -59,12 +61,18 @@ def plain_bookmark_text(tex: str) -> str:
     (``\texttt{node\_q}`` -> ``node\_q``); ``\\`` and ``~`` become spaces;
     unescaped braces and ``$`` are removed. Escaped specials (``\_``, ``\%``,
     ``\&``) stay escaped, which is what ``\pdfbookmark`` expects.
+
+    A command with an empty argument (``\method{}``) prints a word of its own:
+    it is kept whole and hyperref writes that word, as in section titles.
+    Dropping it left "One , its parts" in the outline.
     """
     text = tex.replace("\\\\", " ").replace("~", " ")
-    text = _COMMAND.sub("", text)
-    text = _UNESCAPED_BRACE.sub("", text)
-    text = _UNESCAPED_DOLLAR.sub("", text)
-    return re.sub(r"\s+", " ", text).strip()
+    parts = _NAMED_TERM.split(text)
+    for i in range(0, len(parts), 2):  # odd parts are the named terms
+        part = _COMMAND.sub("", parts[i])
+        part = _UNESCAPED_BRACE.sub("", part)
+        parts[i] = _UNESCAPED_DOLLAR.sub("", part)
+    return re.sub(r"\s+", " ", "".join(parts)).strip()
 
 
 def caption_title(caption: Optional[str]) -> str:
