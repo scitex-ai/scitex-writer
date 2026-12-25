@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The check of the TeX tools before a compile ends at its time limit (120 s). It waited as long as a
+  TeX container left a process behind, for minutes on a busy machine.
+- A tool that does not answer cannot hold the search for the tools either: every such question has
+  the same limit (`SCITEX_WRITER_TOOL_PROBE_SECONDS`).
+
+## [2.61.1] - 2026-12-25
+
+Not published: its changes are part of 2.62.0.
+
 ### Added
 - A Japanese paper is counted in characters (文字数): every printed character counts as one,
   punctuation, Latin letters and digits included, white space not. The first page, the compile
