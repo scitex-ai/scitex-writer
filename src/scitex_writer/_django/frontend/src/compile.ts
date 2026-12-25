@@ -86,6 +86,8 @@ interface CompileOptions {
   pdf: PDFViewer;
   /** Brings the PDF into view, whatever stands there. */
   showPdf?: () => void;
+  /** Whether the PDF shown was made before the last change of the text. */
+  onOlder?: (older: boolean) => void;
   getDocType: () => string;
   /** Saves what was typed; a compile of the whole paper waits for it. */
   beforeCompile?: () => Promise<void>;
@@ -93,6 +95,9 @@ interface CompileOptions {
   /** Optional observer — Details panel subscribes to live lamp state. */
   onStatusChange?: (mode: CompileMode, status: LampStatus) => void;
 }
+
+/** What a file of 00_shared goes into. */
+const DOCUMENTS = ["manuscript", "supplementary", "revision"];
 
 /** The outcome line lives beside the lamp it explains; any host with a lamp gets one. */
 function createStatusText(lamp: HTMLElement | null): HTMLElement | null {
@@ -114,6 +119,11 @@ export class CompileController {
   private status: LampStatus = "idle";
   private previewSequence = 0;
   private off = false;
+  /** Kinds of document whose text was saved after their PDF was made. */
+  private readonly olderPapers = new Set<string>();
+  private paperShown = false;
+  /** The text the shown preview of a section was made from. */
+  private previewText: string | null = null;
   private afterCompileListeners: Array<(success: boolean) => void> = [];
 
   /** Subscribe to "compile finished" (success or error). */
@@ -209,16 +219,20 @@ export class CompileController {
     this.updateLamp("compiling");
     this.setLog("");
     this.showDiagnostics(null, true);
+    let wasOlder = false;
     try {
       await this.opts.beforeCompile?.();
+      // What is saved from here on is not in the PDF.
+      wasOlder = this.olderPapers.delete(docType);
       const { effectivePdfDarkMode } = await import("./pdf-theme");
       await apiPost("api/compile", {
         doc_type: docType,
         draft: false,
         dark_mode: effectivePdfDarkMode(),
       });
-      this.pollStatus(docType, fromSection);
+      this.pollStatus(docType, fromSection, wasOlder);
     } catch (err) {
+      if (wasOlder) this.olderPapers.add(docType);
       this.showRequestFailure(err);
     }
   }
@@ -234,6 +248,7 @@ export class CompileController {
     this.previewSequence += 1;
     if (this.mode === "preview") {
       this.opts.pdf.clear();
+      this.previewText = null;
       this.updateLamp("idle");
     }
   }
@@ -244,7 +259,35 @@ export class CompileController {
   async sectionChanged(): Promise<void> {
     if (this.off) await this.showExistingPdf();
     else if (this.mode === "preview") await this.compilePreview(true);
-    else await this.opts.pdf.load(this.opts.getDocType());
+    else await this.loadPaper(this.opts.getDocType());
+  }
+
+  private async loadPaper(docType: string): Promise<boolean> {
+    this.paperShown = await this.opts.pdf.load(docType);
+    this.reportOlder();
+    return this.paperShown;
+  }
+
+  /** The text was saved: what is shown beside it may be older now. */
+  textSaved(): void {
+    const shared = this.opts.getSection()?.path.startsWith("00_shared/");
+    const documents = shared ? DOCUMENTS : [this.opts.getDocType()];
+    for (const docType of documents) this.olderPapers.add(docType);
+    this.reportOlder();
+  }
+
+  private reportOlder(): void {
+    let older = false;
+    if (this.mode === "full") {
+      older = this.paperShown && this.olderPapers.has(this.opts.getDocType());
+    } else if (this.previewText !== null) {
+      // Not before: the page is still being built when this is made.
+      const text = this.opts.getSection()?.content;
+      older = text !== undefined && text !== this.previewText;
+    }
+    const said = older && !this.off && this.status !== "compiling";
+    if (said && this.opts.statusText?.classList.contains("compile-status-ready")) this.showFailure(null);
+    this.opts.onOlder?.(said);
   }
 
   /**
@@ -285,6 +328,7 @@ export class CompileController {
     if (!section) return;
     const sequence = ++this.previewSequence;
     this.opts.pdf.clear();
+    this.previewText = null;
     this.updateLamp("compiling");
     this.setLog("");
     try {
@@ -311,6 +355,7 @@ export class CompileController {
       const loaded = await this.opts.pdf.loadPreview(result.preview_id);
       if (sequence !== this.previewSequence) return;
       if (!loaded) throw new Error("Section PDF could not be loaded");
+      this.previewText = section.content;
       const incomplete = this.showSuccess(result.diagnostics);
       this.setLogOpen(incomplete && !automatic);
     } catch (err) {
@@ -348,7 +393,7 @@ export class CompileController {
     return missing !== null;
   }
 
-  private pollStatus(docType: string, fromSection: boolean): void {
+  private pollStatus(docType: string, fromSection: boolean, wasOlder: boolean): void {
     if (this.polling) window.clearTimeout(this.polling);
     const tick = async () => {
       try {
@@ -366,6 +411,7 @@ export class CompileController {
           return;
         }
         const success = status.result?.success ?? false;
+        if (!success && wasOlder) this.olderPapers.add(docType);
         if (!status.log) {
           this.setLog(status.failure?.detail || status.result?.error || "");
         }
@@ -382,7 +428,7 @@ export class CompileController {
           this.setLogOpen(true);
         }
         if ((success || fromSection) && this.opts.getDocType() === docType) {
-          const shown = await this.opts.pdf.load(docType);
+          const shown = await this.loadPaper(docType);
           if (success && shown && this.status === "ok") this.showReady();
         }
         for (const cb of this.afterCompileListeners) {
@@ -418,6 +464,7 @@ export class CompileController {
     }
     if (this.off) this.showFailure(null);
     this.opts.onStatusChange?.(this.mode, status);
+    this.reportOlder();
   }
 
   /** The whole PDF is there and stands beside the text. */

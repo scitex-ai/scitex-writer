@@ -1,5 +1,7 @@
-/* The sections that are not in the PDF yet (frontend/src/left-out-line.ts). */
-.left-out-line {
+/* The sections that are not in the PDF yet (frontend/src/left-out-line.ts),
+   and the line that the page shows an older text (earlier-text-line.ts). */
+.left-out-line,
+.older-text-line {
   flex: 0 0 auto;
   margin: 0;
   padding: 6px 12px;
@@ -9,15 +11,23 @@
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border-color);
 }
-.left-out-line[hidden] {
+.left-out-line[hidden],
+.older-text-line[hidden] {
   display: none;
 }
 /* The bars above the PDF float over its first lines (editor.css,
    annotations.css); this line starts below them. */
 @media (min-width: 769px) {
-  #pdf-view > .left-out-line {
+  #pdf-view > .left-out-line,
+  #pdf-view > .older-text-line {
     margin-top: var(--writer-preview-header-h, 34px);
   }
+}
+.older-text-line {
+  color: var(--text-primary);
+}
+#pdf-view > .left-out-line:not([hidden]) + .older-text-line {
+  margin-top: 0;
 }
 .left-out-name {
   display: inline;
@@ -31,7 +41,8 @@
   border: 0;
 }
 @media (max-width: 768px) {
-  .left-out-line {
+  .left-out-line,
+  .older-text-line {
     max-height: 25dvh;
     overflow-y: auto;
     line-height: 2;

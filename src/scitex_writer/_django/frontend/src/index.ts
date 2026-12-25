@@ -16,6 +16,7 @@ import { SectionTabs } from "./sections";
 import { countWords, mountToolbar, updateCompileModeLabels } from "./toolbar";
 import { wireHostThemeToggle } from "./host-theme-fallback";
 import { LeftOutLine } from "./left-out-line";
+import { OlderTextLine } from "./earlier-text-line";
 import { MobileLayout, compactPhoneEditor, isMobileViewport } from "./mobile";
 import { PDFViewer } from "./pdf-viewer";
 import { type AnnotationUIHandle, mountAnnotationUI } from "./annotation-ui";
@@ -159,6 +160,7 @@ async function bootstrap(): Promise<void> {
       })
     : null;
 
+  let olderText: OlderTextLine | null = null;
   // Compile controller — pushes lamp status into the Details panel so
   // Compilation-Preview / Compilation-Full show live status dots.
   const compile = pdf
@@ -185,6 +187,7 @@ async function bootstrap(): Promise<void> {
           "manuscript",
         beforeCompile: () => saving.settled(),
         showPdf: () => showPreviewView("pdf"),
+        onOlder: (older) => olderText?.show(older),
         onStatusChange: (mode, status) => {
           details?.setCompileStatus(mode, status);
         },
@@ -370,6 +373,7 @@ async function bootstrap(): Promise<void> {
   let currentDocType = documentType?.value || "manuscript";
   let sectionLoadSequence = 0;
   const frontMatter = new FrontMatterForm(editor, host);
+  let lastState = "";
   const saving = new FileSaving({
     editor,
     before: editorContainer,
@@ -381,7 +385,11 @@ async function bootstrap(): Promise<void> {
       project: PROJECT_ID || PROJECT_DIR,
     },
     container: root,
-    onState: (state) => toolbar.setSavedStatus(state),
+    onState: (state) => {
+      toolbar.setSavedStatus(state);
+      if (state === "saved" && lastState === "saving") compile?.textSaved();
+      lastState = state;
+    },
     onCopied: async (path, open) => {
       await sections?.refresh(currentDocType);
       const copy = open && sections?.findByFile(path);
@@ -411,6 +419,7 @@ async function bootstrap(): Promise<void> {
       currentDocType = "manuscript";
       if (!(await sections?.load(currentDocType))) saving.stay();
       insert?.invalidate(currentDocType);
+      compile?.textSaved();
     },
     makePdf: () => {
       const mode = root.querySelector<HTMLSelectElement>("#compile-mode-select");
@@ -434,6 +443,8 @@ async function bootstrap(): Promise<void> {
   const leftOut = pdfContainer
     ? new LeftOutLine(pdfContainer, (file) => void openFile(file))
     : null;
+  if (pdfContainer)
+    olderText = new OlderTextLine(pdfContainer, () => void compile?.remake());
 
   // Claims tab (Living Paper #133): render claim cards with verification
   // badges + DAG; clicking "Find in source" searches the current file for

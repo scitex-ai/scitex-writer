@@ -95,6 +95,7 @@ function loadController(statusPayload, { respond = null, section = null, lang = 
     modeSelect: root.querySelector("#compile-mode-select"),
     pdf,
     showPdf: () => { pane.broughtIntoView += 1; },
+    onOlder: (older) => { pane.older = older; },
     getSection: () => section,
     getDocType: () => "manuscript",
   });
@@ -696,4 +697,57 @@ test("a paper that could not be made is not called ready", async (t) => {
   const fixture = await compiledFromASection(REFUSED_STATUS, []);
   t.after(() => fixture.dom.window.close());
   assert.doesNotMatch(fixture.document.querySelector("#compile-status-text").textContent, /ready/);
+});
+
+// --- a page older than the text ---------------------------------------------
+
+test("after a change is saved the whole PDF is called older", async (t) => {
+  const fixture = await compiledFromASection(WHOLE_PAPER, ["manuscript"]);
+  t.after(() => fixture.dom.window.close());
+  fixture.controller.textSaved();
+  assert.equal(fixture.pane.older, true);
+});
+
+test("the ready message goes when the PDF is older than the text", async (t) => {
+  const fixture = await compiledFromASection(WHOLE_PAPER, ["manuscript"]);
+  t.after(() => fixture.dom.window.close());
+  fixture.controller.textSaved();
+  assert.equal(fixture.document.querySelector("#compile-status-text").textContent, "");
+});
+
+test("a PDF just made is not called older", async (t) => {
+  const fixture = await compiledFromASection(WHOLE_PAPER, ["manuscript"]);
+  t.after(() => fixture.dom.window.close());
+  assert.equal(fixture.pane.older, false);
+});
+
+test("the preview of a section is called older when its text was changed and saved", async (t) => {
+  const section = { ...SECTION };
+  const fixture = loadController(null, {
+    respond: () => answer(200, { success: true, preview_id: "section", section_path: section.path }),
+    section, pdfs: ["section"],
+  });
+  t.after(() => fixture.dom.window.close());
+  await fixture.controller.sectionChanged();
+  section.content += " One more sentence.";
+  fixture.controller.textSaved();
+  assert.equal(fixture.pane.older, true);
+});
+
+test("without a PDF nothing is called older", async (t) => {
+  const fixture = await compiledFromASection(REFUSED_STATUS, []);
+  t.after(() => fixture.dom.window.close());
+  fixture.controller.textSaved();
+  assert.equal(fixture.pane.older, false);
+});
+
+test("a text saved while the PDF is made is not in it", async (t) => {
+  const fixture = loadController(null, {
+    respond: () => answer(200, WHOLE_PAPER), section: SECTION, pdfs: ["manuscript"],
+  });
+  t.after(() => fixture.dom.window.close());
+  await fixture.controller.compile();
+  fixture.controller.textSaved();
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  assert.equal(fixture.pane.older, true);
 });
