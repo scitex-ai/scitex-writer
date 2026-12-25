@@ -95,7 +95,7 @@ def from_overleaf(
                 f"Imported {zip_obj.name} into {out_path}. "
                 f"Mapped {len(report['sections'])} section(s), "
                 f"{len(report['bib_files'])} bib, {len(report['images'])} image(s), "
-                f"{len(report['tables'])} table(s)."
+                f"{len(report['tables'])} data file(s)."
             ),
         }
 
