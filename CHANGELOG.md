@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- `GET /api/citation/<key>` answers with what Clew recorded for the entry. It answered `UNVERIFIABLE` for
+  every key, because it asked scitex-scholar for a function that does not exist.
 - **The PDF outline shows the author's own words in figure and table titles.** A command that prints a
   term (`\method{}`) was dropped from the title: "One , its parts".
 
