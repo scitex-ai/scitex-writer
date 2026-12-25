@@ -9,9 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The abstract and the sections open as plain text: the LaTeX lines around it are hidden and stay in the
+  file. "Edit as LaTeX" shows them. A sentence says that the sample text can be deleted.
+- "Cite" offers a search for a new paper in Scholar when nothing matches.
+- After a change is saved, a line above the PDF says that the page shows an older text. Its button makes
+  the page again.
+- "Compile" makes the whole paper and shows it, also when a section was shown before. A message
+  says when the PDF is ready. The choice beside the button still shows one section.
 - The part of the editor that saves without overwriting others comes from
   scitex-sdk now, which other apps can use too. Nothing changes on the page, and
   unsaved text a browser already keeps is found. Needs scitex-sdk 0.5.40.
+
+### Fixed
+
+- Ctrl+A selects the whole text. It went to the start of the line.
 
 ## [2.61.0] - 2026-12-25
 

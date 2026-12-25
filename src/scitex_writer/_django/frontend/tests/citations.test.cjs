@@ -29,8 +29,9 @@ const BIB_ENTRIES = {
 };
 const STATUS = { scholar_importable: true, scholar_cli_on_path: true, library_available: true, project_collection: true, hosted: true };
 
-function loadPanel() {
-  const dom = new JSDOM(DOM, { url: "http://testserver/apps/writer/?project=alice%2Ffirst-study" });
+function loadPanel({ lang = "en", mode = "hub" } = {}) {
+  const page = DOM.replace('lang="en"', `lang="${lang}"`).replace('data-app-mode="hub"', `data-app-mode="${mode}"`);
+  const dom = new JSDOM(page, { url: "http://testserver/apps/writer/?project=alice%2Ffirst-study" });
   const { document } = dom.window;
   const requests = [];
   const inserted = [];
@@ -105,4 +106,32 @@ test("the panel never tells a hub user to run a command", async (t) => {
   fixture.document.querySelector('.citations-tab[data-tab="library"]').click();
   await settle();
   assert.doesNotMatch(fixture.document.querySelector("#mount").textContent, /scitex scholar|pip install|link-project-tree/);
+});
+
+/** The panel after a search that nothing matches. */
+async function searchedInVain(t, options) {
+  const fixture = loadPanel(options);
+  t.after(() => fixture.dom.window.close());
+  await fixture.panel.render();
+  const input = fixture.document.querySelector(".citations-search");
+  input.value = "Night shift & sleep";
+  input.dispatchEvent(new fixture.dom.window.Event("input"));
+  return fixture.document.querySelector(".citations-search-new");
+}
+
+for (const [lang, words] of [["en", "Search for a new paper"], ["ja", "新しい論文を検索"]]) {
+  test(`when nothing matches there is a way to search for a new paper (${lang})`, async (t) => {
+    const button = await searchedInVain(t, { lang });
+    assert.equal(button?.textContent, words);
+  });
+}
+
+test("the search for a new paper keeps the project and the words", async (t) => {
+  const button = await searchedInVain(t);
+  assert.equal(button?.getAttribute("href"), "/apps/scholar/?project=alice%2Ffirst-study&q=night+shift+%26+sleep");
+});
+
+test("no way to Scholar is offered where the host has none", async (t) => {
+  const button = await searchedInVain(t, { mode: "standalone" });
+  assert.equal(button, null);
 });
