@@ -95,6 +95,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `bib merge` adds new references to `bibliography.bib` and leaves what is there as it is, comments too. A reference that says something else in another file is not taken over; the result names it (`differs`, `message`).
 - Two tables (or figures) whose file names begin with the same number: `\scitextab{01}` / `\scitexfig{01}` prints both, and the compile names them. One of them was never printed.
 - Claims: the writer warns when a number of a statistic is not printed (a `t` without `df`, `W`, `ci`) and when a template names a field the claim does not have. What is printed has not changed.
+- Tables from CSV print names and codes as they are written (`007`, `1e5`, `NA`, long identifiers); decimal numbers are still rounded to 3 places and lined up. A cell `...` is a cell, and the note on omitted rows counts them correctly (it said one too many). An empty cell still prints `--`; `NA` now prints `NA`.
 
 ## [2.61.0] - 2026-12-25
 

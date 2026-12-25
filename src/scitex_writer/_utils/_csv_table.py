@@ -97,8 +97,40 @@ def protect_verbatim(text: str) -> str:
     return _VERBATIM_UNSAFE_RE.sub(r"\\\1", text)
 
 
+#: Text that is a number to print as one. "007", "1e5" and "+3" are not: they
+#: may be the names of subjects, and stay as they are written.
+_NUMBER = re.compile(r"-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE]-\d+)?\Z|-?\.\d+\Z")
+_WHOLE = re.compile(r"-?(?:0|[1-9]\d*)\Z")
+_NO_VALUE = ("", "NA", "N/A", "NaN", "nan", "None", "NULL", "null", "--", "-")
+
+
+def read_table(csv_path: Union[str, Path]):
+    """The CSV as text: every cell as it is written, an empty one as ``""``."""
+    import pandas as pd
+
+    return pd.read_csv(csv_path, dtype=str, keep_default_na=False)
+
+
+def is_number_column(values) -> bool:
+    """True when every cell that holds a value is a number (it is right-aligned)."""
+    import pandas as pd
+
+    try:
+        pd.to_numeric([v for v in values if str(v).strip() not in _NO_VALUE])
+    except (ValueError, TypeError):
+        return False
+    return True
+
+
 def format_number(val):
-    """Format a number for LaTeX: ints bare, tiny values scientific, else 3 dp."""
+    """Format a number for LaTeX: ints bare, tiny values scientific, else 3 dp.
+
+    Text is changed only where it is a plain decimal number (:data:`_NUMBER`).
+    """
+    if isinstance(val, str):
+        text = val.strip()
+        if _WHOLE.match(text) or not _NUMBER.match(text):
+            return text
     try:
         num = float(val)
     except (ValueError, TypeError):
@@ -118,6 +150,8 @@ def _value_decimals(val) -> Optional[int]:
     precision in lockstep with the per-cell display, so alignment only PADS
     shorter values; it never uncaps precision.
     """
+    if isinstance(val, str) and not _NUMBER.match(val.strip()):
+        return None
     try:
         num = float(val)
     except (ValueError, TypeError):
@@ -148,6 +182,8 @@ def _format_aligned(val, precision: Optional[int]) -> str:
     """Pad ``val`` to ``precision`` decimals so a column's numbers line up."""
     if precision is None or _value_decimals(val) is None:
         return str(format_number(val))
+    if isinstance(val, str) and _WHOLE.match(val.strip()):
+        return f"{val.strip()}.{'0' * precision}"  # a float would lose digits
     return f"{float(val):.{precision}f}"
 
 
@@ -155,7 +191,7 @@ def _render_cell(val, precision: Optional[int]) -> str:
     """One data cell: verbatim if authored LaTeX/math, else aligned + escaped."""
     import pandas as pd
 
-    if not pd.notna(val):
+    if not pd.notna(val) or not str(val).strip():
         return "--"
     if is_verbatim(val):
         return protect_verbatim(str(val))
@@ -240,11 +276,12 @@ def render_csv_table(
     if not csv_path.exists():
         raise FileNotFoundError(f"CSV file not found: {csv_path}")
 
-    df = pd.read_csv(csv_path)
+    df = read_table(csv_path)
     original_rows = len(df)
     truncated = original_rows > max_rows
+    marker = max_rows - 2 if truncated and max_rows > 5 else None
     if truncated:
-        if max_rows > 5:
+        if marker is not None:
             separator = pd.DataFrame([["..."] * len(df.columns)], columns=df.columns)
             df = pd.concat(
                 [df.head(max_rows - 2), separator, df.tail(2)], ignore_index=True
@@ -257,11 +294,8 @@ def render_csv_table(
 
     alignments = []
     for col in df.columns:
-        try:
-            pd.to_numeric(df[col], errors="raise")
-            alignments.append("r")
-        except (ValueError, TypeError):
-            alignments.append("l")
+        rows = df[col] if marker is None else df[col].drop(index=marker)
+        alignments.append("r" if is_number_column(rows) else "l")
 
     lines = [
         *float_bookmark("table", caption_title(caption), f"table_{base_name}"),
@@ -280,8 +314,8 @@ def render_csv_table(
 
     col_prec = {col: column_precision(df[col]) for col in df.columns}
     for idx, row in df.iterrows():
-        if any(str(row[col]) == "..." for col in df.columns):
-            omitted = original_rows - max_rows + 1
+        if idx == marker:
+            omitted = original_rows - max_rows
             lines.append("\\midrule")
             lines.append(
                 f"\\multicolumn{{{len(df.columns)}}}{{c}}"
@@ -334,8 +368,10 @@ __all__ = [
     "column_precision",
     "escape_latex",
     "format_number",
+    "is_number_column",
     "is_verbatim",
     "protect_verbatim",
+    "read_table",
     "render_csv_table",
     "split_table_name",
 ]
