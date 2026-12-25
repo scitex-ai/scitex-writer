@@ -29,6 +29,7 @@ PRISTINE_CONTENT_DEFAULTS: dict[str, frozenset[str]] = {
             "d3645913a98ee936e5a4ddc584ae5d04d1bd68922871898447546292bc8fc8be",
             "985995604c015adfcd46dfa1e5be609fbb7960d4f6b0615d29ca9059dfe7a859",
             "c3dfbe90f08f2d8730e8e69d94db508d066f8ef6ebea36c2232745e14a3d7146",
+            "f9c43f604598aa9155e727f81bf2a5c77a0126cc46a4a069b5cad0b641731b10",
         }
     ),
     "02_supplementary/contents/wordcount.tex": frozenset(
@@ -36,6 +37,7 @@ PRISTINE_CONTENT_DEFAULTS: dict[str, frozenset[str]] = {
             "ba5ed842419b966498754c766f39f4ddaf22adc94f71bb25c8075f51efe07117",
             "db136c225ca93eaed8428a976c9de53648865f878f1f0fad065fc9e57a122306",
             "5627660a7e6738e091d62627bb185b5f888a23bf36036691ef6a232bc4f2263b",
+            "6bf2cb5f75d8ca66ba874a7d35716d9b27fbd787503f37dcfa80d5f776ca29f6",
         }
     ),
 }

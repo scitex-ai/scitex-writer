@@ -28,10 +28,12 @@ from .._helpers import _DOC_TYPE, _emit_json
 )
 @click.option("--json", "as_json", is_flag=True, default=False, help="Emit JSON.")
 def check_limits_cmd(project, doc_type, strict, as_json):
-    """Check section word limits + reference cap against config ``limits:``.
+    """Check section length limits + reference cap against config ``limits:``.
 
     Reads the ``limits:`` block from config/config_<doc-type>.yaml and compares
-    it to texcount word counts + unique \\cite keys. Over-limit warns by
+    it to the length of the text + unique \\cite keys. A Japanese text is
+    counted in characters (limits.characters), any other in words
+    (limits.words); every line names the unit. Over-limit warns by
     default; --strict (or limits.strict) makes it a non-zero-exit error. This
     is the same check the compiler runs as a fast pre-flight gate.
 

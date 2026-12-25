@@ -95,6 +95,7 @@ ENGINE_MACRO_FALLBACKS = r"""% Writer macros a section may use (placeholders; th
 \providecommand{\vclaim}[2][]{[\texttt{claim:\detokenize{#2}}]}
 \providecommand{\readwordcount}[1]{?}
 \providecommand{\readwordcountnoun}[3]{?~#3}
+\providecommand{\scitexcountline}[2]{#2}
 \providecommand{\scitextabletotal}{?}
 \providecommand{\scitextabletotalnoun}[2]{?~#2}
 \providecommand{\clewval}[1]{\texttt{[clew:\detokenize{#1}?]}}
