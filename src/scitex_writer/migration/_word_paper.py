@@ -266,6 +266,10 @@ def read_word_paper(source, folder: Path, name: str = "") -> Paper:
     ]
     paper.abstract = "\n\n".join(texts[: len(summary.parts)])
     text = "\n\n".join(texts[len(summary.parts) :])
+    if references.places:
+        paper.notes.append(Note("citations_check", "; ".join(references.places)))
+    if references.kept:
+        paper.notes.append(Note("brackets_kept", "; ".join(references.kept)))
     if silent := references.not_cited():
         text += "\n\n\\nocite{" + ",".join(silent.values()) + "}"
         paper.notes.append(Note("references_not_cited", listed(map(str, silent))))

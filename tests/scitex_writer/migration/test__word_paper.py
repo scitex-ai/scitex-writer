@@ -225,6 +225,77 @@ def test_a_drawing_that_is_lost_is_named(tmp_path):
     assert "word_drawings" in [note.code for note in paper.notes]
 
 
+_RAISED = '<w:vertAlign w:val="superscript"/>'
+_SIX = [paragraph("References", "Heading1")] + [
+    paragraph(f"[{n}] Author {n}. Drug {n}.") for n in (1, 2, 4, 5, 6)
+]
+
+
+def test_a_number_cites_the_reference_with_this_number(tmp_path):
+    # Arrange: reference 3 was deleted by hand
+    blocks = [paragraph("Drug 4 kills mice [4]."), *_SIX]
+    # Act
+    paper = _results(tmp_path, *blocks)
+    # Assert
+    assert (
+        r"mice \citep{004-ref}" in paper.sections.texts["results"]
+        and "{004-ref,\n  note = {Author 4. Drug 4.}"
+        in paper.bibliographies["references_of_the_paper.bib"]
+    )
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        "Median stay was 4 days, IQR [2, 5].",
+        "The range [1-6] was wide.",
+        "It was 3.1 (95% CI: [2, 4]).",
+        "It was 4 [2, 5] days.",
+        "四分位範囲 [2, 5] であった。",
+    ],
+)
+def test_two_numbers_that_are_a_result_stay_numbers(tmp_path, result):
+    # Arrange
+    blocks = [paragraph(f"We know this [1]. {result}"), *_SIX]
+    # Act
+    paper = _results(tmp_path, *blocks)
+    # Assert
+    assert result.replace("%", r"\%") in paper.sections.texts["results"]
+
+
+@pytest.mark.parametrize("letter", ["χ", "η", "Fe", "chi", "R"])
+def test_a_raised_two_behind_a_symbol_is_a_power(tmp_path, letter):
+    # Arrange
+    typed = paragraph(run("As shown") + run("1", _RAISED) + run(f", {letter}") + run("2", _RAISED))
+    # Act
+    paper = _results(tmp_path, typed, *_SIX)
+    # Assert
+    assert letter + r"\textsuperscript{2}" in paper.sections.texts["results"]
+
+
+def test_an_italic_letter_with_a_raised_two_is_a_power(tmp_path):
+    # Arrange
+    typed = paragraph(
+        run("Shown") + run("1", _RAISED) + run(" by ") + run("R", "<w:i/>") + run("2", _RAISED)
+    )
+    # Act
+    paper = _results(tmp_path, typed, *_SIX)
+    # Assert
+    assert r"\textsuperscript{2}" in paper.sections.texts["results"]
+
+
+def test_the_author_gets_every_place_to_check(tmp_path):
+    # Arrange
+    blocks = [paragraph("Drug 4 kills mice [4]. Drug 5 is safe [5]. IQR [2, 5]."), *_SIX]
+    # Act
+    notes = {note.code: note.names for note in _results(tmp_path, *blocks).notes}
+    # Assert
+    assert (notes["citations_check"], notes["brackets_kept"]) == (
+        "4 kills mice [4]; 5 is safe [5]",
+        "safe [5]. IQR [2, 5]",
+    )
+
+
 @pytest.mark.parametrize("data", [b"\xd0\xcf\x11\xe0 an old .doc", b"PK\x03\x04 broken"])
 def test_a_file_word_cannot_have_made_is_refused(tmp_path, data):
     # Arrange

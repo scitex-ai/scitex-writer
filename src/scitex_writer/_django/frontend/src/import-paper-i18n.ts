@@ -108,6 +108,8 @@ const SERVER_JA: Record<string, string> = {
   authors_check: "著者としたもの：{names}。ご確認ください。",
   layout_word: "ページの体裁はSciTeX Writerのものになります。Wordファイルの体裁は使いません。",
   references_not_cited: "本文の番号が指していない文献：{names}。一覧には印刷されます。",
+  citations_check: "次の番号は、文献の引用になります。結果の数値が混ざっていないか、ご確認ください：{names}",
+  brackets_kept: "かっこの中の次の数字は、入力されたままです：{names}。引用であれば、文献を入れてください。",
   word_drawings: "Wordで作った図形やグラフは入りません：{names}件",
   word_pictures: "取り込めなかった画像：{names}件",
   word_equations: "確認が必要な数式（記号が欠けている場合があります）：{names}件",
