@@ -16,10 +16,9 @@ WHERE latexmk COMES FROM follows the main document's backend selection
 
 1. native ``latexmk`` on ``PATH``;
 2. the pinned TeX Live container -- ``apptainer``/``singularity`` running
-   ``texlive.sif``, resolved exactly as ``container_runtime.src`` resolves it
-   (``SCITEX_WRITER_TEXLIVE_APPTAINER_SIF`` when it names an existing file, else
-   ``~/.scitex/writer/containers/texlive.sif``), with the enclosing git work tree
-   bound so symlinked project media resolve inside the container.
+   ``texlive.sif``, the same image as for the manuscript
+   (:func:`find_texlive_image`), with the enclosing git work tree bound so
+   symlinked project media resolve inside the container.
 
 The diff used to require rung 1 only. On a host whose main compile ran in the
 container, the manuscript compiled and the diff failed with "latexmk not found"
@@ -43,6 +42,7 @@ from pathlib import Path
 from typing import Mapping, Optional
 
 from .._utils._git_run import run_git
+from ..workspace_layout import engine_root
 from .._compile._confine import (
     LATEXMK_CONFINED_FLAGS,
     NO_SHELL_ESCAPE_FLAG,
@@ -68,21 +68,46 @@ class LatexmkFailedError(RuntimeError):
     """Raised when ``latexmk`` ran but produced no PDF (or timed out)."""
 
 
+def find_texlive_image(
+    work_dir: Path,
+    setting: Optional[str] = None,
+    environ: Optional[Mapping[str, str]] = None,
+    home: Optional[Path] = None,
+) -> tuple[Optional[Path], str]:
+    """The TeX Live image the compile uses, and what there is to say about it.
+
+    ``modules/print_image.sh`` decides, with the functions of the compile: the
+    image ``SCITEX_WRITER_TEXLIVE_APPTAINER_SIF`` names, else ``setting``
+    (``paths.texlive_apptainer_sif`` of the project), else the one in the home
+    folder. The remark names a variable or a setting without a file. Never pulls an image.
+    """
+    env = dict(os.environ if environ is None else environ)
+    if home is not None:
+        env["HOME"] = str(home)
+    env.setdefault("HOME", str(Path.home()))
+    env["PATH"] = os.pathsep.join(filter(None, [env.get("PATH"), os.defpath]))
+    script = engine_root() / "scripts/shell/modules/print_image.sh"
+    done = subprocess.run(
+        ["/bin/bash", str(script), "texlive", TEXLIVE_SIF_ENV, str(setting or "")],
+        cwd=str(work_dir),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    said = done.stderr.strip()
+    if done.returncode == 0:
+        return Path(work_dir) / done.stdout.strip(), said
+    if done.returncode == 1:
+        return None, said
+    raise LatexmkUnavailableError(said or f"{script} failed ({done.returncode})")
+
+
 def texlive_sif(
     environ: Optional[Mapping[str, str]] = None, home: Optional[Path] = None
 ) -> Optional[Path]:
-    """The installed TeX Live image, or ``None`` -- never pulls one.
-
-    Mirrors ``_writer_resolve_sif texlive``: an env override that names an
-    existing file wins, then the per-package canonical path.
-    """
-    env = os.environ if environ is None else environ
-    override = env.get(TEXLIVE_SIF_ENV)
-    if override and Path(override).is_file():
-        return Path(override)
-    base = Path.home() if home is None else Path(home)
-    canonical = base / ".scitex" / "writer" / "containers" / "texlive.sif"
-    return canonical if canonical.is_file() else None
+    """The TeX Live image outside a project, or ``None``."""
+    return find_texlive_image(Path.cwd(), None, environ, home)[0]
 
 
 def container_bind_dir(work_dir: Path) -> Path:
@@ -110,6 +135,8 @@ def resolve_latexmk_command(
     extra_binds: tuple = (),
     environ: Optional[Mapping[str, str]] = None,
     home: Optional[Path] = None,
+    image_setting: Optional[str] = None,
+    remarks: Optional[list] = None,
 ) -> list:
     """The argv prefix that runs ``latexmk``: native first, then the container.
 
@@ -123,6 +150,10 @@ def resolve_latexmk_command(
     environ, home :
         The environment and home directory to resolve against (default: the
         process's own). Injectable so the selection is testable on any host.
+    image_setting : str, optional
+        The image the project's settings name (``paths.texlive_apptainer_sif``).
+    remarks : list, optional
+        What there is to say about the image is added here.
 
     Raises
     ------
@@ -143,7 +174,9 @@ def resolve_latexmk_command(
         ),
         None,
     )
-    sif = texlive_sif(env, home)
+    sif, said = find_texlive_image(Path(work_dir), image_setting, env, home)
+    if said and remarks is not None:
+        remarks.append(said)
     if runtime and sif:
         work = Path(work_dir).resolve()
         bind = container_bind_dir(work)
@@ -165,12 +198,21 @@ def resolve_latexmk_command(
         "latexmk texlive-latex-extra`), or install apptainer and build the "
         "writer's TeX Live container with `scitex-writer containers install "
         f"texlive -y` (or set {TEXLIVE_SIF_ENV} to an existing .sif)."
+        + (f" {said}" if said else "")
     )
 
 
-def require_latexmk(work_dir: Optional[Path] = None) -> list:
+def require_latexmk(
+    work_dir: Optional[Path] = None,
+    image_setting: Optional[str] = None,
+    remarks: Optional[list] = None,
+) -> list:
     """The latexmk argv prefix for ``work_dir`` (default: cwd), or raise."""
-    return resolve_latexmk_command(Path(work_dir) if work_dir else Path.cwd())
+    return resolve_latexmk_command(
+        Path(work_dir) if work_dir else Path.cwd(),
+        image_setting=image_setting,
+        remarks=remarks,
+    )
 
 
 def _main_argument(tex_file: Path, work_dir: Path) -> str:
@@ -210,6 +252,7 @@ def compile_tex(
     output_dir: Path,
     project_root: Optional[Path] = None,
     timeout_sec: int = DEFAULT_TIMEOUT_SEC,
+    image_setting: Optional[str] = None,
 ) -> Path:
     """Compile ``tex_file`` with latexmk into ``output_dir``; return the PDF path.
 
@@ -226,7 +269,9 @@ def compile_tex(
         raise LatexmkFailedError(f"TeX source not found: {tex_file}")
     output_dir.mkdir(parents=True, exist_ok=True)
     prefix = resolve_latexmk_command(
-        work_dir, extra_binds=(Path(tex_file).parent, output_dir)
+        work_dir,
+        extra_binds=(Path(tex_file).parent, output_dir),
+        image_setting=image_setting,
     )
 
     if asks_for_xelatex(tex_file):
@@ -295,6 +340,7 @@ __all__ = [
     "asks_for_xelatex",
     "compile_tex",
     "container_bind_dir",
+    "find_texlive_image",
     "require_latexmk",
     "resolve_latexmk_command",
     "texlive_sif",

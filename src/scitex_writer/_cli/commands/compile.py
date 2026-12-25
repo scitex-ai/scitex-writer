@@ -317,6 +317,8 @@ def compile_diff(project, doc_type, diff_from, no_diff, timeout_sec, as_json):
         f"Diff {result['from_hash']} -> {result['to_hash']} "
         f"({result['pdf_bytes']} bytes) -> {result['diff_pdf']}"
     )
+    for warning in result["warnings"]:
+        click.echo(f"Warning: {warning}", err=True)
     return 0
 
 
