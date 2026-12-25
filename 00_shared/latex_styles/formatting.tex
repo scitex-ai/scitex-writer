@@ -156,8 +156,29 @@
 %% read the count the number beside them shows (\scitexlastcount).
 \providecommand{\scitexlastcount}{0}
 \newcommand{\scitexcountnoun}[3]{\ifnum0#1=1\relax#2\else#3\fi}
+%% Beside the count files, unit.txt is there when the text was counted in
+%% characters: "word" then prints as "character".
+\makeatletter
+\def\scitex@word{word}
+\def\scitex@words{words}
+\newcommand{\scitexunitnoun}[2]{%
+  \filename@parse{#1}%
+  \IfFileExists{\filename@area unit.txt}{%
+    \def\scitex@noun{#2}%
+    \ifx\scitex@noun\scitex@word character\else
+      \ifx\scitex@noun\scitex@words characters\else#2\fi\fi}{#2}}
+%% \scitexcountline{<line.txt>}{<the English line>}: the writer puts a Japanese
+%% line into line.txt when the text is Japanese (its letters must not stand
+%% here: every paper would then be typeset as a Japanese one). pdfLaTeX prints
+%% such letters only in places a paper's own package allows: the English line.
+\newcommand{\scitexcountline}[2]{%
+  \ifdefined\XeTeXversion\scitex@countline{#1}{#2}\else
+  \ifdefined\luatexversion\scitex@countline{#1}{#2}\else#2\fi\fi}
+\newcommand{\scitex@countline}[2]{\IfFileExists{#1}{\@@input #1 }{#2}}
+\makeatother
 \newcommand{\readwordcountnoun}[3]{%
-  \readwordcount{#1}~\scitexcountnoun{\scitexlastcount}{#2}{#3}}
+  \readwordcount{#1}~\scitexcountnoun{\scitexlastcount}%
+    {\scitexunitnoun{#1}{#2}}{\scitexunitnoun{#1}{#3}}}
 \newcommand{\scitextabletotalnoun}[2]{%
   \scitextabletotal~\scitexcountnoun{\scitexlastcount}{#1}{#2}}
 

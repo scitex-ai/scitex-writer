@@ -11,6 +11,9 @@ shell read via ``yq``), counts words per abstract/IMRaD section with
 files, and writes one integer per key into ``misc.wordcount_dir`` -- exactly the
 files the manuscript's ``\\readwordcount`` reads.
 
+A Japanese text is counted in characters by the engine's own script
+(``scripts/python/_character_count.py``); the result's ``unit`` says which.
+
 Fail-loud + never-empty: a missing/unreadable source contributes 0 (never an
 empty file), so the downstream ``\\num{}`` can never receive an empty argument
 (the siunitx "Invalid number" fatal that failed every latexmk pass). A missing
@@ -20,12 +23,15 @@ hint -- never a silent fallback.
 
 import re
 import subprocess
+import sys
 from pathlib import Path
 from shutil import which
 from typing import Dict, Optional
 
+from ..._compile._confine import engine_base_env
 from ..._compile._left_out import left_out_sections
 from ..._dataclasses import WordCountResult
+from ...workspace_layout import engine_root
 from ..utils import resolve_project_path
 
 DOC_DIRS = {
@@ -104,6 +110,25 @@ def _count_words_texcount(texcount: str, section_tex: Path) -> int:
     return int(m.group(0)) if m else 0
 
 
+def _count_characters(project_path: Path, doc_type: str, *folder) -> Dict[str, str]:
+    """The engine's answer: ``{"unit": "words"}``, or the unit and each count.
+
+    With a folder the engine also writes the count files there. RuntimeError
+    with its message when it cannot count (a wrong ``limits.unit``).
+    """
+    script = engine_root() / "scripts" / "python" / "_character_count.py"
+    done = subprocess.run(
+        [sys.executable, str(script), str(project_path), doc_type, *map(str, folder)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env=engine_base_env(),
+    )
+    if done.returncode:
+        raise RuntimeError(done.stderr.strip() or "the characters were not counted")
+    return dict(line.split("\t") for line in done.stdout.splitlines() if "\t" in line)
+
+
 def count_words(project_dir: str, doc_type: str = "manuscript") -> dict:
     """Count words + figures + tables for a document type and write count files.
 
@@ -117,7 +142,7 @@ def count_words(project_dir: str, doc_type: str = "manuscript") -> dict:
     Returns
     -------
     dict
-        ``{success, doc_type, counts, total, output_files, error}`` -- the
+        ``{success, doc_type, unit, counts, total, output_files, error}`` -- the
         serialized :class:`WordCountResult`. ``success`` is explicit; on failure
         ``error`` carries an actionable hint (fail-loud, never a silent empty).
     """
@@ -168,8 +193,9 @@ def count_words(project_dir: str, doc_type: str = "manuscript") -> dict:
         fig_dir = _resolve(project_path, _cfg_get(cfg, _CFG_FIG_DIR))
         tab_dir = _resolve(project_path, _cfg_get(cfg, _CFG_TAB_DIR))
 
+        unit = _count_characters(project_path, doc_type)["unit"]
         texcount = which("texcount")
-        if not texcount:
+        if unit == "words" and not texcount:
             return {
                 "success": False,
                 "error": (
@@ -195,22 +221,29 @@ def count_words(project_dir: str, doc_type: str = "manuscript") -> dict:
 
         _write("figure", _count_elements(fig_dir))
         _write("table", _count_elements(tab_dir))
-        contents = doc_root / "contents"
-        # What nobody wrote yet is not printed: it counts as 0.
-        unwritten = {
-            project_path / section.file
-            for section in left_out_sections(project_path, doc_type)
-        }
-        for sec in _WORD_SECTIONS:
-            source = contents / f"{sec}.tex"
-            printed = source not in unwritten
-            _write(sec, _count_words_texcount(texcount, source) if printed else 0)
+        if unit == "characters":
+            # Also writes unit.txt and the Japanese line of the first page.
+            counted = _count_characters(project_path, doc_type, wc_dir)
+            for sec in _WORD_SECTIONS:
+                _write(sec, int(counted[sec]))
+        else:
+            contents = doc_root / "contents"
+            # What nobody wrote yet is not printed: it counts as 0.
+            unwritten = {
+                project_path / section.file
+                for section in left_out_sections(project_path, doc_type)
+            }
+            for sec in _WORD_SECTIONS:
+                source = contents / f"{sec}.tex"
+                printed = source not in unwritten
+                _write(sec, _count_words_texcount(texcount, source) if printed else 0)
         imrd_total = sum(counts[s] for s in _IMRD)
         _write("imrd", imrd_total)
 
         result = WordCountResult(
             success=True,
             doc_type=doc_type,
+            unit=unit,
             counts=counts,
             total=imrd_total,
             output_files=output_files,

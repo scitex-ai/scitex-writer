@@ -45,19 +45,33 @@ display_counts() {
     res_count=$(cat "$SCITEX_WRITER_WORDCOUNT_DIR/results_count.txt" 2>/dev/null || echo 0)
     disc_count=$(cat "$SCITEX_WRITER_WORDCOUNT_DIR/discussion_count.txt" 2>/dev/null || echo 0)
 
-    echo_success "    Word counts updated:"
+    # unit.txt is there when the text was counted in characters, line.txt when
+    # it is Japanese: the line of the first page (_character_count.py).
+    local unit=word
+    if [ -f "$SCITEX_WRITER_WORDCOUNT_DIR/unit.txt" ]; then
+        unit=character
+        echo_success "    Word counts updated (in characters):"
+    else
+        echo_success "    Word counts updated:"
+    fi
+    if [ -f "$SCITEX_WRITER_WORDCOUNT_DIR/line.txt" ]; then
+        echo_success "      $(sed -E -e 's/\\noclaim\{([0-9,]*)\}/\1/g' \
+            -e "s/\\\\scitextabletotal\{\}/$tab_count/" -e 's/%$//' \
+            "$SCITEX_WRITER_WORDCOUNT_DIR/line.txt")"
+        return
+    fi
 
     # For supplementary, don't show abstract if it doesn't exist
     if [ "$SCITEX_WRITER_DOC_TYPE" = "supplementary" ]; then
         echo_success "      $(_count_noun "$fig_count" figure), $(_count_noun "$tab_count" table)"
         if [ "$abs_count" -gt 0 ]; then
-            echo_success "      $(_count_noun "$abs_count" word) for abstract"
+            echo_success "      $(_count_noun "$abs_count" "$unit") for abstract"
         fi
         if [ "$imrd_count" -gt 0 ]; then
-            echo_success "      $(_count_noun "$imrd_count" word) for supplementary text"
+            echo_success "      $(_count_noun "$imrd_count" "$unit") for supplementary text"
         fi
     else
-        echo_success "      $(_count_noun "$fig_count" figure), $(_count_noun "$tab_count" table), $(_count_noun "$abs_count" word) for abstract, and $(_count_noun "$imrd_count" word) for main text ($(_fmt_number "$intro_count") for introduction, $(_fmt_number "$meth_count") for methods, $(_fmt_number "$res_count") for results, $(_fmt_number "$disc_count") for discussion)"
+        echo_success "      $(_count_noun "$fig_count" figure), $(_count_noun "$tab_count" table), $(_count_noun "$abs_count" "$unit") for abstract, and $(_count_noun "$imrd_count" "$unit") for main text ($(_fmt_number "$intro_count") for introduction, $(_fmt_number "$meth_count") for methods, $(_fmt_number "$res_count") for results, $(_fmt_number "$disc_count") for discussion)"
     fi
 }
 

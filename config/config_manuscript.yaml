@@ -171,11 +171,18 @@ limits:
   # paper; replace them by the venue's when it is stricter. Over-limit emits a WARNING with
   # a hint and does NOT block compilation; set strict: true (or pass --strict /
   # SCITEX_WRITER_LINT_STRICT=1) to promote breaches to errors (non-zero exit).
-  # Use ~ (null) for "no limit". Counts are words (texcount), not characters.
+  # Use ~ (null) for "no limit".
   strict: false
+
+  # What the length is counted in. auto: a Japanese text in characters (every
+  # printed character with punctuation, Latin letters and digits; no spaces),
+  # any other text in words (texcount). Or say it: characters | words
+  unit: auto
 
   references: ~            # max UNIQUE cited refs (\cite/\citep/...), e.g. 50 or 30
 
+  # Used when the text is counted in words. contents/<name>.tex can be added as
+  # <name>: 200
   words:
     abstract:     300      # default
     introduction: ~
@@ -183,5 +190,14 @@ limits:
     results:      ~
     discussion:   ~
     main_text:    3500     # default; total of introduction+methods+results+discussion (IMRD)
+
+  # Used when the text is counted in characters (文字数).
+  characters:
+    abstract:     ~        # e.g. 400
+    introduction: ~
+    methods:      ~
+    results:      ~
+    discussion:   ~
+    main_text:    ~        # total of introduction+methods+results+discussion
 
 # EOF

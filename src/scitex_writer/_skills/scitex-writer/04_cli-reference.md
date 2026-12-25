@@ -55,7 +55,7 @@ tags: [scitex-writer-cli-reference]
 |-------------------------|---------------------------------------------------|
 | `check-references`      | Every `\ref`, `\cite` and `\label` resolves        |
 | `check-citation-trust`  | Every cited entry is a real publication           |
-| `check-limits`          | Section word limits and the reference cap         |
+| `check-limits`          | Length limits (words or characters), reference cap |
 | `check-overflow`        | Content that runs off the page                    |
 | `check-number-literals` | Numbers typed by hand instead of `\vclaim`        |
 | `check-paper-symlink`   | The `paper` -> `.scitex/writer` link              |
