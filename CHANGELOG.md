@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.63.0] - 2026-12-26
+
 ### Fixed
 
 - The check of the TeX tools at the start of a compile starts each container image once. It started the
