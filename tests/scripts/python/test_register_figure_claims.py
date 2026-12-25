@@ -501,3 +501,80 @@ def inside_project(project):
         yield root
     finally:
         os.chdir(before)
+
+
+def _add_figures(root, anchors, session, names=("02_loss", "03_recall")):
+    """More figures beside the first; one recorded run wrote them all."""
+    import scitex_clew as clew
+
+    payload = json.loads(anchors.read_text())
+    first = json.dumps(payload["figures"][FIGURE_ID])
+    media = root / MEDIA
+    for name in names:
+        (media / f"{name}.png").write_bytes(b"\x89PNG\r\n\x1a\n" + name.encode())
+        (media / "jpg_for_compilation" / f"{name}.jpg").write_bytes(b"\xff\xd8\xff")
+        (media / f"{name}.tex").write_text(
+            f"\\caption{{{name}.}}\n\\label{{fig:{name}}}\n", encoding="utf-8"
+        )
+        payload["figures"][name] = json.loads(first.replace("01_accuracy", name))
+    anchors.write_text(json.dumps(payload))
+    clew.start_tracking(session, script_path=str(root / "plot.py"))
+    for name in ("01_accuracy", *names):
+        clew.record_output(media / f"{name}.png")
+    clew.stop_tracking()
+
+
+@pytest.fixture
+def claims_json_writes(inside_project, project):
+    """Count the writes of claims.json: each one replaces the file (new inode)."""
+    root, _ = project
+    seen = []
+
+    def look(event, args):
+        if event == "os.rename" and active and str(args[1]).endswith("claims.json"):
+            seen.append(args[1])
+
+    active = [True]
+    sys.addaudithook(look)
+    yield seen
+    active.clear()
+
+
+@pytest.mark.usefixtures("clew_store")
+def test_three_figures_write_claims_json_once(project, claims_json_writes):
+    # Arrange
+    root, anchors = project
+    _add_figures(root, anchors, "2026Y-12M-07D-10h00m00s_once")
+    claims_json_writes.clear()
+    # Act
+    register(anchors, root)
+    # Assert
+    assert len(claims_json_writes) == 1
+
+
+@pytest.mark.usefixtures("clew_store")
+def test_refreshing_three_figures_writes_claims_json_once(project, claims_json_writes):
+    # Arrange
+    root, anchors = project
+    _add_figures(root, anchors, "2026Y-12M-07D-10h00m00s_refresh_once")
+    register(anchors, root)
+    claims_json_writes.clear()
+    # Act
+    refresh()
+    # Assert
+    assert len(claims_json_writes) == 1
+
+
+@pytest.mark.usefixtures("clew_store")
+def test_every_figure_is_in_the_one_claims_json(project, inside_project):
+    # Arrange
+    import scitex_clew as clew
+
+    root, anchors = project
+    _add_figures(root, anchors, "2026Y-12M-07D-10h00m00s_all")
+    # Act
+    register(anchors, root)
+    # Assert
+    exported = Path(clew.export_claims_json()).read_text(encoding="utf-8")
+    assert all(f"fig:{n}" in exported for n in ("01_accuracy", "02_loss", "03_recall"))
+
