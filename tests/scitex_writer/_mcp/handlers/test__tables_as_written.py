@@ -3,6 +3,8 @@
 
 """The compile prints a table's numbers as they are, and says what changed."""
 
+import datetime
+
 import pytest
 
 from scitex_writer._mcp.handlers import _tables_pipeline
@@ -62,6 +64,30 @@ def test_an_excel_sheet_keeps_whole_numbers_and_all_digits(tmp_path):
     _tables_pipeline.xlsx_to_csv(sheet, tmp_path / "01_a.csv")
     # Assert
     assert (tmp_path / "01_a.csv").read_text() == "n,p,id\n5,0.04996,NA\n,0.3,x\n"
+
+
+@pytest.mark.parametrize(
+    ("second", "written"),
+    [
+        (None, "a,2020-01-01\nb,\n"),
+        (datetime.date(2020, 1, 2), "a,2020-01-01\nb,2020-01-02\n"),
+        ("unknown", "a,2020-01-01\nb,unknown\n"),
+        (datetime.datetime(2020, 1, 2, 9, 30), "a,2020-01-01 00:00:00\nb,2020-01-02 09:30:00\n"),
+    ],
+    ids=["empty", "date", "text", "time"],
+)
+def test_an_excel_date_gets_no_time(tmp_path, second, written):
+    # Arrange
+    pd = pytest.importorskip("pandas")
+    pytest.importorskip("openpyxl")
+    sheet = tmp_path / "01_a.xlsx"
+    days = [datetime.date(2020, 1, 1), second]
+    frame = pd.DataFrame({"id": ["a", "b"], "day": pd.Series(days, dtype=object)})
+    frame.to_excel(sheet, index=False)
+    # Act
+    _tables_pipeline.xlsx_to_csv(sheet, tmp_path / "01_a.csv")
+    # Assert
+    assert (tmp_path / "01_a.csv").read_text() == f"id,day\n{written}"
 
 
 # EOF

@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+from datetime import datetime, time
 from pathlib import Path
 from typing import Optional
 
@@ -140,9 +141,19 @@ def init_tables(
     compiled_file.write_text("\n", encoding="utf-8")
 
 
-def _as_excel_shows(value):
-    """A number with the 15 digits Excel has: 0.3, not 0.30000000000000004."""
-    return f"{value:.15g}" if isinstance(value, float) else value
+def _as_excel_shows(column: list) -> list:
+    """Numbers with the 15 digits Excel has, and dates without a time of 0:00."""
+    times = [cell for cell in column if isinstance(cell, datetime)]
+    only_days = all(cell.time() == time(0) for cell in times)
+
+    def shown(cell):
+        if isinstance(cell, float):
+            return f"{cell:.15g}"  # 0.3, not 0.30000000000000004
+        if only_days and isinstance(cell, datetime):
+            return cell.date()
+        return cell
+
+    return [shown(cell) for cell in column]
 
 
 def xlsx_to_csv(xlsx_file: Path, csv_file: Path) -> None:
@@ -156,7 +167,9 @@ def xlsx_to_csv(xlsx_file: Path, csv_file: Path) -> None:
 
         # As objects: 5 stays 5 beside an empty cell, not 5.0.
         sheet = pd.read_excel(xlsx_file, dtype=object, keep_default_na=False)
-        sheet.map(_as_excel_shows).to_csv(csv_file, index=False)
+        for at in range(sheet.shape[1]):
+            sheet.isetitem(at, _as_excel_shows(list(sheet.iloc[:, at])))
+        sheet.to_csv(csv_file, index=False)
         return
     except Exception:
         binary = shutil.which("xlsx2csv")
