@@ -32,6 +32,7 @@ from _expand_inputs import (  # noqa: E402,F401  (re-exported)
     runtime_text,
 )
 from _figure_anchors import inject_recorder as inject_figure_recorder  # noqa: E402
+from _rounded_numbers import rounded_numbers  # noqa: E402
 from _printed_claims import count_printed_claims  # noqa: E402
 from _project_pictures import link_project_pictures  # noqa: E402
 from _signature_footer import (  # noqa: E402
@@ -138,6 +139,10 @@ def compile_tex_structure(
     expanded_content = inject_user_preamble(
         expanded_content, base_tex.resolve().parent.parent
     )
+    if note := rounded_numbers(
+        f"{expanded_content}\n{runtime}", base_tex.resolve().parent.parent
+    ):
+        print(note, file=sys.stderr)
     # A picture named by its path in the project's main folder.
     expanded_content = link_project_pictures(expanded_content, base_tex)
 

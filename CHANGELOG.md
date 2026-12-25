@@ -12,10 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Numbers are printed as they are written. The template rounded every number in `\num`, `\SI`,
   `\qty` and `S` columns to three figures, without a word: 12345 patients became 12 300, the year
   2024 became 2020, 1234.5 mg became 1230 mg, and 0.04996 became 0.0500. After
-  `scitex-writer update-project` such a number has all its digits in the PDF, so a table column
+  `scitex-writer update-project --yes` such a number has all its digits in the PDF, so a table column
   can become wider and a text can say 0.04996 where the PDF said 0.0500: read your numbers once.
   To round as before, put `\sisetup{round-mode=figures,round-precision=3}` in
   `00_shared/preamble.tex`.
+  A paper that exists keeps its own `packages.tex`: the new version alone does not repair it,
+  `scitex-writer update-project --yes` does. Until then each compile of a paper with such numbers says so.
 - A compile no longer deletes files because of their names. `response_v2.tex`,
   `supplier_volume.pdf`, `contents/discussion_bak.tex` and a figure `02_subakut.tif` were deleted
   for good at the end of each compile. Only the files LaTeX writes beside the PDF are moved to the
