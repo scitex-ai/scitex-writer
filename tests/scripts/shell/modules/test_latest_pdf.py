@@ -4,8 +4,11 @@
 
 """<doc>-latest.pdf shows the PDF that was just made."""
 
+import shutil
 import subprocess
 from pathlib import Path
+
+import pytest
 
 _SHELL = Path(__file__).resolve().parents[4] / "scripts/shell"
 
@@ -50,6 +53,7 @@ def test_after_a_compile(tmp_path):
     assert shown == "NEW"
 
 
+@pytest.mark.skipif(shutil.which("yq") is None, reason="the engine needs yq")
 def test_while_watching(tmp_path):
     # Arrange
     script = "watch_compile.sh"
