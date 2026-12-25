@@ -151,6 +151,8 @@ def tables_render(project, doc_type, no_tables, as_json):
         f"(captions_created={result['captions_created']}, "
         f"xlsx_converted={result['xlsx_converted']}) -> {result['compiled_file']}"
     )
+    for warning in result["warnings"]:
+        click.echo(f"Warning: {warning}", err=True)
     return 0
 
 

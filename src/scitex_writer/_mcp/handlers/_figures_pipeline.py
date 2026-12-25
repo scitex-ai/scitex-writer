@@ -272,7 +272,7 @@ def process(
             figures_enabled=enabled,
             fallback_header=gathered["fallback_header"],
             skipped=no_figs,
-            warnings=warnings,
+            warnings=warnings + gathered["warnings"],
         )
         result.validate()
         return result.to_dict()

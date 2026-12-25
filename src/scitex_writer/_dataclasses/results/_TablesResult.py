@@ -45,6 +45,9 @@ class TablesResult:
     skipped: bool = False
     """True when the run was skipped outright (the shell's ``--no_tables``)."""
 
+    warnings: List[str] = field(default_factory=list)
+    """What the author should know; the tables were compiled all the same."""
+
     error: Optional[str] = None
     """Actionable error message when ``success`` is False; else None."""
 
@@ -59,6 +62,7 @@ class TablesResult:
             "compiled_file": self.compiled_file,
             "fallback_header": self.fallback_header,
             "skipped": self.skipped,
+            "warnings": self.warnings,
             "error": self.error,
         }
 
