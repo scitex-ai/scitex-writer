@@ -4,6 +4,8 @@ Real requests against a real PostgreSQL claim store; no mocks.
 """
 
 import json
+import os
+from pathlib import Path
 
 import pytest
 
@@ -14,6 +16,27 @@ from django.test import RequestFactory  # noqa: E402
 from scitex_writer._django import views  # noqa: E402
 
 BIB = "@article{Known2020,\n  title = {A known paper},\n  year = {2020}\n}\n"
+
+
+CHECKOUT = Path(__file__).resolve().parents[4]
+
+
+def _records_in_the_checkout() -> dict:
+    """Clew's files below the checkout, with the time each was written."""
+    place = CHECKOUT / ".scitex" / "clew"
+    return {path: path.stat().st_mtime_ns for path in sorted(place.rglob("*"))}
+
+
+@pytest.fixture(autouse=True)
+def _records_stay_in_the_test_folder(tmp_path):
+    """Clew keeps a project's records where it is called: not in the checkout."""
+    before, here = _records_in_the_checkout(), os.getcwd()
+    os.chdir(tmp_path)
+    try:
+        yield
+    finally:
+        os.chdir(here)
+    assert _records_in_the_checkout() == before
 
 
 def _state(tmp_path, key: str) -> dict:
