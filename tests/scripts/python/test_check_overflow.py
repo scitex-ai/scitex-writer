@@ -13,12 +13,32 @@ sys.path.insert(0, str(ROOT_DIR / "scripts" / "python"))
 from check_overflow import (  # noqa: E402
     load_overflow_config,
     parse_overflows,
+    small_tables,
 )
 
 _SCRIPT = ROOT_DIR / "scripts" / "python" / "check_overflow.py"
 
 _TABLE_LOG = "Overfull \\hbox (31.07352pt too wide) in alignment at lines 120--145\n"
 _PAGE_LOG = "Overfull \\vbox (40.0pt too high) has occurred while \\output is active\n"
+
+
+def test_a_long_table_name_is_read_over_two_lines_of_the_log():
+    # Arrange
+    name = "01_" + "a_long_name_" * 5
+    line = f"scitex-table 9pt 800.0pt in 400.0pt {name}"
+    # Act
+    found = small_tables(f"{line[:79]}\n{line[79:]}\n", 6.0)
+    # Assert
+    assert found == [(name, 4.5)]
+
+
+def test_the_last_pass_gives_the_letter_size():
+    # Arrange
+    log = "".join(f"scitex-table 9pt {w}pt in 400.0pt 01_a\n" for w in (800, 400))
+    # Act
+    found = small_tables(log, 6.0)
+    # Assert
+    assert found == []
 
 
 # ============================================================================

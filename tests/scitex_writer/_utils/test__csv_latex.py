@@ -75,12 +75,12 @@ def test_csv2latex_longtable_is_not_wrapped(tmp_path):
     assert "\\resizebox" not in latex
 
 
-@pytest.mark.parametrize("written", ["0.0000012", "0.05", "1234567.891234567", "007"])
+@pytest.mark.parametrize("written", ["0.0000012", "0.05", "1234567.891234567", "1,234.50"])
 def test_csv2latex_prints_a_number_as_it_is_written(tmp_path, written):
     # Arrange
     pytest.importorskip("jinja2")
     csv = tmp_path / "d.csv"
-    csv.write_text(f"name,p\na,{written}\n")
+    csv.write_text(f'name,p\na,"{written}"\n')
     # Act
     latex = csv2latex(csv)
     # Assert

@@ -97,7 +97,16 @@ def protect_verbatim(text: str) -> str:
     return _VERBATIM_UNSAFE_RE.sub(r"\\\1", text)
 
 
-_NO_VALUE = ("", "NA", "N/A", "NaN", "nan", "None", "NULL", "null", "--", "-")
+_NO_VALUE = set("NA N/A n/a NaN nan None NULL null -- - \u2013 \u2014 \u2212".split()) | {""}
+_ONE = (
+    r"[+\-\u2212\u2013]?(?:(?:0|[1-9]\d*|[1-9]\d{0,2}(?:,\d{3})+)(?:\.\d*)?|\.\d+)"
+    r"(?:[eE][+\-\u2212]?\d+)?"
+)
+#: A number as people write it: <0.001, 1,234,567, 12.50%, 3.0E-10, 7.0 ± 1.1.
+#: 007 and 12-14 are names.
+_NUMBER = re.compile(
+    rf"(?:[<>=≤≥~≈]\s*)?{_ONE}(?:\s*(?:±|\+/-)\s*{_ONE})?\s*%?|[+-]?inf(?:inity)?", re.I
+)
 
 
 def read_table(csv_path: Union[str, Path]):
@@ -108,14 +117,13 @@ def read_table(csv_path: Union[str, Path]):
 
 
 def is_number_column(values) -> bool:
-    """True when every cell that holds a value is a number (it is right-aligned)."""
-    import pandas as pd
+    """True when every cell that holds a value is a number (it is right-aligned).
 
-    try:
-        pd.to_numeric([v for v in values if str(v).strip() not in _NO_VALUE])
-    except (ValueError, TypeError):
-        return False
-    return True
+    >>> is_number_column(["<0.001", "0.04", "N/A"]), is_number_column(["007", "12-14"])
+    (True, False)
+    """
+    cells = (str(value).strip() for value in values)
+    return all(cell in _NO_VALUE or _NUMBER.fullmatch(cell) for cell in cells)
 
 
 def _render_cell(val) -> str:
@@ -156,14 +164,23 @@ def split_table_name(base_name: str):
 
 
 def _tabcolsep(num_columns: int) -> str:
-    """Column separation that keeps a wide table inside the text width."""
-    if num_columns > 8:
-        return "2pt"
-    if num_columns > 6:
-        return "3pt"
-    if num_columns > 4:
-        return "4pt"
-    return "6pt"
+    """Half the room between two columns; less in a wide table."""
+    return "4pt" if num_columns > 4 else "6pt"
+
+
+def _column_format(alignments: list) -> str:
+    r"""The columns of the tabular, with more room between a number and a text.
+
+    A number that ends where the next cell starts reads as one with it: "24" and
+    "512.30" as 24 512.30, an empty cell and "3.45" as minus 3.45. So a wide
+    table has 8pt between two columns, and 16pt where a right-aligned column
+    meets a left-aligned one. The room belongs to the cell: the stripe of a row
+    has no gap. Up to four columns have 12pt everywhere.
+    """
+    columns = "".join(alignments)
+    if len(alignments) > 4:
+        columns = columns.replace("rl", r"r>{\hspace{8pt}}l")
+    return columns
 
 
 def render_csv_table(
@@ -237,7 +254,8 @@ def render_csv_table(
         # Shrink-to-fit ONLY: a too-wide table scales down to \linewidth; a
         # narrow one keeps its natural width (never stretched).
         "\\resizebox{\\ifdim\\width>\\linewidth\\linewidth\\else\\width\\fi}{!}{%",
-        f"\\begin{{tabular}}{{{''.join(alignments)}}}",
+        "\\sbox0{%",
+        f"\\begin{{tabular}}{{{_column_format(alignments)}}}",
         "\\toprule",
         " & ".join(_render_header(col) for col in df.columns) + " \\\\",
         "\\midrule",
@@ -264,7 +282,10 @@ def render_csv_table(
 
     lines += [
         "\\bottomrule",
-        "\\end{tabular}",
+        "\\end{tabular}%",
+        # For check-overflow: how small the letters are after the shrinking.
+        "}\\typeout{scitex-table \\csname f@size\\endcsname pt \\the\\wd0 \\space in "
+        f"\\the\\linewidth\\space \\detokenize{{{base_name}}}}}\\box0",
         "}",
         "\\captionsetup{width=\\textwidth}",
     ]

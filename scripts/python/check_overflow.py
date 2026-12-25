@@ -12,6 +12,10 @@
 #          reports `Float too large for page`, and its last lines run into the footer or
 #          off the page.
 #
+#          A table from a CSV is shrunk to the text width. It says its size in the
+#          log, and one whose letters end below `overflow.min_font_pt` (default
+#          6pt) is named.
+#
 #          Boxes at or below `overflow.max_pt` (default 5pt) are treated as
 #          cosmetic and ignored. Anything larger ->
 #            WARNING with a hint (compilation already finished).
@@ -64,6 +68,13 @@ _OVERFULL_RE = re.compile(
 _FLOAT_RE = re.compile(
     r"Float too large for page by (?P<pts>\d+(?:\.\d+)?)pt on input line (?P<line>\d+)"
 )
+
+# "scitex-table 9pt 612.3pt in 386.1pt 01_results", from the table itself
+_TABLE_RE = re.compile(
+    r"^scitex-table (?P<font>[\d.]+)pt (?P<width>[\d.]+)pt in (?P<line>[\d.]+)pt (?P<name>.*)$",
+    re.M,
+)
+_DEFAULT_MIN_FONT_PT = 6.0
 
 # context -> (human label, fix hint)
 _HINTS = {
@@ -206,6 +217,23 @@ def parse_overflows(log_text, min_pt):
     return out
 
 
+def small_tables(log_text, min_font_pt):
+    """(name, letter size in pt) of each table printed below ``min_font_pt``."""
+    # LaTeX breaks the lines of its log after 79 characters.
+    log_text = re.sub(r"(?m)^(scitex-table .{66})\n", r"\1", log_text)
+    sizes = {}  # the last pass counts
+    for found in _TABLE_RE.finditer(log_text):
+        font, width, line = (float(found.group(k)) for k in ("font", "width", "line"))
+        sizes[found.group("name").strip()] = font * min(1, line / width if width else 1)
+    return [(name, size) for name, size in sizes.items() if size < min_font_pt]
+
+
+def report_small_table(name, size, min_font_pt, strict):
+    msg = f"table {name}: its letters are {size:.1f}pt on the page (below {min_font_pt:g}pt)"
+    (log_fail if strict else log_warn)(msg)
+    log_detail("fix: round the numbers in the CSV, or split the table")
+
+
 def report(box, strict):
     label, hint = _HINTS[box["context"]]
     word = "lines" if "--" in (box["lines"] or "") else "line"
@@ -298,6 +326,11 @@ def main():
     log_text = log_file.read_text(encoding="utf-8", errors="replace")
     boxes = parse_overflows(log_text, min_pt)
 
+    min_font_pt = float(cfg.get("min_font_pt") or _DEFAULT_MIN_FONT_PT)
+    small = small_tables(log_text, min_font_pt)
+    for name, size in small:
+        report_small_table(name, size, min_font_pt, strict)
+
     if not boxes:
         log_pass(f"no overflow > {min_pt:g}pt in {log_file.name}")
     else:
@@ -313,12 +346,12 @@ def main():
     )
     if FAIL_COUNT > 0:
         print(
-            f"\n{RED}Content overflows the page (strict) -- fix before submission.{NC}"
+            f"\n{RED}Content overflows the page or is too small (strict) -- fix before submission.{NC}"
         )
         return 1
     if WARN_COUNT > 0:
         print(
-            f"\n{YELLOW}Content overflows the page. Set overflow.strict: true "
+            f"\n{YELLOW}Content overflows the page or is too small. Set overflow.strict: true "
             f"(or --strict) to make this an error.{NC}"
         )
     return 0

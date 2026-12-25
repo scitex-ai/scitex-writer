@@ -22,6 +22,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     the level `error` this stops a compile that passed before.
 - `csv2latex` and the preview picture of a CSV show the numbers as they are written, too. Rounding you
   ask for with `float_format` stays.
+- **Two numbers in a wide table could read as one.** In a table with more than four columns, "24" and
+  "512.30" stood 3pt apart and read as 24 512.30; an empty cell beside 3.45 read as minus 3.45. There
+  is more room between columns now, most after a number that is followed by text. A column with
+  <0.001, 1,234,567, 12.50%, 7.0 ± 1.1 or N/A counts as numbers and stands on the right; 007 and 12-14
+  are names and stand on the left. A table with up to four columns has the room it had.
+- A table is shrunk until it fits the page, also to letters nobody can read. `check-overflow`, which
+  runs with each compile, names a table whose letters are smaller than 6pt (`overflow.min_font_pt`) and
+  says what to do. With the level `error` this stops a compile that passed before.
 - The PDF that compares two versions is built with the same container image as the manuscript.
   `scitex-writer compile diff` did not read `paths.texlive_apptainer_sif` in the project's settings and
   took the image in the home folder. When `SCITEX_WRITER_TEXLIVE_APPTAINER_SIF` names no file, this
