@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# File: tests/scitex_writer/rounding/test_counts_only.py
+# File: tests/scitex_writer/rounding/test__reader_counts_only.py
 
 """The counts of a paper tell nothing of what is in it.
 

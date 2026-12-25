@@ -94,7 +94,12 @@ def printed_numbers(
         above means anything: the folder is no project, or one of a writer
         before 2.0, which had other folders.
 
-    Numbers rounded by the author's own setting are not listed.
+        ``own_rounding`` : where a ``\\sisetup`` of the author switches
+        rounding on.
+
+    Numbers rounded by the author's own setting are not listed. The line of
+    the template counts as the template's only in ``packages.tex``; the same
+    line moved to another file is the author's own setting.
     """
     return _report(_read(project_dir, documents))
 
@@ -131,6 +136,7 @@ def _report(reader: Reader) -> dict:
         "unread": reader.unread,
         "old_line_in": reader.old_line,
         "documents": reader.documents,
+        "own_rounding": reader.own_rounding,
     }
 
 
@@ -153,6 +159,9 @@ def count_numbers(
         ``files_outside`` (a link out of the project), ``files_too_large``,
         ``files_too_many``, ``files_no_access``, ``files_not_utf8`` (read, but
         with characters lost).
+
+    Numbers rounded by the author's own setting are not counted, also when it
+    is the template's line moved out of ``packages.tex``.
     """
     counts = dict.fromkeys(_COUNTS, 0)
     try:
@@ -230,6 +239,9 @@ def as_lines(
     if report["unread"]:
         lines.append(f"{len(report['unread'])} number(s) could not be checked:")
         lines += listed(report["unread"], lambda e: e["written"])
+    if report["own_rounding"]:
+        lines.append("Rounding is switched on by your own setting; not checked:")
+        lines += listed(report["own_rounding"], lambda e: e["written"])
     return lines
 
 

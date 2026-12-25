@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# File: tests/scitex_writer/rounding/test_rounding.py
+# File: tests/scitex_writer/rounding/test__reader.py
 
 """Which numbers of a paper the PDF shows differently, without LaTeX."""
 
@@ -108,14 +108,29 @@ def test_a_paper_without_the_old_line_is_left_alone(tmp_path, preamble):
     assert report["changed"] + report["zeros"] == []
 
 
+def test_a_rounding_the_author_switches_on_is_named_by_its_place(tmp_path):
+    # Arrange
+    project = _project(
+        tmp_path, "\\num{12345}", old=False, preamble=f"\n{rounding.OLD_LINE}\n"
+    )
+    # Act
+    said = "\n".join(rounding.as_lines(rounding.printed_numbers(project)))
+    # Assert
+    assert said == (
+        "Rounding is switched on by your own setting; not checked:\n"
+        f"  00_shared/preamble.tex:2  {rounding.OLD_LINE}"
+    )
+
+
 def test_the_text_of_the_template_is_not_listed(tmp_path):
     # Arrange
     project = _project(tmp_path, "Nothing.")
     # Act
     report = rounding.printed_numbers(project)
     # Assert
-    lists = [report[key] for key in ("changed", "zeros", "commas", "unread", "relying")]
-    assert (lists, len(report["old_line_in"])) == ([[]] * 5, 1)
+    lists = [report[key] for key in (
+        "changed", "zeros", "commas", "unread", "relying", "own_rounding")]  # fmt: skip
+    assert (lists, len(report["old_line_in"])) == ([[]] * 6, 1)
 
 
 @pytest.mark.parametrize("listed", [False, True])

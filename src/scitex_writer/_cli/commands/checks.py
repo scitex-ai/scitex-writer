@@ -168,6 +168,9 @@ def check_printed_numbers_cmd(project, strict, counts, as_json):
     paper that is already sent. It also names numbers such as 1,234, which
     siunitx reads as 1.234. Nothing is changed; no LaTeX is needed.
 
+    The template's line counts only in packages.tex. The same line in another
+    file is your own setting: the place is named, its numbers are not listed.
+
     \b
     Example:
         $ scitex-writer check-printed-numbers

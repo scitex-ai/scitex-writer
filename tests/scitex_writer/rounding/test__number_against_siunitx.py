@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# File: tests/scitex_writer/rounding/test_against_siunitx.py
+# File: tests/scitex_writer/rounding/test__number_against_siunitx.py
 
 """What the report says is printed is what siunitx prints in a real PDF."""
 

@@ -10,11 +10,12 @@ stands. Only files inside the project are read; nothing is written or started.
 
 import os
 import re
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from pathlib import Path
 from typing import Callable, Optional
 
-from ._number import Rounding, comma, in_cell, plain, printed
+from ._number import comma, in_cell, plain, printed
+from ._state import State
 from ._tex import (
     argument,
     at_top,
@@ -56,54 +57,6 @@ _BY_US = re.compile(r"\\(?:" + "|".join([*_COMMANDS, *_COMPLEX, "sisetup"]) + r"
 _PLACES = re.compile(r"contents/(tables|figures)/compiled/")
 
 
-@dataclass(frozen=True)
-class _State:
-    rule: Rounding = Rounding()
-    #: Who chose the kind of rounding and the number of figures.
-    mode_by_author: bool = False
-    precision_by_author: bool = False
-    #: The template's line was read before.
-    old_line: bool = False
-    #: The author said how a comma is read or printed.
-    comma_by_author: bool = False
-    comma_ignored: bool = False
-
-    @property
-    def relies(self) -> bool:
-        """One of the two is the author's, the other the template's."""
-        return (
-            self.old_line
-            and self.rule.mode in ("figures", "places")
-            and self.mode_by_author != self.precision_by_author
-        )
-
-    def after(self, given: str, by_author: bool) -> "_State":
-        """The state after these settings of ``\\sisetup`` or an option."""
-        state = self
-        for key, value in settings(given):
-            rule = state.rule
-            if key == "round-mode":
-                rule = replace(rule, mode=value)
-                state = replace(state, mode_by_author=by_author)
-            elif key == "round-precision" and re.fullmatch(r"-?\d{1,3}", value):
-                rule = replace(rule, precision=int(value))
-                state = replace(state, precision_by_author=by_author)
-            elif key == "round-pad":
-                rule = replace(rule, pad=value == "true")
-            elif key == "round-half":
-                rule = replace(rule, even=value == "even")
-            elif key == "parse-numbers":
-                rule = replace(rule, parse=value == "true")
-            elif key in ("input-ignore", "input-decimal-markers"):
-                state = replace(state, comma_by_author=True)
-                if key == "input-ignore":
-                    state = replace(state, comma_ignored="," in value)
-            elif key == "output-decimal-marker":
-                state = replace(state, comma_by_author="," in value)
-            state = replace(state, rule=rule)
-        return state
-
-
 class Reader:
     """Collects ``numbers``: every number the template's line rounds."""
 
@@ -119,6 +72,8 @@ class Reader:
         self.decimal_commas = False
         self.old_line: list[str] = []
         self.documents: list[str] = []
+        #: Where the author switches rounding on with ``\\sisetup``.
+        self.own_rounding: list[dict] = []
         #: Why a file was not read, or not as it is: kind -> files.
         self.not_read: dict[str, set] = {kind: set() for kind in NOT_READ}
         self._seen: set = set()
@@ -177,7 +132,7 @@ class Reader:
         self.documents.append(self.name(base))
         self._own: dict[str, tuple[int, Optional[str], str]] = {}
         self._columns: dict[str, str] = {}
-        self._stack = [_State()]
+        self._stack = [State()]
         self._open: list[Path] = []
         self._ended = False
         self._folder = folder
@@ -292,11 +247,16 @@ class Reader:
         if template and self.name(real) not in self.old_line:
             self.old_line.append(self.name(real))
         self._stack[-1] = self._stack[-1].after(given, by_author=not template)
+        mode = dict(settings(given)).get("round-mode")
+        entry = self._entry(rf"\sisetup{{{given}}}", place)
+        if not template and mode in ("figures", "places"):
+            if entry not in self.own_rounding:
+                self.own_rounding.append(entry)
         if template:
             self._stack[-1] = replace(self._stack[-1], old_line=True)
         self._relies(rf"\sisetup{{{given}}}", given, self._stack[-1], place)
 
-    def _relies(self, written: str, given: str, state: _State, place) -> None:
+    def _relies(self, written: str, given: str, state: State, place) -> None:
         if state.relies and re.search(r"round-(?:mode|precision)", given):
             entry = self._entry(written, place)
             if entry not in self.relying:
@@ -401,7 +361,7 @@ class Reader:
         real, line = place
         return {"file": self.name(real), "line": line, "written": written}
 
-    def _note(self, written: str, raw: str, state: _State, place, command) -> None:
+    def _note(self, written: str, raw: str, state: State, place, command) -> None:
         if "#" in written or not state.rule.parse:
             return
         value = self._resolve(written)
