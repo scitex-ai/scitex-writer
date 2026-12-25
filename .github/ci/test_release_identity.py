@@ -2248,8 +2248,8 @@ class DriverCleanup(unittest.TestCase):
                         "finite driver phases did not reach cleanup",
                     )
                     time.sleep(0.005)
-                # Actual cleanup's existing group-drain2s + rm10s/kill-after2s.
-                stdout, stderr = child.communicate(timeout=15)
+                # Actual cleanup's existing group-drain2s + rm120s/kill-after2s.
+                stdout, stderr = child.communicate(timeout=125)
             except (subprocess.TimeoutExpired, AssertionError) as failure:
                 states = []
                 for row in (
@@ -3034,9 +3034,9 @@ class ShellCancellation(unittest.TestCase):
                             time.sleep(0.005)
                         (fixture / "cleanup-release").write_text("release")
                 try:
-                    # Actual driver cleanup: group-drain 2s + rm 10s/kill-after2s.
-                    # Production bounds stay unchanged; payload death is checked above.
-                    stdout, stderr = owner.communicate(timeout=15 if signum else 4)
+                    # Actual driver cleanup: group-drain 2s + rm 120s/kill-after2s.
+                    # Payload death is checked above.
+                    stdout, stderr = owner.communicate(timeout=125 if signum else 4)
                 except subprocess.TimeoutExpired:
                     # Record only owned fixture identities, before forced fixture
                     # cleanup can hide a live holder or an already-gone leader.

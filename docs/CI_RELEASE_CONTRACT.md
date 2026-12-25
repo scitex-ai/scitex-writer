@@ -76,7 +76,7 @@ xfail; it is not evidence that every optional integration was exercised.
 
 Cancellation controls enforce the four-second payload-extinction fence directly
 against kernel birth identities and the actual process group. Filesystem teardown
-is observed separately under the existing group-drain (2s) and `rm` (10s plus
+is observed separately under the existing group-drain (2s) and `rm` (120s plus
 2s kill-after) bounds. A real held-cleanup barrier proves scratch removal follows
 payload extinction even when the filesystem phase extends past four seconds.
 Nested private-PostgreSQL lifecycle probes permit the public helper's existing
