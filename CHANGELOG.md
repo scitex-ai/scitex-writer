@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `SCITEX_WRITER_TEXLIVE_APPTAINER_SIF` and `SCITEX_WRITER_MERMAID_APPTAINER_SIF` choose the container
+  image, as the message about a missing image advises. The path in the project's settings file replaced
+  them. A variable that names no file is reported. On a server nothing changes.
+
 ### Changed
 
 - A release test no longer fails because a busy machine needs longer than ten seconds to delete the
