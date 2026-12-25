@@ -83,8 +83,14 @@ Running text before the table.
 )
 
 
-@pytest.fixture
-def compiled(tmp_path):
+def _as_the_writer(doc: str) -> str:
+    """The same table boxed once more, as a table made from a CSV is."""
+    doc = doc.replace("\\begin{tabular}", "\\sbox0{%\n\\begin{tabular}")
+    return doc.replace("\\end{tabular}}", "\\end{tabular}%\n}\\box0\n}")
+
+
+@pytest.fixture(params=[str, _as_the_writer], ids=["plain", "from-csv"])
+def compiled(tmp_path, request):
     """Compile the document; return (pdf, anchors payload)."""
     clew = pytest.importorskip("scitex_clew")
     if not hasattr(clew, "export_manuscript_tex"):
@@ -105,7 +111,7 @@ def compiled(tmp_path):
         claims_rendered_tex(claims, "test"), encoding="utf-8"
     )
     (tmp_path / "clew_rendered.tex").write_text(render_manuscript_tex(_FEED))
-    (tmp_path / "doc.tex").write_text(_DOC)
+    (tmp_path / "doc.tex").write_text(request.param(_DOC))
     for _ in range(2):  # the second pass reads the first's .aux, as latexmk does
         latex = subprocess.run(
             [

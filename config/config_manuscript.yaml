@@ -163,6 +163,7 @@ overflow:
   # promote them to errors (non-zero exit).
   strict: false
   max_pt: 5.0              # ignore overflow <= this many points (typeset cosmetic)
+  min_font_pt: 6.0         # name a table from a CSV whose letters end smaller than this
 
 limits:
   # Per-section length + reference caps for the MANUSCRIPT. Counted anew
