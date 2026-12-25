@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A release test no longer fails because a busy machine needs longer than ten seconds to delete the
+  temporary folder of the job. It has two minutes now. This changes nothing in the package itself.
+
 ### Fixed
 
 - **Numbers were printed rounded; look at the papers you made with any version since 1.0.0
