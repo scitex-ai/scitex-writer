@@ -74,13 +74,18 @@ def test_the_omitted_rows_are_counted(rows):
     assert (len(found), "... 10 rows omitted ..." in found[28][0]) == (31, True)
 
 
-def test_numbers_of_a_column_are_still_lined_up(rows):
+@pytest.mark.parametrize(
+    "written",
+    ["0.04996", "0.05", "0.050", "0.0001", "3.0", "1.23456789", "-0.0004", "2.50",
+     "0.30000000000000004", "1.2e-7"],
+)  # fmt: skip
+def test_a_number_is_neither_rounded_nor_padded(rows, written):
     # Arrange
-    text = "Group,Mean\na,0.5\nb,0.25\nc,3\nd,\n"
+    text = f"Test,p\na,{written}\nb,0.3333\nc,7\nd,\n"
     # Act
     found = rows(text)
     # Assert
-    assert [row[1] for row in found] == ["0.50", "0.25", "3.00", "--"]
+    assert [row[1] for row in found] == [written, "0.3333", "7", "--"]
 
 
 # EOF

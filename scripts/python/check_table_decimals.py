@@ -6,28 +6,14 @@
 # Purpose: SAFETY-NET lint (writer card writer-table-decimal-alignment SECONDARY)
 #          for per-column decimal-place CONSISTENCY in the COMPILED table .tex.
 #
-#          The PRIMARY fix (PR #185) makes csv_to_latex.py per-column decimal-pad
-#          (0.35 -> 0.350 so a column aligns). But that auto-pad ONLY runs on the
-#          pandas backend of the CSV->LaTeX pipeline. The pipeline
-#          (process_tables_modules/03_csv2tex.src) picks a backend by priority:
-#            1. csv2latex (external Debian binary) -- NO decimal padding, and it
-#               is chosen BEFORE pandas, so it silently preempts the #185 auto-pad
-#               even on a host that HAS pandas.
-#            2. python + pandas -> csv_to_latex.py (the #185 auto-pad). Normalized.
-#            3. python without pandas / AWK fallback (csv2tex_single_fallback) --
-#               prints cells verbatim, NO number formatting.
-#          Hand-authored .tex tables are never touched by any converter either.
-#          So a real table can still reach the PDF with mismatched per-column
-#          decimals that the auto-pad did not normalize. This lint catches that.
+#          A table from a CSV prints its numbers as they are written, neither
+#          rounded nor padded, so a column of 0.333 and 0.35 does not line up.
+#          Hand-written tables can have the same fault. This check names such a
+#          column; only the author can say how many places the values have.
 #
-#          It reads the COMPILED output (not the source CSV) on purpose: on the
-#          pandas path the compiled cells are ALREADY padded uniform, so the lint
-#          sees a consistent column and does NOT fire -- it never re-flags what
-#          the auto-pad already fixed. It fires exactly on the un-normalized
-#          backends (csv2latex / AWK) and hand-authored tables.
+#          It reads the COMPILED table, so it sees both kinds.
 #
-#          Severity off|warn|error (default warn -- a safety net, never blocks by
-#          default; the auto-pad is the systemic prevention):
+#          Severity off|warn|error (default warn, never blocks by default):
 #            off   -- skip the lint (prints a loud "disabled (level=off)" note)
 #            warn  -- report inconsistent columns, exit 0 (does NOT block)
 #            error -- report, exit 1 (blocks the compile)
@@ -183,8 +169,8 @@ def _inconsistent_columns(tabular_body):
 
     A column is REPORTED only when EVERY one of its data cells is clean-numeric
     (so a mixed text/number column is never flagged), the column contains at
-    least one fractional value (all-integer count columns are left bare, matching
-    the auto-pad rule), and more than one distinct decimal-place count appears.
+    least one fractional value (all-integer count columns are left bare), and
+    more than one distinct decimal-place count appears.
     """
     rows = list(_data_rows(tabular_body))
     if not rows:
@@ -236,7 +222,7 @@ def _compiled_table_files(doc_dir):
 def main():
     parser = argparse.ArgumentParser(
         description="Safety-net lint: warn when a compiled table column has "
-        "inconsistent per-column decimal places (the auto-pad missed it)."
+        "inconsistent per-column decimal places."
     )
     parser.add_argument("project_dir", nargs="?", default=".")
     parser.add_argument(
@@ -250,7 +236,7 @@ def main():
         choices=list(_LEVELS),
         default=None,
         help="Severity: off, warn, or error. Overrides env and config. "
-        "Default: warn (a safety net; the auto-pad is the systemic prevention).",
+        "Default: warn.",
     )
     args = parser.parse_args()
 
@@ -294,12 +280,13 @@ def main():
                 for col, distinct in _inconsistent_columns(tabular):
                     report(
                         f"{doc_type}: {tex_file.name}: column {col + 1} has "
-                        f"inconsistent decimal places {distinct} "
-                        f"-- pad all cells to {max(distinct)} dp so the column aligns"
+                        f"inconsistent decimal places {distinct}, "
+                        f"so its numbers do not line up"
                     )
                     log_detail(
-                        "fix: install pandas so csv_to_latex.py auto-pads this "
-                        "column (0.35 -> 0.350); the csv2latex/AWK backends do not."
+                        "fix: write the CSV with one number of places, e.g. "
+                        "df.to_csv(path, float_format='%.3f'); a table prints "
+                        "its CSV as it is written."
                     )
 
     if not any_file:

@@ -339,24 +339,16 @@ def table_decimals(
 ) -> dict:
     """Safety-net lint: warn on inconsistent per-column decimals in compiled tables.
 
-    Companion to the PR #185 auto-pad. That auto-pad (``csv_to_latex.py``
-    per-column decimal padding, ``0.35`` -> ``0.350``) is the systemic
-    prevention, but it runs ONLY on the pandas backend of the CSV->LaTeX
-    pipeline. The external ``csv2latex`` binary (selected with HIGHER priority
-    than pandas) and the AWK fallback do not pad, and hand-authored ``.tex``
-    tables are never converted -- so a real table can still ship mismatched
-    decimals. This lint reads the COMPILED table ``.tex`` under
-    ``<doc>/contents/tables/compiled/``: on the pandas path the cells are
-    already padded uniform (it does NOT re-flag what the auto-pad fixed), and it
-    fires exactly on the un-normalized backends + hand-authored tables. A column
+    A table from a CSV prints its numbers as they are written, neither rounded nor
+    padded, so a column of ``0.333`` and ``0.35`` does not line up. This reads the
+    COMPILED tables under ``<doc>/contents/tables/compiled/``, hand-written ones
+    too, and names such a column. A column
     is flagged only when EVERY data cell is a plain number, the column has a
     fractional value, and the cells disagree on decimal places.
 
     Severity:
 
-    * ``warn`` — report inconsistent columns, exit 0. **The default** (a safety
-      net; the auto-pad prevents the misalignment systemically, so this never
-      blocks by default).
+    * ``warn`` — report inconsistent columns, exit 0. **The default**.
     * ``error`` — report and exit 1 (blocks the compile).
     * ``off`` — lint disabled.
 
@@ -481,6 +473,8 @@ def printed_numbers(
     already sent; reads only. ``changed``, ``zeros`` and ``commas`` hold file,
     line, the number as written and as printed; ``value_changed``,
     ``zeros_added`` and ``comma_misread`` are the plain answers.
+    ``cells_changed`` are the cells of tables from a CSV that writers 2.0.0 to
+    2.63.0 printed with another value.
 
     ``handler`` is the underlying check implementation; it defaults to
     :func:`scitex_writer._mcp.handlers.check_printed_numbers`.

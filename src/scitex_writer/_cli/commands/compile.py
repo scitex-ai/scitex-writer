@@ -11,6 +11,7 @@ from pathlib import Path
 
 import click
 
+from ..._mcp.utils import resolve_project_path
 from .._core import main_group
 from .._helpers import (
     _DOC_TYPE,
@@ -242,7 +243,7 @@ def compile_content(
     else:
         latex = sys.stdin.read()
 
-    project_dir = str(Path(project).resolve()) if project else None
+    project_dir = str(resolve_project_path(project)) if project else None
     if dry_run:
         if as_json:
             _emit_json({"would_compile": "content", "name": name})
@@ -317,6 +318,8 @@ def compile_diff(project, doc_type, diff_from, no_diff, timeout_sec, as_json):
         f"Diff {result['from_hash']} -> {result['to_hash']} "
         f"({result['pdf_bytes']} bytes) -> {result['diff_pdf']}"
     )
+    for warning in result["warnings"]:
+        click.echo(f"Warning: {warning}", err=True)
     return 0
 
 

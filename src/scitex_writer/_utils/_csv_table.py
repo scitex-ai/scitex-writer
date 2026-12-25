@@ -69,7 +69,7 @@ def is_verbatim(value) -> bool:
     r"""True if a header/cell already carries explicit LaTeX or math.
 
     A value containing ``$`` (math) or ``\`` (a LaTeX command) is authored
-    intentionally -- pass it through verbatim (no escaping, number-formatting or
+    intentionally -- pass it through verbatim (no escaping or
     title-casing) so ``$R^2$``, ``$p<0.001$`` or ``\textit{r}`` render. Plain
     values are still escaped (safe). A rare literal ``$`` in plain data must be
     escaped by the author as ``\$``.
@@ -97,11 +97,16 @@ def protect_verbatim(text: str) -> str:
     return _VERBATIM_UNSAFE_RE.sub(r"\\\1", text)
 
 
-#: Text that is a number to print as one. "007", "1e5" and "+3" are not: they
-#: may be the names of subjects, and stay as they are written.
-_NUMBER = re.compile(r"-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE]-\d+)?\Z|-?\.\d+\Z")
-_WHOLE = re.compile(r"-?(?:0|[1-9]\d*)\Z")
-_NO_VALUE = ("", "NA", "N/A", "NaN", "nan", "None", "NULL", "null", "--", "-")
+_NO_VALUE = set("NA N/A n/a NaN nan None NULL null -- - \u2013 \u2014 \u2212".split()) | {""}
+_ONE = (
+    r"[+\-\u2212\u2013]?(?:(?:0|[1-9]\d*|[1-9]\d{0,2}(?:,\d{3})+)(?:\.\d*)?|\.\d+)"
+    r"(?:[eE][+\-\u2212]?\d+)?"
+)
+#: A number as people write it: <0.001, 1,234,567, 12.50%, 3.0E-10, 7.0 ± 1.1.
+#: 007 and 12-14 are names.
+_NUMBER = re.compile(
+    rf"(?:[<>=≤≥~≈]\s*)?{_ONE}(?:\s*(?:±|\+/-)\s*{_ONE})?\s*%?|[+-]?inf(?:inity)?", re.I
+)
 
 
 def read_table(csv_path: Union[str, Path]):
@@ -112,90 +117,24 @@ def read_table(csv_path: Union[str, Path]):
 
 
 def is_number_column(values) -> bool:
-    """True when every cell that holds a value is a number (it is right-aligned)."""
-    import pandas as pd
+    """True when every cell that holds a value is a number (it is right-aligned).
 
-    try:
-        pd.to_numeric([v for v in values if str(v).strip() not in _NO_VALUE])
-    except (ValueError, TypeError):
-        return False
-    return True
-
-
-def format_number(val):
-    """Format a number for LaTeX: ints bare, tiny values scientific, else 3 dp.
-
-    Text is changed only where it is a plain decimal number (:data:`_NUMBER`).
+    >>> is_number_column(["<0.001", "0.04", "N/A"]), is_number_column(["007", "12-14"])
+    (True, False)
     """
-    if isinstance(val, str):
-        text = val.strip()
-        if _WHOLE.match(text) or not _NUMBER.match(text):
-            return text
-    try:
-        num = float(val)
-    except (ValueError, TypeError):
-        return val
-    if num.is_integer():
-        return str(int(num))
-    if abs(num) < 0.01 and num != 0:
-        return f"{num:.2e}"
-    return f"{num:.3f}".rstrip("0").rstrip(".")
+    cells = (str(value).strip() for value in values)
+    return all(cell in _NO_VALUE or _NUMBER.fullmatch(cell) for cell in cells)
 
 
-def _value_decimals(val) -> Optional[int]:
-    """Decimals ``val`` shows under :func:`format_number`; None if not alignable.
-
-    Non-numbers, NaN and scientific-notation (very small) values return None --
-    they are left unaligned. Reusing format_number's own output keeps column
-    precision in lockstep with the per-cell display, so alignment only PADS
-    shorter values; it never uncaps precision.
-    """
-    if isinstance(val, str) and not _NUMBER.match(val.strip()):
-        return None
-    try:
-        num = float(val)
-    except (ValueError, TypeError):
-        return None
-    if num != num:  # NaN
-        return None
-    shown = format_number(val)
-    if "e" in str(shown) or "E" in str(shown):
-        return None
-    shown = str(shown)
-    return len(shown.split(".")[1]) if "." in shown else 0
-
-
-def column_precision(values) -> Optional[int]:
-    """Decimal places a column pads to so its numbers align, or None.
-
-    None for an all-integer or non-numeric column: counts like ``288`` stay
-    ``288``, never ``288.000``.
-    """
-    decimals = [d for d in (_value_decimals(v) for v in values) if d is not None]
-    if not decimals:
-        return None
-    target = max(decimals)
-    return target if target > 0 else None
-
-
-def _format_aligned(val, precision: Optional[int]) -> str:
-    """Pad ``val`` to ``precision`` decimals so a column's numbers line up."""
-    if precision is None or _value_decimals(val) is None:
-        return str(format_number(val))
-    if isinstance(val, str) and _WHOLE.match(val.strip()):
-        return f"{val.strip()}.{'0' * precision}"  # a float would lose digits
-    return f"{float(val):.{precision}f}"
-
-
-def _render_cell(val, precision: Optional[int]) -> str:
-    """One data cell: verbatim if authored LaTeX/math, else aligned + escaped."""
+def _render_cell(val) -> str:
+    """One data cell as it is written: a number is neither rounded nor padded."""
     import pandas as pd
 
     if not pd.notna(val) or not str(val).strip():
         return "--"
     if is_verbatim(val):
         return protect_verbatim(str(val))
-    return escape_latex(_format_aligned(val, precision))
+    return escape_latex(str(val).strip())
 
 
 def _render_header(col) -> str:
@@ -225,14 +164,23 @@ def split_table_name(base_name: str):
 
 
 def _tabcolsep(num_columns: int) -> str:
-    """Column separation that keeps a wide table inside the text width."""
-    if num_columns > 8:
-        return "2pt"
-    if num_columns > 6:
-        return "3pt"
-    if num_columns > 4:
-        return "4pt"
-    return "6pt"
+    """Half the room between two columns; less in a wide table."""
+    return "4pt" if num_columns > 4 else "6pt"
+
+
+def _column_format(alignments: list) -> str:
+    r"""The columns of the tabular, with more room between a number and a text.
+
+    A number that ends where the next cell starts reads as one with it: "24" and
+    "512.30" as 24 512.30, an empty cell and "3.45" as minus 3.45. So a wide
+    table has 8pt between two columns, and 16pt where a right-aligned column
+    meets a left-aligned one. The room belongs to the cell: the stripe of a row
+    has no gap. Up to four columns have 12pt everywhere.
+    """
+    columns = "".join(alignments)
+    if len(alignments) > 4:
+        columns = columns.replace("rl", r"r>{\hspace{8pt}}l")
+    return columns
 
 
 def render_csv_table(
@@ -306,13 +254,13 @@ def render_csv_table(
         # Shrink-to-fit ONLY: a too-wide table scales down to \linewidth; a
         # narrow one keeps its natural width (never stretched).
         "\\resizebox{\\ifdim\\width>\\linewidth\\linewidth\\else\\width\\fi}{!}{%",
-        f"\\begin{{tabular}}{{{''.join(alignments)}}}",
+        "\\sbox0{%",
+        f"\\begin{{tabular}}{{{_column_format(alignments)}}}",
         "\\toprule",
         " & ".join(_render_header(col) for col in df.columns) + " \\\\",
         "\\midrule",
     ]
 
-    col_prec = {col: column_precision(df[col]) for col in df.columns}
     for idx, row in df.iterrows():
         if idx == marker:
             omitted = original_rows - max_rows
@@ -328,13 +276,16 @@ def render_csv_table(
         if idx % 2 == 1:
             lines.append("\\rowcolor{lightgray}")
         lines.append(
-            " & ".join(_render_cell(row[col], col_prec[col]) for col in df.columns)
+            " & ".join(_render_cell(row[col]) for col in df.columns)
             + " \\\\"
         )
 
     lines += [
         "\\bottomrule",
-        "\\end{tabular}",
+        "\\end{tabular}%",
+        # For check-overflow: how small the letters are after the shrinking.
+        "}\\typeout{scitex-table \\csname f@size\\endcsname pt \\the\\wd0 \\space in "
+        f"\\the\\linewidth\\space \\detokenize{{{base_name}}}}}\\box0",
         "}",
         "\\captionsetup{width=\\textwidth}",
     ]
@@ -365,9 +316,7 @@ def render_csv_table(
 __all__ = [
     "MAX_ROWS",
     "caption_title",
-    "column_precision",
     "escape_latex",
-    "format_number",
     "is_number_column",
     "is_verbatim",
     "protect_verbatim",

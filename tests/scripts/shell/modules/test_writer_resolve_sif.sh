@@ -1,6 +1,6 @@
 #!/bin/bash
 # -*- coding: utf-8 -*-
-# Test file for: scripts/shell/modules/command_switching.src::_writer_resolve_sif
+# Test file for: scripts/shell/modules/container_runtime.src::_writer_resolve_sif
 #
 # Verifies the per-package SIF path resolver (operator design 8566 + sac PR #293).
 # Resolution order:
@@ -11,7 +11,7 @@
 
 THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(realpath "$THIS_DIR/../../../..")"
-MODULE="$PROJECT_ROOT/scripts/shell/modules/command_switching.src"
+MODULE="$PROJECT_ROOT/scripts/shell/modules/container_runtime.src"
 
 # Test counter
 TESTS_RUN=0
@@ -34,7 +34,7 @@ mkdir -p "$SANDBOX/proj/.cache/containers"
 
 # Copy the module into the sandbox so BASH_SOURCE-derived project_root lands
 # at $SANDBOX/proj (not the real repo).
-cp "$MODULE" "$SANDBOX/proj/scripts/shell/modules/command_switching.src"
+cp "$MODULE" "$SANDBOX/proj/scripts/shell/modules/container_runtime.src"
 mkdir -p "$SANDBOX/proj/config"
 # Stub out the load_config.sh source line + echo_info dependency.
 cat > "$SANDBOX/proj/config/load_config.sh" <<'EOF'

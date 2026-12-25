@@ -80,6 +80,19 @@ def test_renders_csv_preview(tmp_path: Path):
     assert is_real_png
 
 
+def test_a_csv_preview_shows_the_cells_as_they_are_written(tmp_path: Path):
+    # Arrange
+    pictures = []
+    for written in ("0.050", "0.05"):
+        src = tmp_path / f"p{written}.csv"
+        src.write_text(f"test,p\nage,{written}\n")
+        # Act
+        thumb = thumbnails.ensure_thumbnail(tmp_path, "tables", src)
+        pictures.append(thumb.read_bytes())
+    # Assert
+    assert pictures[0] != pictures[1]
+
+
 def test_cached_thumbnail_is_reused_first_is_not_none(tmp_path: Path):
     # Arrange
     src = tmp_path / "a.png"

@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer.figures &mdash; SciTeX Writer v2.63.0</title>
+  <title>scitex_writer.figures &mdash; SciTeX Writer v2.64.0</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -13,7 +13,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=89bf609b"></script>
+      <script src="../../_static/documentation_options.js?v=07e49155"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -221,6 +221,8 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">._mcp.handlers._figures_pipeline</span><span class="w"> </span><span class="kn">import</span> <span class="n">process</span> <span class="k">as</span> <span class="n">_process</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._mcp.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_project_path</span> <span class="k">as</span> <span class="n">_resolve_project_path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._ports</span><span class="w"> </span><span class="kn">import</span> <span class="n">project_figures</span> <span class="k">as</span> <span class="n">_project_figures</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._utils._added_media</span><span class="w"> </span><span class="kn">import</span> <span class="n">copy_is_refused</span> <span class="k">as</span> <span class="n">_copy_is_refused</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._utils._added_media</span><span class="w"> </span><span class="kn">import</span> <span class="n">link_target</span> <span class="k">as</span> <span class="n">_link_target</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._utils._saving</span><span class="w"> </span><span class="kn">import</span> <span class="n">refused</span> <span class="k">as</span> <span class="n">_refused</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._utils._saving</span><span class="w"> </span><span class="kn">import</span> <span class="n">save_float</span> <span class="k">as</span> <span class="n">_save_float</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.workspace_layout</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_workspace</span> <span class="k">as</span> <span class="n">_resolve_workspace</span>
@@ -272,7 +274,8 @@
 <span class="sd">        source path is a user-owned file outside the project, and the</span>
 <span class="sd">        project must remain self-contained after ingestion. Symlinking</span>
 <span class="sd">        here would create a dangling reference if the user later moves</span>
-<span class="sd">        or deletes the source.</span>
+<span class="sd">        or deletes the source. An image in the project's own ``scripts/``</span>
+<span class="sd">        is linked, as in the editor.</span>
 
 <span class="sd">        In contrast, figure *placement into jpg_for_compilation*</span>
 <span class="sd">        (`scripts/shell/modules/process_figures_modules/02_format_conversion.src`)</span>
@@ -292,7 +295,8 @@
 <span class="sd">            name. Without it a figure of this name is replaced.</span>
 
 <span class="sd">    Returns:</span>
-<span class="sd">        Dict with image_path, caption_path, label, version, replaced.</span>
+<span class="sd">        Dict with image_path, caption_path, label, version, replaced, and</span>
+<span class="sd">        ``warning`` when the author's own rule will refuse the copy.</span>
 <span class="sd">    """</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">project_path</span> <span class="o">=</span> <span class="n">_resolve_project_path</span><span class="p">(</span><span class="n">project_dir</span><span class="p">)</span>
@@ -312,6 +316,7 @@
             <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Image not found: </span><span class="si">{</span><span class="n">image_path</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span>
 
         <span class="n">dest_image</span> <span class="o">=</span> <span class="n">fig_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}{</span><span class="n">src_image</span><span class="o">.</span><span class="n">suffix</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">link_to</span> <span class="o">=</span> <span class="n">_link_target</span><span class="p">(</span><span class="n">src_image</span><span class="p">,</span> <span class="n">project_path</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="n">label</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">label</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"fig:</span><span class="si">{</span><span class="n">name</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">' '</span><span class="p">,</span><span class="w"> </span><span class="s1">'_'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
@@ -324,7 +329,9 @@
             <span class="n">dest_image</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
             <span class="n">src_image</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(),</span>
             <span class="n">version</span><span class="p">,</span>
+            <span class="n">link_to</span><span class="p">,</span>
         <span class="p">)</span>
+        <span class="n">warning</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">link_to</span> <span class="k">else</span> <span class="n">_copy_is_refused</span><span class="p">(</span><span class="n">project_path</span><span class="p">)</span>
 
         <span class="k">return</span> <span class="p">{</span>
             <span class="s2">"success"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
@@ -332,6 +339,7 @@
             <span class="s2">"caption_path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">caption_path</span><span class="p">),</span>
             <span class="s2">"label"</span><span class="p">:</span> <span class="n">label</span><span class="p">,</span>
             <span class="o">**</span><span class="n">saved</span><span class="p">,</span>
+            <span class="o">**</span><span class="p">({</span><span class="s2">"warning"</span><span class="p">:</span> <span class="n">warning</span><span class="p">}</span> <span class="k">if</span> <span class="n">warning</span> <span class="k">else</span> <span class="p">{}),</span>
         <span class="p">}</span>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_refused</span><span class="p">(</span><span class="n">e</span><span class="p">)</span></div>

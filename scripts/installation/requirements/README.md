@@ -15,7 +15,7 @@ Install all dependencies automatically:
 This will detect your system and install:
 - System packages (LaTeX, ghostscript, imagemagick, etc.)
 - yq (Go version) for YAML processing
-- Python packages (xlsx2csv, csv2latex, etc.)
+- Python packages (xlsx2csv, etc.)
 
 ### Selective Installation
 
@@ -202,7 +202,6 @@ GitHub Actions workflows automatically use these requirements:
 | Package | Purpose |
 |---------|---------|
 | xlsx2csv | Excel to CSV conversion |
-| csv2latex | CSV to LaTeX tables |
 | pyyaml | YAML configuration |
 
 ### Additional Tools

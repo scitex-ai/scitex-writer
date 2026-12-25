@@ -74,17 +74,21 @@ def register_tools(mcp: FastMCP) -> None:
         label: Optional[str] = None,
         doc_type: Literal["manuscript", "supplementary"] = "manuscript",
         version: Optional[str] = None,
+        source: Optional[str] = None,
     ) -> dict:
         """Add a new table (CSV + caption) to the project.
 
         version: the table's version from writer_tables_list, when you replace
         one: refused if somebody changed it since. "none" refuses a taken name.
         Without it a table of this name is replaced ("replaced" in the answer).
+        source: the file csv_content was read from; one in the project's
+        scripts/ is linked instead of copied. Leave it out when you changed the
+        content: a content that differs is written as a copy, with a warning.
         """
         from scitex_writer.tables import add
 
         return add(
-            project_dir, name, csv_content, caption, label, doc_type, version
+            project_dir, name, csv_content, caption, label, doc_type, version, source
         )
 
     @mcp.tool()

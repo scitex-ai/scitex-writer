@@ -7,6 +7,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.64.0] - 2026-12-26
+
+### Fixed
+
+- **Tables made from a CSV printed rounded numbers; look at the papers you made with 2.0.0 to 2.63.0,
+  also those already sent.** Decimal numbers were cut to three places without a word: p = 0.04996
+  became 0.05. A number below 0.01 got three figures (0.0012345 became 1.23e-03), and a column was
+  filled with zeros (0.5 became 0.50). A table now prints its CSV or Excel numbers as they are.
+  - **Find them**: `scitex-writer check-printed-numbers` names file, line, the number as written and as
+    it was printed (`cells_changed` in Python and `--json`). A compile says once which tables changed.
+  - **Repair it**: compile again with this version; `update-project` is not needed.
+  - **To print fewer digits**, round where the CSV is written, for example
+    `df.to_csv(path, float_format="%.3f")`. A table with long numbers becomes wider, so its text is
+    scaled down more. `table_decimals` now names a column whose numbers have different lengths; with
+    the level `error` this stops a compile that passed before.
+- `csv2latex` and the preview picture of a CSV show the numbers as they are written, too. Rounding you
+  ask for with `float_format` stays.
+- **Two numbers in a wide table could read as one.** In a table with more than four columns, "24" and
+  "512.30" stood 3pt apart and read as 24 512.30; an empty cell beside 3.45 read as minus 3.45. There
+  is more room between columns now, most after a number that is followed by text. A column with
+  <0.001, 1,234,567, 12.50%, 7.0 ± 1.1 or N/A counts as numbers and stands on the right; 007 and 12-14
+  are names and stand on the left. A table with up to four columns has the room it had.
+- A table is shrunk until it fits the page, also to letters nobody can read. `check-overflow`, which
+  runs with each compile, names a table whose letters are smaller than 6pt (`overflow.min_font_pt`) and
+  says what to do. With the level `error` this stops a compile that passed before.
+- **Look beside the writer folder of your projects: tables, figures and references may lie there that
+  are in no PDF.** `tables add`, `figures add` and `bib add` wrote into `<project>/01_manuscript` and
+  `<project>/00_shared` when they were run from the project folder or with `-p <project>`; the compile
+  reads `<project>/.scitex/writer`. Listing, archiving, rendering, checks, export and the MCP tools did
+  not find the paper there either. Every command, function and MCP tool now finds it as the compile does.
+  - **Files that already lie in the wrong place**: each command names them once and gives the line that
+    copies these files over. Nothing is moved, and a file with other content on the right side is not replaced.
+  - A folder that holds no paper is refused; before, a new `01_manuscript` was made in it.
+- `tables add` and `figures add` link a file from the project's `scripts/`, as the editor does, so that
+  it reaches the PDF when your code writes it again. Other files are copied; when your setting
+  `media_provenance: error` will refuse the copy, the command says so at once and not only the compile.
+- `tables add` with the name of a CSV file that does not exist is an error. The name itself was stored
+  as the table.
+- The PDF that compares two versions is built with the same container image as the manuscript.
+  `scitex-writer compile diff` did not read `paths.texlive_apptainer_sif` in the project's settings and
+  took the image in the home folder. When `SCITEX_WRITER_TEXLIVE_APPTAINER_SIF` names no file, this
+  command says so now, as a compile does.
+- An image in the project's settings that is not there is reported, by a compile and by
+  `compile diff`. The image in the home folder was taken without a word.
+- A paper with a CSV table was refused without the tool `csv2latex`, which nothing uses. It is not asked
+  for any more, nor is `xlsx2csv`.
+- An Excel table that cannot be read stops the compile with its file name, what is missing and how to
+  install it, in the manuscript, the supplementary and the revision. The short error named neither.
+- "Missing required tools" names the tools in the same line, also in the short error of a command.
+- `check-overflow` said PASS without a PDF, and after a compile that failed. It says now that there is
+  nothing to judge and why; with `--strict` or the level `error` that is an error.
+- `check-printed-numbers` says "was printed as" only when a writer up to 2.63.0 is known to have compiled
+  the paper in this folder, otherwise "would have been printed as". A compile notes its version for that.
+
 ## [2.63.0] - 2026-12-26
 
 ### Fixed

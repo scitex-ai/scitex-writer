@@ -65,7 +65,7 @@ from ..._compile._turned_off import (
 )
 from ..._utils._latexmk import DEFAULT_TIMEOUT_SEC, compile_tex, require_latexmk
 from ..utils import resolve_project_path
-from ._engine_paths import DOC_DIRS, load_doc_config, resolve_paths
+from ._engine_paths import DOC_DIRS, cfg_get, load_doc_config, resolve_paths
 
 _CFG_KEYS = {
     "compiled_tex": ("paths", "compiled_tex"),
@@ -291,7 +291,9 @@ def process(
         # Precondition before the first write: without a latexmk backend
         # (native or the TeX Live container) nothing is compiled, so no output
         # (diff .tex or PDF) may change.
-        require_latexmk(project_path)
+        image = cfg_get(cfg, ("paths", "texlive_apptainer_sif"))
+        remarks: list = []
+        require_latexmk(project_path, image, remarks)
         diff_tex = take_diff_tex(
             project_path,
             compiled_tex,
@@ -307,6 +309,7 @@ def process(
                 paths["log_dir"],
                 project_root=project_path,
                 timeout_sec=timeout_sec,
+                image_setting=image,
             )
         except Exception as exc:
             # A stale diff_pdf beside a failed compile reads as a fresh one:
@@ -324,6 +327,7 @@ def process(
             diff_tex=str(diff_tex),
             diff_pdf=str(paths["diff_pdf"]),
             pdf_bytes=pdf_bytes,
+            warnings=remarks,
         )
         result.validate()
         return result.to_dict()

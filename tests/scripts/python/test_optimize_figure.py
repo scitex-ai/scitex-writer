@@ -9,31 +9,21 @@ from pathlib import Path
 import pytest
 
 # Add scripts/python to path for imports
-ROOT_DIR = Path(__file__).resolve().parent.parent.parent
+ROOT_DIR = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT_DIR / "scripts" / "python"))
 
 pytest.importorskip("PIL")
 
-# Check for PIL dependency
-try:
-    from optimize_figure import crop_whitespace, enhance_image_quality, optimize_figure
-    from PIL import Image
-
-    HAS_PIL = True
-except ImportError:
-    HAS_PIL = False
-
-# compute_optimal_size is pure logic - try to import separately
-try:
-    from optimize_figure import compute_optimal_size
-
-    HAS_COMPUTE = True
-except ImportError:
-    HAS_COMPUTE = False
+from optimize_figure import (  # noqa: E402
+    compute_optimal_size,
+    crop_whitespace,
+    enhance_image_quality,
+    optimize_figure,
+)
+from PIL import Image  # noqa: E402
 
 
 # Tests for compute_optimal_size (pure logic - no dependencies)
-@pytest.mark.skipif(not HAS_COMPUTE, reason="compute_optimal_size not available")
 def test_compute_optimal_size_within_limits():
     """Test that image already within limits returns same dimensions."""
     # Use larger dimensions that are above 80% of publication_width_px threshold
@@ -49,7 +39,6 @@ def test_compute_optimal_size_within_limits():
     assert (new_w == 2000) and (new_h == 1600)
 
 
-@pytest.mark.skipif(not HAS_COMPUTE, reason="compute_optimal_size not available")
 def test_compute_optimal_size_width_limit():
     """Test that wide image gets scaled to fit max_width."""
     # Arrange
@@ -63,7 +52,6 @@ def test_compute_optimal_size_width_limit():
     assert (new_w == 2000) and (new_h < 1000)
 
 
-@pytest.mark.skipif(not HAS_COMPUTE, reason="compute_optimal_size not available")
 def test_compute_optimal_size_height_limit():
     """Test that tall image gets scaled to fit max_height."""
     # Arrange
@@ -77,7 +65,6 @@ def test_compute_optimal_size_height_limit():
     assert (new_h == 2000) and (new_w < 1000)
 
 
-@pytest.mark.skipif(not HAS_COMPUTE, reason="compute_optimal_size not available")
 def test_compute_optimal_size_even_dimensions():
     """Test that result has even width and height."""
     # Arrange
@@ -91,7 +78,6 @@ def test_compute_optimal_size_even_dimensions():
     assert (new_w % 2 == 0) and (new_h % 2 == 0)
 
 
-@pytest.mark.skipif(not HAS_COMPUTE, reason="compute_optimal_size not available")
 def test_compute_optimal_size_aspect_ratio_preserved():
     """Test that aspect ratio is approximately preserved."""
     # Arrange
@@ -109,7 +95,6 @@ def test_compute_optimal_size_aspect_ratio_preserved():
 
 
 # Tests for crop_whitespace (requires PIL)
-@pytest.mark.skipif(not HAS_PIL, reason="PIL (Pillow) not available")
 def test_crop_whitespace_removes_padding():
     """Test that crop_whitespace removes white borders."""
     # Create image with white border
@@ -129,7 +114,6 @@ def test_crop_whitespace_removes_padding():
     assert (cropped.width < 200) and (cropped.height < 200) and (100 <= cropped.width <= 120) and (100 <= cropped.height <= 120)
 
 
-@pytest.mark.skipif(not HAS_PIL, reason="PIL (Pillow) not available")
 def test_crop_whitespace_no_content_returns_original():
     """Test that all-white image returns original."""
     # Arrange
@@ -142,7 +126,6 @@ def test_crop_whitespace_no_content_returns_original():
     assert cropped.size == img.size
 
 
-@pytest.mark.skipif(not HAS_PIL, reason="PIL (Pillow) not available")
 def test_crop_whitespace_padding_parameter():
     """Test that padding parameter is respected."""
     # Arrange
@@ -162,7 +145,6 @@ def test_crop_whitespace_padding_parameter():
 
 
 # Tests for enhance_image_quality (requires PIL)
-@pytest.mark.skipif(not HAS_PIL, reason="PIL (Pillow) not available")
 def test_enhance_image_quality_returns_rgb():
     """Test that RGBA image is converted to RGB."""
     # Arrange
@@ -175,7 +157,6 @@ def test_enhance_image_quality_returns_rgb():
     assert enhanced.mode == "RGB"
 
 
-@pytest.mark.skipif(not HAS_PIL, reason="PIL (Pillow) not available")
 def test_enhance_image_quality_preserves_dimensions():
     """Test that enhancement preserves image dimensions."""
     # Arrange
@@ -188,7 +169,6 @@ def test_enhance_image_quality_preserves_dimensions():
     assert enhanced.size == img.size
 
 
-@pytest.mark.skipif(not HAS_PIL, reason="PIL (Pillow) not available")
 def test_enhance_image_quality_returns_image():
     """Test that enhancement returns a PIL Image."""
     # Arrange
@@ -202,7 +182,6 @@ def test_enhance_image_quality_returns_image():
 
 
 # Tests for optimize_figure (full pipeline - requires PIL)
-@pytest.mark.skipif(not HAS_PIL, reason="PIL (Pillow) not available")
 def test_optimize_figure_creates_output(tmp_path):
     """Test that optimize_figure creates output file."""
     # Create test image
@@ -219,7 +198,6 @@ def test_optimize_figure_creates_output(tmp_path):
     assert (result == str(output_path)) and (output_path.exists())
 
 
-@pytest.mark.skipif(not HAS_PIL, reason="PIL (Pillow) not available")
 def test_optimize_figure_missing_input_returns_none(tmp_path):
     """Test that optimize_figure returns None for missing file."""
     # Arrange
@@ -232,7 +210,6 @@ def test_optimize_figure_missing_input_returns_none(tmp_path):
     assert result is None
 
 
-@pytest.mark.skipif(not HAS_PIL, reason="PIL (Pillow) not available")
 def test_optimize_figure_auto_output_path(tmp_path):
     """Test that optimize_figure generates output path automatically."""
     # Arrange
@@ -249,7 +226,6 @@ def test_optimize_figure_auto_output_path(tmp_path):
     assert (result == str(expected_path)) and (expected_path.exists())
 
 
-@pytest.mark.skipif(not HAS_PIL, reason="PIL (Pillow) not available")
 def test_optimize_figure_with_crop(tmp_path):
     """Test that optimize_figure crops whitespace when enabled."""
     # Create image with white border
@@ -279,7 +255,6 @@ def test_optimize_figure_with_crop(tmp_path):
     # Actual dimensions depend on scaling logic, so just verify file was created
 
 
-@pytest.mark.skipif(not HAS_PIL, reason="PIL (Pillow) not available")
 def test_optimize_figure_respects_max_dimensions(tmp_path):
     """Test that optimize_figure respects max width/height."""
     # Create large image
@@ -299,7 +274,6 @@ def test_optimize_figure_respects_max_dimensions(tmp_path):
     assert (result_img.width <= 1000) and (result_img.height <= 1000)
 
 
-@pytest.mark.skipif(not HAS_PIL, reason="PIL (Pillow) not available")
 def test_optimize_figure_different_formats(tmp_path):
     """Test that optimize_figure handles different image formats."""
     # Test with PNG

@@ -64,6 +64,7 @@ def register_build(
     doc_type: str,
     output_tex: Path,
     project_root: Optional[Path] = None,
+    writer_version: Optional[str] = None,
 ) -> Optional[Path]:
     """Append a build record to `.scitex/writer/runtime/builds/builds.json`.
 
@@ -103,6 +104,7 @@ def register_build(
                 .replace("+00:00", "Z")
             ),
             "output_tex": str(output_tex),
+            "writer": str(writer_version or ""),
             "engine": (
                 os.getenv("SCITEX_WRITER_SELECTED_ENGINE", "")
                 or os.getenv("SCITEX_WRITER_ENGINE", "")

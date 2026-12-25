@@ -9,31 +9,18 @@ from pathlib import Path
 import pytest
 
 # Add scripts/python to path for imports
-ROOT_DIR = Path(__file__).resolve().parent.parent.parent
+ROOT_DIR = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT_DIR / "scripts" / "python"))
 
-# Check for dependencies
-try:
-    from pptx2tif import check_libreoffice_installed
-
-    HAS_SCRIPT = True
-except ImportError:
-    HAS_SCRIPT = False
-
-try:
-    from pptx2tif import (
-        batch_convert_pptx_to_tif,
-        convert_pptx_to_tif,
-        convert_pptx_to_tif_libreoffice,
-    )
-
-    HAS_FULL_SCRIPT = True
-except ImportError:
-    HAS_FULL_SCRIPT = False
+from pptx2tif import (  # noqa: E402
+    batch_convert_pptx_to_tif,
+    check_libreoffice_installed,
+    convert_pptx_to_tif,
+    convert_pptx_to_tif_libreoffice,
+)
 
 
 # Tests for check_libreoffice_installed (safe to call)
-@pytest.mark.skipif(not HAS_SCRIPT, reason="pptx2tif.py not importable")
 def test_check_libreoffice_installed_returns_bool():
     """Test that check_libreoffice_installed returns a boolean."""
     # Arrange
@@ -44,7 +31,6 @@ def test_check_libreoffice_installed_returns_bool():
 
 
 # Tests for convert_pptx_to_tif_libreoffice
-@pytest.mark.skipif(not HAS_FULL_SCRIPT, reason="pptx2tif functions not importable")
 def test_convert_pptx_missing_file_raises():
     """Test that FileNotFoundError is raised for missing input."""
     # Arrange
@@ -55,7 +41,6 @@ def test_convert_pptx_missing_file_raises():
 
 
 # Tests for batch_convert_pptx_to_tif
-@pytest.mark.skipif(not HAS_FULL_SCRIPT, reason="pptx2tif functions not importable")
 def test_batch_convert_missing_dir_raises():
     """Test that ValueError is raised for missing directory."""
     # Arrange
@@ -65,7 +50,6 @@ def test_batch_convert_missing_dir_raises():
         batch_convert_pptx_to_tif("/nonexistent/directory")
 
 
-@pytest.mark.skipif(not HAS_FULL_SCRIPT, reason="pptx2tif functions not importable")
 def test_batch_convert_empty_dir_returns_empty_list(tmp_path):
     """Test that empty directory returns empty list."""
     # Arrange
@@ -76,7 +60,6 @@ def test_batch_convert_empty_dir_returns_empty_list(tmp_path):
 
 
 # Tests for convert_pptx_to_tif (auto method selection)
-@pytest.mark.skipif(not HAS_FULL_SCRIPT, reason="pptx2tif functions not importable")
 def test_convert_auto_method_no_tools_raises():
     """Test that RuntimeError is raised when no conversion tools available."""
     # This test assumes neither LibreOffice nor python-pptx+PIL are available
@@ -91,7 +74,6 @@ def test_convert_auto_method_no_tools_raises():
         assert "not found" in str(e).lower() or "no suitable" in str(e).lower()
 
 
-@pytest.mark.skipif(not HAS_FULL_SCRIPT, reason="pptx2tif functions not importable")
 def test_convert_pptx_invalid_method_raises():
     """Test that ValueError is raised for invalid method."""
     # Arrange
@@ -101,7 +83,6 @@ def test_convert_pptx_invalid_method_raises():
         convert_pptx_to_tif("/fake/file.pptx", method="invalid_method")
 
 
-@pytest.mark.skipif(not HAS_FULL_SCRIPT, reason="pptx2tif functions not importable")
 def test_convert_pptx_path_object_support(tmp_path):
     """Test that Path objects are supported for input/output."""
     # Create a fake pptx file
@@ -123,7 +104,6 @@ def test_convert_pptx_path_object_support(tmp_path):
         assert not isinstance(e, TypeError)
 
 
-@pytest.mark.skipif(not HAS_FULL_SCRIPT, reason="pptx2tif functions not importable")
 def test_batch_convert_recursive_flag(tmp_path):
     """Test that recursive flag is handled."""
     # Create subdirectory structure
@@ -138,7 +118,6 @@ def test_batch_convert_recursive_flag(tmp_path):
     assert isinstance(result, list)
 
 
-@pytest.mark.skipif(not HAS_FULL_SCRIPT, reason="pptx2tif functions not importable")
 def test_convert_pptx_string_path_support(tmp_path):
     """Test that string paths are supported."""
     # Arrange
@@ -155,18 +134,6 @@ def test_convert_pptx_string_path_support(tmp_path):
         assert not isinstance(e, TypeError)
 
 
-# Integration-style tests (will skip if dependencies missing)
-@pytest.mark.skipif(not HAS_FULL_SCRIPT, reason="pptx2tif functions not importable")
-def test_module_imports_successfully():
-    """Test that the module imports without errors."""
-    # If we got here, imports succeeded
-    # Arrange
-    # Act
-    # Assert
-    assert HAS_FULL_SCRIPT is True
-
-
-@pytest.mark.skipif(not HAS_SCRIPT, reason="pptx2tif.py not importable")
 def test_check_libreoffice_returns_bool_without_raising():
     """check_libreoffice_installed returns a bool and never raises."""
     # Arrange

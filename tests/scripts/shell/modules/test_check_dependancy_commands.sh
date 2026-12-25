@@ -59,10 +59,7 @@ assert_failure() {
 # Deterministic contracts for the table-tool dependency guard (2.43.1).
 #
 # The real functions are EXTRACTED from the committed module at test time (not
-# re-typed), so these regression-test the actual guard logic. Tool *absence* is
-# made deterministic with a restricted PATH that has find/grep but no
-# xlsx2csv/csv2latex and a python3 stub that always exits 1 (so
-# `python3 -c "import xlsx2csv"` fails regardless of what the host python has).
+# re-typed), so these regression-test the actual guard logic.
 # ---------------------------------------------------------------------------
 MODULE="scripts/shell/modules/check_dependancy_commands.sh"
 REPO_ROOT="$(realpath "$THIS_DIR/../../../..")"
@@ -81,62 +78,16 @@ extract_fn() {
     ' "$REPO_ROOT/$MODULE"
 }
 
-# A PATH that has find/grep (needed by the guard) but NO table tools, plus a
-# python3 stub whose import of xlsx2csv/csv2latex always fails.
-restricted_path() {
-    local bin
-    bin=$(mktemp -d)
-    ln -s "$(command -v find)" "$bin/find"
-    ln -s "$(command -v grep)" "$bin/grep"
-    printf '#!/bin/sh\nexit 1\n' > "$bin/python3"
-    chmod +x "$bin/python3"
-    echo "$bin"
-}
-
 # Load the real guard functions + color vars into this shell (run once in main).
 load_module_functions() {
     RED='\033[0;31m'
     NC='\033[0m'
     PKG_MANAGER="apt"
     SUDO_PREFIX=""
-    eval "$(extract_fn check_xlsx2csv)"
-    eval "$(extract_fn check_csv2latex)"
     eval "$(extract_fn echo_error)"
 }
 
-# Contract 1: a table-less manuscript does NOT require xlsx2csv/csv2latex.
-test_table_less_workspace_does_not_require_table_tools() {
-    # Arrange
-    local d rb
-    d=$(mktemp -d); mkdir -p "$d/01_manuscript/contents"
-    rb=$(restricted_path)
-    # Act + Assert: with no table sources, the guard returns 0 (not required),
-    # even though the tools are guaranteed absent under the restricted PATH.
-    assert_success "( cd '$d' && PATH='$rb' && check_xlsx2csv >/dev/null 2>&1 )" \
-        "table-less: check_xlsx2csv is NOT required"
-    assert_success "( cd '$d' && PATH='$rb' && check_csv2latex >/dev/null 2>&1 )" \
-        "table-less: check_csv2latex is NOT required"
-    rm -rf "$d" "$rb"
-}
-
-# Contract 2: a workspace containing xlsx/xls/csv table sources STILL requires
-# them when unavailable.
-test_with_table_source_still_requires_tools_when_unavailable() {
-    # Arrange
-    local d rb
-    d=$(mktemp -d); mkdir -p "$d/01_manuscript/contents/tables/caption_and_media"
-    echo "1,2" > "$d/01_manuscript/contents/tables/caption_and_media/1_tab.csv"
-    rb=$(restricted_path)
-    # Act + Assert: a table source is present AND the tools are unavailable,
-    # so the guard returns 1 (required) — it must not silently drop them.
-    assert_failure "( cd '$d' && PATH='$rb' && check_xlsx2csv >/dev/null 2>&1 )" \
-        "with-table: check_xlsx2csv IS required when absent"
-    assert_failure "( cd '$d' && PATH='$rb' && check_csv2latex >/dev/null 2>&1 )" \
-        "with-table: check_csv2latex IS required when absent"
-    rm -rf "$d" "$rb"
-}
-
-# Contract 3: the missing-required-tools diagnostic reaches STDERR (so the
+# Contract: the missing-required-tools diagnostic reaches STDERR (so the
 # Hub's stderr_tail can surface it) — not stdout.
 test_missing_required_report_reaches_stderr_not_stdout() {
     # Arrange
@@ -156,8 +107,6 @@ main() {
 
     load_module_functions
 
-    test_table_less_workspace_does_not_require_table_tools
-    test_with_table_source_still_requires_tools_when_unavailable
     test_missing_required_report_reaches_stderr_not_stdout
 
     echo "========================================"

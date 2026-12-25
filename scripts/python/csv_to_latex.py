@@ -59,91 +59,12 @@ def _is_verbatim(value) -> bool:
     """True if a header/cell already carries explicit LaTeX or math.
 
     A value containing ``$`` (math) or ``\\`` (a LaTeX command) is authored
-    intentionally — pass it through verbatim (no escaping, number-formatting,
+    intentionally — pass it through verbatim (no escaping
     or title-casing) so e.g. ``$R^2$``, ``$p$``, ``$N_{\\mathrm{perm}}$`` or
     ``\\textit{r}`` render. Plain values are still escaped (safe). Rare literal
     ``$`` in plain data must be escaped by the author as ``\\$``.
     """
     return "$" in str(value) or "\\" in str(value)
-
-
-#: Text that is a number to print as one. "007", "1e5" and "+3" are not: they
-#: may be the names of subjects, and stay as they are written.
-_NUMBER = re.compile(r"-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE]-\d+)?\Z|-?\.\d+\Z")
-_WHOLE = re.compile(r"-?(?:0|[1-9]\d*)\Z")
-
-
-def format_number(val):
-    """Format numbers appropriately for LaTeX."""
-    if isinstance(val, str):
-        text = val.strip()
-        if _WHOLE.match(text) or not _NUMBER.match(text):
-            return text
-    try:
-        # Try to convert to float
-        num = float(val)
-
-        # Check if it's actually an integer
-        if num.is_integer():
-            return str(int(num))
-        else:
-            # Format with appropriate decimal places
-            if abs(num) < 0.01 and num != 0:
-                # Scientific notation for very small numbers
-                return f"{num:.2e}"
-            else:
-                # Regular decimal notation
-                return f"{num:.3f}".rstrip("0").rstrip(".")
-    except (ValueError, TypeError):
-        # Not a number, return as is
-        return val
-
-
-def _value_decimals(val):
-    """Decimal places ``val`` shows under :func:`format_number`, or None for a
-    non-number / NaN (or a scientific-notation tiny value, which is left
-    unaligned). Using format_number's own output keeps the column precision in
-    lockstep with the per-cell display (e.g. the 3-dp cap), so alignment never
-    *uncaps* precision — it only pads shorter values to the column max.
-    """
-    if isinstance(val, str) and not _NUMBER.match(val.strip()):
-        return None
-    try:
-        num = float(val)
-    except (ValueError, TypeError):
-        return None
-    if num != num:  # NaN
-        return None
-    disp = format_number(val)
-    if "e" in disp or "E" in disp:  # scientific notation (very small): unaligned
-        return None
-    return len(disp.split(".")[1]) if "." in disp else 0
-
-
-def column_precision(values):
-    """Target decimal precision for a column so its numbers align.
-
-    The max decimal places among the column's numeric cells, but only when the
-    column actually has a fractional value. Returns ``None`` for an all-integer
-    or non-numeric column (leave those untouched: counts like ``288`` stay
-    ``288``, never ``288.000``).
-    """
-    decimals = [d for d in (_value_decimals(v) for v in values) if d is not None]
-    if not decimals:
-        return None
-    target = max(decimals)
-    return target if target > 0 else None
-
-
-def _format_aligned(val, precision):
-    """Pad ``val`` to a fixed ``precision`` (trailing zeros) so a column's
-    numbers line up. Falls back to ``format_number`` when there's no target
-    precision, or for non-numbers / scientific-notation cells (left as-is)."""
-    if precision is None or _value_decimals(val) is None:
-        return format_number(val)
-    if isinstance(val, str) and _WHOLE.match(val.strip()):
-        return f"{val.strip()}.{'0' * precision}"  # a float would lose digits
-    return f"{float(val):.{precision}f}"
 
 
 def csv_to_latex(csv_file, output_file, caption=None, label=None, max_rows=30):
@@ -260,9 +181,7 @@ def csv_to_latex(csv_file, output_file, caption=None, label=None, max_rows=30):
     lines.append(" & ".join(headers) + " \\\\")
     lines.append("\\midrule")
 
-    # Data rows. Pre-compute each column's decimal precision so its numbers
-    # align (e.g. 0.333 / 0.35 -> 0.333 / 0.350); all-integer columns stay bare.
-    col_prec = {col: column_precision(df[col]) for col in df.columns}
+    # Data rows: a number is printed as it is written, never rounded or padded.
     for idx, row in df.iterrows():
         values = []
         is_separator = idx == marker
@@ -271,14 +190,13 @@ def csv_to_latex(csv_file, output_file, caption=None, label=None, max_rows=30):
             val = row[col]
 
             # Format the value. Pass through verbatim if it carries explicit
-            # LaTeX/math ("$p<0.001$"); otherwise number-format + escape.
+            # LaTeX/math ("$p<0.001$"); otherwise escape.
             if pd.notna(val) and str(val).strip():
                 if not is_separator:
                     if _is_verbatim(val):
                         val = str(val)
                     else:
-                        val = _format_aligned(val, col_prec[col])
-                        val = escape_latex(val)
+                        val = escape_latex(str(val).strip())
             else:
                 val = "--"  # Display for missing values
 
