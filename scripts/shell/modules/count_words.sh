@@ -134,6 +134,16 @@ count_tables() {
 
 count_figures() {
     _count_elements "$SCITEX_WRITER_FIGURE_COMPILED_DIR" "[0-9]*.tex" "$SCITEX_WRITER_WORDCOUNT_DIR/figure_count.txt"
+    # Figures written in the text itself, as in a paper that was brought in.
+    local left_out section_tex count
+    left_out="$(left_out_files)"
+    count=$(cat "$SCITEX_WRITER_WORDCOUNT_DIR/figure_count.txt")
+    for section_tex in "$SCITEX_WRITER_ROOT_DIR"/contents/*.tex; do
+        [ -f "$section_tex" ] || continue
+        grep -qxF "${section_tex#./}" <<<"$left_out" && continue
+        count=$((count + $(grep -cE '^[^%]*\\begin\{figure\*?\}' "$section_tex")))
+    done
+    echo "$count" >"$SCITEX_WRITER_WORDCOUNT_DIR/figure_count.txt"
 }
 
 # Files whose text is not printed, for nobody wrote it yet: they count as 0.

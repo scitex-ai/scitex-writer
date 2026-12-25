@@ -45,7 +45,7 @@ The tools used most; `scitex-writer mcp list-tools` prints all of them.
 | `writer_article_validate_bundle` | Validate an article bundle |
 | `writer_article_list_profiles` | Layout profiles visible from a project |
 | `writer_migration_to_overleaf` | Export to Overleaf |
-| `writer_migration_from_overleaf` | Import from Overleaf |
+| `writer_migration_from_overleaf` | Import a finished paper: Overleaf ZIP, `.docx`, `.tex` |
 | `writer_project_clone` | Create a project from the template |
 | `writer_project_get_pdf` | Get compiled PDF |
 | `writer_project_info` | Get project info |

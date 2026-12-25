@@ -33,6 +33,7 @@ from _expand_inputs import (  # noqa: E402,F401  (re-exported)
 )
 from _figure_anchors import inject_recorder as inject_figure_recorder  # noqa: E402
 from _printed_claims import count_printed_claims  # noqa: E402
+from _project_pictures import link_project_pictures  # noqa: E402
 from _signature_footer import (  # noqa: E402
     build_footer_injection,
     footer_already_present,
@@ -46,6 +47,7 @@ from _theme import read_config_theme as _read_config_theme  # noqa: E402,F401
 from _theme import resolve_dark_mode as _resolve_dark_mode  # noqa: E402
 from _unwritten_rule import leave_out_unwritten  # noqa: E402
 from _verification_box import drop_box_without_marks  # noqa: E402
+from _user_preamble import inject_user_preamble  # noqa: E402
 
 # Unique marker for the inlined dark-mode block; also used as the idempotency
 # sentinel so a repeated flatten does not stack a second copy.
@@ -134,6 +136,12 @@ def compile_tex_structure(
         expanded_content = leave_out_unwritten(expanded_content, runtime)
     expanded_content = drop_box_without_marks(expanded_content, runtime)
     expanded_content = count_printed_claims(expanded_content, runtime)
+
+    expanded_content = inject_user_preamble(
+        expanded_content, base_tex.resolve().parent.parent
+    )
+    # A picture named by its path in the project's main folder.
+    expanded_content = link_project_pictures(expanded_content, base_tex)
 
     # Inject PDF metadata + \scitexBuildID macro (+ the LIVE \writer@version for
     # the clew colophon "Compiled by SciTeX Writer vX.Y.Z") before \begin{document}

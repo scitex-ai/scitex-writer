@@ -248,7 +248,10 @@ class WorkspaceFiles:
         another project's folder are not listed either.
         """
         try:
-            with open_folder_below(*self.place(folder)) as opened:
+            top, below = self.place(folder)
+            if below == ".":  # the project folder itself
+                return sorted(fnmatch.filter(os.listdir(top), pattern))
+            with open_folder_below(top, below) as opened:
                 return sorted(fnmatch.filter(os.listdir(opened), pattern))
         except UNREADABLE:
             return []

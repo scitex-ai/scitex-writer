@@ -21,6 +21,7 @@ from scitex_writer._ports import scholar_cli as _scholar_cli
 
 from .._saving import refused_save
 from ..scholar_scope import resolve_scholar_scope
+from .bib import bib_texts
 
 BIB_DIR = Path("00_shared") / "bib_files"
 BIB_FILE = BIB_DIR / "bibliography.bib"
@@ -121,8 +122,8 @@ def handle_scholar_add_to_manuscript(request, project):
         existing = old or b""
         all_bib = existing.decode("utf-8") + "".join(
             text
-            for name, text in project.files.texts(BIB_DIR, "*.bib")
-            if name != BIB_FILE.name
+            for _name, path, text in bib_texts(project.files)
+            if path != BIB_FILE.as_posix()
         )
         added["key"] = _unique_key(all_bib, derive_citation_key(md))
         separator = b"\n" if existing and not existing.endswith(b"\n") else b""
@@ -155,7 +156,7 @@ def key_for_doi(files, doi: str) -> str | None:
     want = _normalize_doi(doi)
     if not want:
         return None
-    for _name, text in files.texts(BIB_DIR, "*.bib", errors="replace"):
+    for _name, _path, text in bib_texts(files):
         heads = list(_ENTRY_RE.finditer(text))
         for i, head in enumerate(heads):
             end = heads[i + 1].start() if i + 1 < len(heads) else len(text)
@@ -242,6 +243,14 @@ def format_bib_entry(key: str, md: dict) -> str:
         fields.append(f"  year    = {{{_tex_value(basic['year'])}}}")
     if pub.get("journal"):
         fields.append(f"  journal = {{{_tex_value(pub['journal'])}}}")
+    if pub.get("volume"):
+        fields.append(f"  volume  = {{{_tex_value(pub['volume'])}}}")
+    if pub.get("issue"):
+        fields.append(f"  number  = {{{_tex_value(pub['issue'])}}}")
+    first, last = pub.get("first_page"), pub.get("last_page")
+    pages = f"{first}--{last}" if first and last and first != last else first
+    if pages := pages or pub.get("pages"):
+        fields.append(f"  pages   = {{{_tex_value(pages)}}}")
     if id_.get("doi"):
         fields.append(
             f"  doi     = {{{str(id_['doi']).replace('{', '').replace('}', '')}}}"

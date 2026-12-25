@@ -59,12 +59,23 @@ def _style_fallback(input_path: Path) -> Optional[Path]:
     return None
 
 
+def _in_project_folder(input_file: str) -> Optional[Path]:
+    """``input_file`` in the main folder of ``<project>/.scitex/writer``."""
+    workspace = Path.cwd()
+    written = Path(input_file)
+    if workspace.parts[-2:] != (".scitex", "writer") or written.is_absolute():
+        return None
+    candidate = workspace.parents[1] / written
+    return candidate if candidate.is_file() else None
+
+
 def _resolve_input(input_file: str, file_path: Path) -> Tuple[str, Path]:
     r"""``(name with .tex, path)`` for an ``\input{input_file}`` in ``file_path``.
 
     ``./``-prefixed paths are relative to the compile directory (the project
     root); others to the including file's directory. A missing latex_styles
-    path falls back to 00_shared/latex_styles (see _style_fallback).
+    path falls back to 00_shared/latex_styles (see _style_fallback). A path
+    that is in neither place is looked up from the project's main folder.
     """
     if not input_file.endswith(".tex"):
         input_file += ".tex"
@@ -73,6 +84,8 @@ def _resolve_input(input_file: str, file_path: Path) -> Tuple[str, Path]:
         input_path = file_path.parent / input_path
     if not input_path.exists():
         fb = _style_fallback(input_path)
+        if fb is None:
+            fb = _in_project_folder(input_file)
         if fb is not None:
             input_path = fb
     return input_file, input_path

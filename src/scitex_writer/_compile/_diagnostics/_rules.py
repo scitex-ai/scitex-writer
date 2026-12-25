@@ -35,8 +35,9 @@ FULL_LOG_HINT = (
 )
 
 MISSING_CITATION_HINT = (
-    "Citation key '{key}' is not in the bibliography: add the entry to the "
-    ".bib file or fix the key"
+    "Citation key '{key}' is not in your .bib files: correct the key, or add the "
+    "entry. A .bib file belongs in the project's main folder or in "
+    "00_shared/bib_files"
 )
 
 #: What an author writes in place of a character that no font has.
@@ -90,8 +91,8 @@ ERROR_RULES: tuple[Rule, ...] = (
     Rule(
         MISSING_FILE,
         re.compile(r"File [`'](?P<name>[^`']+)' not found"),
-        "'{name}' was not found: check the path and file name (relative to the "
-        "project root) or add the missing file",
+        "'{name}' is not in the project: correct its path or add the file. "
+        "A path starts at the project's main folder",
     ),
     Rule(
         UNDEFINED_CONTROL_SEQUENCE,

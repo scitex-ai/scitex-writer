@@ -174,14 +174,18 @@ def _strip_comments(text):
 def count_includegraphics(compiled_tex):
     """Count the \\includegraphics the compiled .tex issues: comments and the
     bodies of macro definitions (a definition is not a use) are excluded, and
-    so is the bare name, as in \\LetLtxMacro{\\DIFOincludegraphics}{\\includegraphics}
+    so are PDF pictures (drawn with lines, they embed no image to count) and
+    the bare name, as in \\LetLtxMacro{\\DIFOincludegraphics}{\\includegraphics}
     of the revision's preamble."""
     try:
         text = Path(compiled_tex).read_text(encoding="utf-8", errors="replace")
     except OSError:
         return None
     body = strip_macro_definitions(_strip_comments(text))
-    return len(re.findall(r"\\includegraphics\*?\s*[\[{]", body))
+    vector = re.findall(
+        r"\\includegraphics\*?\s*(?:\[[^\]]*\]\s*)*\{[^{}]*\.pdf\s*\}", body, re.I
+    )
+    return len(re.findall(r"\\includegraphics\*?\s*[\[{]", body)) - len(vector)
 
 
 def count_pdf_images(pdf_path):
@@ -450,7 +454,7 @@ def main():
     if n_graphics is None:
         log_warn("could not read compiled .tex -- skipping figure-embedding check")
     elif n_graphics == 0:
-        log_pass("no figures referenced (\\includegraphics count = 0)")
+        log_pass("no images to embed (\\includegraphics count = 0, PDF not counted)")
     else:
         m_images = count_pdf_images(args.pdf) if args.pdf else None
         if m_images is None:

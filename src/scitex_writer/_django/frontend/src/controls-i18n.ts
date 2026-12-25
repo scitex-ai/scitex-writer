@@ -9,6 +9,7 @@ const STRINGS = {
     importExport: "Import / Export", project: "Project Info", shortcuts: "Shortcuts",
     downloadWhole: "Download the whole PDF", downloadSection: "Download this section only (preview)",
     exampleNotInPdf: "Example, not in the PDF. Change its text or its file to use it.",
+    caption: "Caption", captionDraft: "Caption. If empty: the name of the file.",
   },
   ja: {
     compileMode: "コンパイルモード", draft: "ドラフト（現在の節のみ）", full: "完全（全文）",
@@ -19,6 +20,7 @@ const STRINGS = {
     importExport: "インポート / エクスポート", project: "プロジェクト情報", shortcuts: "ショートカット",
     downloadWhole: "全文のPDFをダウンロード", downloadSection: "この節だけをダウンロード（プレビュー）",
     exampleNotInPdf: "見本です。PDFには入りません。文か図表のファイルを変えると入ります。",
+    caption: "図の説明", captionDraft: "図の説明。空のときはファイル名になります。",
   },
 } as const;
 

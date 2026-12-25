@@ -573,14 +573,13 @@ class TestImport:
         # Assert
         assert len(bib_files) >= 1
 
-    def test_import_copies_at_least_one_figure(self, imported_project):
+    def test_import_keeps_the_path_a_figure_has_in_the_paper(self, imported_project):
         # Arrange
         _result, out = imported_project
-        figures = out / "01_manuscript" / "contents" / "figures" / "caption_and_media"
         # Act
-        images = list(figures.glob("*"))
+        figure = out / "images" / "fig1.png"
         # Assert
-        assert len(images) >= 1
+        assert figure.is_file()
 
     def test_import_writes_title_file(self, imported_project):
         # Arrange
