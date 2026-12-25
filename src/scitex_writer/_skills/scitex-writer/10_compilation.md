@@ -157,7 +157,8 @@ installed package, so the PDF records what built it:
   `00_shared/`) or in `~/.scitex/writer/config.yaml`, or export
   `SCITEX_WRITER_SIGNATURE_FOOTER=0`.
 
-The compile output includes the word counts, per section.
+The compile output includes the word counts, per section; for a Japanese text the character counts
+([09_length-limits.md](09_length-limits.md)).
 
 ## Common Issues
 

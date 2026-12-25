@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- A Japanese paper is counted in characters (文字数): every printed character counts as one,
+  punctuation, Latin letters and digits included, white space not. The first page, the compile
+  output, `count_words` and `check-limits` say the unit. The first page of such a paper has its line
+  in Japanese. Before, `texcount` counted a kana or kanji as one "word" and left out punctuation.
+  Papers in other languages are counted in words as before. `limits.unit: characters | words | auto`
+  overrides the choice.
+- `limits.characters` in `config/config_manuscript.yaml`: the limits of a text counted in
+  characters. `limits.words` is not applied to it, and `check-limits` says so.
+- `limits.words` and `limits.characters` take any section file: `<name>: 200` for
+  `contents/<name>.tex`.
+
+### Changed
+- `update-project` replaces `contents/wordcount.tex` when it is a line this package shipped. A line
+  you changed stays, and the compile says that it may still call the characters words.
+
 ## [2.61.0] - 2026-12-25
 
 ### Added

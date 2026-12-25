@@ -16,7 +16,7 @@ The tools used most; `scitex-writer mcp list-tools` prints all of them.
 | `writer_compile_supplementary` | Compile supplementary |
 | `writer_compile_revision` | Compile revision |
 | `writer_compile_diff` | PDF of the changes between two versions |
-| `writer_count_words` | Count words, figures and tables per section |
+| `writer_count_words` | Count words (Japanese: characters), figures and tables per section |
 | `writer_figures_add` | Add figure |
 | `writer_figures_list` | List figures |
 | `writer_figures_remove` | Remove figure |

@@ -32,10 +32,13 @@ class WordCountResult:
     """Per-key counts, e.g. {abstract, introduction, ..., figures, tables, imrd}."""
 
     total: int = 0
-    """IMRaD word total (introduction+methods+results+discussion)."""
+    """IMRaD total in ``unit`` (introduction+methods+results+discussion)."""
 
     output_files: List[str] = field(default_factory=list)
     """Absolute paths of the per-key count files written (one integer each)."""
+
+    unit: str = "words"
+    """What the text counts are: 'words', or 'characters' for a Japanese text."""
 
     error: Optional[str] = None
     """Actionable error message when ``success`` is False; else None."""
@@ -45,6 +48,7 @@ class WordCountResult:
         return {
             "success": self.success,
             "doc_type": self.doc_type,
+            "unit": self.unit,
             "counts": self.counts,
             "total": self.total,
             "output_files": self.output_files,
@@ -72,7 +76,7 @@ class WordCountResult:
         if not self.success:
             return f"WordCount({self.doc_type}) FAILED: {self.error}"
         parts = ", ".join(f"{k}={v}" for k, v in self.counts.items())
-        return f"WordCount({self.doc_type}) total={self.total} [{parts}]"
+        return f"WordCount({self.doc_type}) total={self.total} {self.unit} [{parts}]"
 
 
 __all__ = ["WordCountResult"]

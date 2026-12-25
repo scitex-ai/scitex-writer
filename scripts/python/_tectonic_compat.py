@@ -11,6 +11,23 @@
 import re
 from pathlib import Path
 
+from _printed_claims import _argument
+
+_COUNT_LINE = re.compile(r"(?<![A-Za-z{\\])\\scitexcountline(?=\{[^{}#]+\})")
+
+
+def _inline_count_line(content: str) -> str:
+    r"""``\scitexcountline{file}{English}`` as the line that is printed."""
+    while match := _COUNT_LINE.search(content):
+        name, at = _argument(content, match.end())
+        line, end = _argument(content, at)
+        if line is None:
+            break
+        if Path(name).is_file():
+            line = Path(name).read_text(encoding="utf-8")
+        content = content[: match.start()] + line + content[end:]
+    return content
+
 
 def apply_tectonic_compat(expanded_content: str, base_tex: Path) -> str:
     r"""Rewrite the flattened TeX for tectonic compatibility.
@@ -38,6 +55,11 @@ def apply_tectonic_compat(expanded_content: str, base_tex: Path) -> str:
         expanded_content,
         flags=re.MULTILINE,
     )
+
+    def _counted_in_characters(count_file):
+        return Path(count_file).with_name("unit.txt").is_file()
+
+    expanded_content = _inline_count_line(expanded_content)
 
     # Replace \readwordcount{file} with actual file contents
     def replace_wordcount(match):
@@ -74,6 +96,8 @@ def apply_tectonic_compat(expanded_content: str, base_tex: Path) -> str:
     def replace_wordcount_noun(match):
         count_text = replace_wordcount(match)
         noun = match.group(2) if count_text == "1" else match.group(3)
+        if noun in ("word", "words") and _counted_in_characters(match.group(1)):
+            noun = noun.replace("word", "character")
         return f"{count_text}~{noun}"
 
     expanded_content = re.sub(

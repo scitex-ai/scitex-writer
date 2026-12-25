@@ -144,11 +144,12 @@ def check_limits(
     strict: bool = False,
     timeout: int = 60,
 ) -> dict:
-    """Validate per-section word limits + the reference cap (``limits:`` block).
+    """Validate per-section length limits + the reference cap (``limits:`` block).
 
     Fast pre-compile check: reads ``config/config_<doc_type>.yaml`` and compares
-    the ``limits:`` block against ``texcount`` word counts + unique ``\\cite``
-    keys. Over-limit is a warning by default; ``strict`` (or ``limits.strict`` /
+    the ``limits:`` block against the text (``limits.words``, or
+    ``limits.characters`` for a Japanese text; each message names the unit) +
+    unique ``\\cite`` keys. Over-limit is a warning by default; ``strict`` (or ``limits.strict`` /
     ``SCITEX_WRITER_LINT_STRICT=1``) promotes breaches to errors and a non-zero
     exit code.
 

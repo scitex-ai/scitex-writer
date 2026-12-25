@@ -53,9 +53,9 @@ def _texlive_sif() -> Path | None:
     return None
 
 
-def _runner(work: Path):
-    """argv prefix that runs pdflatex in ``work``, or None."""
-    if shutil.which("pdflatex"):
+def _runner(work: Path, engine: str = "pdflatex"):
+    """argv prefix that runs ``engine`` in ``work``, or None."""
+    if shutil.which(engine):
         return []
     sif = _texlive_sif()
     if sif is not None and shutil.which("apptainer"):
@@ -88,12 +88,19 @@ def _project(tmp_path: Path, counts: dict[str, int]) -> Path:
 
 
 def _compiled_line(tmp_path: Path, counts: dict[str, int]) -> re.Match:
+    text = _page_text(_project(tmp_path, counts), "pdflatex")
+    match = _LINE.search(" ".join(text.split()))
+    assert match, "word-count line not found in the PDF text"
+    return match
+
+
+def _page_text(project: Path, engine: str) -> str:
+    """The text of the PDF that two runs of ``engine`` make of the paper."""
     if not shutil.which("pdftotext"):
         pytest.skip("pdftotext not available")
-    project = _project(tmp_path, counts)
-    runner = _runner(project)
+    runner = _runner(project, engine)
     if runner is None:
-        pytest.skip("neither pdflatex nor the texlive SIF is available")
+        pytest.skip(f"neither {engine} nor the texlive SIF is available")
     subprocess.run(
         [sys.executable, str(_FLATTEN), "01_manuscript/base.tex",
          "01_manuscript/manuscript.tex", "--quiet"],
@@ -102,18 +109,15 @@ def _compiled_line(tmp_path: Path, counts: dict[str, int]) -> re.Match:
     env = {"PATH": os.environ.get("PATH", os.defpath), "HOME": str(project)}
     for _ in range(2):
         subprocess.run(
-            [*runner, "pdflatex", "-interaction=nonstopmode",
+            [*runner, engine, "-interaction=nonstopmode",
              "-output-directory=01_manuscript", "01_manuscript/manuscript.tex"],
             cwd=str(project), capture_output=True, text=True, env=env,
         )  # fmt: skip
     pdf = project / "01_manuscript" / "manuscript.pdf"
     assert pdf.is_file(), "no PDF was produced"
-    text = subprocess.run(
+    return subprocess.run(
         ["pdftotext", str(pdf), "-"], capture_output=True, text=True, check=True
     ).stdout
-    match = _LINE.search(" ".join(text.split()))
-    assert match, "word-count line not found in the PDF text"
-    return match
 
 
 def _noun_agrees(count: str, noun: str, singular: str) -> bool:
@@ -147,6 +151,47 @@ def test_table_noun_agrees_with_the_compiled_table_total(tmp_path):
     line = _compiled_line(tmp_path, counts)
     # Assert
     assert _noun_agrees(line.group(3), line.group(4), "table")
+
+
+def _characters_counted(project: Path, abstract: str) -> Path:
+    """``project`` with ``abstract``, counted by the engine's real script."""
+    contents = project / "01_manuscript" / "contents"
+    text = f"\\begin{{abstract}}\n{abstract}\n\\end{{abstract}}\n"
+    (contents / "abstract.tex").write_text(text, encoding="utf-8")
+    script = _REPO_ROOT / "scripts/python/_character_count.py"
+    subprocess.run(
+        [sys.executable, str(script), str(project), "manuscript",
+         str(contents / "wordcounts")], check=True, capture_output=True,
+    )  # fmt: skip
+    return project
+
+
+def test_a_japanese_paper_has_a_japanese_line(tmp_path):
+    # Arrange
+    project = _characters_counted(
+        _project(tmp_path, {"figure": 1}), "本研究では、AI を使った。"
+    )
+    # Act
+    text = "".join(_page_text(project, "xelatex").split())
+    # Assert
+    assert re.search(
+        r"図1点、表\d点、要旨13文字、本文0文字（はじめに0、方法0、結果0、考察0）", text
+    )
+
+
+def test_an_older_line_of_the_author_says_characters(tmp_path):
+    # Arrange
+    project = _characters_counted(
+        _project(tmp_path, {"figure": 1}), "本研究では、AI を使った。"
+    )
+    (project / "01_manuscript/contents/wordcount.tex").write_text(
+        "\\readwordcountnoun{./01_manuscript/contents/wordcounts/abstract_count.txt}"
+        "{word}{words} in the abstract"
+    )
+    # Act
+    text = " ".join(_page_text(project, "xelatex").split())
+    # Assert
+    assert "13 characters in the abstract" in text
 
 
 if __name__ == "__main__":

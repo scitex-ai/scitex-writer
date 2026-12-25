@@ -99,11 +99,12 @@ def limits(
     strict: bool = False,
     handler: _Optional[_Callable[..., dict]] = None,
 ) -> dict:
-    """Validate section word limits + the reference cap (the ``limits:`` block).
+    """Validate section length limits + the reference cap (the ``limits:`` block).
 
     Fast pre-compile check — the same one ``compile`` runs as a gate. Reads the
     ``limits:`` block from ``config/config_<doc_type>.yaml`` and compares it
-    against ``texcount`` word counts + unique ``\\cite`` keys. Over-limit is a
+    against the length of the text (words, or characters for a Japanese text;
+    each message names the unit) + unique ``\\cite`` keys. Over-limit is a
     warning by default; ``strict=True`` (or ``limits.strict`` /
     ``SCITEX_WRITER_LINT_STRICT=1``) makes breaches errors with a non-zero
     ``exit_code``.
