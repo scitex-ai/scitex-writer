@@ -10,7 +10,7 @@ Everything that touches image files, in the order ``process`` runs it:
                                      drop derived symlinks from ``jpg_dir`` while
                                      PRESERVING (and warning about) real user files.
 2. :func:`ensure_lower_letter_id` -- ``01A_panel.png`` -> ``01a_panel.png``.
-3. :func:`cleanup_panel_captions` -- delete stray ``NN<letter>_*.tex`` (panels get none).
+3. :func:`cleanup_panel_captions` -- delete empty ``NN<letter>_*.tex`` (panels get none).
 4. :func:`ensure_caption`         -- default ``NN_*.tex`` where a MAIN figure has none.
 5. :func:`convert_formats`        -- the cascade: PPTX->TIF, TIF->PNG, MMD->PNG, PNG->JPG.
 6. :func:`compose_panels`         -- tile ``NN<letter>_*.jpg`` panels into ``NN.jpg``.
@@ -40,6 +40,7 @@ from ..._utils._figure_image import (
     to_png,
     trim_whitespace,
 )
+from ..._utils._unwritten_caption import without_placeholder
 
 CAPTION_SOURCE_SUFFIXES = (
     ".tif",
@@ -136,8 +137,13 @@ def init_figures(
     return warnings
 
 
-def ensure_lower_letter_id(caption_media_dir: Path) -> int:
-    """Stage 2: lowercase an uppercase panel id (``01A_panel`` -> ``01a_panel``)."""
+def ensure_lower_letter_id(
+    caption_media_dir: Path, warnings: Optional[List[str]] = None
+) -> int:
+    """Stage 2: lowercase an uppercase panel id (``01A_panel`` -> ``01a_panel``).
+
+    A file is never renamed over another one: both stay and ``warnings`` says so.
+    """
     renamed = 0
     for path in sorted(caption_media_dir.glob("[0-9]*")):
         letter = panel_letter(path.stem)
@@ -145,22 +151,55 @@ def ensure_lower_letter_id(caption_media_dir: Path) -> int:
             continue
         index = path.name.index(letter)
         new_name = path.name[:index] + letter.lower() + path.name[index + 1 :]
-        path.rename(path.with_name(new_name))
+        target = path.with_name(new_name)
+        if os.path.lexists(target) and not (
+            target.exists() and target.samefile(path) and not target.is_symlink()
+        ):
+            if warnings is not None:
+                warnings.append(
+                    f"Two files for one panel: {path.name} and {new_name}. Both are "
+                    f"in the figure; delete or rename one of them."
+                )
+            continue
+        path.rename(target)
         renamed += 1
     return renamed
 
 
-def cleanup_panel_captions(caption_media_dir: Path) -> int:
-    """Stage 3: delete stray panel caption files -- a panel never carries a caption.
+def _is_default_caption(text: str) -> bool:
+    """True for an empty legend and for the text the writer puts into a new one."""
+    code = [line for line in text.splitlines() if not line.lstrip().startswith("%")]
+    return without_placeholder("\n".join(code)).strip() in ("", r"\caption{}")
+
+
+def cleanup_panel_captions(
+    caption_media_dir: Path, warnings: Optional[List[str]] = None
+) -> int:
+    """Stage 3: delete the EMPTY caption files of panels.
 
     Only the composed MAIN figure gets a ``\\caption``; a panel caption would
-    render as a second, counter-numbered figure.
+    render as a second, counter-numbered figure. A legend somebody wrote stays:
+    ``03d_reconstruction`` and ``3D_brain`` are figures to their author and
+    panel d of figure 3 to the writer, so ``warnings`` gets the way out.
     """
     removed = 0
     for tex_file in numbered(caption_media_dir, ".tex"):
-        if panel_letter(tex_file.stem) is not None:
+        letter = panel_letter(tex_file.stem)
+        if letter is None:
+            continue
+        if _is_default_caption(tex_file.read_text(encoding="utf-8", errors="replace")):
             tex_file.unlink()
             removed += 1
+        elif warnings is not None:
+            stem = tex_file.stem
+            number = stem[: stem.index(letter)]
+            warnings.append(
+                f"The legend {tex_file.name} is not printed: the name {stem} means "
+                f"panel {letter} of figure {number}. If it is a figure of its own, "
+                f"rename its files to {number}_{letter}{stem[stem.index('_') :]}.*"
+                f" (number, then _). If it is a panel, move the text to the legend "
+                f"of figure {number}."
+            )
     return removed
 
 

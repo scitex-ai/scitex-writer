@@ -80,6 +80,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "Add to manuscript" from Scholar no longer makes a citation print another paper. Beside your
   `hill2020` a new paper got the key `Hill2020`, which BibTeX reads as the same key; it is
   `Hill2020a` now.
+- A compile no longer deletes the legend of a figure called `3D_brain` or `03d_reconstruction`. A
+  number, a letter and `_` mean a panel of a figure to the writer, so the legend was deleted and the
+  figure was not printed, without a word. The legend stays, and the compile says how to rename the
+  files. Two pictures `04A_x.png` and `04a_x.png` both stay; the first was renamed over the second.
 
 ## [2.61.0] - 2026-12-25
 
