@@ -78,6 +78,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tables from CSV print names and codes as they are written (`007`, `1e5`, `NA`, long identifiers); decimal numbers are still rounded to 3 places and lined up. A cell `...` is a cell, and the note on omitted rows counts them correctly (it said one too many). An empty cell still prints `--`; `NA` now prints `NA`.
 - CSV to LaTeX (`csv_to_latex` in Python, the command line and MCP): special characters of a cell or header are escaped, so `5% lower` no longer hides the rest of the row, and `007` stays `007`. A cell with `$` or a backslash is taken as LaTeX.
 - `scitex-writer update-project --yes` works at once on a clean project that still holds engine files of an old version. It removed them and then refused because of "uncommitted changes" that were its own.
+- The check of the TeX tools before a compile ends at its time limit (120 s). It waited as long as a
+  TeX container left a process behind, for minutes on a busy machine.
+- A tool that does not answer cannot hold the search for the tools either: every such question has
+  the same limit (`SCITEX_WRITER_TOOL_PROBE_SECONDS`).
+- A compile of a paper with many claims no longer waits minutes for each figure. Every figure claim
+  rewrote the whole `claims.json`; measured in a project with 2,136 claims: 2 to 3 minutes per
+  figure, after the PDF was finished. It is written once now, after the last figure.
 
 ## [2.61.1] - 2026-12-25
 
