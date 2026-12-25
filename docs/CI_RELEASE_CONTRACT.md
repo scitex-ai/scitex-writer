@@ -76,7 +76,7 @@ xfail; it is not evidence that every optional integration was exercised.
 
 Cancellation controls enforce the four-second payload-extinction fence directly
 against kernel birth identities and the actual process group. Filesystem teardown
-is observed separately under the existing group-drain (2s) and `rm` (10s plus
+is observed separately under the existing group-drain (2s) and `rm` (120s plus
 2s kill-after) bounds. A real held-cleanup barrier proves scratch removal follows
 payload extinction even when the filesystem phase extends past four seconds.
 Nested private-PostgreSQL lifecycle probes permit the public helper's existing
@@ -85,8 +85,8 @@ budgets do not alter server or cancellation deadlines.
 
 Ordinary pytest discovers every actual unittest class from the native controls,
 checks its complete unique case inventory, and executes each class as its own
-owned subprocess. Each class keeps a 300s observation limit; this changes
-aggregate scheduling/runtime allowance from the former single 300s envelope.
+owned subprocess. Each class has a 900s observation limit, which only catches a hang:
+at load 57 on 12 cores a class that needs 24s on a calm machine took more than 300s.
 Every expected test identity, count and plain OK footer is checked, so missing,
 duplicated or skipped controls fail. Outer timeout diagnostics retain captured
 stderr and owned kernel states through a secondary cleanup timeout. Finite

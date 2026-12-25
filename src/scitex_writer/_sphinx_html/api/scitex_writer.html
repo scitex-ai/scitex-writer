@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer &mdash; SciTeX Writer v2.61.1</title>
+  <title>scitex_writer &mdash; SciTeX Writer v2.62.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=ce6d7030"></script>
+      <script src="../_static/documentation_options.js?v=f86a2ac2"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -1147,8 +1147,9 @@ adding the entry are one step, and no other entry is lost.</p>
 <dt class="sig sig-object py" id="scitex_writer.bib.merge">
 <span class="sig-prename descclassname"><span class="pre">scitex_writer.bib.</span></span><span class="sig-name descname"><span class="pre">merge</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">output_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'bibliography.bib'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">deduplicate</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/bib.html#merge"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.bib.merge" title="Link to this definition"></a></dt>
 <dd><p>Merge all .bib files into one, with optional deduplication.</p>
-<p>An entry that is only in the output file stays in it: the editor adds
-papers there, and the merge of the compile keeps them too.</p>
+<p>The output file is the author’s: what it holds stays as it is, comments
+too, and new entries are added at its end. An entry that says something
+else in another file is not taken over; <code class="docutils literal notranslate"><span class="pre">differs</span></code> names its key.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1161,8 +1162,9 @@ papers there, and the merge of the compile keeps them too.</p>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Dict with entry_count, duplicates_skipped, duplicates (the first ten)
-and kept_from_output (entries that were only in the output file).</p>
+<dd class="field-odd"><p>Dict with entry_count, duplicates_skipped, duplicates (the first ten),
+kept_from_output (entries that were only in the output file) and differs
+(<code class="docutils literal notranslate"><span class="pre">{&quot;key&quot;,</span> <span class="pre">&quot;file&quot;}</span></code> of entries that are not the same in the output file).</p>
 </dd>
 </dl>
 </dd></dl>

@@ -2,7 +2,7 @@
 
 Class granularity preserves each control and lets xdist schedule independent
 owned resources. It intentionally replaces one aggregate 300s observation with
-one 300s observation per class; production/cancellation deadlines do not change.
+one observation per class (CLASS_BOUND_S); production/cancellation deadlines do not change.
 """
 
 import collections
@@ -17,6 +17,12 @@ import unittest
 from pathlib import Path
 
 import pytest
+
+#: How long one class may take. It only catches a hang. The slowest classes need 24 s
+#: (ProofAndCliTests, computing) and 83 s (ShellCancellation, mostly sleeping) on a calm
+#: machine; at load 57 on 12 cores the first was still computing after 300 s. A job has
+#: 60 minutes, and the whole suite took 29 of them at that load.
+CLASS_BOUND_S = 900
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / ".github/ci/test_release_identity.py"
@@ -124,7 +130,7 @@ def test_release_identity_archive_and_owned_process_controls(
     birth = CONTROLS.fixture_birth({"pid": process.pid})
     # Act
     try:
-        stdout, stderr = process.communicate(timeout=300)
+        stdout, stderr = process.communicate(timeout=CLASS_BOUND_S)
     except subprocess.TimeoutExpired as failure:
         diagnostic = {
             "class": control_class,
