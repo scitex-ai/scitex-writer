@@ -43,6 +43,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `migration.from_overleaf` uses the same reader as the editor. Pictures keep
   the path they have in the paper, so `\includegraphics` finds them; they were
   all moved into `caption_and_media`. It says what was not brought in.
+- `GET /api/citation/<key>` answers with what Clew recorded for the entry. It answered `UNVERIFIABLE` for
+  every key, because it asked scitex-scholar for a function that does not exist.
 - **The PDF outline shows the author's own words in figure and table titles.** A command that prints a
   term (`\method{}`) was dropped from the title: "One , its parts".
 

@@ -173,14 +173,7 @@ def test_symbol_discovery_found_something():
 #: STRICT, so if the peer brings the symbol back the test fails as
 #: "unexpectedly passed" and forces this entry to be deleted. An entry here is
 #: a tracked upstream gap with a card, never a way to quieten the gate.
-KNOWN_MISSING_UPSTREAM = {
-    ("scitex_scholar", "verify_citation"): (
-        "scitex-scholar 1.7.1 has no verify_citation and no equivalent among "
-        "its public names; writer's /api/citation endpoint therefore cannot "
-        "verify anything. Tracked: writer-citation-verification-has-no-"
-        "upstream-20260818"
-    ),
-}
+KNOWN_MISSING_UPSTREAM: dict = {}
 
 
 def _is_submodule(module_name, symbol):

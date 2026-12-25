@@ -5,12 +5,10 @@
 Backs the live-paper viewer (issue #82 / cloud #133):
 - GET /api/claims-metadata — claims.json + per-claim verification state
 - GET /api/dag?target=…    — Clew DAG as Mermaid code
-- GET /api/citation/<key>  — scitex-scholar verification state
+- GET /api/citation/<key>  — what Clew recorded for a cited entry
 """
 
 from __future__ import annotations
-
-import importlib.util
 
 from scitex_logging import getLogger
 
@@ -20,10 +18,10 @@ from .claim import _project_store
 
 logger = getLogger(__name__)
 
-# Verification states mirrored from scitex-scholar's schema.
+# States of a cited entry.
 _CITATION_VERIFIED = "VERIFIED"
 _CITATION_UNVERIFIABLE = "UNVERIFIABLE"
-_CITATION_CONTRADICTED = "CONTRADICTED"
+_CITATION_UNVERIFIED = "UNVERIFIED"
 
 
 @_project_store
@@ -95,58 +93,39 @@ def handle_dag(request, project):
         return JsonResponse({"success": False, "error": str(exc)}, status=500)
 
 
-def _citation_unavailable_reason() -> str:
-    """Why citation verification is unavailable, stated accurately.
-
-    An ``except ImportError`` here answered BOTH failures with "scitex-scholar
-    not installed", and only one of them is that. Measured 2026-08-18 against
-    scholar 1.7.1: ``verify_citation`` DOES NOT EXIST — no such symbol
-    anywhere in the package, and nothing obviously equivalent among its public
-    names. So every citation in the live-paper viewer has been coming back
-    UNVERIFIABLE with a reason that is false, on a machine where scholar is
-    installed and working.
-
-    That is the same shape as the 2.30.2 NO_PROVENANCE defect: a verification
-    surface reporting "could not check" for a reason that sends the reader to
-    fix something already fine. On a provenance tool that is a wrong answer
-    about the science, not a UI wart.
-    """
-    if importlib.util.find_spec("scitex_scholar") is None:
-        return "scitex-scholar is not installed"
-    return (
-        "scitex-scholar is installed but no longer exposes verify_citation, "
-        "so citations cannot be checked; this is a missing upstream "
-        "capability, not a problem with this manuscript or its bibliography"
-    )
-
-
+@_project_store
 def handle_citation(request, project, cite_key: str):
-    """Return verification state for a bibliography citation key.
+    """Return what Clew recorded for one cited key of this project.
 
-    Consumes scitex-scholar when available; degrades to UNVERIFIABLE with an
-    ACCURATE reason otherwise, so the frontend can show a consistent badge and
-    the reader is not sent to debug the wrong thing.
+    A compile registers every cited entry with Clew, which compares it with the
+    work its DOI names. ``state`` is VERIFIED, UNVERIFIED (with Clew's reason)
+    or UNVERIFIABLE (no record of the key: not cited yet, or not compiled).
     """
-    try:
-        from scitex_scholar import verify_citation  # type: ignore
-
-        state = verify_citation(str(project.project_dir), cite_key)
-        return JsonResponse({"success": True, "cite_key": cite_key, **state})
-    except ImportError:
+    def unverifiable(reason: str) -> JsonResponse:
         return JsonResponse(
             {
                 "success": True,
                 "cite_key": cite_key,
                 "state": _CITATION_UNVERIFIABLE,
-                "reason": _citation_unavailable_reason(),
+                "reason": reason,
             }
         )
-    except Exception as exc:
+
+    try:
+        from scitex_clew import verify_citations
+    except ImportError:
+        return unverifiable("scitex-clew is not installed")
+    try:
+        verdict = verify_citations([cite_key])[cite_key]
+    except Exception:
         logger.exception("[viewer] citation %s", cite_key)
-        return JsonResponse(
-            {"success": False, "cite_key": cite_key, "error": str(exc)},
-            status=500,
-        )
+        return unverifiable("Clew's record of this project cannot be read")
+    state = {"verified": _CITATION_VERIFIED, "unknown": _CITATION_UNVERIFIABLE}.get(
+        verdict["status"], _CITATION_UNVERIFIED
+    )
+    return JsonResponse(
+        {"success": True, "cite_key": cite_key, "state": state, **verdict}
+    )
 
 
 def _claim_verification_state(project, claim: dict) -> dict:
