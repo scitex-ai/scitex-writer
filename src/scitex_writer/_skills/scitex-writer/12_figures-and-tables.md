@@ -128,9 +128,10 @@ passes them through faithfully (it no longer title-cases or strips them):
 - **Human labels** read as written: `SOP (min)`, `# of Patients`, `ROC-AUC` —
   NOT raw underscore-derived `SOP min` / `n patients` / `n SZ`. Use real words
   and spaces (or math) in the header, not `snake_case`.
-- Numeric **columns auto-align** to a consistent decimal precision (a column
-  with `0.333` and `0.35` renders `0.333` / `0.350`); all-integer count columns
-  stay bare.
+- **Numbers are printed as the CSV has them**, neither rounded nor padded
+  (writers 2.0.0 to 2.63.0 cut them to three places). Round where you write the
+  CSV: `df.to_csv(path, float_format="%.3f")`. A cell may also be LaTeX, such as
+  `\num[round-mode=places,round-precision=3]{0.04996}`.
 
 ## Archiving Figures and Tables
 

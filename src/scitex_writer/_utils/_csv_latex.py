@@ -14,6 +14,8 @@ from typing import Optional, Union
 
 from scitex_logging import getLogger
 
+from ._csv_table import is_number_column, read_table
+
 logger = getLogger(__name__)
 
 
@@ -78,7 +80,9 @@ def csv2latex(
         Wrap the tabular so a wider-than-\\linewidth table shrinks to fit
         (prevents page overflow / an invisible table). Ignored for longtable.
     **kwargs
-        Additional arguments passed to pandas.DataFrame.to_latex()
+        Additional arguments passed to pandas.DataFrame.to_latex(). The cells
+        are printed as the CSV has them; with ``float_format``, ``decimal`` or
+        ``formatters`` its numbers are read as numbers and printed your way.
 
     Returns
     -------
@@ -97,7 +101,16 @@ def csv2latex(
         raise FileNotFoundError(f"CSV file not found: {csv_path}")
 
     # Load CSV
-    df = pd.read_csv(csv_path)
+    by_author = any(kwargs.get(k) for k in ("float_format", "decimal", "formatters"))
+    if by_author:
+        df = pd.read_csv(csv_path)
+    else:
+        # pandas would print 0.0000012 as 0.000001 and 0.05 as 0.050000.
+        df = read_table(csv_path)
+        shown = df.columns if kwargs.get("columns") is None else kwargs["columns"]
+        kinds = ["r" if is_number_column(df[col]) else "l" for col in shown]
+        column_format = column_format or "l" * bool(index) + "".join(kinds)
+        df = df.replace("", kwargs.get("na_rep", "NaN"))
 
     # Build to_latex arguments
     latex_kwargs = {

@@ -168,6 +168,10 @@ def check_printed_numbers_cmd(project, strict, counts, as_json):
     paper that is already sent. It also names numbers such as 1,234, which
     siunitx reads as 1.234. Nothing is changed; no LaTeX is needed.
 
+    Writers 2.0.0 to 2.63.0 cut the numbers of a table from a CSV to three
+    decimal places (0.04996 became 0.05). These cells are named too. They do
+    not count for --strict: this version prints them as they are written.
+
     The template's line counts only in packages.tex. The same line in another
     file is your own setting: the place is named, its numbers are not listed.
 

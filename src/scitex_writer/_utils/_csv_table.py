@@ -69,7 +69,7 @@ def is_verbatim(value) -> bool:
     r"""True if a header/cell already carries explicit LaTeX or math.
 
     A value containing ``$`` (math) or ``\`` (a LaTeX command) is authored
-    intentionally -- pass it through verbatim (no escaping, number-formatting or
+    intentionally -- pass it through verbatim (no escaping or
     title-casing) so ``$R^2$``, ``$p<0.001$`` or ``\textit{r}`` render. Plain
     values are still escaped (safe). A rare literal ``$`` in plain data must be
     escaped by the author as ``\$``.
@@ -97,10 +97,6 @@ def protect_verbatim(text: str) -> str:
     return _VERBATIM_UNSAFE_RE.sub(r"\\\1", text)
 
 
-#: Text that is a number to print as one. "007", "1e5" and "+3" are not: they
-#: may be the names of subjects, and stay as they are written.
-_NUMBER = re.compile(r"-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE]-\d+)?\Z|-?\.\d+\Z")
-_WHOLE = re.compile(r"-?(?:0|[1-9]\d*)\Z")
 _NO_VALUE = ("", "NA", "N/A", "NaN", "nan", "None", "NULL", "null", "--", "-")
 
 
@@ -122,80 +118,15 @@ def is_number_column(values) -> bool:
     return True
 
 
-def format_number(val):
-    """Format a number for LaTeX: ints bare, tiny values scientific, else 3 dp.
-
-    Text is changed only where it is a plain decimal number (:data:`_NUMBER`).
-    """
-    if isinstance(val, str):
-        text = val.strip()
-        if _WHOLE.match(text) or not _NUMBER.match(text):
-            return text
-    try:
-        num = float(val)
-    except (ValueError, TypeError):
-        return val
-    if num.is_integer():
-        return str(int(num))
-    if abs(num) < 0.01 and num != 0:
-        return f"{num:.2e}"
-    return f"{num:.3f}".rstrip("0").rstrip(".")
-
-
-def _value_decimals(val) -> Optional[int]:
-    """Decimals ``val`` shows under :func:`format_number`; None if not alignable.
-
-    Non-numbers, NaN and scientific-notation (very small) values return None --
-    they are left unaligned. Reusing format_number's own output keeps column
-    precision in lockstep with the per-cell display, so alignment only PADS
-    shorter values; it never uncaps precision.
-    """
-    if isinstance(val, str) and not _NUMBER.match(val.strip()):
-        return None
-    try:
-        num = float(val)
-    except (ValueError, TypeError):
-        return None
-    if num != num:  # NaN
-        return None
-    shown = format_number(val)
-    if "e" in str(shown) or "E" in str(shown):
-        return None
-    shown = str(shown)
-    return len(shown.split(".")[1]) if "." in shown else 0
-
-
-def column_precision(values) -> Optional[int]:
-    """Decimal places a column pads to so its numbers align, or None.
-
-    None for an all-integer or non-numeric column: counts like ``288`` stay
-    ``288``, never ``288.000``.
-    """
-    decimals = [d for d in (_value_decimals(v) for v in values) if d is not None]
-    if not decimals:
-        return None
-    target = max(decimals)
-    return target if target > 0 else None
-
-
-def _format_aligned(val, precision: Optional[int]) -> str:
-    """Pad ``val`` to ``precision`` decimals so a column's numbers line up."""
-    if precision is None or _value_decimals(val) is None:
-        return str(format_number(val))
-    if isinstance(val, str) and _WHOLE.match(val.strip()):
-        return f"{val.strip()}.{'0' * precision}"  # a float would lose digits
-    return f"{float(val):.{precision}f}"
-
-
-def _render_cell(val, precision: Optional[int]) -> str:
-    """One data cell: verbatim if authored LaTeX/math, else aligned + escaped."""
+def _render_cell(val) -> str:
+    """One data cell as it is written: a number is neither rounded nor padded."""
     import pandas as pd
 
     if not pd.notna(val) or not str(val).strip():
         return "--"
     if is_verbatim(val):
         return protect_verbatim(str(val))
-    return escape_latex(_format_aligned(val, precision))
+    return escape_latex(str(val).strip())
 
 
 def _render_header(col) -> str:
@@ -312,7 +243,6 @@ def render_csv_table(
         "\\midrule",
     ]
 
-    col_prec = {col: column_precision(df[col]) for col in df.columns}
     for idx, row in df.iterrows():
         if idx == marker:
             omitted = original_rows - max_rows
@@ -328,7 +258,7 @@ def render_csv_table(
         if idx % 2 == 1:
             lines.append("\\rowcolor{lightgray}")
         lines.append(
-            " & ".join(_render_cell(row[col], col_prec[col]) for col in df.columns)
+            " & ".join(_render_cell(row[col]) for col in df.columns)
             + " \\\\"
         )
 
@@ -365,9 +295,7 @@ def render_csv_table(
 __all__ = [
     "MAX_ROWS",
     "caption_title",
-    "column_precision",
     "escape_latex",
-    "format_number",
     "is_number_column",
     "is_verbatim",
     "protect_verbatim",

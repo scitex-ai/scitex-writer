@@ -16,6 +16,7 @@ from typing import Callable, Optional
 
 from ._number import comma, in_cell, plain, printed
 from ._state import State
+from ._table import cells
 from ._tex import (
     argument,
     at_top,
@@ -76,6 +77,8 @@ class Reader:
         self.own_rounding: list[dict] = []
         #: Why a file was not read, or not as it is: kind -> files.
         self.not_read: dict[str, set] = {kind: set() for kind in NOT_READ}
+        #: Cells of tables from a CSV that writers before 2.63.1 printed rounded.
+        self.cells: list[dict] = []
         self._seen: set = set()
         self._left = _MOST_LETTERS
         self._texts: dict[Path, Optional[str]] = {}
@@ -137,6 +140,10 @@ class Reader:
         self._ended = False
         self._folder = folder
         self._read_file(base)
+        for table in self._media("tables"):
+            if table.suffix == ".csv":
+                name = self.name(table)
+                self.cells += [{"file": name, **c} for c in cells(self.text(table))]
 
     def _read_file(self, real: Path) -> None:
         if real in self._open or len(self._open) >= _DEEPEST:

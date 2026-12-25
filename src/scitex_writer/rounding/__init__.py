@@ -20,12 +20,17 @@ also in a paper that is already sent::
 
 Only reads, starts no program, needs no LaTeX, and follows no link out of the
 project. Standard library only: the compile loads this folder by its path.
+
+Writers 2.0.0 to 2.63.0 also rounded the numbers of a table made from a CSV, to
+three decimal places. A new compile prints them as they are written; the report
+names them (``cells_changed``) because a paper that is sent still shows them.
 """
 
 from pathlib import Path
 from typing import Iterable, Optional, Union
 
 from ._reader import NOT_READ, OLD_LINE, Reader
+from ._table import rounded_in
 
 DOCUMENTS = {
     "manuscript": "01_manuscript",
@@ -94,6 +99,10 @@ def printed_numbers(
         above means anything: the folder is no project, or one of a writer
         before 2.0, which had other folders.
 
+        ``cells_changed`` : cells of a table from a CSV that writers 2.0.0 to
+        2.63.0 printed with another value (0.04996 as 0.05), ``cells_zeros`` :
+        with other zeros (0.5 as 0.50). Not in a PDF this version makes.
+
         ``own_rounding`` : where a ``\\sisetup`` of the author switches
         rounding on.
 
@@ -125,6 +134,9 @@ def _report(reader: Reader) -> dict:
             changed.append(entry)
         else:
             zeros.append(entry)
+    cells: dict[bool, list] = {True: [], False: []}
+    for entry in reader.cells:
+        cells[entry.pop("changed")].append(entry)
     return {
         "value_changed": bool(changed),
         "zeros_added": bool(zeros),
@@ -132,6 +144,8 @@ def _report(reader: Reader) -> dict:
         "changed": changed,
         "zeros": zeros,
         "commas": commas,
+        "cells_changed": cells[True],
+        "cells_zeros": cells[False],
         "relying": reader.relying,
         "unread": reader.unread,
         "old_line_in": reader.old_line,
@@ -154,7 +168,7 @@ def count_numbers(
     -------
     dict
         ``values_changed``, ``commas_misread``, ``zeros_added``,
-        ``numbers_not_read``, ``documents_read``, ``files_read``, ``failed``,
+        ``cells_changed``, ``cells_zeros``, ``numbers_not_read``, ``documents_read``, ``files_read``, ``failed``,
         and for each reason a file was not read ``files_missing``,
         ``files_outside`` (a link out of the project), ``files_too_large``,
         ``files_too_many``, ``files_no_access``, ``files_not_utf8`` (read, but
@@ -179,6 +193,8 @@ _LISTS = {
     "values_changed": "changed",
     "commas_misread": "commas",
     "zeros_added": "zeros",
+    "cells_changed": "cells_changed",
+    "cells_zeros": "cells_zeros",
     "numbers_not_read": "unread",
     "documents_read": "documents",
 }
@@ -245,12 +261,33 @@ def as_lines(
     return lines
 
 
+def cell_lines(report: dict) -> list[str]:
+    """The table cells of the report, for a person."""
+    cells, zeros = report["cells_changed"], len(report["cells_zeros"])
+    if not cells:
+        return []
+    lines = [
+        f"{len(cells)} table cell(s) have another value in a PDF made with writer "
+        "2.0.0 to 2.63.0:"
+    ]
+    lines += [
+        f"  {e['file']}:{e['line']}  {e['written']} was printed as {e['printed']}"
+        for e in cells
+    ]
+    if zeros:
+        lines.append(f"  and {zeros} more had only other zeros")
+    lines.append("This version prints a table as its CSV is written: compile again.")
+    return lines
+
+
 __all__ = [
     "DOCUMENTS",
     "OLD_LINE",
     "as_lines",
+    "cell_lines",
     "count_numbers",
     "printed_numbers",
+    "rounded_in",
     "value_changed",
     "zeros_added",
 ]

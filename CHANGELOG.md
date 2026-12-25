@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Tables made from a CSV printed rounded numbers; look at the papers you made with 2.0.0 to 2.63.0,
+  also those already sent.** Decimal numbers were cut to three places without a word: p = 0.04996
+  became 0.05. A number below 0.01 got three figures (0.0012345 became 1.23e-03), and a column was
+  filled with zeros (0.5 became 0.50). A table now prints its CSV or Excel numbers as they are.
+  - **Find them**: `scitex-writer check-printed-numbers` names file, line, the number as written and as
+    it was printed (`cells_changed` in Python and `--json`). A compile says once which tables changed.
+  - **Repair it**: compile again with this version; `update-project` is not needed.
+  - **To print fewer digits**, round where the CSV is written, for example
+    `df.to_csv(path, float_format="%.3f")`. A table with long numbers becomes wider, so its text is
+    scaled down more. `table_decimals` now names a column whose numbers have different lengths; with
+    the level `error` this stops a compile that passed before.
+- `csv2latex` and the preview picture of a CSV show the numbers as they are written, too. Rounding you
+  ask for with `float_format` stays.
 - The PDF that compares two versions is built with the same container image as the manuscript.
   `scitex-writer compile diff` did not read `paths.texlive_apptainer_sif` in the project's settings and
   took the image in the home folder. When `SCITEX_WRITER_TEXLIVE_APPTAINER_SIF` names no file, this

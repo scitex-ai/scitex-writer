@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+from datetime import datetime, time
 from pathlib import Path
 from typing import Optional
 
@@ -46,6 +47,7 @@ from ..._utils._csv_table import MAX_ROWS, render_csv_table
 from ..._utils._same_number import same_number_warnings
 from ..._utils._tex_paths import tex_path
 from ..._utils._unwritten_caption import without_placeholder
+from ...rounding import rounded_in
 from ..utils import resolve_project_path
 
 DOC_DIRS = {
@@ -139,6 +141,21 @@ def init_tables(
     compiled_file.write_text("\n", encoding="utf-8")
 
 
+def _as_excel_shows(column: list) -> list:
+    """Numbers with the 15 digits Excel has, and dates without a time of 0:00."""
+    times = [cell for cell in column if isinstance(cell, datetime)]
+    only_days = all(cell.time() == time(0) for cell in times)
+
+    def shown(cell):
+        if isinstance(cell, float):
+            return f"{cell:.15g}"  # 0.3, not 0.30000000000000004
+        if only_days and isinstance(cell, datetime):
+            return cell.date()
+        return cell
+
+    return [shown(cell) for cell in column]
+
+
 def xlsx_to_csv(xlsx_file: Path, csv_file: Path) -> None:
     """Convert one Excel file to CSV: pandas first, else the ``xlsx2csv`` binary.
 
@@ -148,7 +165,11 @@ def xlsx_to_csv(xlsx_file: Path, csv_file: Path) -> None:
     try:
         import pandas as pd
 
-        pd.read_excel(xlsx_file).to_csv(csv_file, index=False)
+        # As objects: 5 stays 5 beside an empty cell, not 5.0.
+        sheet = pd.read_excel(xlsx_file, dtype=object, keep_default_na=False)
+        for at in range(sheet.shape[1]):
+            sheet.isetitem(at, _as_excel_shows(list(sheet.iloc[:, at])))
+        sheet.to_csv(csv_file, index=False)
         return
     except Exception:
         binary = shutil.which("xlsx2csv")
@@ -249,6 +270,31 @@ def csv2tex(
             }
         )
     return rendered
+
+
+def rounded_before(caption_media_dir: Path, compiled_dir: Path) -> list:
+    """Say which tables of the last compile showed rounded numbers.
+
+    Writers up to 2.63.0 cut them to three decimal places. Called before the old
+    tables are cleared, so an author hears it once.
+    """
+    remarks = []
+    for csv_file in _numbered(caption_media_dir, ".csv"):
+        old = compiled_dir / f"{csv_file.stem}.tex"
+        if not old.is_file():
+            continue
+        found = rounded_in(
+            csv_file.read_text(encoding="utf-8", errors="replace"),
+            old.read_text(encoding="utf-8", errors="replace"),
+        )
+        if found:
+            remarks.append(
+                f"{csv_file.stem}: {len(found)} number(s) are now printed as the CSV "
+                f"has them. The last PDF showed them rounded ({found[0]['written']} as "
+                f"{found[0]['printed']}). All of them: "
+                "scitex-writer check-printed-numbers"
+            )
+    return remarks
 
 
 def gather_table_tex_files(
@@ -409,6 +455,7 @@ def process(
                 ),
             }
 
+        rounded = rounded_before(paths["caption_media_dir"], paths["compiled_dir"])
         init_tables(
             paths["table_dir"],
             paths["caption_media_dir"],
@@ -432,7 +479,7 @@ def process(
             tables=tables,
             compiled_file=str(paths["compiled_file"]),
             fallback_header=gathered["fallback_header"],
-            warnings=gathered["warnings"],
+            warnings=rounded + gathered["warnings"],
         )
         result.validate()
         return result.to_dict()
