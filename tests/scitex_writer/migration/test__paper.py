@@ -209,4 +209,17 @@ def test_keys_that_begin_alike_are_told_apart_where_they_are_cited(tmp_path):
     )
 
 
+def test_a_reference_file_always_ends_in_bib(tmp_path):
+    # Arrange
+    body = (
+        "\\documentclass{article}\\addbibresource{refs.sh}\\begin{document}"
+        "\\section{Introduction} Text.\\end{document}"
+    )
+    files = {"main.tex": body, "refs.sh": "@misc{hill, title={B}}"}
+    # Act
+    paper = read_paper(_write(tmp_path, files))
+    # Assert
+    assert list(paper.bibliographies) == ["refs.bib"]
+
+
 # EOF

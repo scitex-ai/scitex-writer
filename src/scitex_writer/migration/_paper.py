@@ -319,7 +319,7 @@ def _read_bibliographies(text: str, folder: _Folder, paper: Paper) -> None:
         else:
             found.append(path)
     for path in dict.fromkeys(found):
-        name, number = path.name, 1
+        name, number = f"{path.stem}.bib", 1
         while name in paper.bibliographies:
             number += 1
             name = f"{path.stem}_{number}.bib"
