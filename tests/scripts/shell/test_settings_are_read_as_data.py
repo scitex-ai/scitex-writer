@@ -293,6 +293,8 @@ IMAGES = [
 @pytest.mark.parametrize("name", IMAGES)
 def test_an_image_named_in_the_environment_wins(project, name):
     # Arrange
+    _set(project, "texlive_apptainer_sif", "/opt/project.sif")
+    _set(project, "mermaid_apptainer_sif", "/opt/project.sif")
     image = project.parent / "mine.sif"
     image.touch()
     # Act
@@ -314,13 +316,27 @@ def test_without_a_variable_the_image_is_the_projects(project, name):
 
 
 @needs_yq
-def test_an_image_variable_without_its_file_is_named(project):
+@pytest.mark.parametrize("name", IMAGES)
+def test_an_image_variable_without_its_file_is_named(project, name):
     # Arrange
     missing = str(project.parent / "typo.sif")
     # Act
-    done = _load(project, SCITEX_WRITER_TEXLIVE_APPTAINER_SIF=missing)
+    done = _load(project, name, **{name: missing})
     # Assert
-    assert f"SCITEX_WRITER_TEXLIVE_APPTAINER_SIF names no file: {missing}" in done.stderr
+    assert f"{name} names no file: {missing}" in done.stderr
+
+
+@needs_yq
+@pytest.mark.parametrize("name", IMAGES)
+def test_a_mistyped_image_is_not_replaced_by_the_projects(project, name):
+    # Arrange
+    _set(project, "texlive_apptainer_sif", "/opt/project.sif")
+    _set(project, "mermaid_apptainer_sif", "/opt/project.sif")
+    missing = str(project.parent / "typo.sif")
+    # Act
+    done = _load(project, name, **{name: missing})
+    # Assert
+    assert done.stdout == missing, done.stderr[-2000:]
 
 
 # -- file names ---------------------------------------------------------------
