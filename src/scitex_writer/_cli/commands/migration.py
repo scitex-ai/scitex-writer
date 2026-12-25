@@ -79,8 +79,6 @@ def migration_import(zip_path, output, name, dry_run, force, yes, as_json):
             click.echo(f"\nBibliography: {', '.join(report['bib_files'])}")
         if report.get("images"):
             click.echo(f"Images: {len(report['images'])} file(s)")
-        if report.get("unmapped_tex"):
-            click.echo(f"Unmapped .tex: {', '.join(report['unmapped_tex'])}")
     click.echo(f"\n{result['message']}")
     return 0
 
