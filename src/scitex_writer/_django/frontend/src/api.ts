@@ -101,6 +101,18 @@ export async function apiPost<T>(
   return (await response.json()) as T;
 }
 
+/** Send a form with a file; the browser writes its Content-Type. */
+export async function apiPostForm<T>(endpoint: string, form: FormData): Promise<T> {
+  const response = await fetch(resourceUrl(endpoint), {
+    method: "POST",
+    credentials: "same-origin",
+    headers: csrfHeaders(),
+    body: form,
+  });
+  if (!response.ok) throw await refused(response);
+  return (await response.json()) as T;
+}
+
 export async function apiDelete<T>(endpoint: string): Promise<T> {
   const url = resourceUrl(endpoint);
   const response = await fetch(url, { method: "DELETE", credentials: "same-origin", headers: csrfHeaders() });
@@ -251,6 +263,32 @@ export interface BibEntriesResponse {
 }
 export function bibEntries(): Promise<BibEntriesResponse> {
   return apiGet<BibEntriesResponse>("api/bib/entries");
+}
+
+/** A finished LaTeX paper, as the server read it out of a ZIP. */
+export interface PaperImport {
+  /** Send it back to agree to exactly this. */
+  version: string;
+  title: string;
+  authors: string[];
+  abstract: boolean;
+  sections: string[];
+  references: string[];
+  files: string[];
+  replaced: string[];
+  taken_out: string[];
+  added: string[];
+  notes: { code: string; names: string; place: string; text: string }[];
+  done?: boolean;
+  /** Folder with the files that were replaced, from the project's main folder. */
+  kept_in?: string;
+}
+/** Without `version` the ZIP is only read; with it the paper is brought in. */
+export function importPaper(zip: File, version = ""): Promise<PaperImport> {
+  const form = new FormData();
+  form.append("paper", zip);
+  if (version) form.append("version", version);
+  return apiPostForm<PaperImport>("api/import/paper", form);
 }
 
 export interface MediaEntry {

@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="{% static 'writer/css/compile-diagnostics.css' %}">
     <link rel="stylesheet" href="{% static 'writer/css/link-source.css' %}">
     <link rel="stylesheet" href="{% static 'writer/css/changed-file.css' %}">
+    <link rel="stylesheet" href="{% static 'writer/css/import-paper.css' %}">
     {% comment %}
        Generic version metadata: the leaf states which package and version is
        serving this page, so a host can read it without knowing writer's slug or
@@ -65,6 +66,9 @@
                     <option value="revision">Revision</option>
                 </select>
                 <div id="section-tabs" class="writer-section-tabs"></div>
+                <button id="btn-import-paper" class="btn btn-secondary" type="button">
+                    <i class="fas fa-file-import"></i> <span>Import paper</span>
+                </button>
             </div>
             <div class="writer-toolbar-center">
                 <span id="word-count" class="word-count">0 words</span>

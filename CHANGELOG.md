@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- "Import paper" in the editor brings in a finished LaTeX paper: the ZIP of an
+  Overleaf project or of any LaTeX folder. Title, authors, abstract, keywords,
+  sections in their order, pictures, .bib files and the paper's own commands go
+  into the project. The page first says what it found, what it would replace and
+  what of the paper does not come along, and asks. A copy of every replaced file
+  and of the ZIP stays in `archive/before-import-<time>/` of the writer folder.
+  Nothing in the ZIP is run. A ZIP that is damaged, has a password, links, paths
+  that leave the project, or too many or too large files is refused with one
+  sentence. In English and Japanese; `POST api/import/paper` for programs.
+- `00_shared/preamble.tex` (optional): own commands and packages for the full
+  compile and for the preview of a section.
 - The editor never silently overwrites what somebody else (a person, a program
   or the AI) changed meanwhile. If the open file changed, saving stops, the own
   text stays on the screen and is kept in the browser, and a line above the text
@@ -32,11 +43,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Needs scitex-sdk 0.5.37.
+- `migration.from_overleaf` uses the same reader as the editor. Pictures keep
+  the path they have in the paper, so `\includegraphics` finds them; they were
+  all moved into `caption_and_media`. It says what was not brought in.
 - `bib.merge` keeps entries that are only in the merged file, as the merge of
   the compile does. The editor adds papers there, and they were lost.
 
 ### Fixed
 
+- `\includegraphics{figures/leaf.pdf}` finds the file in the main folder of the
+  project, in the full compile and in the preview of a section. LaTeX looked for
+  it below `.scitex/writer` only. `\input` looks there too.
+- A .bib file in the main folder of the project is read. Only files in
+  `00_shared/bib_files` were, so an uploaded one left "[?]" in the PDF.
+- The messages about a missing file and a missing citation key say where the
+  files belong.
+- A paper whose pictures are all PDF files no longer fails with "the PDF embeds
+  ZERO images".
 - Several programs can add to the bibliography at the same moment. Entries were
   lost, although each program was told that its entry was added.
 - The MCP tool `writer_bib_add` works again. With current FastMCP versions it

@@ -1,0 +1,93 @@
+/* "Import paper" (frontend/src/import-paper.ts). */
+.import-paper {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.import-paper[open] {
+  display: flex;
+  flex-direction: column;
+}
+.import-paper::backdrop {
+  background: rgba(0, 0, 0, 0.35);
+}
+.import-paper-heading {
+  margin: 0;
+  padding: 16px 20px 8px;
+  font-size: 17px;
+}
+.import-paper-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 20px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.import-paper-body p {
+  margin: 8px 0;
+}
+.import-paper-name,
+.import-paper-warning {
+  font-weight: 600;
+}
+.import-paper-error {
+  padding: 8px 12px;
+  border-left: 4px solid var(--danger, #dc2626);
+  background: var(--bg-secondary);
+}
+.import-paper-found {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 8px 0 16px;
+}
+.import-paper-found dt {
+  color: var(--text-secondary);
+}
+.import-paper-found dd {
+  margin: 0;
+}
+.import-paper-found .is-missing {
+  color: var(--text-secondary);
+  font-style: italic;
+}
+.import-paper-files {
+  max-height: 160px;
+  margin: 8px 0;
+  padding: 8px 12px 8px 28px;
+  overflow-y: auto;
+  background: var(--bg-secondary);
+  border-radius: 6px;
+  font-size: 13px;
+}
+.import-paper-notes {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+.import-paper-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px 16px;
+}
+@media (max-width: 768px) {
+  .import-paper-actions .btn {
+    flex: 1 1 auto;
+    min-height: var(--writer-touch-target-min, 44px);
+  }
+  .import-paper-found {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .import-paper-found dd {
+    margin-bottom: 8px;
+  }
+}

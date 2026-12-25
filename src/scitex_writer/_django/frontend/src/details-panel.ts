@@ -10,6 +10,7 @@
 import { PROJECT_DIR, manuscriptHints, projectInfo } from "./api";
 import type { Hint, HintsFeed, ProjectInfo } from "./api";
 import { controlsTranslate as t } from "./controls-i18n";
+import { importPaperText } from "./import-paper-i18n";
 
 type SectionId =
   | "hints"
@@ -39,6 +40,8 @@ export interface DetailsPanelOptions {
   onJumpToLocation?: (file: string, line: number) => void;
   /** Jump the PDF viewer to a page (1-based). Wired where a PDF viewer exists. */
   onJumpToPage?: (page: number) => void;
+  /** Open the dialog that brings in a finished paper. */
+  onImportPaper?: () => void;
 }
 
 export class DetailsPanel {
@@ -52,11 +55,13 @@ export class DetailsPanel {
   private hints: HintsFeed | null = null;
   private onJumpToLocation: ((file: string, line: number) => void) | undefined;
   private onJumpToPage: ((page: number) => void) | undefined;
+  private onImportPaper: (() => void) | undefined;
 
   constructor(container: HTMLElement, options: DetailsPanelOptions = {}) {
     this.container = container;
     this.onJumpToLocation = options.onJumpToLocation;
     this.onJumpToPage = options.onJumpToPage;
+    this.onImportPaper = options.onImportPaper;
     // Declutter mandate 2026-10-16: the right inspector starts collapsed
     // (first visit) so the editor/PDF own the width. A stored preference
     // still wins — collapsing by default is not resetting the user.
@@ -153,15 +158,9 @@ export class DetailsPanel {
         icon: "fa-right-left",
         render: () => `
           <div class="details-iec">
-            <div class="details-iec-subhead"><i class="fas fa-cloud-arrow-up"></i> Overleaf <span class="details-wip-badge">WIP</span></div>
-            <p class="details-hint">
-              Overleaf ZIP import / export is on the roadmap.
-              Meanwhile: compile locally and upload the PDF to Overleaf manually.
-            </p>
-            <div class="details-iec-subhead"><i class="fas fa-wand-magic-sparkles"></i> Prism (OpenAI) <span class="details-wip-badge">WIP</span></div>
-            <p class="details-hint">
-              Inline AI drafting (GPT-based) will be wired in a later PR.
-            </p>
+            <div class="details-iec-subhead"><i class="fas fa-file-import"></i> ${importPaperText("heading")}</div>
+            <p class="details-hint">${importPaperText("intro")}</p>
+            <button type="button" class="btn btn-secondary" data-import-paper>${importPaperText("button")}</button>
           </div>
         `,
       },
@@ -316,6 +315,9 @@ export class DetailsPanel {
         ${content}
       </div>
     `;
+    this.container
+      .querySelector<HTMLElement>("[data-import-paper]")
+      ?.addEventListener("click", () => this.onImportPaper?.());
     this.container
       .querySelectorAll<HTMLElement>("[data-toggle]")
       .forEach((el) => {

@@ -31,6 +31,8 @@ import { wireInsertDrop } from "./editor-insert-drop";
 import { mountLinkToSource, revealClaim } from "./editor-claims";
 import { wirePdfControls } from "./pdf-controls";
 import { FileSaving } from "./file-saving";
+import { ImportPaper } from "./import-paper";
+import { importPaperText } from "./import-paper-i18n";
 
 async function bootstrap(): Promise<void> {
   const root = document.querySelector<HTMLElement>(".writer-app");
@@ -145,6 +147,7 @@ async function bootstrap(): Promise<void> {
         onJumpToPage: (page) => {
           pdf?.goToPage(page);
         },
+        onImportPaper: () => importPaper.open(),
       })
     : null;
 
@@ -366,6 +369,37 @@ async function bootstrap(): Promise<void> {
       await sections?.load(currentDocType);
     },
   });
+
+  // A finished LaTeX paper: beside the sections, where a new project is empty.
+  const importButton = root.querySelector<HTMLButtonElement>("#btn-import-paper");
+  if (importButton) {
+    importButton.title = importPaperText("buttonTitle");
+    const label = importButton.querySelector("span");
+    if (label) label.textContent = importPaperText("button");
+    importButton.disabled = !PROJECT_DIR;
+  }
+  const importPaper = new ImportPaper({
+    beforeImport: () => saving.leave(),
+    afterImport: async (done) => {
+      if (!done) {
+        saving.stay();
+        return;
+      }
+      if (documentType) documentType.value = "manuscript";
+      currentDocType = "manuscript";
+      if (!(await sections?.load(currentDocType))) saving.stay();
+      insert?.invalidate(currentDocType);
+    },
+    makePdf: () => {
+      const mode = root.querySelector<HTMLSelectElement>("#compile-mode-select");
+      if (mode) {
+        mode.value = "full";
+        mode.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      root.querySelector<HTMLElement>("#btn-compile")?.click();
+    },
+  });
+  importButton?.addEventListener("click", () => importPaper.open());
 
   // Claims tab (Living Paper #133): render claim cards with verification
   // badges + DAG; clicking "Find in source" searches the current file for
