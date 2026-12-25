@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The check of the TeX tools at the start of a compile starts each container image once. It started the
+  container once per tool, all at the same moment. On a busy machine the check was seen to take almost
+  three minutes, and once it ended a compile. Which tools were found, and which are missing, is
+  reported as before.
+- When that check takes too long, the message says so and what to do: compile again, or give it more
+  time with `SCITEX_WRITER_TOOL_PROBE_SECONDS`. Such a tool no longer stands under "Missing required
+  tools".
+
 ### Changed
 
 - A release test no longer fails because a busy machine needs longer than ten seconds to delete the
