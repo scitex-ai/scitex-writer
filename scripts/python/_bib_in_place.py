@@ -16,7 +16,7 @@ import re
 import shutil
 import tempfile
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Collection, List, Optional, Tuple
 
 from _bibtex_compat import format_entries, parse_entries
 
@@ -57,9 +57,19 @@ def _changed(block: str, old: dict, new: dict) -> str:
     return f"{body.rstrip(',')},\n{lines}\n{block[-1]}"
 
 
-def edited(text: str, parsed: List[dict], wanted: List[dict]) -> Optional[str]:
+def _key(entry: dict) -> str:
+    return str(entry.get("ID", "")).strip().lower()
+
+
+def edited(
+    text: str,
+    parsed: List[dict],
+    wanted: List[dict],
+    untouched: Collection[str] = (),
+) -> Optional[str]:
     """``text`` (whose entries are ``parsed``) holding exactly ``wanted``.
 
+    Entries whose key (in lower case) is in ``untouched`` stay as they are.
     None when the file cannot be edited with certainty.
     """
     blocks = _entry_blocks(text)
@@ -69,13 +79,17 @@ def edited(text: str, parsed: List[dict], wanted: List[dict]) -> Optional[str]:
         return None
     have: dict = {}
     for entry in parsed:
-        have.setdefault(str(entry["ID"]).strip().lower(), []).append(entry)
-    todo = {str(e.get("ID", "")).strip().lower(): e for e in wanted}
+        have.setdefault(_key(entry), []).append(entry)
+    wanted = [e for e in wanted if _key(e) not in untouched]
+    todo = {_key(e): e for e in wanted}
 
     out, at = [], 0
     for start, end, key in blocks:
         out.append(text[at:start])
         at = end
+        if key.lower() in untouched:
+            out.append(text[start:end])
+            continue
         new = todo.pop(key.lower(), None)
         if new is None:  # a repeated entry: its fields are in the first one
             at += len(text[end:]) - len(text[end:].lstrip())
@@ -93,6 +107,7 @@ def edited(text: str, parsed: List[dict], wanted: List[dict]) -> Optional[str]:
         reread = parse_entries(result)
     except Exception:  # noqa: BLE001 - then the file is not edited
         return None
+    wanted = wanted + [e for e in parsed if _key(e) in untouched]
     ordered = sorted(wanted, key=lambda e: str(e.get("ID", "")))
     return result if sorted(reread, key=lambda e: e["ID"]) == ordered else None
 

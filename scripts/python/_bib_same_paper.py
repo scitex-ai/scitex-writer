@@ -87,9 +87,12 @@ def _same_title(a: dict, b: dict) -> Optional[bool]:
     )
 
 
-def _contradict(a: dict, b: dict) -> bool:
+_PLACE = ("journal", "booktitle", "volume", "number", "pages")
+
+
+def _contradict(a: dict, b: dict, fields: Tuple[str, ...] = _PLACE) -> bool:
     """True when journal, volume, issue or pages are given and differ."""
-    for field in ("journal", "booktitle", "volume", "number", "pages"):
+    for field in fields:
         x, y = (re.sub(r"[\W_]", "", _plain(e.get(field, ""))) for e in (a, b))
         if x and y and x != y:
             return True
@@ -123,6 +126,48 @@ def same_paper(a: dict, b: dict, one_key: bool, stub: bool = False) -> bool:
     return known_alike and not _contradict(a, b)
 
 
+#: DOIs of preprints: bioRxiv and medRxiv, arXiv, PsyArXiv and other OSF
+#: servers, EarthArXiv, Research Square, Preprints.org, SSRN, ChemRxiv,
+#: TechRxiv, Authorea. 10.1101 with letters after it is a journal of the
+#: same publisher (Genome Research).
+_PREPRINT = re.compile(
+    r"10\.(1101/\d|64898/|48550/|31234/|31219/|31223/|21203/|20944/|2139/|26434/"
+    r"|36227/|22541/)"
+)
+
+
+def is_preprint(entry: dict) -> bool:
+    """True when the DOI is one of a preprint server."""
+    return bool(_PREPRINT.match(doi_id(entry)))
+
+
+def one_work(a: dict, b: dict) -> Tuple[bool, str]:
+    """(are two DOIs those of one work, what is missing to say so).
+
+    A preprint and its journal version have one title and the same authors. A
+    correction or a reply has another title, and two pieces called "Editorial"
+    have other volumes or pages.
+    """
+    if not (doi_id(a) and doi_id(b)):
+        return False, ""
+    left, right = (
+        "".join(re.findall(r"[^\W_]+", _plain(e.get("title", "")))) for e in (a, b)
+    )
+    authors = _same_authors(a, b, one_key=False)
+    if (left and right and left != right) or authors is False:
+        return False, ""
+    missing = [
+        word
+        for word, given in (("title", left and right), ("authors", authors is not None))
+        if not given
+    ]
+    if missing:
+        return False, " and no ".join(missing)
+    if is_preprint(a) or is_preprint(b):
+        return True, ""
+    return not _contradict(a, b, ("volume", "pages")), ""
+
+
 def described(entry: dict, source: str = "") -> str:
     """One line that tells the author which entry is meant."""
     title = re.sub(r"\s+", " ", str(entry.get("title", ""))).strip() or "no title"
@@ -139,6 +184,6 @@ def described(entry: dict, source: str = "") -> str:
     return f"{line} (in {source})" if source else line
 
 
-__all__ = ["described", "doi_id", "same_paper"]
+__all__ = ["described", "doi_id", "is_preprint", "one_work", "same_paper"]
 
 # EOF

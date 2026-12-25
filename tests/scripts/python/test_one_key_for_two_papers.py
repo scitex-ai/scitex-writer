@@ -77,9 +77,9 @@ def test_the_authors_file_is_left_as_it_was(stopped):
     [
         ECG.replace("  doi = {10.9999/zzzz}\n", ""),
         ECG.replace("Lee2021", "lee2021"),
-        SLEEP.replace("10.1/a", "10.1/another"),
+        SLEEP.replace("10.1/a", "10.1/another").replace("mice", "rats"),
     ],
-    ids=["no doi", "key in other case", "only the doi differs"],
+    ids=["no doi", "key in other case", "one author, other title"],
 )
 def test_other_forms_of_the_conflict_stop_too(tmp_path, other):
     # Arrange

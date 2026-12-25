@@ -15,7 +15,9 @@ Deduplication strategy:
 
 Entries that say they are different papers (another DOI, other authors) are
 never merged. When one cite key stands for two papers the merge stops, names
-both and writes nothing: BibTeX would print one of them for both.
+both and writes nothing: BibTeX would print one of them for both. A preprint and
+its journal version under one key are one work: the merge warns, changes neither,
+and has the journal version printed (_bib_printed.py).
 
 STUB-VS-REAL PRECEDENCE
 -----------------------
@@ -69,6 +71,7 @@ from _bib_dedup import (  # noqa: E402,F401 - re-exported (public API of this sc
     strip_stub_stamps,
 )
 from _bib_in_place import edited, keep_copy, put  # noqa: E402
+from _bib_printed import put_printed, untouched_keys, warning  # noqa: E402
 from _project_bibs import project_bib_files  # noqa: E402
 
 #: Counted up when the rules of the merge change: the next compile merges again.
@@ -150,6 +153,8 @@ def is_cache_valid(cache_file: Path, bib_files: List[Path], output_file: Path) -
     current_hash = calculate_files_hash(bib_files)
 
     # Compare with cached hash
+    if cache.get("stats", {}).get("one_work"):
+        return False  # its warning is given at every compile
     return cache.get("input_hash") == current_hash and cache.get("rules") == RULES
 
 
@@ -297,7 +302,9 @@ def merge_bibtex_files(
 
     # The author's own bibliography.bib is edited in place: comments and order
     # stay. Another output is written anew, sorted by citation key.
-    new_text = edited(*written, unique_entries) if written else None
+    # An entry of a work with two DOIs is his to change: it stays as it is.
+    untouched = untouched_keys(stats["one_work"], written[1] if written else [])
+    new_text = edited(*written, unique_entries, untouched) if written else None
     if new_text is None:
         if written:
             copy = keep_copy(output_path)
@@ -305,9 +312,16 @@ def merge_bibtex_files(
                 f"WARNING: {output_path} had to be written anew; comments and order "
                 f"are lost in it. Your file as it was: {copy}"
             )
-        new_text = format_entries(unique_entries, indent="  ")
+        kept = [e for e in written[1] if e["ID"].lower() in untouched] if written else []
+        merged = [e for e in unique_entries if e["ID"].lower() not in untouched]
+        new_text = format_entries(merged + kept, indent="  ")
     if written is None or new_text != written[0]:
         put(output_path, new_text)
+
+    # What BibTeX reads instead, when the author's file would print another one.
+    put_printed(output_path, new_text, unique_entries, untouched)
+    for work in stats["one_work"]:
+        print(f"WARNING: {warning(work)}")
 
     # Save cache
     input_hash = calculate_files_hash(bib_files)

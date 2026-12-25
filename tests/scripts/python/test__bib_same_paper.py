@@ -10,7 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "python"))
 
-from _bib_same_paper import same_paper  # noqa: E402
+from _bib_same_paper import one_work, same_paper  # noqa: E402
 
 
 def _entry(title="Sleep in mice", author="Lee, Ann", year="2021", **fields):
@@ -99,6 +99,28 @@ def test_two_keys_stay_apart_when_in_doubt(other):
     same = same_paper(entry, other, one_key=False)
     # Assert
     assert not same
+
+
+EDITORIAL = _entry("Editorial", doi="10.1/a", journal="Brain", volume="1", pages="1--2")
+
+
+@pytest.mark.parametrize(
+    "a, b, one",
+    [
+        (EDITORIAL, {**EDITORIAL, "doi": "10.1/b"}, True),
+        (EDITORIAL, {**EDITORIAL, "doi": "10.1/b", "volume": "9"}, False),
+        (EDITORIAL, {**EDITORIAL, "doi": "10.48550/arXiv.1", "volume": "abs/1"}, True),
+        (EDITORIAL, {**EDITORIAL, "doi": ""}, False),
+    ],
+    ids=["same place", "another volume", "volume of a preprint", "one doi only"],
+)
+def test_two_dois_of_one_work_by_content(a, b, one):
+    # Arrange
+    missing = ""
+    # Act
+    answer = one_work(a, b)
+    # Assert
+    assert answer == (one, missing)
 
 
 # EOF

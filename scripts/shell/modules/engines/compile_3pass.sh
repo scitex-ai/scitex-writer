@@ -65,6 +65,11 @@ compile_with_3pass() {
     pdf_words+=("-output-directory=$LOG_DIR" -no-shell-escape
         -interaction=nonstopmode -file-line-error -synctex=1)
 
+    # A copy of the bibliography the merge made for BibTeX (_bib_printed.py).
+    if [ -d "$PWD/00_shared/made_by_compile" ]; then
+        export BIBINPUTS="$PWD/00_shared/made_by_compile:${BIBINPUTS:-}"
+    fi
+
     # Helper function for timed execution
     run_pass() {
         local desc="$1"

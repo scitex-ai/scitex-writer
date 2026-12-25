@@ -205,6 +205,12 @@ authors: many papers are called "Editorial" in the same year.
 names both, because BibTeX would print one of them for both. Give one of them another key, in the
 `.bib` file and in the text. If it is one paper, make the two entries agree or delete one.
 
+**One key, preprint and journal version**: when the DOIs differ but title and authors are the same,
+it is one work. The compile goes on with a warning, changes neither entry, and prints the journal
+version (of two that are no known preprints, the first). For that it makes a copy of the
+bibliography for BibTeX in `00_shared/made_by_compile/`; you can ignore that folder. If a
+title or the authors are missing in one of the entries, the compile stops and says so.
+
 ### Metadata Merging
 
 When duplicates are found, metadata is merged:
