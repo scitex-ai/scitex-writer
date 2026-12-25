@@ -24,6 +24,7 @@ from ._git_safety import (
     has_uncommitted_changes,
     is_git_repo,
 )
+from ._packages_tex import PackagesTex
 from ._pristine import refresh_pristine_contents
 from ._source import find_package_root, read_version
 from ._source_check import outdated_source_error, source_report
@@ -185,10 +186,15 @@ def update_project(
         try:
             source_files = collect_sync_files(source_dir, project_path)
             modified, added, unchanged = compare_files(source_files, project_path)
+            packages = PackagesTex(project_path, source_dir)
+            modified = [rel for rel in modified if packages.whole(project_path, rel)]
 
             backup_dir = None
             if not dry_run and (modified or added):
                 backup_dir = _apply_updates(project_path, source_files, modified, added)
+            if not dry_run:
+                where = backup_dir or _new_backup_dir(project_path)
+                backup_dir = where if packages.replace_line(where) else backup_dir
 
             # Template text in contents/ the author never edited (byte-identical
             # to an earlier shipped default) gets the current default.
@@ -230,6 +236,7 @@ def update_project(
             "added": added,
             "unchanged": unchanged,
             "content_refreshed": content_refreshed,
+            "packages_tex": packages.messages(dry_run),
             "backup_dir": str(backup_dir) if backup_dir else None,
             # Legacy compatibility keys
             "updated_paths": modified + added,
@@ -249,6 +256,7 @@ def update_project(
                 backup_dir,
                 refreshed=len(content_refreshed),
             )
+            + "".join(f"\n{line}" for line in packages.messages(dry_run))
             + _content_refreshed_message(content_refreshed, dry_run)
             + _engine_removed_message(engine_removed, engine_kept, dry_run),
         }

@@ -252,19 +252,3 @@ def test_a_clean_project_is_not_refused_because_of_the_removal(tmp_path):
     result = update_project(str(project), dry_run=False, allow_outdated=True)
     # Assert
     assert result["success"], result["error"]
-
-
-def test_the_update_brings_the_packages_file_of_the_template(tmp_path):
-    # Arrange
-    project = _legacy_project(tmp_path)
-    style = _copy_from_engine(project, "00_shared/latex_styles/packages.tex")
-    style.write_text("\\sisetup{round-mode=figures,round-precision=3}\n")
-    (project / "01_manuscript/contents").mkdir(parents=True)
-    link = project / "01_manuscript/contents/latex_styles"
-    link.symlink_to("../../00_shared/latex_styles")
-    _committed(project)
-    # Act
-    result = update_project(str(project), dry_run=False, allow_outdated=True)
-    # Assert
-    template = Path(result["source"]) / "00_shared/latex_styles/packages.tex"
-    assert style.read_bytes() == template.read_bytes()

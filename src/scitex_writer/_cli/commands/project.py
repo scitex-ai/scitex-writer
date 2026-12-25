@@ -100,6 +100,8 @@ def update_project(project, branch, tag, dry_run, force, yes, allow_outdated, as
     click.echo(
         f"  {len(modified)} drifted, {len(added)} missing, {len(unchanged)} in sync"
     )
+    for line in result.get("packages_tex", []):
+        click.echo(f"\n  {line}")
     engine_removed = result.get("engine_removed", [])
     if engine_removed:
         verb = "Would remove" if preview else "Removed"
@@ -118,7 +120,9 @@ def update_project(project, branch, tag, dry_run, force, yes, allow_outdated, as
             click.echo(f"    {rel}")
     if result.get("backup_dir"):
         click.echo(f"\n  Backup: {result['backup_dir']}")
-    if preview and (modified or added or engine_removed):
+    if preview and (
+        modified or added or engine_removed or any(" would become " in line for line in result.get("packages_tex", []))
+    ):
         click.echo(
             "\nPreview only — nothing changed. To apply (a timestamped backup is "
             f"made first):\n  scitex-writer update-project {project} --yes"
