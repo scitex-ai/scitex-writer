@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.61.1] - 2026-12-25
+
 ### Added
 - A Japanese paper is counted in characters (文字数): every printed character counts as one,
   punctuation, Latin letters and digits included, white space not. The first page, the compile
