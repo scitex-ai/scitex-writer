@@ -746,3 +746,10 @@ Python-*.tgz
 # Article example bundles ship with the package (sw.article examples); their
 # data and figures must not fall to the **/*.csv / **/*.png patterns above.
 !/src/scitex_writer/article/examples/**
+
+# The pattern *old* above also fits names like folder and threshold.
+!src/**/*old*
+!tests/**/*old*
+!scripts/**/*old*
+**/.old/
+**/__pycache__/
