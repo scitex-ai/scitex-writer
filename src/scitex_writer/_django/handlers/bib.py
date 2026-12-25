@@ -15,15 +15,28 @@ from scitex_writer._ports import scholar as _scholar
 BIB_DIR = "00_shared/bib_files"
 
 
+def bib_texts(files):
+    """``(file name, path, text)`` of every .bib file a compile reads.
+
+    Those of the bibliography folder, and those the author put in the
+    project's main folder.
+    """
+    from scitex_writer._ports.project_figures import project_root_of
+
+    for folder in (BIB_DIR, project_root_of(files.workspace)):
+        for name, text in files.texts(folder, "*.bib", errors="replace"):
+            yield name, f"{BIB_DIR}/{name}" if folder == BIB_DIR else name, text
+
+
 def handle_bib_files(request, project):
     files = []
-    for name, content in project.files.texts(BIB_DIR, "*.bib"):
+    for name, path, content in bib_texts(project.files):
         files.append(
             {
                 "name": name,
-                "path": f"{BIB_DIR}/{name}",
+                "path": path,
                 "entry_count": content.count("@"),
-                "is_merged": name == "bibliography.bib",
+                "is_merged": path == f"{BIB_DIR}/bibliography.bib",
             }
         )
     return JsonResponse({"files": files, "count": len(files)})
@@ -37,8 +50,8 @@ _TITLE_FIELD_RE = re.compile(r"title\s*=\s*[{\"]([^}\"]+)", re.IGNORECASE)
 def handle_bib_entries(request, project):
     """Bibliography entries plus the project's not-yet-cited Scholar papers.
 
-    ``entries``: every entry in ``00_shared/bib_files/*.bib`` (what compile
-    resolves). ``scholar_entries``: papers saved to this project's Scholar
+    ``entries``: every entry of the project's .bib files (what compile
+    resolves), each key once. ``scholar_entries``: papers saved to this project's Scholar
     collection that no bib entry covers yet (matched by DOI, else title);
     citing one writes its entry first (``api/scholar/add-to-manuscript``).
     """
@@ -48,12 +61,16 @@ def handle_bib_entries(request, project):
     library_root = scope.library_root
 
     entries = []
-    for bib_name, content in project.files.texts(BIB_DIR, "*.bib"):
+    seen = set()
+    for bib_name, _path, content in bib_texts(project.files):
         for block in _iter_bib_blocks(content):
             head = _ENTRY_HEAD_RE.search(block)
             if not head:
                 continue
             entry_type, citation_key = head.groups()
+            if citation_key in seen:  # the compile merged it from another file
+                continue
+            seen.add(citation_key)
             doi_m = _DOI_FIELD_RE.search(block)
             title_m = _TITLE_FIELD_RE.search(block)
             entry = {

@@ -63,6 +63,7 @@ from _bib_dedup import (  # noqa: E402,F401 - re-exported (public API of this sc
     normalize_title,
     strip_stub_stamps,
 )
+from _project_bibs import project_bib_files  # noqa: E402
 
 
 def calculate_files_hash(bib_files: List[Path]) -> str:
@@ -219,6 +220,8 @@ def merge_bibtex_files(
         f for f in bib_dir.glob("*.bib") if include_output or f.name != output_path.name
     ]
     bib_files.sort(key=lambda f: input_sort_key(f, output_path.name))
+    # First, so the entry the author wrote is the one a duplicate adds to.
+    bib_files = project_bib_files(bib_dir) + bib_files
 
     if not bib_files:
         if verbose:

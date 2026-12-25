@@ -30,6 +30,7 @@ from _expand_inputs import (  # noqa: E402,F401  (re-exported)
     expand_inputs,
 )
 from _figure_anchors import inject_recorder as inject_figure_recorder  # noqa: E402
+from _project_pictures import link_project_pictures  # noqa: E402
 from _signature_footer import (  # noqa: E402
     build_footer_injection,
     footer_already_present,
@@ -40,6 +41,7 @@ from _tectonic_compat import apply_tectonic_compat  # noqa: E402
 from _tex_signature import generate_signature  # noqa: E402
 from _theme import read_config_theme as _read_config_theme  # noqa: E402,F401
 from _theme import resolve_dark_mode as _resolve_dark_mode  # noqa: E402
+from _user_preamble import inject_user_preamble  # noqa: E402
 
 # Unique marker for the inlined dark-mode block; also used as the idempotency
 # sentinel so a repeated flatten does not stack a second copy.
@@ -121,6 +123,12 @@ def compile_tex_structure(
             file=sys.stderr,
         )
         return False
+
+    expanded_content = inject_user_preamble(
+        expanded_content, base_tex.resolve().parent.parent
+    )
+    # A picture named by its path in the project's main folder.
+    expanded_content = link_project_pictures(expanded_content, base_tex)
 
     # Inject PDF metadata + \scitexBuildID macro (+ the LIVE \writer@version for
     # the clew colophon "Compiled by SciTeX Writer vX.Y.Z") before \begin{document}

@@ -124,6 +124,20 @@ def test_count_includegraphics_zero_when_none(tmp_path):
     assert n == 0
 
 
+def test_count_includegraphics_leaves_out_pdf_pictures(tmp_path):
+    """A PDF picture is drawn with lines: the PDF embeds no image for it."""
+    # Arrange
+    tex = _write(
+        tmp_path,
+        "compiled.tex",
+        "\\includegraphics[width=1cm]{a.pdf}\n\\includegraphics{b.png}\n",
+    )
+    # Act
+    n = count_includegraphics(tex)
+    # Assert
+    assert n == 1
+
+
 def test_count_pdf_images_uses_pdfimages(tmp_path):
     """count_pdf_images parses the fake pdfimages data rows."""
     # Arrange
