@@ -280,6 +280,23 @@ def test_on_a_server_the_image_is_the_servers(project):
     assert done.stdout == "/srv/texlive.sif"
 
 
+@needs_yq
+@pytest.mark.parametrize("there, used", [(True, "named.sif"), (False, "own.sif")])
+@pytest.mark.parametrize("tool", ["texlive", "mermaid"])
+def test_an_image_named_in_the_environment_is_used_when_it_is_there(
+    project, tool, there, used
+):
+    # Arrange
+    variable = f"SCITEX_WRITER_{tool.upper()}_APPTAINER_SIF"
+    _set(project, f"{tool}_apptainer_sif", str(project / "own.sif"))
+    named = project / "named.sif"
+    (named if there else project / "other.sif").write_text("image")
+    # Act
+    done = _load(project, variable, **{variable: str(named)})
+    # Assert
+    assert done.stdout == str(project / used)
+
+
 # -- file names ---------------------------------------------------------------
 
 

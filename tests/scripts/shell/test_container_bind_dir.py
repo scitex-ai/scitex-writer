@@ -129,8 +129,11 @@ def test_bind_dir_outside_git_is_the_project_itself(tmp_path):
 @pytest.fixture
 def pdflatex_available(nested_project):
     _, project = nested_project
-    if not _bash('get_cmd_pdflatex "$1"', str(project)).stdout.strip():
-        pytest.skip("no pdflatex resolvable (native, module, or container)")
+    if shutil.which("yq") is None:
+        pytest.skip("the engine reads its settings with yq, which is not here")
+    found = _bash('get_cmd_pdflatex "$1"', str(project))
+    if found.returncode != 0:
+        pytest.skip(f"no pdflatex here: {found.stdout.strip() or found.stderr}")
 
 
 def _compile(project: Path) -> str:

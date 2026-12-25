@@ -124,6 +124,8 @@ stxw_read_settings() {
             if [ "$kind" = image ]; then
                 # On a server the images are the server's own.
                 [ "$confined" = true ] && continue
+                # An image named in the environment comes first (_latexmk.py).
+                [ -f "${!name:-}" ] && continue
                 # shellcheck disable=SC2016,SC2088
                 case "$value" in '$HOME/'* | '~/'*) value="$HOME/${value#*/}" ;; esac
             elif [ "$kind" = path ] && [ "$confined" = true ] &&
