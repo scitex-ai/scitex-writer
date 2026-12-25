@@ -7,7 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.62.1] - 2026-12-25
+
+### Changed
+
+- A release test no longer fails because a busy machine needs longer than ten seconds to delete the
+  temporary folder of the job. It has two minutes now. This changes nothing in the package itself.
+
 ## [2.62.0] - 2026-12-25
+
+Tagged, not published on PyPI. Its changes reach PyPI with 2.62.1.
 
 ### Fixed
 
@@ -92,7 +101,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.61.1] - 2026-12-25
 
-Not published: its changes are part of 2.62.0.
+Not published: its changes are part of 2.62.0 and reach PyPI with 2.62.1.
 
 ### Added
 - A Japanese paper is counted in characters (文字数): every printed character counts as one,
