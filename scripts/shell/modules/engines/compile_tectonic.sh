@@ -11,6 +11,48 @@ THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Source command switching for command detection
 source "${THIS_DIR}/../command_switching.src"
 
+# Fill the empty folder $2 so that Tectonic, started on a .tex in it, finds what
+# the text $1 names from the project folder: a link to each entry there. The
+# project is checked first, as in every compile.
+tectonic_root() {
+    local root="$2" entry copy name
+    local tex="$root/$(basename "$1")"
+    "${SCITEX_WRITER_PYTHON:-python3}" "$STXW_TECTONIC_RULE" "$PWD" || return 1
+    for entry in "$PWD"/*; do
+        if [ -e "$entry" ]; then ln -s "$entry" "$root/" || return 1; fi
+    done
+    rm -f "$tex" # a link, when the project folder has a file of that name
+    cp -f "$1" "$tex" || return 1
+    # A bibliography the merge made for BibTeX is read instead of the author's
+    # (scripts/python/_bib_printed.py).
+    for copy in 00_shared/made_by_compile/*/*/*.bib; do
+        if [ ! -f "$copy" ]; then continue; fi
+        name="${copy#00_shared/made_by_compile/}"
+        name="${name%.bib}"
+        sed "/\\\\bibliography{/s|\\([{,]\\)$name\\([,}]\\)|\\1${copy%.bib}\\2|" "$tex" \
+            >"$tex.new" && mv -f "$tex.new" "$tex" || return 1
+    done
+}
+STXW_TECTONIC_RULE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../python" && pwd)/_confine_rule.py"
+export STXW_TECTONIC_RULE
+
+# A compile that was killed outright leaves its folder in the log folder $1. It
+# goes after a day, when it is surely one of ours: the exact form of the name, and
+# in it links to this project and at most the one .tex. Everything else stays.
+tectonic_clear_left_over() {
+    local folder other
+    while IFS= read -r -d '' folder; do
+        [[ "${folder##*/}" =~ ^tectonic_[0-9]+_[0-9]+$ ]] || continue
+        [ -n "$(find "$folder" -mindepth 1 -maxdepth 1 -lname "$PWD/*")" ] || continue
+        other=$(find "$folder" -mindepth 1 ! -lname "$PWD/*")
+        if [ -n "$other" ]; then
+            [[ "$other" = "$folder"/[!.]*.tex && "$other" != *$'\n'* ]] || continue
+            [ -f "$other" ] && [ ! -L "$other" ] || continue
+        fi
+        rm -f "${folder:?}"/* && rmdir "$folder"
+    done < <(find "$1" -maxdepth 1 -type d -name 'tectonic_*' -mmin +1440 -print0)
+}
+
 compile_with_tectonic() {
     local tex_file="$1"
     local pdf_file="${tex_file%.tex}.pdf"
@@ -35,13 +77,12 @@ compile_with_tectonic() {
     local abs_log_dir="$(cd "$(dirname "$LOG_DIR")" && pwd)/$(basename "$LOG_DIR")"
     opts+=("--outdir=$abs_log_dir")
 
-    # Tectonic resolves \input / \includegraphics against the directory of the
-    # .tex it compiles, not the working directory. The generated .tex names
-    # files relative to the project root (./01_manuscript/...), the base every
-    # other engine resolves from, so put the project root (cwd) on tectonic's
-    # search path -- on the command line, never as an absolute path written
-    # into the tracked .tex.
-    opts+=(-Z "search-path=$(pwd)")
+    # Tectonic looks for files in the folder of the .tex it reads. The .tex names
+    # them from the project folder (01_manuscript/...), and `-Z search-path` is
+    # ignored with --untrusted: figures were not found and the reference list
+    # was empty. So Tectonic gets a folder that looks like the project folder.
+    # Each compile has its own, and takes it away however it ends.
+    tectonic_clear_left_over "$abs_log_dir"
 
     # Incremental mode (use cache)
     if [ "$SCITEX_WRITER_TECTONIC_INCREMENTAL" = "true" ]; then
@@ -58,19 +99,17 @@ compile_with_tectonic() {
         echo_info "    Using offline bundle: $SCITEX_WRITER_TECTONIC_BUNDLE_DIR"
     fi
 
-    # Reruns (limit compilation passes to avoid excessive reruns)
-    # Default to 1 rerun (2 total passes) which is sufficient for most documents
-    # Can be overridden with SCITEX_WRITER_TECTONIC_RERUNS environment variable
-    local reruns="${SCITEX_WRITER_TECTONIC_RERUNS:-1}"
-    opts+=("--reruns=$reruns")
+    # Without --reruns Tectonic goes on until nothing changes (6 passes at most).
+    # One rerun, the default before, printed every citation as [?]: the pass
+    # that reads the new reference list is not the one that knows its numbers.
+    if [ -n "${SCITEX_WRITER_TECTONIC_RERUNS:-}" ]; then
+        opts+=("--reruns=$SCITEX_WRITER_TECTONIC_RERUNS")
+    fi
 
     # Verbosity
     if [ "$SCITEX_WRITER_VERBOSE_TECTONIC" != "true" ]; then
         opts+=("--print=error")
     fi
-
-    # Use relative path for tex file to maintain proper working directory
-    # Tectonic will run from current directory (project root) to resolve relative image paths
 
     # Run compilation
     local start=$(date +%s)
@@ -83,9 +122,21 @@ compile_with_tectonic() {
         echo_info "    Timeout: ${SCITEX_WRITER_COMPILE_TIMEOUT}s"
     fi
 
-    # Run tectonic with relative path (maintains project root as working directory)
-    local output=$($timeout_prefix $tectonic_cmd "${opts[@]}" "$tex_file" 2>&1)
-    local exit_code=$?
+    local output exit_code
+    output=$(
+        # The name is known before the folder is there: a stop right after it was
+        # made must still find it.
+        root="$abs_log_dir/tectonic_${BASHPID}_$RANDOM$RANDOM"
+        trap 'exit 143' TERM INT HUP
+        trap 'rm -rf "${root:?}"' EXIT
+        mkdir "$root" || exit 1
+        if ! tectonic_root "$tex_file" "$root" 2>&1; then
+            echo "error: could not prepare a folder for Tectonic in $LOG_DIR"
+            exit 1
+        fi
+        $timeout_prefix $tectonic_cmd "${opts[@]}" "$root/$(basename "$tex_file")" 2>&1
+    )
+    exit_code=$?
 
     # Check for timeout (exit code 124)
     if [ $exit_code -eq 124 ]; then
@@ -98,6 +149,15 @@ compile_with_tectonic() {
     # Check result
     if [ $exit_code -eq 0 ]; then
         echo_success "    Tectonic compilation: $(($end - $start))s"
+        # Its limit is 6 reruns. It does not see that a reference list has
+        # settled, so LaTeX is asked whether something is still open.
+        if grep -q "stopping at [0-9]* passes" <<<"$output"; then
+            if grep -qE "Rerun to get|may have changed" "$LOG_DIR/$(basename "${tex_file%.tex}").log" 2>/dev/null; then
+                echo_warning "    Tectonic stopped at its limit of 6 reruns and numbers still changed; some references or page numbers may be wrong"
+            else
+                echo_info "    Tectonic stopped at its limit of 6 reruns; LaTeX reports nothing left to change"
+            fi
+        fi
         return 0
     else
         echo_error "    Tectonic compilation failed (exit code: $exit_code)"
@@ -117,6 +177,6 @@ compile_with_tectonic() {
 }
 
 # Export function
-export -f compile_with_tectonic
+export -f compile_with_tectonic tectonic_root tectonic_clear_left_over
 
 # EOF

@@ -34,7 +34,6 @@ Comprehensive test suite for validating compilation engines, document types, and
 - **test_tectonic_integration.sh** - Tests tectonic-specific features
   - Absolute path detection and usage
   - Package compatibility (lineno, bashful disabled)
-  - Reruns optimization (--reruns=1)
   - Path style verification (absolute vs relative)
   - ~30s
 

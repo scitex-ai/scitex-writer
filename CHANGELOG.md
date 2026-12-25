@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A paper compiled with Tectonic has its reference list. It was missing, each citation was printed as
+  `[?]`, and the compile ended as a success. Figures and your own `.sty` and `.bst` files are found
+  now too; before, Tectonic stopped at them.
+- With every engine, a compile that prints none of the cited references stops and says so. This can
+  stop a project that compiled before: its PDF had no reference list. When only some are missing, the
+  compile goes on and names their keys.
+
 ### Changed
 
 - A release test no longer fails because a busy machine needs longer than ten seconds to delete the
