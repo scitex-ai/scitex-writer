@@ -15,7 +15,12 @@ from pathlib import Path
 from typing import Optional, Set, Tuple
 
 from _confine_rule import load as _load_confine_rule
-from _input_sites import brace_depth, collapse_guarded_inputs, in_comment
+from _input_sites import (
+    brace_depth,
+    collapse_guarded_inputs,
+    in_comment,
+    left_to_latex,
+)
 from _managed_styles import managed_content
 from _shown_path import shown_path as _shown
 
@@ -42,6 +47,33 @@ def _outside_project(path: Path, root: Path) -> bool:
 def _is_style_input(input_file: str) -> bool:
     r"""True if an \input target is a preamble style file (latex_styles/)."""
     return "latex_styles" in Path(input_file).parts
+
+
+#: Written by a compile when there is something to write (template packages.tex).
+_GENERATED = (
+    "claims_rendered.tex",
+    "clew_presentation_toggles.tex",
+    "clew_rendered.tex",
+    "sclaims_rendered.tex",
+    "scitex_writer_version.tex",
+)
+#: Files of the TeX distribution that are read with \input.
+_OF_TEX = ("binhex", "epsf", "glyphtounicode", "glyphtounicode-cmr", "insbox", "xy")
+
+
+def _may_be_absent(input_file: str) -> bool:
+    r"""True for a file a compile generates; no other \input may be missing.
+
+    ``compiled/FINAL.tex`` holds the figures or tables; without any there is none.
+    """
+    path = Path(input_file)
+    return path.name in _GENERATED or path.parts[-2:] == ("compiled", "FINAL.tex")
+
+
+def _fatal(message: str, errors: list) -> str:
+    """Note that text would be missing; returns the comment that says so."""
+    errors.append(message)
+    return f"% FATAL: {message}\n"
 
 
 def _style_fallback(input_path: Path) -> Optional[Path]:
@@ -113,20 +145,25 @@ def expand_inputs(
     max_depth: int = 10,
     errors: Optional[list] = None,
     root: Optional[Path] = None,
+    once: Optional[Set[Path]] = None,
 ) -> str:
     r"""
     Recursively expand \input{} commands.
 
     Args:
         file_path: TeX file to process
-        processed: Set of already processed files (prevents infinite loops)
+        processed: The files being read right now, from the top file down to
+            the one with this ``\input``: reading one of them again would never
+            end. A file that was read to its end may be read again, as in LaTeX.
         depth: Current recursion depth
         max_depth: Maximum recursion depth
-        errors: Accumulator for FATAL preamble-style misses (fail-loud). The
-            top-level caller passes a list and aborts the compile if it is
-            non-empty after expansion.
+        errors: Accumulator for text that would be missing in the PDF: a file
+            that is not there, cannot be read, or inputs itself. The top-level
+            caller passes a list and aborts the compile if it is non-empty
+            after expansion.
         root: Directory nothing outside of which is read (default: the
             confinement root of the top-level file's workspace).
+        once: Style files read so far; each is read once.
 
     Returns:
         Expanded content as string
@@ -139,32 +176,38 @@ def expand_inputs(
         root = _project_root(file_path)
 
     if depth > max_depth:
-        return f"% ERROR: Max recursion depth ({max_depth}) exceeded\n"
+        msg = f"Max recursion depth ({max_depth}) exceeded at {_shown(file_path)}"
+        return _fatal(msg, errors)
 
     if not file_path.exists():
-        return f"% SKIPPED: \\input{{{_shown(file_path)}}} (file not found)\n"
+        return _fatal(f"file not found: {_shown(file_path)}", errors)
 
     if _outside_project(file_path, root):
         msg = f"input is outside the project and was not read: {_shown(file_path)}"
-        errors.append(msg)
-        return f"% FATAL: {msg}\n"
+        return _fatal(msg, errors)
 
     # Prevent infinite loops
     file_path = file_path.resolve()
     if file_path in processed:
-        return (
-            f"% SKIPPED: \\input{{{_shown(file_path)}}} "
-            "(already processed - circular reference)\n"
-        )
+        msg = f"circular reference: {_shown(file_path)} inputs itself without end"
+        return _fatal(msg, errors)
+    if once is None:
+        once = set()
+    if _is_style_input(file_path.as_posix()):
+        # Definitions, not text: a second \newcommand of one name is an error.
+        if file_path in once:
+            return f"% \\input{{{_shown(file_path)}}}: this style file was read above\n"
+        once.add(file_path)
 
-    processed.add(file_path)
+    processed = processed | {file_path}
 
     # Read file
     try:
         with open(file_path, "r", encoding="utf-8") as f:
             content = f.read()
     except Exception as e:
-        return f"% ERROR: Could not read {_shown(file_path)}: {e}\n"
+        msg = f"cannot read {_shown(file_path)} (is it saved as UTF-8?): {e}"
+        return _fatal(msg, errors)
 
     # A writer-managed style file (its macros print claim values) is compiled
     # as the installed writer ships it, never from a stale project copy.
@@ -177,6 +220,7 @@ def expand_inputs(
     # Find all \input{} commands (but not commented lines)
     lines = deque(content.split("\n"))
     result_lines = []
+    above = []  # this file's lines so far, as they are written
     braces = 0  # brace depth of this file's text before the current line
 
     while lines:
@@ -186,10 +230,16 @@ def expand_inputs(
             result_lines.append(line)
             continue
 
+        above.append(line)
         # Check for \input{} command
         match = re.search(r"\\input\{([^}]+)\}", line)
         if match and in_comment(line, match.start()):
             match = None
+        if match and not _resolve_input(match.group(1), file_path)[1].exists():
+            before = "\n".join([*above[:-1], line[: match.start()]])
+            name = match.group(1).removesuffix(".tex")
+            if name in _OF_TEX or left_to_latex(before):
+                match = None  # stays as written; LaTeX finds, skips or reports it
         site_depth = brace_depth(line[: match.start()], braces) if match else 0
         beside = False  # is there text beside the \input on its line?
         if match and site_depth == 0:
@@ -231,6 +281,7 @@ def expand_inputs(
                     max_depth=max_depth,
                     errors=errors,
                     root=root,
+                    once=once,
                 )
                 # Beside other text, the end of the file is one line end, as in
                 # TeX: a space, and not a new paragraph.
@@ -249,16 +300,18 @@ def expand_inputs(
                     f"preamble style input not found: \\input{{{input_file}}} "
                     f"(searched contents/ and 00_shared/latex_styles/)"
                 )
-                errors.append(msg)
-                result_lines.append(f"% FATAL: {msg}")
+                result_lines.append(_fatal(msg, errors).rstrip("\n"))
             else:
-                result_lines.append(
-                    f"% SKIPPED: \\input{{{input_file}}} (file not found)"
-                )
+                note = f"% SKIPPED: \\input{{{input_file}}} (file not found)"
+                if not _may_be_absent(input_file):
+                    msg = f"\\input{{{match.group(1)}}} in {_shown(file_path)}"
+                    note = _fatal(f"file not found: {msg}", errors).rstrip("\n")
+                result_lines.append(note)
             if not beside:
                 result_lines.append("")
             elif rest.strip():
                 lines.appendleft(rest)
+                above[-1] = line[: match.end()]
 
         else:
             # No \input command, keep line as-is

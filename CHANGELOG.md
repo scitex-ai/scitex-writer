@@ -71,6 +71,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   files. It kept one of them, called the other a duplicate, and `\cite` printed the wrong paper. This
   can stop a project that compiled before, also when a key has the DOI of the preprint in one file
   and the DOI of the journal in another: give one of them another key, or make the entries agree.
+- A compile no longer makes a PDF that lacks text without a word. An `\input` of a file that does not
+  exist (a typing slip in its name), that cannot be read as UTF-8, or that inputs itself stops the
+  compile and is named. This can stop a project that compiled before: correct the name, or delete the
+  line. Files a compile generates may still be absent.
+- A file that is input twice is printed twice, as in LaTeX. The second one was left out as a
+  "circular reference".
 
 ## [2.61.0] - 2026-12-25
 
