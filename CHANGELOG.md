@@ -47,9 +47,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A table or figure that is a link to a file that is gone stops the compile.** Such a table was missing
   in the PDF without a word, and a figure became a grey picture; for a linked `.jpg` that grey picture
   was even written to the place of your own file in `scripts/`. The compile now names the link, where it
-  points and what to do: make the file again with your script, or put a copy of it in the place of the
-  link. The same for captions, for a file that cannot be read, and in the manuscript, the supplementary
-  and the revision. `tables list` and `figures list` name such a link; one of them made `figures list` fail.
+  points and what to do: make the file again with your script, put a copy of it in the place of the
+  link, or remove the link when you no longer need it. A link you no longer need stops a compile that
+  passed before, also beside a good file of the same name. The same for captions, for a file that
+  cannot be read, and in the manuscript, the supplementary and the revision. `tables list` and
+  `figures list` name such a link; one of them made `figures list` fail.
 - `tables add` with the name of a CSV file that does not exist is an error. The name itself was stored
   as the table.
 - The PDF that compares two versions is built with the same container image as the manuscript.

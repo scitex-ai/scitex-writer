@@ -59,7 +59,8 @@ def _said(project: Path, kind: str, name: str, doc: str = "01_manuscript") -> st
     return (
         f"{what} {doc}/contents/{kind}/caption_and_media/{name} is a link to "
         f"scripts/out/{name}, and that file is gone. Make the file again with your "
-        "script, or put a copy of it in the place of the link."
+        "script, put a copy of it in the place of the link, or remove the link when "
+        "you no longer need it."
     )
 
 
@@ -82,6 +83,34 @@ def test_a_link_whose_file_is_gone_stops_the_step(project, doc_type, kind, name)
     answer = _RENDER[kind](str(project), doc_type)
     # Assert
     assert answer.get("error") == _said(project, kind, name, _DOCS[doc_type])
+
+
+def _good_file(path: Path) -> None:
+    if path.suffix == ".csv":
+        path.write_text("a,b\n1,2\n", encoding="utf-8")
+    else:
+        Image.new("RGB", (30, 20), (200, 0, 0)).save(path)
+
+
+@pytest.mark.parametrize(
+    ("kind", "good", "dead"),
+    [("tables", "03_x.csv", "03_x.xlsx"), ("figures", "03_x.png", "03_x.tif")],
+)
+def test_a_link_nobody_needs_stops_until_it_is_removed(project, kind, good, dead):
+    # Arrange
+    media = _media(project, kind)
+    _good_file(media / good)
+    link = _link(media, dead, project / "scripts/out" / dead)
+    # Act
+    before = _RENDER[kind](str(project)).get("error")
+    link.unlink()
+    after = _RENDER[kind](str(project))
+    # Assert
+    assert (before, after["success"], after.get(f"{kind}_compiled")) == (
+        _said(project, kind, dead),
+        True,
+        1,
+    )
 
 
 def test_no_grey_picture_is_written_through_the_link(project):

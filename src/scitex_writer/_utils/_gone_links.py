@@ -26,7 +26,8 @@ ENDINGS = {
 CAPTIONS = frozenset({".tex"})
 
 WHAT_TO_DO = (
-    "Make the file again with your script, or put a copy of it in the place of the link"
+    "Make the file again with your script, put a copy of it in the place of the "
+    "link, or remove the link when you no longer need it"
 )
 _SHOWN = 5
 
