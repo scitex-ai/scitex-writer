@@ -249,7 +249,8 @@
 <span class="sd">        extensions: File extensions to include (default: common image formats).</span>
 
 <span class="sd">    Returns:</span>
-<span class="sd">        Dict with figures list and count.</span>
+<span class="sd">        Dict with figures list and count. ``problem`` is there when a figure</span>
+<span class="sd">        is a link and its file is gone or cannot be read.</span>
 <span class="sd">    """</span>
     <span class="k">return</span> <span class="n">_list_figures</span><span class="p">(</span><span class="n">project_dir</span><span class="p">,</span> <span class="n">extensions</span><span class="p">)</span></div>
 
@@ -295,7 +296,8 @@
 <span class="sd">            name. Without it a figure of this name is replaced.</span>
 
 <span class="sd">    Returns:</span>
-<span class="sd">        Dict with image_path, caption_path, label, version, replaced, and</span>
+<span class="sd">        Dict with image_path, caption_path, label, version, replaced,</span>
+<span class="sd">        ``linked_to`` when the image is linked and not copied, and</span>
 <span class="sd">        ``warning`` when the author's own rule will refuse the copy.</span>
 <span class="sd">    """</span>
     <span class="k">try</span><span class="p">:</span>
@@ -339,6 +341,7 @@
             <span class="s2">"caption_path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">caption_path</span><span class="p">),</span>
             <span class="s2">"label"</span><span class="p">:</span> <span class="n">label</span><span class="p">,</span>
             <span class="o">**</span><span class="n">saved</span><span class="p">,</span>
+            <span class="o">**</span><span class="p">({</span><span class="s2">"linked_to"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">link_to</span><span class="p">)}</span> <span class="k">if</span> <span class="n">link_to</span> <span class="k">else</span> <span class="p">{}),</span>
             <span class="o">**</span><span class="p">({</span><span class="s2">"warning"</span><span class="p">:</span> <span class="n">warning</span><span class="p">}</span> <span class="k">if</span> <span class="n">warning</span> <span class="k">else</span> <span class="p">{}),</span>
         <span class="p">}</span>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
