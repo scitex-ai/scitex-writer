@@ -24,6 +24,7 @@ property, the number or the condition instead.
 | big, small, huge, fast, slow | relative to what? | the number, or "larger than X" |
 | a lot of, many, several, various | no quantity | the count; "most" only for more than half |
 | some, somewhat, quite, rather, fairly, very | adds no information | delete, or give the size |
+| in-depth, detailed, well (for emphasis) | praises the own work | delete, or say what was examined: "at five time points" |
 | appropriate, suitable, proper | hides the criterion | the criterion: "chosen to keep the error below 1%" |
 | recently, currently, nowadays | goes out of date | the year, or "since 2024" |
 | etc., and so on | hides what is left out | the full list, or "for example" before a partial one |
