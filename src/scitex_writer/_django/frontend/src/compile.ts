@@ -89,6 +89,9 @@ interface CompileOptions {
   /** Whether the PDF shown was made before the last change of the text. */
   onOlder?: (older: boolean) => void;
   getDocType: () => string;
+  /** The language of the text shown, "" for the original; and the others there are. */
+  getLanguage?: () => string;
+  getLanguages?: () => string[];
   /** Saves what was typed; a compile of the whole paper waits for it. */
   beforeCompile?: () => Promise<void>;
   getSection: () => { path: string; content: string } | null;
@@ -98,6 +101,11 @@ interface CompileOptions {
 
 /** What a file of 00_shared goes into. */
 const DOCUMENTS = ["manuscript", "supplementary", "revision"];
+
+/** "manuscript" or "manuscript.ja". The answer to the reviewers has no translation. */
+function nameOf(docType: string, language: string): string {
+  return language && docType !== "revision" ? `${docType}.${language}` : docType;
+}
 
 /** The outcome line lives beside the lamp it explains; any host with a lamp gets one. */
 function createStatusText(lamp: HTMLElement | null): HTMLElement | null {
@@ -206,11 +214,17 @@ export class CompileController {
     this.updateModeButton();
   }
 
+  /** The whole document that belongs to the text shown, as its PDF is named. */
+  get paperName(): string {
+    return nameOf(this.opts.getDocType(), this.opts.getLanguage?.() ?? "");
+  }
+
   /** "Compile" makes the whole paper, whatever was shown before. */
   async compile(): Promise<void> {
     if (this.off) return;
     if (this.status === "compiling" && this.mode === "full") return;
-    const docType = this.opts.getDocType();
+    const paper = this.paperName;
+    const [docType, language = ""] = paper.split(".");
     // The preview of a section that is still being made is not waited for.
     this.previewSequence += 1;
     const fromSection = this.mode === "preview";
@@ -223,16 +237,17 @@ export class CompileController {
     try {
       await this.opts.beforeCompile?.();
       // What is saved from here on is not in the PDF.
-      wasOlder = this.olderPapers.delete(docType);
+      wasOlder = this.olderPapers.delete(paper);
       const { effectivePdfDarkMode } = await import("./pdf-theme");
       await apiPost("api/compile", {
         doc_type: docType,
+        ...(language ? { language } : {}),
         draft: false,
         dark_mode: effectivePdfDarkMode(),
       });
-      this.pollStatus(docType, fromSection, wasOlder);
+      this.pollStatus(paper, fromSection, wasOlder);
     } catch (err) {
-      if (wasOlder) this.olderPapers.add(docType);
+      if (wasOlder) this.olderPapers.add(paper);
       this.showRequestFailure(err);
     }
   }
@@ -259,27 +274,31 @@ export class CompileController {
   async sectionChanged(): Promise<void> {
     if (this.off) await this.showExistingPdf();
     else if (this.mode === "preview") await this.compilePreview(true);
-    else await this.loadPaper(this.opts.getDocType());
+    else await this.loadPaper(this.paperName);
   }
 
-  private async loadPaper(docType: string): Promise<boolean> {
-    this.paperShown = await this.opts.pdf.load(docType);
+  private async loadPaper(paper: string): Promise<boolean> {
+    this.paperShown = await this.opts.pdf.load(paper);
     this.reportOlder();
     return this.paperShown;
   }
 
   /** The text was saved: what is shown beside it may be older now. */
   textSaved(): void {
-    const shared = this.opts.getSection()?.path.startsWith("00_shared/");
-    const documents = shared ? DOCUMENTS : [this.opts.getDocType()];
-    for (const docType of documents) this.olderPapers.add(docType);
+    const path = this.opts.getSection()?.path ?? "";
+    const [, translated, own] = /^languages\/([^/]+)\/(.*)$/.exec(path) ?? [, "", path];
+    const documents = own!.startsWith("00_shared/") ? DOCUMENTS : [this.opts.getDocType()];
+    // A translation shows the original's text where it has none of its own.
+    const languages = translated ? [translated] : ["", ...(this.opts.getLanguages?.() ?? [])];
+    for (const docType of documents)
+      for (const language of languages) this.olderPapers.add(nameOf(docType, language));
     this.reportOlder();
   }
 
   private reportOlder(): void {
     let older = false;
     if (this.mode === "full") {
-      older = this.paperShown && this.olderPapers.has(this.opts.getDocType());
+      older = this.paperShown && this.olderPapers.has(this.paperName);
     } else if (this.previewText !== null) {
       // Not before: the page is still being built when this is made.
       const text = this.opts.getSection()?.content;
@@ -296,7 +315,7 @@ export class CompileController {
    */
   private async showExistingPdf(): Promise<void> {
     const sequence = ++this.previewSequence;
-    if (this.mode === "full" && (await this.opts.pdf.load(this.opts.getDocType()))) return;
+    if (this.mode === "full" && (await this.opts.pdf.load(this.paperName))) return;
     if (sequence !== this.previewSequence) return;
     const section = this.opts.getSection();
     if (section) {
@@ -315,7 +334,7 @@ export class CompileController {
     }
     this.mode = "full";
     this.updateModeButton();
-    await this.opts.pdf.load(this.opts.getDocType());
+    await this.opts.pdf.load(this.paperName);
   }
 
   /**
@@ -393,7 +412,7 @@ export class CompileController {
     return missing !== null;
   }
 
-  private pollStatus(docType: string, fromSection: boolean, wasOlder: boolean): void {
+  private pollStatus(paper: string, fromSection: boolean, wasOlder: boolean): void {
     if (this.polling) window.clearTimeout(this.polling);
     const tick = async () => {
       try {
@@ -411,7 +430,7 @@ export class CompileController {
           return;
         }
         const success = status.result?.success ?? false;
-        if (!success && wasOlder) this.olderPapers.add(docType);
+        if (!success && wasOlder) this.olderPapers.add(paper);
         if (!status.log) {
           this.setLog(status.failure?.detail || status.result?.error || "");
         }
@@ -427,8 +446,8 @@ export class CompileController {
           this.showDiagnostics(diagnostics, false, failure);
           this.setLogOpen(true);
         }
-        if ((success || fromSection) && this.opts.getDocType() === docType) {
-          const shown = await this.loadPaper(docType);
+        if ((success || fromSection) && this.paperName === paper) {
+          const shown = await this.loadPaper(paper);
           if (success && shown && this.status === "ok") this.showReady();
         }
         for (const cb of this.afterCompileListeners) {

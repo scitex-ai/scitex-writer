@@ -99,6 +99,16 @@ def test_the_page_opens_in_japanese_the_next_time(paper):
     assert paper.page.locator(CHOICE).input_value() == "ja"
 
 
+def test_the_pdf_pane_asks_for_the_pdf_of_the_language_shown(paper):
+    # Arrange
+    page = paper.page
+    # Act
+    with page.expect_request("**/api/pdf?*language=ja*") as asked:
+        _choose(page, "ja", "マウスの眠り")
+    # Assert
+    assert "doc_type=manuscript&" in asked.value.url
+
+
 def test_back_to_the_original(paper):
     # Arrange
     _choose(paper.page, "ja", "マウスの眠り")

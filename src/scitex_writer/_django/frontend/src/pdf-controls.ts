@@ -36,7 +36,8 @@ export function wirePdfControls(
   root
     .querySelector<HTMLElement>("#btn-pdf-download")
     ?.addEventListener("click", () => {
-      const docType =
+      const paper =
+        compile?.paperName ||
         root.querySelector<HTMLSelectElement>("#doc-type-select")?.value ||
         "manuscript";
       const a = document.createElement("a");
@@ -44,7 +45,7 @@ export function wirePdfControls(
       a.href = pdf.downloadUrl;
       a.download = compile?.isSectionPreview
         ? `${options.getCurrentPath()?.split("/").pop()?.replace(/\.tex$/, "") || "section"}-preview.pdf`
-        : `${docType}.pdf`;
+        : `${paper}.pdf`;
       document.body.appendChild(a);
       a.click();
       a.remove();

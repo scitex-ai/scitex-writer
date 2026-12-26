@@ -7,7 +7,7 @@ from __future__ import annotations
 from django.http import JsonResponse
 from scitex_logging import getLogger
 
-from .compile import WHOLE_PDFS
+from .compile import whole_pdfs
 
 logger = getLogger(__name__)
 
@@ -52,9 +52,7 @@ def handle_project_info(request, project):
             "doc_types": doc_types,
             "languages": {"original": original, "others": others},
             # Made before: the editor opens with the whole paper (compile.ts).
-            "whole_pdfs": [
-                name for name, pdf in WHOLE_PDFS.items() if project.files.is_file(pdf)
-            ],
+            "whole_pdfs": whole_pdfs(project),
             # True: the editor starts no compile and says so (compile.ts).
             "compile_off": compiling_is_off(),
             "missing_parts": _missing_parts(project_dir),

@@ -40,7 +40,7 @@ const REFUSED_STATUS = {
   log: CLAIMS_DETAIL,
 };
 
-function loadController(statusPayload, { respond = null, section = null, lang = "en", mode = "hub", pdfs = [] } = {}) {
+function loadController(statusPayload, { respond = null, section = null, lang = "en", mode = "hub", pdfs = [], docType = "manuscript", language = "" } = {}) {
   const dom = new JSDOM(EDITOR_DOM.replace('lang="en"', `lang="${lang}"`).replace('data-app-mode="hub"', `data-app-mode="${mode}"`), { url: "http://testserver/apps/writer/" });
   const { document } = dom.window;
   const requests = [];
@@ -97,7 +97,9 @@ function loadController(statusPayload, { respond = null, section = null, lang = 
     showPdf: () => { pane.broughtIntoView += 1; },
     onOlder: (older) => { pane.older = older; },
     getSection: () => section,
-    getDocType: () => "manuscript",
+    getDocType: () => docType,
+    getLanguage: () => language,
+    getLanguages: () => ["ja"],
   });
   return { dom, document, root, controller, requests, pane };
 }
@@ -758,3 +760,39 @@ test("a text saved while the PDF is made is not in it", async (t) => {
   await new Promise((resolve) => setTimeout(resolve, 700));
   assert.equal(fixture.pane.older, true);
 });
+
+// --- a translation has its own PDF ---------------------------------------
+
+const DONE = { compiling: false, result: { success: true }, log: "ok" };
+const asked = (fixture) => {
+  const request = fixture.requests.find((r) => /api\/compile(\?\S*)? \{/.test(r));
+  return JSON.parse(request.slice(request.indexOf(" ") + 1));
+};
+
+for (const [docType, language, sent, shown] of [
+  ["manuscript", "", undefined, "manuscript"],
+  ["manuscript", "ja", "ja", "manuscript.ja"],
+  ["revision", "ja", undefined, "revision"],
+]) {
+  test(`Compile makes and shows ${shown} (${docType}, "${language}")`, async (t) => {
+    const fixture = await fullCompile(DONE, { docType, language, pdfs: [shown] });
+    t.after(() => fixture.dom.window.close());
+    const request = asked(fixture);
+    assert.deepEqual([request.doc_type, request.language, fixture.pane.shown], [docType, sent, shown]);
+  });
+}
+
+for (const [language, path, older] of [
+  ["ja", "languages/ja/01_manuscript/contents/a.tex", true],
+  ["", "languages/ja/01_manuscript/contents/a.tex", false],
+  ["ja", "01_manuscript/contents/a.tex", true],
+  ["ja", "00_shared/title.tex", true],
+]) {
+  test(`after a save of ${path} the PDF shown for "${language}" is ${older ? "older" : "as it was"}`, async (t) => {
+    const options = { language, section: { path, content: "a" }, pdfs: ["manuscript", "manuscript.ja"] };
+    const fixture = await fullCompile(DONE, options);
+    t.after(() => fixture.dom.window.close());
+    fixture.controller.textSaved();
+    assert.equal(fixture.pane.older, older);
+  });
+}
