@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Skill page `38_writing-word-choice.md`: words to avoid in a paper with replacements, phrases that vary a repeated
+  expression, and words that must stay the same.
+
 ### Fixed
 
 - **Tables made from a CSV printed rounded numbers; look at the papers you made with 2.0.0 to 2.63.0,

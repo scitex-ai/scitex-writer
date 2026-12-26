@@ -92,3 +92,7 @@ Provide your abstract draft text for revision. The revision will be returned in 
 ``` tex
 YOUR REVISED ABSTRACT
 ```
+
+## Related
+
+- [38_writing-word-choice.md](38_writing-word-choice.md) — words to avoid with replacements

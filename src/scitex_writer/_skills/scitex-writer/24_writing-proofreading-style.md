@@ -172,5 +172,6 @@ YOUR REVISED TEXT
 
 ## Related
 
+- [38_writing-word-choice.md](38_writing-word-choice.md) — words to avoid with replacements
 - [29_writing-highlights.md](29_writing-highlights.md) — Highlights and highlighted claim spans read on their own
 - [21_writing-proofreading.md](21_writing-proofreading.md) — role, general rules, formatting, language rules, common corrections, section-specific guidelines

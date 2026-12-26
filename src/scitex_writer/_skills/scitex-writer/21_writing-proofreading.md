@@ -79,4 +79,5 @@ Please proofread them following the guidelines below.
 
 ## Related
 
+- [38_writing-word-choice.md](38_writing-word-choice.md) — words to avoid with replacements
 - [24_writing-proofreading-style.md](24_writing-proofreading-style.md) — respectful tone, hedging, transitions, terminology, anti-patterns (AP1–AP9, AP12), placeholder command, usage
