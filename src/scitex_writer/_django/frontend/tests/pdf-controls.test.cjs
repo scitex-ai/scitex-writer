@@ -8,7 +8,7 @@ const vm = require("node:vm");
 const { JSDOM } = require("jsdom");
 const ts = require("typescript");
 
-function openMenu(isSectionPreview, lang) {
+function openMenu(isSectionPreview, lang, paperName = "manuscript") {
   const dom = new JSDOM(`<html lang="${lang}"><body><button id="btn-pdf-menu"></button>
     <button id="btn-pdf-download"><span>Download</span></button></body></html>`, { url: "http://testserver/" });
   const { document } = dom.window;
@@ -31,7 +31,7 @@ function openMenu(isSectionPreview, lang) {
   });
   load("./pdf-controls").wirePdfControls(document.body, {
     pdf: { downloadUrl: "http://testserver/pdf" },
-    compile: { isSectionPreview },
+    compile: { isSectionPreview, paperName },
     getCurrentPath: () => "00_shared/title.tex",
   });
   document.querySelector("#btn-pdf-menu").click();
@@ -55,3 +55,7 @@ for (const [section, file] of [[true, "title-preview.pdf"], [false, "manuscript.
     assert.deepEqual(openMenu(section, "en").saved, [file]);
   });
 }
+
+test("a translation is downloaded under its own name", () => {
+  assert.deepEqual(openMenu(false, "en", "manuscript.ja").saved, ["manuscript.ja.pdf"]);
+});

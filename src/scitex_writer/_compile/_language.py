@@ -13,15 +13,22 @@ person's own files are read, never changed.
 
 from __future__ import annotations
 
+import json
 import os
+import re
 import shutil
 import tempfile
 from pathlib import Path
 from typing import Callable, Optional
 
+from scitex_logging import getLogger
+
 from .._dataclasses.config import DOC_TYPE_DIRS
 from .._utils._paper_languages import CODE, FOLDER, paper_languages
-from .._utils._workspace_files import WorkspaceFiles
+from .._utils._workspace_files import UNREADABLE, WorkspaceFiles
+from ._event_log import LOG_RELPATH
+
+logger = getLogger(__name__)
 
 UNKNOWN_LANGUAGE = "unknown-language"
 NO_COMPARISON_NOTE = (
@@ -165,6 +172,42 @@ def surround(copy: Path, workspace: Path) -> None:
                 (made / path.name).symlink_to(path)
 
 
+def carry_version(copy: Path, workspace: Path) -> None:
+    """Name the paper's version in the copy, which has no git history to ask.
+
+    Without it the foot of a translation's pages would say "Draft" and the date
+    only. A paper that turned the line off, or has no version, stays so.
+    """
+    from .._mcp.handlers._paper_version import resolve_paper_version
+
+    version = resolve_paper_version(workspace)
+    if not version:
+        return
+    config = copy / "config.yaml"
+    text = config.read_text(encoding="utf-8")
+    text = re.sub(r"(?m)^paper_version[ \t]*:.*\n?", "", text).rstrip("\n")
+    if config.is_symlink():
+        config.unlink()  # never write through a link into the person's file
+    config.write_text(f'{text}\npaper_version: "{version}"\n', encoding="utf-8")
+
+
+def keep_events(copy: Path, workspace: Path, language: str, paths) -> None:
+    """Move what the build wrote into the event log over to the paper's own log."""
+    try:
+        lines = WorkspaceFiles(copy).read_text(LOG_RELPATH).splitlines()
+    except UNREADABLE:
+        return
+    records = [_with_paths(json.loads(line), paths) for line in lines if line]
+    text = "".join(
+        json.dumps(record | {"language": language}, ensure_ascii=False) + "\n"
+        for record in records
+    )
+    try:
+        WorkspaceFiles(workspace).append_text(LOG_RELPATH, text)
+    except UNREADABLE as exc:
+        logger.error(f"could not keep the event log of the translation: {exc}")
+
+
 def _place(source: Path, target: Path) -> None:
     """Replace ``target`` in one step, so that no reader sees half a file."""
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -231,23 +274,26 @@ def compile_language(
         into = Path(os.path.realpath(folder))
         copy = language_workspace(workspace, language, into)
         surround(copy, workspace)
-        result = build(copy)
-        kept = take_results(
-            copy, workspace, doc_type, language, with_pdf=bool(result.get("success"))
-        )
-        # The longest path first: the copy's folder is the start of all others.
-        paths = sorted(kept.items(), key=lambda p: len(p[0]), reverse=True)
-        return {
-            **_with_paths(result, [*paths, (str(copy), str(workspace))]),
-            "language": language,
-        }
+        carry_version(copy, workspace)
+        paths = [(str(copy), str(workspace))]
+        try:
+            result = build(copy)
+            with_pdf = bool(result.get("success"))
+            kept = take_results(copy, workspace, doc_type, language, with_pdf)
+            # The longest path first: the copy's folder is the start of all others.
+            paths[:0] = sorted(kept.items(), key=lambda p: len(p[0]), reverse=True)
+        finally:
+            keep_events(copy, workspace, language, paths)
+        return {**_with_paths(result, paths), "language": language}
 
 
 __all__ = [
     "UNKNOWN_LANGUAGE",
     "UnknownLanguageError",
+    "carry_version",
     "compile_language",
     "is_translation",
+    "keep_events",
     "language_workspace",
     "surround",
     "take_results",

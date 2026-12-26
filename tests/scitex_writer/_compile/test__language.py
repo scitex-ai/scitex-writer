@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from scitex_writer._compile._event_log import read_events, record_event
 from scitex_writer._compile._language import (
     CODE,
     UnknownLanguageError,
@@ -327,6 +328,76 @@ def test_temporary_copy_is_gone_after_a_build_that_raises(paper):
         compile_language(paper, "manuscript", "ja", build)
     # Assert
     assert not seen[0].exists()
+
+
+def _git(folder, *words):
+    name = ["-c", "user.name=a", "-c", "user.email=a@example.invalid"]
+    subprocess.run(["git", "-C", str(folder), *name, *words], check=True)
+
+
+@pytest.mark.parametrize(
+    "config, version",
+    [
+        ("", "v0.8"),
+        ("paper_version: true\n", "v0.8"),
+        ("paper_version: 2.1\n", "v2.1"),
+        ("paper_version: false\n", None),
+    ],
+)
+def test_translation_carries_the_version_of_the_paper(paper, config, version):
+    # Arrange
+    from scitex_writer._mcp.handlers._paper_version import resolve_paper_version
+
+    _write(paper / "config.yaml", (paper / "config.yaml").read_text() + config)
+    project = paper.parents[1]
+    _git(project, "init", "-q")
+    _git(project, "add", ".")
+    _git(project, "commit", "-qm", "x")
+    _git(project, "tag", "v0.8")
+    seen = []
+
+    def build(copy):
+        seen.append(resolve_paper_version(copy, environ={}))
+        return {"success": False}
+
+    # Act
+    compile_language(paper, "manuscript", "ja", build)
+    # Assert
+    assert seen == [version]
+
+
+def test_event_log_of_the_paper_tells_of_the_translation(paper):
+    # Arrange
+    def build(copy):
+        result = _build_pdf(copy)
+        pdf = result["output_pdf"]
+        record_event(
+            copy, "success", doc_type="manuscript", entry_point="mcp", output_pdf=pdf
+        )
+        return result
+
+    # Act
+    compile_language(paper, "manuscript", "ja", build)
+    event = read_events(paper)[-1]
+    # Assert
+    assert (event["language"], event["workspace"], event["output_pdf"]) == (
+        "ja",
+        str(paper),
+        str(paper / "01_manuscript/manuscript.ja.pdf"),
+    )
+
+
+def test_event_of_a_build_that_raises_is_kept(paper):
+    # Arrange
+    def build(copy):
+        record_event(copy, "attempt", doc_type="manuscript", entry_point="mcp")
+        raise RuntimeError("stop")
+
+    # Act
+    with contextlib.suppress(RuntimeError):
+        compile_language(paper, "manuscript", "ja", build)
+    # Assert
+    assert [event["kind"] for event in read_events(paper)] == ["attempt"]
 
 
 def test_error_of_the_build_reaches_the_caller(paper):

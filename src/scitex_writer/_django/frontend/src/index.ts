@@ -201,6 +201,8 @@ async function bootstrap(): Promise<void> {
         getDocType: () =>
           root.querySelector<HTMLSelectElement>("#doc-type-select")?.value ||
           "manuscript",
+        getLanguage: () => sections?.language ?? "",
+        getLanguages: () => otherLanguages,
         beforeCompile: () => saving.settled(),
         showPdf: () => showPreviewView("pdf"),
         onOlder: (older) => olderText?.show(older),
@@ -387,6 +389,7 @@ async function bootstrap(): Promise<void> {
   let currentPath: string | null = null;
   let currentSection: SectionEntry | null = null;
   let paperLanguage: PaperLanguage | null = null;
+  let otherLanguages: string[] = [];
   let currentDocType = documentType?.value || "manuscript";
   let sectionLoadSequence = 0;
   const frontMatter = new FrontMatterForm(editor, host);
@@ -524,12 +527,13 @@ async function bootstrap(): Promise<void> {
   if (docSelect) docSelect.value = initialDocType;
   currentDocType = initialDocType;
   void leftOut?.refresh(initialDocType).then(tellSample);
-  if (info.whole_pdfs?.includes(initialDocType)) compile?.openWithWholePaper();
   if (tabsEl && sections && info.languages?.others.length) {
     const key = `writer-paper-language:${PROJECT_ID || PROJECT_DIR}`;
     paperLanguage = new PaperLanguage(tabsEl, info.languages, key, showLanguage);
     sections.language = paperLanguage.current;
+    otherLanguages = info.languages.others;
   }
+  if (compile && info.whole_pdfs?.includes(compile.paperName)) compile.openWithWholePaper();
   await sections?.load(initialDocType);
   // loadSection shows the whole paper, or a preview of the section when no
   // whole paper was made yet.
