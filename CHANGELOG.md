@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Every page says which draft it is:** `Draft v0.7, 2026-12-26 16:38` at the foot, on the left. The
+  version is the paper's git tag; without a tag the line holds date and time. It moves no text. On by
+  default; for the submission set `paper_version: false` in `config.yaml`.
+
 ### Changed
 
 - **Long numbers in a table made from a CSV have thousands separators:** 1000 is printed as 1,000 and

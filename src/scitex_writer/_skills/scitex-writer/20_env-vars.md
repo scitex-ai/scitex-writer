@@ -54,6 +54,7 @@ exits non-zero.
 | `SCITEX_WRITER_NUMBER_LITERALS` | Severity for the typed-number check: numbers in the text that are not cited with `\vclaim`. Kinds of numbers that are no results are listed under `number_literals.allow` in the project `config.yaml`. | `off` | enum |
 | `SCITEX_WRITER_CLEW_VERIFY` | Severity for the pre-compile clew provenance gate — re-verifies every clew-registered claim against its bound source. Default `error` for **research** projects (`.scitex/dev/config.yaml` `project-type: research`), `off` otherwise. NO_CLAIMS and a missing `clew` CLI warn (never block) unless `clew_verify.require_claims` is set. `clew_verify.strict` / `--strict` forwards `--strict` to clew; `clew_verify.require_claims` / `--require-claims` makes NO_CLAIMS + missing-clew hard-fail at the resolved level (ADR-0021). | `error` (research) / `off` | enum |
 | `SCITEX_WRITER_SIGNATURE_FOOTER` | Last-page "Compiled with SciTeX Writer vX.Y.Z · scitex vA.B.C" line. `0`/`false`/`no`/`off` turn it off. Overrides `signature_footer:` in the project and user `config.yaml`. PDF Creator/Producer metadata is always written. | on | bool |
+| `SCITEX_WRITER_PAPER_VERSION` | The paper's version at the foot of every page (`Draft v0.7, 2026-12-26 16:38`). `0`/`false`/`no`/`off`: no line, for the submission. Other text is printed instead of the git tag. Overrides `paper_version:` in the project `config.yaml`. | git tag | text |
 | `SCITEX_WRITER_CLEW_BIN` | Path to the `clew` executable used by the provenance gate. | `clew` on `PATH` | path |
 | `SCITEX_WRITER_CLEW_PRESENTATION` | Primary ON/OFF switch for the page-1 clew *presentation* layer (marks/badge/explainer/signature/intro), resolved pre-compile by `render_clew_toggles.py`. `on`/`true`/`yes` enables the full co-author-facing set; `off` disables all. Overrides the project `.scitex/writer/config.yaml` `clew_presentation` key (which may instead be a per-toggle mapping — see below). Unset and no config key = off; new projects are created with `clew_presentation: on` in their `config.yaml` (see `19_provenance-marks.md`). | `off` | enum |
 
@@ -107,7 +108,7 @@ research projects, else `off`).
 ## Feature flags
 
 - **opt-in:** `SCITEX_WRITER_DARK_MODE=true`.
-- **opt-out:** `SCITEX_WRITER_SIGNATURE_FOOTER=off`.
+- **opt-out:** `SCITEX_WRITER_SIGNATURE_FOOTER=off`, `SCITEX_WRITER_PAPER_VERSION=off`.
 
 ## Audit
 

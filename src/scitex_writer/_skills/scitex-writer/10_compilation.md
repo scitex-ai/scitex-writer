@@ -156,6 +156,14 @@ installed package, so the PDF records what built it:
   set `signature_footer: false` in the project `config.yaml` (next to
   `00_shared/`) or in `~/.scitex/writer/config.yaml`, or export
   `SCITEX_WRITER_SIGNATURE_FOOTER=0`.
+- The **version of the paper**, at the foot of **every page** on the left:
+  `Draft v0.7, 2026-12-26 16:38`, so that a printed or scanned sheet says which
+  draft it is. The version is the git tag (`paper-v0.7`, `manuscript-v0.7` or
+  `v0.7`); `v0.7+3` means three commits after the tag. Without a tag the line holds
+  date and time. The supplement adds `(supplement)`. **On by default.** For the
+  submission set `paper_version: false` in the project `config.yaml`, or export
+  `SCITEX_WRITER_PAPER_VERSION=off`; a text there is printed instead of the tag
+  (in quotes, `paper_version: "0.10"`, because YAML reads 0.10 as 0.1).
 
 The compile output includes the word counts per section (a Japanese text: characters).
 
