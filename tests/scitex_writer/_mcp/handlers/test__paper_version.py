@@ -67,7 +67,7 @@ def test_a_folder_without_git_has_no_version(tmp_path):
 @pytest.mark.parametrize(
     ("config", "env", "version"),
     [
-        (None, {}, "v0.7"),
+        ("", {}, "v0.7"),
         ("paper_version: false\n", {}, None),
         ("paper_version: 8.3\n", {}, "v8.3"),
         ("paper_version: true\n", {}, "v0.7"),
@@ -80,8 +80,7 @@ def test_a_folder_without_git_has_no_version(tmp_path):
 def test_setting_before_tag(tmp_path, config, env, version):
     # Arrange
     paper = _paper(tmp_path, "v0.7")
-    if config:
-        (paper / "config.yaml").write_text(config)
+    (paper / "config.yaml").write_text(config)
     # Act
     found = resolve_paper_version(paper, environ=env)
     # Assert
