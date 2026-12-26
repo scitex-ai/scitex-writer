@@ -14,6 +14,7 @@ from scitex_writer._compile._language import (
     compile_language,
     is_translation,
     language_workspace,
+    surround,
 )
 
 TEXTS = "01_manuscript/contents"
@@ -130,6 +131,7 @@ def test_figure_check_judges_the_copy_like_the_paper(paper, into):
     args = [sys.executable, str(script), "--require-under-scripts", "--level", "error"]
     # Act
     copy = language_workspace(paper, "ja", into)
+    surround(copy, paper)
     codes = [subprocess.run([*args, str(w)]).returncode for w in (paper, copy)]
     # Assert
     assert codes == [0, 0]
@@ -141,8 +143,20 @@ def test_copy_shows_the_project_but_not_its_history(paper, into):
     _write(paper.parents[1] / "scripts/plot.py", "")
     # Act
     copy = language_workspace(paper, "ja", into)
+    surround(copy, paper)
     # Assert
     assert sorted(p.name for p in copy.parents[1].iterdir()) == [".scitex", "scripts"]
+
+
+def test_prepared_copy_has_no_link_that_leads_out(paper, into):
+    # Arrange
+    _write(paper.parents[1] / "scripts/plot.py", "")
+    (paper / "00_shared/first.tex").symlink_to(paper / TEXTS / "introduction.tex")
+    # Act
+    copy = language_workspace(paper, "ja", into)
+    links = [p for p in into.rglob("*") if p.is_symlink()]
+    # Assert
+    assert [p.resolve().is_relative_to(copy.resolve()) for p in links] == [True]
 
 
 @pytest.mark.parametrize("absolute", [True, False])

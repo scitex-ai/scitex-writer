@@ -136,7 +136,9 @@ def language_workspace(workspace: Path, language: str, into: Path) -> Path:
     """The paper in ``language`` as a workspace of its own inside ``into``.
 
     ``into`` is an empty folder of the caller's. Nothing in ``workspace``
-    changes. A text without a translation is the original's.
+    changes. A text without a translation is the original's. Only links of the
+    paper that lead out of it lead out of the copy; what the checks look for
+    above the workspace is :func:`surround`.
     """
     workspace = Path(os.path.realpath(workspace))
     if not is_translation(workspace, language):
@@ -145,8 +147,6 @@ def language_workspace(workspace: Path, language: str, into: Path) -> Path:
     if workspace.parts[-2:] == (".scitex", "writer"):
         copy = Path(into) / workspace.parts[-3] / ".scitex" / "writer"
     copy.mkdir(parents=True)
-    if copy.parent != Path(into):
-        _surround(copy, workspace)
     _lay(workspace, workspace, copy, language, skip=_NOT_COPIED)
     _lay(workspace / LANGUAGES / language, workspace, copy, language)
     for doc_type, folder in DOC_TYPE_DIRS.items():
@@ -159,13 +159,16 @@ def language_workspace(workspace: Path, language: str, into: Path) -> Path:
     return copy
 
 
-def _surround(copy: Path, workspace: Path) -> None:
-    """Show the copy the project around ``<project>/.scitex/writer``.
+def surround(copy: Path, workspace: Path) -> None:
+    """Show the copy the project around ``<project>/.scitex/writer``, by links.
 
-    The checks of a compile look for the project's ``scripts/`` and its records
-    above the workspace; without them they would judge the copy differently
-    from the paper itself. The history is left out: a build has no use for it.
+    The figure check looks for ``<project>/scripts/`` above the workspace, and
+    clew for the project's records; without them they would judge the copy
+    differently from the paper. For a build on this machine only: a compile
+    place refuses links that lead out. The history is left out.
     """
+    if workspace.parts[-2:] != (".scitex", "writer"):
+        return
     for real, made in (
         (workspace.parent, copy.parent),
         (workspace.parent.parent, copy.parent.parent),
@@ -240,6 +243,7 @@ def compile_language(
     with tempfile.TemporaryDirectory(prefix="scitex-writer-language-") as folder:
         into = Path(os.path.realpath(folder))
         copy = language_workspace(workspace, language, into)
+        surround(copy, workspace)
         result = build(copy)
         kept = take_results(
             copy, workspace, doc_type, language, with_pdf=bool(result.get("success"))
@@ -259,6 +263,7 @@ __all__ = [
     "is_translation",
     "language_workspace",
     "paper_languages",
+    "surround",
     "take_results",
 ]
 
