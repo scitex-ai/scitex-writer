@@ -32,6 +32,7 @@ from typing import Optional as _Optional
 from ._mcp.handlers import check_caption_footnote as _check_caption_footnote
 from ._mcp.handlers import check_citation_trust as _check_citation_trust
 from ._mcp.handlers import check_float_order as _check_float_order
+from ._mcp.handlers import check_languages as _check_languages
 from ._mcp.handlers import check_limits as _check_limits
 from ._mcp.handlers import check_media_provenance as _check_media_provenance
 from ._mcp.handlers import check_number_literals as _check_number_literals
@@ -483,6 +484,36 @@ def printed_numbers(
     return handler(project_dir, strict)
 
 
+@_supports_return_as
+def languages(
+    project_dir: str,
+    language: _Optional[str] = None,
+    confirm: _Optional[str] = None,
+    by: _Optional[str] = None,
+    kind: _Optional[_Literal["person", "agent"]] = None,
+    handler: _Optional[_Callable[..., dict]] = None,
+) -> dict:
+    """Compare a paper with its other languages, paragraph by paragraph.
+
+    ``languages/<lang>/`` mirrors the texts of the paper, named by
+    ``languages: {original: en, others: [ja]}`` in ``config.yaml``. Reports what
+    only one side has (values, citations, references, labels, floats, numbers)
+    and which paragraphs changed on one side since somebody confirmed that both
+    say the same. It cannot tell whether a translation is right.
+
+    ``confirm`` (a text's path, or ``"all"``) with ``by`` and ``kind`` records
+    that both languages say the same, instead of reporting.
+
+    Returns a dict with ``success``, ``exit_code``, ``stdout``, ``stderr``,
+    and ``summary={passed, warnings, errors}``.
+
+    ``handler`` is the underlying check implementation; it defaults to
+    :func:`scitex_writer._mcp.handlers.check_languages`.
+    """
+    handler = handler or _check_languages
+    return handler(project_dir, language, confirm, by, kind)
+
+
 __all__ = [
     "references",
     "float_order",
@@ -496,6 +527,7 @@ __all__ = [
     "citation_trust",
     "number_literals",
     "printed_numbers",
+    "languages",
 ]
 
 # EOF

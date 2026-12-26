@@ -10,6 +10,7 @@ import threading
 from django.http import FileResponse, JsonResponse
 from scitex_logging import getLogger
 
+from scitex_writer._utils._paper_languages import paper_languages
 from scitex_writer._utils._workspace_files import UNREADABLE
 
 
@@ -86,14 +87,15 @@ def _do_compile(
     dark_mode: bool,
     claims_store=None,
     person=None,
+    language=None,
 ) -> None:
     from scitex_writer.compile import compiling_for
 
     with compiling_for(person):  # a thread starts without the request's
-        _compile_now(project, doc_type, draft, dark_mode, claims_store)
+        _compile_now(project, doc_type, draft, dark_mode, claims_store, language)
 
 
-def _compile_now(project, doc_type, draft, dark_mode, claims_store) -> None:
+def _compile_now(project, doc_type, draft, dark_mode, claims_store, language) -> None:
     from scitex_writer import compile as sw_compile
     from scitex_writer._compile._diagnostics import (
         REFUSAL_REASON_ATTR,
@@ -115,9 +117,9 @@ def _compile_now(project, doc_type, draft, dark_mode, claims_store) -> None:
     }
     try:
         if doc_type == "manuscript":
-            result = sw_compile.manuscript(project_str, **kwargs)
+            result = sw_compile.manuscript(project_str, language=language, **kwargs)
         elif doc_type == "supplementary":
-            result = sw_compile.supplementary(project_str, **kwargs)
+            result = sw_compile.supplementary(project_str, language=language, **kwargs)
         elif doc_type == "revision":
             result = sw_compile.revision(project_str, **kwargs)
         else:
@@ -140,7 +142,9 @@ def _compile_now(project, doc_type, draft, dark_mode, claims_store) -> None:
         failure = explain_failure(result) if isinstance(result, dict) else None
         if failure and failure["server_side"]:
             detail = project._compile_log[-4000:]
-            logger.error("Full compile failed on the server: %s\n%s", failure["reason"], detail)
+            logger.error(
+                "Full compile failed on the server: %s\n%s", failure["reason"], detail
+            )
     except Exception as exc:
         # The compile layer records its own outcomes; this catches what
         # escaped it. Claims render / version stamp raise BEFORE the engine,
@@ -188,6 +192,12 @@ def handle_compile(request, project):
 
     doc_type = data.get("doc_type", "manuscript")
     draft = bool(data.get("draft", False))
+    # A translation has its own PDF; "" and None are the original.
+    language = data.get("language") or None
+    if language and not translated_pdf(project, doc_type, language):
+        error = f"{doc_type} is not there in this language: {language!r}"
+        _refuse(project, "bad-request", doc_type, error)
+        return JsonResponse({"error": error}, status=400)
     # Dark mode from request body (current UI theme) falls back to
     # ProjectState.dark_mode which is persisted per-project.
     dark_mode = bool(data.get("dark_mode", project.dark_mode))
@@ -210,13 +220,19 @@ def handle_compile(request, project):
             dark_mode,
             claims_store,
             current_person(),
+            language,
         ),
         daemon=True,
     )
     thread.start()
 
     return JsonResponse(
-        {"status": "started", "doc_type": doc_type, "dark_mode": dark_mode}
+        {
+            "status": "started",
+            "doc_type": doc_type,
+            "dark_mode": dark_mode,
+            "language": language,
+        }
     )
 
 
@@ -255,9 +271,34 @@ WHOLE_PDFS = {
 }
 
 
+def translated_pdf(project, doc_type, language) -> str | None:
+    """The PDF of a document in another language of the paper, else ``None``.
+
+    The answer to the reviewers has no translation of its own.
+    """
+    if doc_type not in ("manuscript", "supplementary"):
+        return None
+    if language not in paper_languages(project.files)[1]:
+        return None
+    return WHOLE_PDFS[doc_type].replace(".pdf", f".{language}.pdf")
+
+
+def whole_pdfs(project) -> list[str]:
+    """What was made before: ``manuscript``, ``manuscript.ja``, ..."""
+    made = dict(WHOLE_PDFS)
+    for language in paper_languages(project.files)[1]:
+        for doc_type in WHOLE_PDFS:
+            if pdf := translated_pdf(project, doc_type, language):
+                made[f"{doc_type}.{language}"] = pdf
+    return [name for name, pdf in made.items() if project.files.is_file(pdf)]
+
+
 def handle_pdf(request, project):
     doc_type = request.GET.get("doc_type", "manuscript")
+    language = request.GET.get("language", "")
     rel_path = WHOLE_PDFS.get(doc_type)
+    if rel_path and language:
+        rel_path = translated_pdf(project, doc_type, language)
     if not rel_path:
         return JsonResponse({"error": f"Unknown doc_type: {doc_type}"}, status=400)
 
@@ -270,6 +311,6 @@ def handle_pdf(request, project):
     return FileResponse(
         pdf,
         content_type="application/pdf",
-        filename=f"{doc_type}.pdf",
+        filename=rel_path.rsplit("/", 1)[-1],
         as_attachment=as_attachment,
     )

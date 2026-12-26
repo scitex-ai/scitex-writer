@@ -77,6 +77,7 @@ def manuscript(
     verbose: bool = False,
     engine: str | None = None,
     claims_store: _Optional[ClaimsStore] = None,
+    language: _Optional[str] = None,
 ) -> dict:
     """Compile manuscript to PDF.
 
@@ -101,6 +102,9 @@ def manuscript(
             (default): the environment's store (``SCITEX_STORE_DSN`` /
             per-user local); a host where neither exists is treated the same
             as ``ClaimsStore.none()``.
+        language: Code of a translation in ``languages/<code>/`` (``"ja"``),
+            built as ``01_manuscript/manuscript.ja.pdf``. A text without a
+            translation is the original's. Default: the original.
 
     Returns:
         Dict with success status, pdf_path, and any errors.
@@ -117,6 +121,7 @@ def manuscript(
         verbose=verbose,
         engine=engine,
         claims_store=claims_store,
+        language=language,
     )
 
 
@@ -132,6 +137,7 @@ def supplementary(
     engine: str | None = None,
     dark_mode: bool = False,
     claims_store: _Optional[ClaimsStore] = None,
+    language: _Optional[str] = None,
 ) -> dict:
     """Compile supplementary materials to PDF.
 
@@ -148,6 +154,7 @@ def supplementary(
         engine: LaTeX engine override ('tectonic', 'latexmk', '3pass').
         dark_mode: Enable dark mode output.
         claims_store: See :func:`manuscript`.
+        language: See :func:`manuscript`.
 
     Returns:
         Dict with success status, pdf_path, and any errors.
@@ -163,6 +170,7 @@ def supplementary(
         engine=engine,
         dark_mode=dark_mode,
         claims_store=claims_store,
+        language=language,
     )
 
 

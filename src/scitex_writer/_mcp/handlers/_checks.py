@@ -516,6 +516,43 @@ def check_citation_trust(
     return _run_script(script, project_path, args, timeout)
 
 
+def check_languages(
+    project_dir: str,
+    language: str | None = None,
+    confirm: str | None = None,
+    by: str | None = None,
+    kind: str | None = None,
+    timeout: int = 60,
+) -> dict:
+    """Compare a paper with its other languages, paragraph by paragraph.
+
+    ``languages/<lang>/`` mirrors the texts of the paper; ``config.yaml`` names
+    them (``languages: {original: en, others: [ja]}``). An error is a value,
+    citation, reference, label or float that one side lacks, or another number
+    of headings or paragraphs. A warning is a typed number that the translation
+    lacks, a missing text, and a pair that nobody has confirmed or that changed
+    on one side since. A paper in one language passes. It finds missing and
+    changed text; it cannot tell whether a translation is right.
+
+    Args:
+        project_dir: Project root.
+        language: Only this one, named by its code (``ja``, ``pt-BR``,
+            ``zh-Hans``). When ``None``, all of ``languages.others``.
+        confirm: A text (path below the project) or ``all``: record that both
+            languages say the same, instead of reporting. Needs ``by`` and
+            ``kind``; refused while the text has an error.
+        by: Who confirms.
+        kind: ``person`` or ``agent``. An agent's confirmation never replaces a
+            person's.
+        timeout: Subprocess timeout in seconds.
+    """
+    project_path = resolve_project_path(project_dir)
+    script = _script_path(project_path, "check_languages.py")
+    given = {"language": language, "confirm": confirm, "by": by, "kind": kind}
+    args = [x for k, v in given.items() if v is not None for x in (f"--{k}", v)]
+    return _run_script(script, project_path, args, timeout)
+
+
 __all__ = [
     "check_references",
     "check_float_order",
@@ -529,6 +566,7 @@ __all__ = [
     "check_citation_trust",
     "check_number_literals",
     "check_printed_numbers",
+    "check_languages",
 ]
 
 # EOF

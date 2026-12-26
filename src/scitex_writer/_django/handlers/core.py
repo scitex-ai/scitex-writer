@@ -7,7 +7,7 @@ from __future__ import annotations
 from django.http import JsonResponse
 from scitex_logging import getLogger
 
-from .compile import WHOLE_PDFS
+from .compile import whole_pdfs
 
 logger = getLogger(__name__)
 
@@ -32,6 +32,7 @@ def _missing_parts(project_dir) -> list:
 
 def handle_project_info(request, project):
     from scitex_writer._compile._turned_off import compiling_is_off
+    from scitex_writer._utils._paper_languages import paper_languages
 
     project_dir = project.project_dir
     doc_types = []
@@ -43,15 +44,15 @@ def handle_project_info(request, project):
         if (project_dir / subdir).exists():
             doc_types.append(name)
 
+    original, others = paper_languages(project.files)
     return JsonResponse(
         {
             "project_dir": str(project_dir),
             "project_name": _project_name(request, project_dir),
             "doc_types": doc_types,
+            "languages": {"original": original, "others": others},
             # Made before: the editor opens with the whole paper (compile.ts).
-            "whole_pdfs": [
-                name for name, pdf in WHOLE_PDFS.items() if project.files.is_file(pdf)
-            ],
+            "whole_pdfs": whole_pdfs(project),
             # True: the editor starts no compile and says so (compile.ts).
             "compile_off": compiling_is_off(),
             "missing_parts": _missing_parts(project_dir),

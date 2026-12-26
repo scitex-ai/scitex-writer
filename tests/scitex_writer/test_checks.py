@@ -41,7 +41,17 @@ def test_module_exports_references_float_order_limits_and_overflow():
         "citation_trust",
         "number_literals",
         "printed_numbers",
+        "languages",
     ]
+
+
+def test_languages_forwards_all_arguments_to_handler():
+    # Arrange
+    handler = _RecordingHandler({"success": True})
+    # Act
+    checks.languages("/path", "ja", "all", "A. Doe", "person", handler=handler)
+    # Assert
+    assert handler.calls == [("/path", "ja", "all", "A. Doe", "person")]
 
 
 def test_citation_trust_forwards_all_arguments_to_handler():

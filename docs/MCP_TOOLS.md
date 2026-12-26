@@ -22,11 +22,12 @@ scitex-writer mcp install       # Show Claude Desktop config guide
 | `writer_bib_merge` | Merge all .bib files into one, with optional deduplication |
 | `writer_bib_remove` | Remove a BibTeX entry by citation key |
 
-### checks (10 tools)
+### checks (11 tools)
 | Tool | Description |
 |------|-------------|
 | `writer_checks_caption_footnote` | Lint: flag `\footnote`/`\footnotetext` inside a `\caption{}` |
 | `writer_checks_float_order` | Audit float (figure/table) numbering order |
+| `writer_checks_languages` | Compare a paper with its translations under `languages/<lang>/`, paragraph by paragraph |
 | `writer_checks_limits` | Validate per-section length limits (words; characters for a Japanese text) + the reference cap (`limits:` block) |
 | `writer_checks_media_provenance` | Verify manuscript media are symlinks chained to the producing code |
 | `writer_checks_number_literals` | Report numbers typed by hand into the manuscript text |
@@ -55,9 +56,9 @@ scitex-writer mcp install       # Show Claude Desktop config guide
 | `writer_compile_archive` | Snapshot the compiled outputs into the versions directory |
 | `writer_compile_content` | Compile raw LaTeX content to PDF with color modes |
 | `writer_compile_diff` | Build the version-diff PDF: git history -> latexdiff -> latexmk |
-| `writer_compile_manuscript` | Compile manuscript LaTeX document to PDF |
+| `writer_compile_manuscript` | Compile manuscript to PDF; `language` ("ja") builds `languages/ja/` |
 | `writer_compile_revision` | Compile revision document to PDF with change tracking |
-| `writer_compile_supplementary` | Compile supplementary materials to PDF |
+| `writer_compile_supplementary` | Compile the supplement to PDF; `language` ("ja") builds `languages/ja/` |
 | `writer_count_words` | Count words (a Japanese text: characters) + figure/table elements per section and write count files |
 
 ### article (3 tools)

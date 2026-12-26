@@ -145,6 +145,49 @@ def _inject_version_stamp(project_path) -> None:
     write_version_stamp(project_path)
 
 
+def _compile_document(
+    project_path, doc_type: str, claims_store, language: str | None, **options
+) -> dict:
+    """Compile the workspace, or its translation ``language``.
+
+    A translation is compiled in a temporary copy of the workspace with
+    ``languages/<language>/`` laid over it; its PDF is kept beside the
+    original's (``01_manuscript/manuscript.ja.pdf``), and none of the person's
+    files change. The original's own language is the ordinary compile.
+    """
+    from ..._compile._language import (
+        NO_COMPARISON_NOTE,
+        UNKNOWN_LANGUAGE,
+        UnknownLanguageError,
+        compile_language,
+        is_translation,
+    )
+    from ..._compile._turned_off import compiling_is_off
+
+    def build(workspace, **changed):
+        if refused := missing_parts_answer(workspace, doc_type):
+            return refused
+        extra_env = _prepare(workspace, doc_type, claims_store)
+        return run_compile_script(
+            workspace, doc_type, extra_env=extra_env, **{**options, **changed}
+        )
+
+    try:
+        translated = is_translation(project_path, language)
+    except UnknownLanguageError as exc:
+        return {"success": False, "reason": UNKNOWN_LANGUAGE, "error": str(exc)}
+    # Turned off: the ordinary refusal, and nothing is copied for it.
+    if not translated or compiling_is_off():
+        return build(project_path)
+    # The copy has no history, so there is no earlier version to compare with.
+    result = compile_language(
+        project_path, doc_type, language, lambda copy: build(copy, no_diff=True)
+    )
+    if not options.get("no_diff") and result.get("success"):
+        result["stdout"] = f"{result.get('stdout', '')}\n{NO_COMPARISON_NOTE}\n"
+    return result
+
+
 def compile_manuscript(
     project_dir: str,
     timeout: int | None = None,
@@ -157,6 +200,7 @@ def compile_manuscript(
     verbose: bool = False,
     engine: str | None = None,
     claims_store=None,
+    language: str | None = None,
 ) -> dict:
     """Compile manuscript to PDF.
 
@@ -168,14 +212,16 @@ def compile_manuscript(
 
     ``claims_store`` (:class:`~._claim_clew.ClaimsStore`) is a host's claim
     store for this project; ``None`` keeps the environment-resolved store.
+
+    ``language`` (``"ja"``) builds the translation in ``languages/ja/``:
+    see :func:`_compile_document`.
     """
     project_path = resolve_workspace(resolve_project_path(project_dir))
-    if refused := missing_parts_answer(project_path, "manuscript"):
-        return refused
-    extra_env = _prepare(project_path, "manuscript", claims_store)
-    return run_compile_script(
+    return _compile_document(
         project_path,
         "manuscript",
+        claims_store,
+        language,
         timeout=timeout,
         no_figs=no_figs,
         no_tables=no_tables,
@@ -185,7 +231,6 @@ def compile_manuscript(
         quiet=quiet,
         verbose=verbose,
         engine=engine,
-        extra_env=extra_env,
     )
 
 
@@ -200,15 +245,15 @@ def compile_supplementary(
     quiet: bool = False,
     engine: str | None = None,
     claims_store=None,
+    language: str | None = None,
 ) -> dict:
-    """Compile supplementary materials to PDF (``claims_store``: see manuscript)."""
+    """Compile supplementary materials to PDF (``claims_store``, ``language``: see manuscript)."""
     project_path = resolve_workspace(resolve_project_path(project_dir))
-    if refused := missing_parts_answer(project_path, "supplementary"):
-        return refused
-    extra_env = _prepare(project_path, "supplementary", claims_store)
-    return run_compile_script(
+    return _compile_document(
         project_path,
         "supplementary",
+        claims_store,
+        language,
         timeout=timeout,
         no_figs=no_figs,
         no_tables=no_tables,
@@ -217,7 +262,6 @@ def compile_supplementary(
         dark_mode=dark_mode,
         quiet=quiet,
         engine=engine,
-        extra_env=extra_env,
     )
 
 

@@ -13,29 +13,29 @@ tags: [scitex-writer-compilation]
 scitex-writer compile manuscript     # Main manuscript
 scitex-writer compile supplementary  # Supplementary materials
 scitex-writer compile revision       # Revision with tracked changes
+scitex-writer compile manuscript --language ja  # The translation in languages/ja/
 SCITEX_WRITER_DARK_MODE=true scitex-writer compile manuscript  # Dark page, light text
 make manuscript                      # Same, via the project Makefile (also -watch, -draft)
 ```
 
-The compile engine (`compile.sh`, `scripts/`) is part of the installed
-package, not the project: `pip install -U scitex-writer` upgrades it, and a
-project created before 2.49 can drop its old copies of the engine with
-`scitex-writer update-project --yes` (compiles ignore those engine copies
-either way).
+`--language ja` builds the paper with `languages/ja/` laid over it, in a temporary copy: a text without a translation
+is the original's, and the PDF appears as `01_manuscript/manuscript.ja.pdf` (supplement:
+`02_supplementary/supplementary.ja.pdf`) beside the original's. The language must be named in `config.yaml`
+(`languages: {original: en, others: [ja]}`). Build the supplement first, so that the main text finds its section and
+figure numbers. There is no comparison PDF for a translation.
 
-The style files in `00_shared/latex_styles/` are different: they are the
-project's, copied from the template when the project was created, and a pip
-upgrade does NOT refresh them. Compiles use the project's copies, so an
-author can adapt fonts, columns or the bibliography style. The exceptions are
-the writer-managed files whose macros print claim values and provenance marks
-(`clew_presentation.tex`, `noclaim.tex`, `sclaim.tex`): when a project copy
-differs from the installed writer's, the compile uses the installed version
-and warns, naming the file and `scitex-writer update-project --yes` (add
-`--force` if it refuses because of uncommitted changes). An outdated copy
-compiled as written could print wrong values without any error. Run
-`update-project` after upgrading to refresh every style file. To call
-the engine's `compile.sh` directly (for `builds`, `show` or `--watch`), point
-it at the project:
+The compile engine (`compile.sh`, `scripts/`) is part of the installed package, not the project: `pip install -U
+scitex-writer` upgrades it, and a project created before 2.49 can drop its old copies of the engine with
+`scitex-writer update-project --yes` (compiles ignore those engine copies either way).
+
+The style files in `00_shared/latex_styles/` are different: they are the project's, copied from the template when the
+project was created, and a pip upgrade does NOT refresh them. Compiles use the project's copies, so an author can
+adapt fonts, columns or the bibliography style. The exceptions are the writer-managed files whose macros print claim
+values and provenance marks (`clew_presentation.tex`, `noclaim.tex`, `sclaim.tex`): when a project copy differs from
+the installed writer's, the compile uses the installed version and warns, naming the file and `scitex-writer
+update-project --yes` (add `--force` if it refuses because of uncommitted changes). An outdated copy compiled as
+written could print wrong values without any error. Run `update-project` after upgrading to refresh every style file.
+To call the engine's `compile.sh` directly (for `builds`, `show` or `--watch`), point it at the project:
 
 ```bash
 ENGINE=$(python -c "from scitex_writer.workspace_layout import engine_root; print(engine_root())")
@@ -149,13 +149,13 @@ installed package, so the PDF records what built it:
 - PDF `/Creator` = `SciTeX Writer vX.Y.Z (scitex vA.B.C)`, `/Producer` =
   `SciTeX Writer vX.Y.Z`. Always written. The scitex part is left out when the
   `scitex` umbrella package is not installed. Read it with `pdfinfo`.
-- A small grey line on the **last page only**: `Compiled with SciTeX Writer
-  vX.Y.Z · scitex vA.B.C`. It is a zero-size overlay, so it never changes the
-  page count or the layout. It is drawn from the second pass on, because the
-  last page is read from the `.aux`. It is **on by default**. To turn it off,
-  set `signature_footer: false` in the project `config.yaml` (next to
-  `00_shared/`) or in `~/.scitex/writer/config.yaml`, or export
-  `SCITEX_WRITER_SIGNATURE_FOOTER=0`.
+- A small grey line on the **last page only**: `Compiled with SciTeX Writer vX.Y.Z · scitex vA.B.C`. It moves
+  nothing, is drawn from the second pass on, and is **on by default**. Off: `signature_footer: false` in the project
+  `config.yaml` (next to `00_shared/`) or `~/.scitex/writer/config.yaml`, or `SCITEX_WRITER_SIGNATURE_FOOTER=0`.
+- The **version of the paper** at the foot of **every page**: `Draft v0.7, 2026-12-26 16:38`, from the git tag
+  (`paper-v0.7`, `manuscript-v0.7` or `v0.7`; `v0.7+3` is three commits later); without a tag date and time
+  alone. **On by default.** For the submission: `paper_version: false` in the project `config.yaml`, or
+  `SCITEX_WRITER_PAPER_VERSION=off`; other text (quoted: `"0.10"`) is printed instead of the tag.
 
 The compile output includes the word counts per section (a Japanese text: characters).
 

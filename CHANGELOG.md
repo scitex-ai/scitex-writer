@@ -7,7 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.65.0] - 2026-12-27
+
+### Added
+
+- **The editor opens a paper in its other languages:** beside the section list one chooses, for example, `English` or
+  `日本語`. The same section stays open, and what is saved goes to `languages/ja/`; the original stays as it is. A section
+  without a translation is marked and opens the original. The choice is shown only when `config.yaml` names another
+  language, and it is kept for the next visit. "Compile" makes the PDF of the language shown,
+  and the PDF pane and the download give that one.
+- **A translation has its own PDF:** `compile manuscript --language ja` (also `compile supplementary`, the
+  Python functions and the MCP tools) builds the paper with `languages/ja/` laid over it and keeps the result
+  as `manuscript.ja.pdf` beside the original's. A text without a translation is the original's. The build
+  runs in a temporary copy, so none of the paper's own files change. The foot of its pages names the same version of
+  the paper as the original's, and `logs/compile-events.jsonl` tells of it with its language.
+- **`check-languages` compares a paper with its translations:** a translation lies in `languages/<lang>/`,
+  under the same paths as the paper, and `config.yaml` names it (`languages: {original: en, others: [ja]}`; a language is
+  named by its code).
+  The check goes paragraph by paragraph: a value, citation, reference or float that only one side has is
+  an error; a paragraph that changed on one side since both were confirmed is named as behind. It cannot
+  tell whether a translation is right. Also `checks.languages()` and `writer_checks_languages`.
+
+- **Every page says which draft it is:** `Draft v0.7, 2026-12-26 16:38` at the foot, on the left. The
+  version is the paper's git tag; without a tag the line holds date and time. It moves no text. On by
+  default; for the submission set `paper_version: false` in `config.yaml`.
+
+### Changed
+
+- **Long numbers in a table made from a CSV have thousands separators:** 1000 is printed as 1,000 and
+  21212 as 21,212. Only the look changes, no digit does. Left as written: the first column (names of
+  rows), columns headed ID, year, date, seed, job and the like, columns that could be years, and
+  cells with LaTeX or math.
+
+### Fixed
+
+- **An Excel number keeps the zeros Excel shows:** a cell shown as 0.40 is printed as 0.40, no longer as
+  0.4. Zeros are only added; a number with more digits than Excel shows is not rounded.
+
 ## [2.64.0] - 2026-12-26
+
+Not published on PyPI. Its changes reach PyPI with 2.65.0.
 
 ### Fixed
 

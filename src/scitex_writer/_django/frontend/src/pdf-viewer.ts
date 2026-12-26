@@ -142,9 +142,12 @@ export class PDFViewer {
     }).observe(this.container);
   }
 
-  async load(docType: string): Promise<boolean> {
-    this.currentDocType = docType;
-    return this.loadResource(`api/pdf?doc_type=${encodeURIComponent(docType)}`);
+  /** `paper` is "manuscript", or "manuscript.ja" for a translation's own PDF. */
+  async load(paper: string): Promise<boolean> {
+    this.currentDocType = paper;
+    const [docType, language] = paper.split(".");
+    const chosen = language ? `&language=${encodeURIComponent(language)}` : "";
+    return this.loadResource(`api/pdf?doc_type=${encodeURIComponent(docType)}${chosen}`);
   }
 
   async loadPreview(previewId: string): Promise<boolean> {
