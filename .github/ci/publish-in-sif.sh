@@ -143,7 +143,8 @@ DIST=(dist/*.whl dist/*.tar.gz)
 
 export TMPDIR UV_CACHE_DIR="$TMPDIR/uv-cache" XDG_CACHE_HOME="$TMPDIR"
 mkdir "$TMPDIR/site"
-uv pip install --python "$PY" --target="$TMPDIR/site" twine
+uv pip install --python "$PY" --target="$TMPDIR/site" \
+  --require-hashes --only-binary :all: -r "$(dirname "$0")/release-publisher.txt"
 export PYTHONPATH="$TMPDIR/site"
 : "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:?}" "${ACTIONS_ID_TOKEN_REQUEST_URL:?}"
 # The token stays out of argv and error bodies. Trust continues to use the

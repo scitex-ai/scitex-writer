@@ -1205,7 +1205,9 @@ kept_from_output (entries that were only in the output file) and differs
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>Dict with tables list and count. The <code class="docutils literal notranslate"><span class="pre">version</span></code> of a table is what
-<code class="docutils literal notranslate"><span class="pre">add</span></code> takes to replace it safely.</p>
+<code class="docutils literal notranslate"><span class="pre">add</span></code> takes to replace it safely. <code class="docutils literal notranslate"><span class="pre">problem</span></code> is there when the
+table is a link and its file is gone or cannot be read; <code class="docutils literal notranslate"><span class="pre">version</span></code>
+is None then.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1234,7 +1236,8 @@ scripts/ is linked instead of copied, when csv_content is its text.</p></li>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Dict with csv_path, caption_path, label, version, replaced, and
+<dd class="field-odd"><p>Dict with csv_path, caption_path, label, version, replaced,
+<code class="docutils literal notranslate"><span class="pre">linked_to</span></code> when the file is linked and not copied, and
 <code class="docutils literal notranslate"><span class="pre">warning</span></code> when csv_content is not the text of <code class="docutils literal notranslate"><span class="pre">source</span></code>, or when
 the author’s own rule will refuse the copy.</p>
 </dd>
@@ -1381,7 +1384,8 @@ comment-only fallback header – never a placeholder float.</p>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Dict with figures list and count.</p>
+<dd class="field-odd"><p>Dict with figures list and count. <code class="docutils literal notranslate"><span class="pre">problem</span></code> is there when a figure
+is a link and its file is gone or cannot be read.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1422,7 +1426,8 @@ name. Without it a figure of this name is replaced.</p></li>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Dict with image_path, caption_path, label, version, replaced, and
+<dd class="field-odd"><p>Dict with image_path, caption_path, label, version, replaced,
+<code class="docutils literal notranslate"><span class="pre">linked_to</span></code> when the image is linked and not copied, and
 <code class="docutils literal notranslate"><span class="pre">warning</span></code> when the author’s own rule will refuse the copy.</p>
 </dd>
 </dl>
