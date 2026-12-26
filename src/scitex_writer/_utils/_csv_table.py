@@ -126,14 +126,60 @@ def is_number_column(values) -> bool:
     return all(cell in _NO_VALUE or _NUMBER.fullmatch(cell) for cell in cells)
 
 
-def _render_cell(val) -> str:
-    """One data cell as it is written: a number is neither rounded nor padded."""
+_LONG_NUMBER = re.compile(r"([+\-\u2212]?)([1-9]\d{3,})(\.\d+)?")
+#: Headers of columns whose long numbers are names, not amounts.
+_NAME_HEADER = re.compile(
+    r"(?<![a-z])(ids?|years?|dates?|seeds?|jobs?|codes?|ports?|versions?|pmids?|pmcids?|dois?"
+    r"|no|numbers?|zip|postcodes?|phones?|accessions?|serials?|refs?)(?![a-z])",
+    re.I,
+)
+_NAME_HEADER_CAMEL = re.compile(r"(?<=[a-z])I[Dd]s?$")
+
+
+def is_amount_column(header, values) -> bool:
+    """True when long numbers of this column are amounts: 1000 is printed as 1,000.
+
+    Not a column with a name in its header (ID, year, seed ...), nor one whose
+    long numbers could all be years.
+
+    >>> is_amount_column("Windows", ["980", "1497"]), is_amount_column("Year", ["2024"])
+    (True, False)
+    """
+    header, cells = str(header).replace("_", " "), [str(v).strip() for v in values]
+    if _NAME_HEADER.search(header) or _NAME_HEADER_CAMEL.search(header):
+        return False
+    if not is_number_column(cells):
+        return False
+    long = [c for c in cells if _LONG_NUMBER.fullmatch(c)]
+    return any(not re.fullmatch(r"(?:1[89]|20)\d\d", c) for c in long)
+
+
+def group_thousands(text: str) -> str:
+    """The same digits with commas: 1234567.5 -> 1,234,567.5; other text unchanged.
+
+    >>> group_thousands("21212"), group_thousands("007"), group_thousands("1e5")
+    ('21,212', '007', '1e5')
+    """
+    match = _LONG_NUMBER.fullmatch(text.strip())
+    if not match:
+        return text
+    sign, whole, decimals = match.groups()
+    return f"{sign}{int(whole):,}{decimals or ''}"
+
+
+def _render_cell(val, amount: bool = False) -> str:
+    """One data cell as it is written: a number is neither rounded nor padded.
+
+    In a column of amounts it gets its thousands separators.
+    """
     import pandas as pd
 
     if not pd.notna(val) or not str(val).strip():
         return "--"
     if is_verbatim(val):
         return protect_verbatim(str(val))
+    if amount:
+        val = group_thousands(str(val))
     return escape_latex(str(val).strip())
 
 
@@ -240,10 +286,12 @@ def render_csv_table(
     base_name = csv_path.stem
     table_number, table_clean_name = split_table_name(base_name)
 
-    alignments = []
-    for col in df.columns:
+    alignments, amounts = [], {}
+    for position, col in enumerate(df.columns):
         rows = df[col] if marker is None else df[col].drop(index=marker)
         alignments.append("r" if is_number_column(rows) else "l")
+        # The first column names the rows, so its numbers stay as written.
+        amounts[col] = position > 0 and is_amount_column(col, rows)
 
     lines = [
         *float_bookmark("table", caption_title(caption), f"table_{base_name}"),
@@ -276,7 +324,7 @@ def render_csv_table(
         if idx % 2 == 1:
             lines.append("\\rowcolor{lightgray}")
         lines.append(
-            " & ".join(_render_cell(row[col]) for col in df.columns)
+            " & ".join(_render_cell(row[col], amounts[col]) for col in df.columns)
             + " \\\\"
         )
 
@@ -317,6 +365,8 @@ __all__ = [
     "MAX_ROWS",
     "caption_title",
     "escape_latex",
+    "group_thousands",
+    "is_amount_column",
     "is_number_column",
     "is_verbatim",
     "protect_verbatim",

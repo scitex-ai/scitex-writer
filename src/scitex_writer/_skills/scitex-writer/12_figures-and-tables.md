@@ -132,6 +132,8 @@ passes them through faithfully (it no longer title-cases or strips them):
   (writers 2.0.0 to 2.63.0 cut them to three places). Round where you write the
   CSV: `df.to_csv(path, float_format="%.3f")`. A cell may also be LaTeX, such as
   `\num[round-mode=places,round-precision=3]{0.04996}`.
+- **Thousands separators are added**: `1000` is printed as `1,000`. Not in the first
+  column, nor under headers such as ID, year, date or seed, nor in cells with LaTeX.
 
 ## Archiving Figures and Tables
 
