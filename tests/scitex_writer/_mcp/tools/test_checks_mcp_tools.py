@@ -62,6 +62,7 @@ def test_all_check_tools_are_registered(registered_tools):
         "writer_checks_ref_integrity",
         "writer_checks_number_literals",
         "writer_checks_printed_numbers",
+        "writer_checks_languages",
     }
 
 

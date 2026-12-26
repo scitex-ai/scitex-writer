@@ -201,6 +201,53 @@ def check_printed_numbers_cmd(project, strict, counts, as_json):
     return result["exit_code"]
 
 
+@main_group.command("check-languages")
+@click.option("-p", "--project", default=".", help="Project path.")
+@click.option("-l", "--language", default=None, help="Only this one, e.g. ja.")
+@click.option(
+    "--confirm",
+    metavar="TEXT",
+    default=None,
+    help="Record that this text (or 'all') says the same in both languages.",
+)
+@click.option("--by", default=None, help="Who confirms (with --confirm).")
+@click.option(
+    "--kind",
+    type=click.Choice(["person", "agent"]),
+    default=None,
+    help="Whether a person or an agent confirms (with --confirm).",
+)
+@click.option("--json", "as_json", is_flag=True, default=False, help="Emit JSON.")
+def check_languages_cmd(project, language, confirm, by, kind, as_json):
+    """Compare a paper with its translations under languages/<lang>/.
+
+    The translation holds the same paths as the paper, only for texts that
+    differ, and config.yaml names it: languages: {original: en, others: [ja]}.
+    Named are values, citations, references and floats that only one side has,
+    and paragraphs that changed on one side since both were confirmed. Whether
+    a translation is right needs a reader.
+
+    \b
+    Example:
+        $ scitex-writer check-languages
+        $ scitex-writer check-languages -p ~/proj/my-paper -l ja --json
+        $ scitex-writer check-languages --by "A. Doe" --kind person \\
+            --confirm 01_manuscript/contents/results.tex
+    """
+    from ... import checks
+
+    result = checks.languages(
+        project, language=language, confirm=confirm, by=by, kind=kind
+    )
+    if as_json:
+        _emit_json(result)
+    else:
+        click.echo((result.get("stdout") or result.get("error") or "").rstrip())
+        if result.get("stderr"):
+            click.echo(result["stderr"].rstrip(), err=True)
+    return result.get("exit_code", 1)
+
+
 @main_group.command("check-paper-symlink")
 @click.option("-p", "--project", default=".", help="Project path.")
 @click.option(
