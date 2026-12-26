@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Columns of claim values are right-aligned:** a cell that is only `\clewval{...}`, `\vclaim{...}` or
+  `\num{...}` counts as a number, so the digits of the column line up.
 - **Long numbers in a table made from a CSV have thousands separators:** 1000 is printed as 1,000 and
   21212 as 21,212. Only the look changes, no digit does. Left as written: the first column (names of
   rows), columns headed ID, year, date, seed, job and the like, columns that could be years, and

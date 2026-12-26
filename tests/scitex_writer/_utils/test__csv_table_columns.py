@@ -36,6 +36,8 @@ needs_tex = pytest.mark.skipif(
         ["3.0E-10", "6.02e23", ".12"],
         ["7.0 ± 1.1", "10±2", "3 +/- 1"],
         ["1", "N/A", "NA", "\u2013", "-", ""],
+        [r"\clewval{n_seizures}", r"\vclaim[2]{auc}", r"\num{1497}", "12"],
+        [r"\clewval{share}\%", r"<\num{0.001}"],
     ],
 )
 def test_the_forms_people_write_are_numbers(cells):
@@ -48,7 +50,7 @@ def test_the_forms_people_write_are_numbers(cells):
 
 
 @pytest.mark.parametrize(
-    "cell", ["007", "12-14", "1,23,4", "3 mice", "2024-01-15", "v1.2", "1.2.3", "<", "%"]
+    "cell", ["007", "12-14", "1,23,4", "3 mice", "2024-01-15", "v1.2", "1.2.3", "<", "%", r"\textbf{1}", r"\clewval{a} mice"]
 )
 def test_a_name_with_digits_is_text(cell):
     # Arrange
