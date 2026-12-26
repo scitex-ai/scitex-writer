@@ -8,6 +8,7 @@ import type { SectionEntry } from "./api";
 import { listSections } from "./api";
 import { controlsTranslate } from "./controls-i18n";
 import { sectionNameInPageLanguage } from "./front-matter-i18n";
+import { languageOfPath, originalPath } from "./paper-language";
 
 type SectionSelectHandler = (section: SectionEntry) => void;
 
@@ -28,6 +29,8 @@ export class SectionTabs {
   private listContainer: HTMLElement | null;
   private active: SectionEntry | null = null;
   private sections: SectionEntry[] = [];
+  /** The language whose texts are listed; "" for the original. */
+  language = "";
 
   constructor(
     container: HTMLElement,
@@ -54,10 +57,16 @@ export class SectionTabs {
     return this.sections.length > 0;
   }
 
+  /** The section `path` in the language listed now, if there is one. */
+  sameSection(path: string): SectionEntry | null {
+    const original = originalPath(path);
+    return this.sections.find((s) => originalPath(s.path) === original) ?? null;
+  }
+
   /** List the sections anew; the open one stays open. */
   async refresh(docType: string): Promise<void> {
     try {
-      const response = await listSections(docType);
+      const response = await listSections(docType, this.language);
       this.sections = response.sections;
     } catch (err) {
       console.error("[sections] failed to load", err);
@@ -120,6 +129,10 @@ export class SectionTabs {
   findByFile(file: string): SectionEntry | null {
     if (!file) return null;
     const base = file.split("/").pop() || file;
+    // A line of another language's text is not a line of this one.
+    const of = file.includes("/") ? languageOfPath(file) : this.language;
+    if (of !== this.language)
+      return this.sections.find((s) => s.path === file) ?? null;
     return (
       this.sections.find((s) => s.path === file) ||
       this.sections.find((s) => (s.path.split("/").pop() || s.path) === base) ||
@@ -148,6 +161,8 @@ export class SectionTabs {
 /** A text kept beside a section is marked: "Introduction (copy 2)". */
 export function sectionLabel(section: SectionEntry): string {
   const name = (raw: string) => sectionNameInPageLanguage(raw) ?? humanize(raw);
+  if (section.untranslated)
+    return `${sectionLabel({ ...section, untranslated: false })} (${controlsTranslate("untranslated")})`;
   if (!section.copy_of) return name(section.name);
   const copy = controlsTranslate("copyLabel").replace(
     "{n}",

@@ -11,6 +11,7 @@ from pathlib import Path
 from django.http import FileResponse, JsonResponse
 from scitex_logging import getLogger
 
+from scitex_writer._utils._paper_languages import in_language, without_language
 from scitex_writer._utils._workspace_files import UNREADABLE, AccessError
 
 logger = getLogger(__name__)
@@ -182,17 +183,24 @@ def _preview_failure(result, *, name, content, section_path):
 
 
 def _with_front_matter(project, path, content):
-    """The title and the authors together: each alone prints no page."""
+    """The title and the authors together: each alone prints no page.
+
+    In another language, a part without a translation is the original's.
+    """
+    opened, language = without_language(path)
     parts = {}
     for name in ("00_shared/title.tex", "00_shared/authors.tex"):
-        if name == path:
+        if name == opened:
             parts[name] = content
-        elif project.files.is_file(name):
-            try:
-                parts[name] = project.files.read_text(name, errors="replace")
-            except UNREADABLE:
-                pass
-    return "\n".join(parts.values()) if path in parts else content
+            continue
+        for place in ([in_language(name, language)] if language else []) + [name]:
+            if project.files.is_file(place):
+                try:
+                    parts[name] = project.files.read_text(place, errors="replace")
+                except UNREADABLE:
+                    continue
+                break
+    return "\n".join(parts.values()) if opened in parts else content
 
 
 def _notes_name(artifact):
@@ -252,7 +260,7 @@ def handle_section_preview(request, project):
         return JsonResponse({"error": "Section preview is too large"}, status=413)
     body = _with_front_matter(project, path, content)
     color = "dark" if data.get("dark_mode") else "light"
-    document = section_document(path)
+    document = section_document(without_language(path)[0])
     preview_id = hashlib.sha256(
         json.dumps(
             [

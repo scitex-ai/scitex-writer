@@ -14,12 +14,14 @@ import {
   writeTitle,
 } from "./front-matter";
 import { frontMatterText as text } from "./front-matter-i18n";
+import { originalPath } from "./paper-language";
 
 type Kind = "title" | "authors";
 
 function kindOf(path: string | null): Kind | null {
-  if (path === "00_shared/title.tex") return "title";
-  return path === "00_shared/authors.tex" ? "authors" : null;
+  const original = path && originalPath(path);
+  if (original === "00_shared/title.tex") return "title";
+  return original === "00_shared/authors.tex" ? "authors" : null;
 }
 
 function make<K extends keyof HTMLElementTagNameMap>(
