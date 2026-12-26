@@ -22,11 +22,12 @@ scitex-writer mcp install       # Show Claude Desktop config guide
 | `writer_bib_merge` | Merge all .bib files into one, with optional deduplication |
 | `writer_bib_remove` | Remove a BibTeX entry by citation key |
 
-### checks (10 tools)
+### checks (11 tools)
 | Tool | Description |
 |------|-------------|
 | `writer_checks_caption_footnote` | Lint: flag `\footnote`/`\footnotetext` inside a `\caption{}` |
 | `writer_checks_float_order` | Audit float (figure/table) numbering order |
+| `writer_checks_languages` | Compare a paper with its translations under `languages/<lang>/`, paragraph by paragraph |
 | `writer_checks_limits` | Validate per-section length limits (words; characters for a Japanese text) + the reference cap (`limits:` block) |
 | `writer_checks_media_provenance` | Verify manuscript media are symlinks chained to the producing code |
 | `writer_checks_number_literals` | Report numbers typed by hand into the manuscript text |
