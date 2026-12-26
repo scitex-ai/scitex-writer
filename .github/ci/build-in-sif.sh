@@ -143,7 +143,8 @@ command -v uv >/dev/null
 # the complete frontend/backend normally into an exclusive target, then build
 # from the sdist without creating another virtual environment.
 "$PY" -c 'import tomllib; x=tomllib.load(open("pyproject.toml","rb")); assert x["build-system"] == {"requires":["hatchling"],"build-backend":"hatchling.build"}'
-uv pip install --python "$PY" --target="$TMPDIR/site" build hatchling
+uv pip install --python "$PY" --target="$TMPDIR/site" --require-hashes --only-binary :all: \
+    -r .github/ci/release-build.txt
 export PYTHONPATH="$TMPDIR/site"
 [ ! -e dist ] && [ ! -L dist ] || { echo "::error::stale release output refused"; exit 1; }
 "$PY" -m build --no-isolation --outdir dist
