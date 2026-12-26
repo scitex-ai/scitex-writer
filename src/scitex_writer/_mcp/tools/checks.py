@@ -7,6 +7,7 @@
 #   - writer_checks_limits
 #   - writer_checks_overflow
 #   - writer_checks_paper_symlink
+#   - writer_checks_languages
 #   - writer_checks_media_provenance
 #   - writer_checks_caption_footnote
 #   - writer_checks_ref_integrity
@@ -31,12 +32,11 @@ from ..handlers import (
 from ..handlers import (
     check_float_order as _check_float_order,
 )
+from ..handlers import check_languages as _check_languages
 from ..handlers import (
     check_limits as _check_limits,
 )
-from ..handlers import (
-    check_media_provenance as _check_media_provenance,
-)
+from ..handlers import check_media_provenance as _check_media_provenance
 from ..handlers import (
     check_number_literals as _check_number_literals,
 )
@@ -144,6 +144,20 @@ def register_tools(mcp: FastMCP) -> None:
         ``paper/`` to a timestamped backup before symlinking.
         """
         return _check_paper_symlink(project_dir, level, force_after_backup)
+
+    @mcp.tool()
+    def writer_checks_languages(
+        project_dir: str,
+        language: Optional[str] = None,
+    ) -> dict:
+        """Compare a paper with its translations under ``languages/<lang>/``.
+
+        Paragraph by paragraph: values, citations, references, labels and
+        floats that only one side has (error), numbers the translation lacks,
+        and pairs that changed on one side since they were confirmed (warning).
+        Reads only. It cannot tell whether a translation is right.
+        """
+        return _check_languages(project_dir, language)
 
     @mcp.tool()
     def writer_checks_media_provenance(

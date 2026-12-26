@@ -26,8 +26,9 @@ _CITE_RE = re.compile(_CITE_CMD + r"\s*(?:\[[^\]]*\]\s*){0,2}\{([^}]*)\}")
 # Directories whose .tex is never built, skipped when the source set falls back
 # to scanning the project: retired sources kept for reference (legacy/),
 # versioned snapshots (paths.archive_dir, ./0N_*/archive), and build output.
+# languages/ mirrors the sources in another language and would count them twice.
 _NON_SOURCE_DIRS = frozenset(
-    {"legacy", "archive", "logs", "builds", "export", "_minted", ".git"}
+    {"legacy", "archive", "logs", "builds", "export", "languages", "_minted", ".git"}
 )
 
 # The flattened documents the engine writes (config paths.compiled_tex). They
