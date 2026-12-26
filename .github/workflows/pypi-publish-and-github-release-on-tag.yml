@@ -3,6 +3,10 @@ name: release
 # Company runners are admitted before checkout or SIF execution. The release
 # source must already be promoted to main; its tag, version and commit are fixed
 # once, then verified again before publication. Publisher identity is unchanged.
+#
+# NEVER START THIS BY HAND WITH AN EXISTING TAG AS A TRIAL: it goes on to publish.
+# To try the first check on a branch, name a tag that does not exist yet: the
+# check then stops at "Resolve the existing tag" and every later job is skipped.
 on:
   push:
     tags: ['v*']
