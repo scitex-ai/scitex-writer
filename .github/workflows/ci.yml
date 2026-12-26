@@ -62,7 +62,7 @@ concurrency:
 # workflows that between them want one optional token. Fixed on merit.
 jobs:
   pytest-matrix:
-    uses: scitex-ai/.github/.github/workflows/pytest-matrix.yml@main
+    uses: scitex-ai/.github/.github/workflows/pytest-matrix.yml@db0c386905bed7f9348816a457f7523370c9e0e6
     with:
       pre_test_command: |
         printf '%s\n' 'SCITEX_WRITER_TEST_PG_REQUIRED=1' 'SCITEX_WRITER_TEST_PG_DSN=postgresql://writer_ci_required@127.0.0.1:1/private_pg_plugin_required' >> "$GITHUB_ENV"
@@ -72,10 +72,10 @@ jobs:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   import-smoke:
-    uses: scitex-ai/.github/.github/workflows/import-smoke.yml@main
+    uses: scitex-ai/.github/.github/workflows/import-smoke.yml@db0c386905bed7f9348816a457f7523370c9e0e6
 
   quality-audit:
-    uses: scitex-ai/.github/.github/workflows/quality-audit.yml@main
+    uses: scitex-ai/.github/.github/workflows/quality-audit.yml@db0c386905bed7f9348816a457f7523370c9e0e6
 
   rtd-sphinx-build:
-    uses: scitex-ai/.github/.github/workflows/rtd-sphinx-build.yml@main
+    uses: scitex-ai/.github/.github/workflows/rtd-sphinx-build.yml@db0c386905bed7f9348816a457f7523370c9e0e6

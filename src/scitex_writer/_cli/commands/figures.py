@@ -11,7 +11,13 @@ from pathlib import Path
 import click
 
 from .._core import main_group
-from .._helpers import _DOC_TYPE, _DOC_TYPE_RW, _emit_json
+from .._helpers import (
+    _DOC_TYPE,
+    _DOC_TYPE_RW,
+    _emit_json,
+    _say_linked,
+    _say_problems,
+)
 
 # =========================================================================
 # figures group
@@ -65,6 +71,7 @@ def figures_list(project, extensions, as_json):
             fmt = Path(f["path"]).suffix
             has_cap = "yes" if f.get("has_caption") else ""
             click.echo(f"| {f['name']} | {fmt} | {has_cap} |")
+    _say_problems(result["figures"])
     return 0
 
 
@@ -108,6 +115,7 @@ def figures_add(name, image, caption, label, project, doc_type, dry_run, yes, as
     click.echo(f"  Image:   {result['image_path']}")
     click.echo(f"  Caption: {result['caption_path']}")
     click.echo(f"  Label:   {result['label']}")
+    _say_linked(result)
     if result.get("warning"):
         click.echo(f"Warning: {result['warning']}", err=True)
     return 0
