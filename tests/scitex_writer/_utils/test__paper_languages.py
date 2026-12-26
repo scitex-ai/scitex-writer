@@ -21,17 +21,24 @@ from scitex_writer._utils._workspace_files import WorkspaceFiles
         ("languages: [ja]", ("en", [])),
         ("other: 1", ("en", [])),
         ("languages: {", ("en", [])),
-        (None, ("en", [])),
     ],
 )
 def test_the_config_names_the_languages(tmp_path, config, expected):
     # Arrange
-    if config is not None:
-        (tmp_path / "config.yaml").write_text(config)
+    (tmp_path / "config.yaml").write_text(config)
     # Act
     found = paper_languages(WorkspaceFiles(tmp_path))
     # Assert
     assert found == expected
+
+
+def test_a_paper_without_a_config_has_one_language(tmp_path):
+    # Arrange
+    files = WorkspaceFiles(tmp_path)
+    # Act
+    found = paper_languages(files)
+    # Assert
+    assert found == ("en", [])
 
 
 def test_a_text_has_its_place_in_another_language():
