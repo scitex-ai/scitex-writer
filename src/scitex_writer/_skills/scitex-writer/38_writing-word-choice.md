@@ -54,6 +54,9 @@ property, the number or the condition instead.
 | find out | determine, identify |
 | show up | appear, occur |
 | think, believe, feel | suggest, propose, consider |
+| speed up | accelerate |
+| can be kept from (doing) | can be prevented; the extent to which X can be prevented |
+| try to | attempt to |
 | thing, stuff | the noun itself |
 | like (for examples) | such as |
 | so (at the start of a sentence) | therefore, thus |
