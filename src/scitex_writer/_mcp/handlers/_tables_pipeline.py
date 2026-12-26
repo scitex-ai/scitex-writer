@@ -157,6 +157,41 @@ def _as_excel_shows(column: list) -> list:
     return [shown(cell) for cell in column]
 
 
+#: ``0.00`` and ``#,##0.00``: a number with a fixed count of decimal places.
+_FIXED_PLACES = re.compile(r"(?:#,##)?0\.(0+)")
+
+
+def _with_shown_zeros(xlsx_file: Path, sheet) -> None:
+    """A cell Excel shows as 0.40 is stored as 0.4: put the zeros back.
+
+    Zeros are added only; a number with more digits than Excel shows keeps them.
+    """
+    if xlsx_file.suffix.lower() != ".xlsx":
+        return
+    from openpyxl import load_workbook
+
+    book = load_workbook(xlsx_file, data_only=True)
+    try:
+        rows = book.worksheets[0].iter_rows(min_row=2, max_col=sheet.shape[1])
+        for at, cells in zip(range(sheet.shape[0]), rows):
+            for col, cell in enumerate(cells):
+                found = _FIXED_PLACES.fullmatch(str(cell.number_format))
+                number = cell.value
+                if not found or isinstance(number, bool):
+                    continue
+                if not isinstance(number, (int, float)):
+                    continue
+                written = f"{number:.15g}"
+                if "e" in written or written != str(sheet.iat[at, col]):
+                    continue  # not the row or the form this knows
+                whole, _, places = written.partition(".")
+                missing = len(found[1]) - len(places)
+                if missing > 0:
+                    sheet.iat[at, col] = f"{whole}.{places}{'0' * missing}"
+    finally:
+        book.close()
+
+
 def _cannot_read(excel: Path, why: Exception) -> RuntimeError:
     """Which Excel table stops the compile, and what to install for it."""
     reader = re.search(r"dependency '([\w-]+)'|Import ([\w-]+)`", str(why))
@@ -180,7 +215,9 @@ def xlsx_to_csv(xlsx_file: Path, csv_file: Path) -> None:
         # As objects: 5 stays 5 beside an empty cell, not 5.0.
         sheet = pd.read_excel(xlsx_file, dtype=object, keep_default_na=False)
         for at in range(sheet.shape[1]):
-            sheet.isetitem(at, _as_excel_shows(list(sheet.iloc[:, at])))
+            column = pd.Series(_as_excel_shows(list(sheet.iloc[:, at])), dtype=object)
+            sheet.isetitem(at, column)
+        _with_shown_zeros(xlsx_file, sheet)
         sheet.to_csv(csv_file, index=False)
         return
     except Exception as why:
