@@ -168,7 +168,10 @@ def _with_shown_zeros(xlsx_file: Path, sheet) -> None:
     """
     if xlsx_file.suffix.lower() != ".xlsx":
         return
-    from openpyxl import load_workbook
+    try:
+        from openpyxl import load_workbook
+    except ImportError:
+        return  # another reader read the sheet; its numbers stay as stored
 
     book = load_workbook(xlsx_file, data_only=True)
     try:
