@@ -12,6 +12,7 @@ import {
 
 import { PERSON, PROJECT_DIR, PROJECT_ID, projectInfo } from "./api";
 import type { SectionEntry } from "./api";
+import { PaperLanguage, languageOfPath } from "./paper-language";
 import { SectionTabs } from "./sections";
 import { countWords, mountToolbar, updateCompileModeLabels } from "./toolbar";
 import { wireHostThemeToggle } from "./host-theme-fallback";
@@ -385,6 +386,7 @@ async function bootstrap(): Promise<void> {
   // Declare state BEFORE any loadSection trigger (TDZ guard).
   let currentPath: string | null = null;
   let currentSection: SectionEntry | null = null;
+  let paperLanguage: PaperLanguage | null = null;
   let currentDocType = documentType?.value || "manuscript";
   let sectionLoadSequence = 0;
   const frontMatter = new FrontMatterForm(editor, host);
@@ -523,9 +525,43 @@ async function bootstrap(): Promise<void> {
   currentDocType = initialDocType;
   void leftOut?.refresh(initialDocType).then(tellSample);
   if (info.whole_pdfs?.includes(initialDocType)) compile?.openWithWholePaper();
+  if (tabsEl && sections && info.languages?.others.length) {
+    const key = `writer-paper-language:${PROJECT_ID || PROJECT_DIR}`;
+    paperLanguage = new PaperLanguage(tabsEl, info.languages, key, showLanguage);
+    sections.language = paperLanguage.current;
+  }
   await sections?.load(initialDocType);
   // loadSection shows the whole paper, or a preview of the section when no
   // whole paper was made yet.
+  }
+
+  /** The open section in another language. False when the page stays. */
+  async function showLanguage(language: string): Promise<boolean> {
+    if (!sections || !(await saving.leave())) return false;
+    const earlier = sections.language;
+    const open = currentPath;
+    sections.language = language;
+    await sections.refresh(currentDocType);
+    const same = open ? sections.sameSection(open) : null;
+    if (!same) {
+      if (!(await sections.load(currentDocType))) saving.stay();
+      return true;
+    }
+    if (await loadSection(same)) {
+      sections.markActive(same);
+      return true;
+    }
+    sections.language = earlier;
+    await sections.refresh(currentDocType);
+    return false;
+  }
+
+  /** The section of a file, in the language the file is in. */
+  async function sectionOfFile(file: string): Promise<SectionEntry | null> {
+    const found = sections?.findByFile(file);
+    if (found || !file.includes("/")) return found ?? null;
+    if (!(await paperLanguage?.choose(languageOfPath(file)))) return null;
+    return sections?.findByFile(file) ?? null;
   }
 
   /** True when the section is open now. */
@@ -578,7 +614,7 @@ async function bootstrap(): Promise<void> {
   ): Promise<void> {
     const mEditor = editor.getEditor();
     if (!mEditor) return;
-    const match = sections?.findByFile(file);
+    const match = await sectionOfFile(file);
     if (match && match.path !== currentPath) {
       if (!(await loadSection(match))) return;
       sections?.markActive(match);
@@ -590,7 +626,7 @@ async function bootstrap(): Promise<void> {
   }
 
   async function openFile(file: string): Promise<void> {
-    const section = sections?.findByFile(file);
+    const section = await sectionOfFile(file);
     if (!section) return;
     if (section.path !== currentPath && (await loadSection(section))) {
       sections?.markActive(section);

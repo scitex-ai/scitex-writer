@@ -14,45 +14,32 @@ person's own files are read, never changed.
 from __future__ import annotations
 
 import os
-import re
 import shutil
 import tempfile
 from pathlib import Path
 from typing import Callable, Optional
 
-import yaml
-
 from .._dataclasses.config import DOC_TYPE_DIRS
+from .._utils._paper_languages import CODE, FOLDER, paper_languages
+from .._utils._workspace_files import WorkspaceFiles
 
-#: ja, pt-BR, zh-Hans, es-419 (the rule of ``check-languages``): it becomes a
-#: folder and a file name, so nothing else is taken.
-CODE = re.compile(r"[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?")
-LANGUAGES = "languages"
 UNKNOWN_LANGUAGE = "unknown-language"
 NO_COMPARISON_NOTE = (
     "A translation is built without the comparison with its earlier version."
 )
 #: Not part of the paper's text; a build makes its own.
-_NOT_COPIED = {".git", LANGUAGES, "logs", "archive"}
+_NOT_COPIED = {".git", FOLDER, "logs", "archive"}
 
 
 class UnknownLanguageError(ValueError):
     """The paper has no translation of this name."""
 
 
-def paper_languages(workspace: Path) -> tuple[str, list[str]]:
-    """``(original, others)`` as ``config.yaml`` names them."""
-    path = Path(workspace) / "config.yaml"
-    config = yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else None
-    named = (config or {}).get("languages") or {}
-    return named.get("original", "en"), list(named.get("others") or [])
-
-
 def is_translation(workspace: Path, language: Optional[str]) -> bool:
     """False for the original (or no language named); raises for an unknown one."""
     if language is None:
         return False
-    original, others = paper_languages(workspace)
+    original, others = paper_languages(WorkspaceFiles(workspace))
     if not (isinstance(language, str) and CODE.fullmatch(language)):
         raise UnknownLanguageError(
             f"a language is named by its code (ja, pt-BR, zh-Hans), not {language!r}"
@@ -60,15 +47,15 @@ def is_translation(workspace: Path, language: Optional[str]) -> bool:
     if language == original:
         return False
     if language not in others:
-        known = ", ".join([original, *map(str, others)])
+        known = ", ".join([original, *others])
         raise UnknownLanguageError(
             f"this paper has no {language!r}: config.yaml names {known} "
             f"(languages: {{original: {original}, others: [{language}]}})"
         )
-    if not (Path(workspace) / LANGUAGES / language).is_dir():
+    if not (Path(workspace) / FOLDER / language).is_dir():
         raise UnknownLanguageError(
             f"config.yaml names {language!r}, but there is no folder "
-            f"{LANGUAGES}/{language}/ in {workspace}"
+            f"{FOLDER}/{language}/ in {workspace}"
         )
     return True
 
@@ -80,7 +67,7 @@ def _new_target(link: Path, workspace: Path, copy: Path, at: Path, language: str
     paper (a figure made by a script of the project) opens the project's.
     """
     target = Path(os.path.normpath(link.parent / os.readlink(link)))
-    for base in (workspace / LANGUAGES / language, workspace):
+    for base in (workspace / FOLDER / language, workspace):
         if target.is_relative_to(base):
             return os.path.relpath(copy / target.relative_to(base), at.parent)
     return target
@@ -148,7 +135,7 @@ def language_workspace(workspace: Path, language: str, into: Path) -> Path:
         copy = Path(into) / workspace.parts[-3] / ".scitex" / "writer"
     copy.mkdir(parents=True)
     _lay(workspace, workspace, copy, language, skip=_NOT_COPIED)
-    _lay(workspace / LANGUAGES / language, workspace, copy, language)
+    _lay(workspace / FOLDER / language, workspace, copy, language)
     for doc_type, folder in DOC_TYPE_DIRS.items():
         # No PDF of the original may pass for the translation's. The .aux stays:
         # main text and supplement read each other's numbers from it.
@@ -262,7 +249,6 @@ __all__ = [
     "compile_language",
     "is_translation",
     "language_workspace",
-    "paper_languages",
     "surround",
     "take_results",
 ]

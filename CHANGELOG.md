@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The editor opens a paper in its other languages:** beside the section list one chooses, for example, `English` or
+  `日本語`. The same section stays open, and what is saved goes to `languages/ja/`; the original stays as it is. A section
+  without a translation is marked and opens the original. The choice is shown only when `config.yaml` names another
+  language, and it is kept for the next visit. "Compile" for the whole paper still makes the original's PDF.
 - **A translation has its own PDF:** `compile manuscript --language ja` (also `compile supplementary`, the
   Python functions and the MCP tools) builds the paper with `languages/ja/` laid over it and keeps the result
   as `manuscript.ja.pdf` beside the original's. A text without a translation is the original's. The build
@@ -44,6 +48,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `df.to_csv(path, float_format="%.3f")`. A table with long numbers becomes wider, so its text is
     scaled down more. `table_decimals` now names a column whose numbers have different lengths; with
     the level `error` this stops a compile that passed before.
+- **An Excel number keeps the zeros Excel shows:** a cell shown as 0.40 is printed as 0.40, no longer as
+  0.4. Zeros are only added; a number with more digits than Excel shows is not rounded.
 - `csv2latex` and the preview picture of a CSV show the numbers as they are written, too. Rounding you
   ask for with `float_format` stays.
 - **Two numbers in a wide table could read as one.** In a table with more than four columns, "24" and

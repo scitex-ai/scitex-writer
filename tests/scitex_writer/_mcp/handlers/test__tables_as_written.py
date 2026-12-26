@@ -67,6 +67,36 @@ def test_an_excel_sheet_keeps_whole_numbers_and_all_digits(tmp_path):
 
 
 @pytest.mark.parametrize(
+    ("number", "shown_as", "written"),
+    [
+        (0.4, "0.00", "0.40"),
+        (0.4, "General", "0.4"),
+        (5, "0.0", "5.0"),
+        (1000, "#,##0.00", "1000.00"),
+        (0.04996, "0.00", "0.04996"),
+        (-0.5, "0.000", "-0.500"),
+        (0.25, "0.0%", "0.25"),
+        ("0.4", "0.00", "0.4"),
+    ],
+)
+def test_an_excel_number_keeps_the_zeros_excel_shows(
+    tmp_path, number, shown_as, written
+):
+    # Arrange
+    openpyxl = pytest.importorskip("openpyxl")
+    pytest.importorskip("pandas")
+    book = openpyxl.Workbook()
+    book.active.append(["id", "p"])
+    book.active.append(["a", number])
+    book.active["B2"].number_format = shown_as
+    book.save(tmp_path / "01_a.xlsx")
+    # Act
+    _tables_pipeline.xlsx_to_csv(tmp_path / "01_a.xlsx", tmp_path / "01_a.csv")
+    # Assert
+    assert (tmp_path / "01_a.csv").read_text() == f"id,p\na,{written}\n"
+
+
+@pytest.mark.parametrize(
     ("second", "written"),
     [
         (None, "a,2020-01-01\nb,\n"),
