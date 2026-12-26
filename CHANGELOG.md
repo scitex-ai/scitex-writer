@@ -14,7 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tables made from a CSV printed rounded numbers; look at the papers you made with 2.0.0 to 2.63.0,
   also those already sent.** Decimal numbers were cut to three places without a word: p = 0.04996
   became 0.05. A number below 0.01 got three figures (0.0012345 became 1.23e-03), and a column was
-  filled with zeros (0.5 became 0.50). A table now prints its CSV or Excel numbers as they are.
+  filled with zeros (0.5 became 0.50). **Zeros at the end were lost as well: 0.40 became 0.4.** A table
+  now prints the numbers of its CSV as they are written, 0.40 as 0.40, and those of an Excel sheet as
+  they are stored: a cell that Excel shows as 0.40 but stores as 0.4 is still printed as 0.4.
   - **Find them**: `scitex-writer check-printed-numbers` names file, line, the number as written and as
     it was printed (`cells_changed` in Python and `--json`). A compile says once which tables changed.
   - **Repair it**: compile again with this version; `update-project` is not needed.
