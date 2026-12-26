@@ -149,13 +149,13 @@ installed package, so the PDF records what built it:
 - PDF `/Creator` = `SciTeX Writer vX.Y.Z (scitex vA.B.C)`, `/Producer` =
   `SciTeX Writer vX.Y.Z`. Always written. The scitex part is left out when the
   `scitex` umbrella package is not installed. Read it with `pdfinfo`.
-- A small grey line on the **last page only**: `Compiled with SciTeX Writer
-  vX.Y.Z · scitex vA.B.C`. It is a zero-size overlay, so it never changes the
-  page count or the layout. It is drawn from the second pass on, because the
-  last page is read from the `.aux`. It is **on by default**. To turn it off,
-  set `signature_footer: false` in the project `config.yaml` (next to
-  `00_shared/`) or in `~/.scitex/writer/config.yaml`, or export
-  `SCITEX_WRITER_SIGNATURE_FOOTER=0`.
+- A small grey line on the **last page only**: `Compiled with SciTeX Writer vX.Y.Z · scitex vA.B.C`. It moves
+  nothing, is drawn from the second pass on, and is **on by default**. Off: `signature_footer: false` in the project
+  `config.yaml` (next to `00_shared/`) or `~/.scitex/writer/config.yaml`, or `SCITEX_WRITER_SIGNATURE_FOOTER=0`.
+- The **version of the paper** at the foot of **every page**: `Draft v0.7, 2026-12-26 16:38`, from the git tag
+  (`paper-v0.7`, `manuscript-v0.7` or `v0.7`; `v0.7+3` is three commits later); without a tag date and time
+  alone. **On by default.** For the submission: `paper_version: false` in the project `config.yaml`, or
+  `SCITEX_WRITER_PAPER_VERSION=off`; other text (quoted: `"0.10"`) is printed instead of the tag.
 
 The compile output includes the word counts per section (a Japanese text: characters).
 

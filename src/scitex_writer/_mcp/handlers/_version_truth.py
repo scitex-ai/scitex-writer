@@ -249,14 +249,16 @@ def resolve_footer_enabled(
 def project_stamp_tex(
     workspace: Path, version: str, footer: Optional[bool] = None
 ) -> str:
-    """The stamp a given workspace gets: umbrella version + its footer setting."""
+    """The stamp a given workspace gets: umbrella version, its footer setting and the paper's version."""
+    from ._paper_version import paper_version_tex, resolve_paper_version
+
     enabled = resolve_footer_enabled(workspace, explicit=footer)
     return version_stamp_tex(
         version,
         scitex_version=scitex_umbrella_version(),
         footer=enabled,
         icon=place_writer_icon(workspace) if enabled else None,
-    )
+    ) + paper_version_tex(resolve_paper_version(workspace))
 
 
 def installed_versions(name: str = "scitex-writer") -> list[str]:
