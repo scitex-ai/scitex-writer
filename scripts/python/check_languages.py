@@ -34,7 +34,7 @@ import yaml
 PAIRS = ".pairs.json"
 HEADING = re.compile(r"\\(?:sub)*(?:section|paragraph)\*?\s*(?=\{)")
 COMMAND = re.compile(
-    r"\\(vclaim|clewval|clewmark|clewfig|sclaim|[A-Za-z]*[cC]ite[a-z]*"
+    r"\\(vclaim|clewval|clewmark|clewfig|sclaim|(?!scitex)[A-Za-z]*[cC]ite[a-z]*"
     r"|(?!hyperref)[A-Za-z]*ref(?:range)?|label|scitexfig|scitextab"
     r"|url|includegraphics|input)"
     r"\*?(?:\[[^\]]*\])*\{([^{}]*)\}"

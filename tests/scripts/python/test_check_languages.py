@@ -322,3 +322,22 @@ def test_the_text_of_a_hyperref_may_differ():
     found = cl.commands(text)
     # Assert
     assert not found
+
+
+def test_the_writers_counting_commands_are_no_citations():
+    # Arrange
+    text = "\\scitextabletotalnoun{table}{tables} and \\scitextabletotal{}"
+    # Act
+    found = cl.commands(text)
+    # Assert
+    assert not found
+
+
+@pytest.mark.parametrize("command", ["cite", "citep", "Citet", "textcite", "parencite"])
+def test_every_citation_command_is_compared(command):
+    # Arrange
+    text = f"\\{command}[p.~3]{{doe, roe}}"
+    # Act
+    found = cl.commands(text)
+    # Assert
+    assert found == {f"\\{command}{{doe,roe}}": 1}
