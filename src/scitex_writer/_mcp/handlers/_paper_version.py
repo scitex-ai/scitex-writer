@@ -2,7 +2,7 @@
 """The version of the PAPER, on every page.
 
 A printed or scanned sheet should say which draft it belongs to. So every
-compile draws one line at the foot of each page, on the left, level with the
+compile draws one line at the foot of each page, on the left, a little below the
 page number: ``Draft v0.7, 2026-12-26 16:38``. The version is the git tag of
 the paper; without a tag the line holds the date and the time alone. It is on by
 default and is turned off for the submission.
@@ -33,6 +33,8 @@ _ON = {"1", "true", "yes", "on"}
 _UNSAFE = re.compile(r"[^0-9A-Za-z.+\-]")
 _DESCRIBED = re.compile(r"(?:paper-|manuscript-)?(v.+)-(\d+)-g[0-9a-f]+")
 
+# A line and a half below the page number: some title pages print the authors'
+# addresses as low as the number. Never nearer than 14pt to the paper's edge.
 # Drawn over the finished page, so it moves no line and adds no page, whatever
 # the class puts into its foot. Date and time are TeX's own, so this file stays
 # the same from compile to compile and SOURCE_DATE_EPOCH is respected as TeX does.
@@ -48,14 +50,16 @@ _LINE_TEX = r"""%% SciTeX paper version: foot of every page
 \ifx\ScitexThisPart\ScitexSupplement
   \edef\ScitexPaperVersion{\ScitexPaperVersion\space(supplement)}
 \fi
-\newdimen\ScitexFootLeft
+\newdimen\ScitexFootLeft \newdimen\ScitexFootDown
 \AtBeginShipout{%
   \ScitexFootLeft=\oddsidemargin
   \csname if@twoside\endcsname\ifodd\value{page}\else\ScitexFootLeft=\evensidemargin\fi\fi
+  \ScitexFootDown=\dimexpr1in+\voffset+\topmargin+\headheight+\headsep+\textheight+\footskip+18pt\relax
+  \ifdim\ScitexFootDown>\dimexpr\paperheight-14pt\relax\ScitexFootDown=\dimexpr\paperheight-14pt\relax\fi
   \AtBeginShipoutUpperLeft{%
     \setlength{\unitlength}{1pt}%
     \put(\csname strip@pt\endcsname\dimexpr1in+\hoffset+\ScitexFootLeft\relax,%
-         \csname strip@pt\endcsname\dimexpr-1in-\voffset-\topmargin-\headheight-\headsep-\textheight-\footskip\relax){%
+         \csname strip@pt\endcsname\dimexpr-\ScitexFootDown\relax){%
       \hbox to 0pt{\normalfont\footnotesize\csname normalcolor\endcsname\ScitexPaperVersion\hss}}}}
 """
 

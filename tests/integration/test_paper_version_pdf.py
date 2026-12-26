@@ -15,17 +15,18 @@ pytestmark = pytest.mark.skipif(
     shutil.which("pdflatex") is None, reason="pdflatex not installed"
 )
 
+LINE_WORD = re.compile(r"Draft|v0\.7,|\d{4}-\d\d-\d\d|\d\d:\d\d|\(supplement\)")
 LINE = re.compile(r"Draft v0\.7, \d{4}-\d\d-\d\d \d\d:\d\d( \(supplement\))?")
 
 
-def _words(folder, name="manuscript", version="0.7", options="", kind="article"):
+def _words(folder, name="manuscript", version="0.7", options="", kind="article", more="", front=""):
     """The words of every page, with their places."""
     folder.mkdir(exist_ok=True)
     body = "\n".join(rf"\section{{Part {i}}} Text.\clearpage" for i in (1, 2, 3))
     stamp = version_stamp_tex("9.8.7") + paper_version_tex(version)
     (folder / f"{name}.tex").write_text(
-        rf"\documentclass[{options}]{{{kind}}}\usepackage{{xcolor}}\usepackage{{hyperref}}"
-        "\n" + stamp + r"\begin{document}" + body + r"\end{document}"
+        rf"\documentclass[{options}]{{{kind}}}\usepackage{{xcolor}}\usepackage{{hyperref}}{more}"
+        "\n" + stamp + r"\begin{document}" + front + body + r"\end{document}"
     )
     for _ in range(2):
         done = subprocess.run(
@@ -62,15 +63,42 @@ def test_the_supplement_says_so(tmp_path):
     assert found == [" (supplement)"] * 3
 
 
-def test_the_line_is_level_with_the_page_number(tmp_path):
+def _touching(page):
+    """The other words that the line runs into."""
+    start = next(i for i, word in enumerate(page) if word[4] == "Draft")
+    line = pymupdf.Rect(page[start][:4])
+    own = [w for w in page if abs(w[3] - line.y1) < 0.5 and LINE_WORD.fullmatch(w[4])]
+    for word in own:
+        line |= pymupdf.Rect(word[:4])
+    return [w[4] for w in page if w not in own and line.intersects(pymupdf.Rect(w[:4]))]
+
+
+TITLE = (
+    r"\begin{frontmatter}\title{A title}\author{A\corref{a}}\author{B\corref{b}}"
+    r"\cortext[a]{Corresponding author. Email: a@example.org}"
+    r"\cortext[b]{Corresponding author. Email: b@example.org}"
+    r"\begin{abstract}" + "Some words of an abstract. " * 70 + r"\end{abstract}\end{frontmatter}"
+)
+
+
+@pytest.mark.parametrize("name", ["manuscript", "supplementary"])
+def test_the_line_runs_into_nothing_on_a_title_page_with_addresses(tmp_path, name):
     # Arrange
-    page = _words(tmp_path)[1]
-    draft = next(word for word in page if word[4] == "Draft")
-    number = max((word for word in page if word[4] == "2"), key=lambda word: word[3])
+    pages = _words(tmp_path, name=name, kind="elsarticle", options="preprint,review,12pt", front=TITLE)
     # Act
-    apart = abs(draft[3] - number[3])
+    found = [_touching(page) for page in pages]
     # Assert
-    assert apart < 2
+    assert found == [[]] * len(pages)
+
+
+def test_the_line_stays_on_the_paper_with_narrow_margins(tmp_path):
+    # Arrange
+    narrow = r"\usepackage[a4paper,margin=12mm,footskip=8mm]{geometry}"
+    pages = _words(tmp_path, more=narrow)
+    # Act
+    lowest = max(word[3] for page in pages for word in page if word[4] == "Draft")
+    # Assert
+    assert 800 < lowest < 842 - 9
 
 
 def test_no_other_word_moves(tmp_path):
