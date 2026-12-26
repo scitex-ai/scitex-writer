@@ -32,13 +32,11 @@ from ..handlers import (
 from ..handlers import (
     check_float_order as _check_float_order,
 )
+from ..handlers import check_languages as _check_languages
 from ..handlers import (
     check_limits as _check_limits,
 )
-from ..handlers import (
-    check_languages as _check_languages,
-    check_media_provenance as _check_media_provenance,
-)
+from ..handlers import check_media_provenance as _check_media_provenance
 from ..handlers import (
     check_number_literals as _check_number_literals,
 )
