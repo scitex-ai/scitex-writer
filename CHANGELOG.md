@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `df.to_csv(path, float_format="%.3f")`. A table with long numbers becomes wider, so its text is
     scaled down more. `table_decimals` now names a column whose numbers have different lengths; with
     the level `error` this stops a compile that passed before.
+- **An Excel number keeps the zeros Excel shows:** a cell shown as 0.40 is printed as 0.40, no longer as
+  0.4. Zeros are only added; a number with more digits than Excel shows is not rounded.
 - `csv2latex` and the preview picture of a CSV show the numbers as they are written, too. Rounding you
   ask for with `float_format` stays.
 - **Two numbers in a wide table could read as one.** In a table with more than four columns, "24" and
