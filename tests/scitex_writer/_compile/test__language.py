@@ -1,5 +1,6 @@
 """Building a translation: a copy of the paper with languages/<code>/ laid over it."""
 
+import contextlib
 import json
 import os
 import subprocess
@@ -322,7 +323,18 @@ def test_temporary_copy_is_gone_after_a_build_that_raises(paper):
         raise RuntimeError("stop")
 
     # Act
-    with pytest.raises(RuntimeError):
+    with contextlib.suppress(RuntimeError):
         compile_language(paper, "manuscript", "ja", build)
     # Assert
     assert not seen[0].exists()
+
+
+def test_error_of_the_build_reaches_the_caller(paper):
+    # Arrange
+    def build(copy):
+        raise RuntimeError("stop")
+
+    # Act
+    # Assert
+    with pytest.raises(RuntimeError, match="stop"):
+        compile_language(paper, "manuscript", "ja", build)
