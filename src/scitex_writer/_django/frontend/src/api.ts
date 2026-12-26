@@ -138,6 +138,8 @@ export interface SectionEntry {
   /** A text somebody kept beside this section, and its number. */
   copy_of?: string;
   copy_number?: number;
+  /** No text in the chosen language yet: `path` is the original's. */
+  untranslated?: boolean;
 }
 
 export interface SectionsResponse {
@@ -154,6 +156,12 @@ export interface MissingPart {
   message: string;
 }
 
+/** The paper's languages by their codes, as its config.yaml names them. */
+export interface PaperLanguages {
+  original: string;
+  others: string[];
+}
+
 export interface ProjectInfo {
   project_dir: string;
   project_name: string;
@@ -164,6 +172,7 @@ export interface ProjectInfo {
   /** An operator turned compiling off on this server. */
   compile_off?: boolean;
   missing_parts?: MissingPart[];
+  languages?: PaperLanguages;
 }
 
 export function getFile(path: string, signal?: AbortSignal): Promise<FileContent> {
@@ -179,9 +188,10 @@ export function saveFile(
   return apiPost("api/file", { path, content, version }, signal);
 }
 
-export function listSections(docType: string): Promise<SectionsResponse> {
+export function listSections(docType: string, language = ""): Promise<SectionsResponse> {
+  const chosen = language && `&language=${encodeURIComponent(language)}`;
   return apiGet<SectionsResponse>(
-    `api/sections?doc_type=${encodeURIComponent(docType)}`,
+    `api/sections?doc_type=${encodeURIComponent(docType)}${chosen}`,
   );
 }
 
