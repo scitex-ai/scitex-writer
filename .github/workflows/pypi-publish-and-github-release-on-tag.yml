@@ -54,7 +54,8 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install the declared release-boundary fixture builder
-        run: python -m pip install --require-hashes --only-binary :all: -r .github/ci/release-preflight.txt
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r .github/ci/release-preflight.txt
       - name: Check the release identity and archive refusal controls
         run: python .github/ci/test_release_identity.py
       - id: identity
