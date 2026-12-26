@@ -13,7 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `日本語`. The same section stays open, and what is saved goes to `languages/ja/`; the original stays as it is. A section
   without a translation is marked and opens the original. The choice is shown only when `config.yaml` names another
   language, and it is kept for the next visit. "Compile" for the whole paper still makes the original's PDF.
-
+- **A translation has its own PDF:** `compile manuscript --language ja` (also `compile supplementary`, the
+  Python functions and the MCP tools) builds the paper with `languages/ja/` laid over it and keeps the result
+  as `manuscript.ja.pdf` beside the original's. A text without a translation is the original's. The build
+  runs in a temporary copy, so none of the paper's own files change.
 - **`check-languages` compares a paper with its translations:** a translation lies in `languages/<lang>/`,
   under the same paths as the paper, and `config.yaml` names it (`languages: {original: en, others: [ja]}`; a language is
   named by its code).

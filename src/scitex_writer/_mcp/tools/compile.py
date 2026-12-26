@@ -33,8 +33,9 @@ def register_tools(mcp: FastMCP) -> None:
         quiet: bool = False,
         verbose: bool = False,
         engine: str | None = None,
+        language: str | None = None,
     ) -> dict:
-        """Compile manuscript LaTeX document to PDF."""
+        """Compile manuscript to PDF; ``language`` ("ja") builds languages/ja/."""
         return _compile_manuscript(
             project_dir,
             timeout=timeout,
@@ -46,6 +47,7 @@ def register_tools(mcp: FastMCP) -> None:
             quiet=quiet,
             verbose=verbose,
             engine=engine,
+            language=language,
         )
 
     @mcp.tool()
@@ -59,8 +61,9 @@ def register_tools(mcp: FastMCP) -> None:
         dark_mode: bool = False,
         quiet: bool = False,
         engine: str | None = None,
+        language: str | None = None,
     ) -> dict:
-        """Compile supplementary materials LaTeX document to PDF."""
+        """Compile the supplement to PDF; ``language`` ("ja") builds languages/ja/."""
         return _compile_supplementary(
             project_dir,
             timeout=timeout,
@@ -71,6 +74,7 @@ def register_tools(mcp: FastMCP) -> None:
             dark_mode=dark_mode,
             quiet=quiet,
             engine=engine,
+            language=language,
         )
 
     @mcp.tool()
