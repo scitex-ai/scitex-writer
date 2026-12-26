@@ -13,9 +13,18 @@ tags: [scitex-writer-compilation]
 scitex-writer compile manuscript     # Main manuscript
 scitex-writer compile supplementary  # Supplementary materials
 scitex-writer compile revision       # Revision with tracked changes
+scitex-writer compile manuscript --language ja  # The translation in languages/ja/
 SCITEX_WRITER_DARK_MODE=true scitex-writer compile manuscript  # Dark page, light text
 make manuscript                      # Same, via the project Makefile (also -watch, -draft)
 ```
+
+`--language ja` builds the paper with `languages/ja/` laid over it, in a
+temporary copy: a text without a translation is the original's, and the PDF
+appears as `01_manuscript/manuscript.ja.pdf` (supplement:
+`02_supplementary/supplementary.ja.pdf`) beside the original's. The language must
+be named in `config.yaml` (`languages: {original: en, others: [ja]}`). Build the
+supplement first, so that the main text finds its section and figure numbers.
+There is no comparison PDF for a translation.
 
 The compile engine (`compile.sh`, `scripts/`) is part of the installed
 package, not the project: `pip install -U scitex-writer` upgrades it, and a

@@ -1,6 +1,11 @@
 """Smoke test: `scitex_writer._cli.commands.compile` imports cleanly."""
 
 import importlib
+import json
+import subprocess
+import sys
+
+import pytest
 
 
 def test_module_exposes_compile_group():
@@ -29,3 +34,31 @@ def test_compile_group_exposes_ported_engine_leaves():
     names = set(compile_group.commands.keys())
     # Assert
     assert {"diff", "archive"} <= names
+
+
+@pytest.mark.parametrize("command", ["manuscript", "supplementary"])
+def test_unknown_language_ends_with_a_message(tmp_path, command):
+    # Arrange
+    (tmp_path / "00_shared").mkdir()
+    (tmp_path / "config.yaml").write_text("languages: {original: en, others: [ja]}\n")
+    args = [sys.executable, "-m", "scitex_writer", "compile", command]
+    # Act
+    done = subprocess.run(
+        [*args, "-p", str(tmp_path), "--language", "fr"], capture_output=True, text=True
+    )
+    # Assert
+    assert (done.returncode, "no 'fr'" in done.stderr) == (1, True)
+
+
+@pytest.mark.parametrize("command", ["manuscript", "supplementary"])
+def test_dry_run_names_the_language(tmp_path, command):
+    # Arrange
+    args = [sys.executable, "-m", "scitex_writer", "compile", command]
+    # Act
+    done = subprocess.run(
+        [*args, "-p", str(tmp_path), "--language", "ja", "--dry-run", "--json"],
+        capture_output=True,
+        text=True,
+    )
+    # Assert
+    assert json.loads(done.stdout)["language"] == "ja"

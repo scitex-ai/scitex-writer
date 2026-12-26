@@ -50,6 +50,11 @@ def compile_group(ctx):
 @click.option("--no-diff", is_flag=True, default=False, help="Skip diff generation.")
 @click.option("--engine", type=_ENGINE_CHOICES, default=None, help="LaTeX engine.")
 @click.option(
+    "--language",
+    default=None,
+    help="Build the translation in languages/<code>/ (ja), as manuscript.ja.pdf.",
+)
+@click.option(
     "-t",
     "--timeout",
     type=int,
@@ -62,7 +67,17 @@ def compile_group(ctx):
 @click.option("--yes", "-y", is_flag=True, default=False, help="Skip confirmations.")
 @click.option("--json", "as_json", is_flag=True, default=False, help="Emit JSON.")
 def compile_manuscript(
-    project, draft, no_figs, no_tables, no_diff, engine, timeout, dry_run, yes, as_json
+    project,
+    draft,
+    no_figs,
+    no_tables,
+    no_diff,
+    engine,
+    language,
+    timeout,
+    dry_run,
+    yes,
+    as_json,
 ):
     """Compile the main manuscript to PDF.
 
@@ -70,6 +85,7 @@ def compile_manuscript(
     Example:
         $ scitex-writer compile manuscript
         $ scitex-writer compile manuscript --draft --engine tectonic
+        $ scitex-writer compile manuscript --language ja
     """
     from ... import compile as compile_mod
 
@@ -83,6 +99,7 @@ def compile_manuscript(
             "project": str(project_path),
             "draft": draft,
             "engine": engine,
+            "language": language,
         }
         if as_json:
             _emit_json(msg)
@@ -97,6 +114,7 @@ def compile_manuscript(
         no_diff=no_diff,
         engine=engine,
         timeout=timeout,
+        language=language,
     )
     return _print_compile_result(result, as_json)
 
@@ -105,6 +123,11 @@ def compile_manuscript(
 @click.option("-p", "--project", default=".", help="Project path.")
 @click.option("--draft", is_flag=True, default=False, help="Fast single-pass mode.")
 @click.option("--engine", type=_ENGINE_CHOICES, default=None, help="LaTeX engine.")
+@click.option(
+    "--language",
+    default=None,
+    help="Build the translation in languages/<code>/ (ja), as supplementary.ja.pdf.",
+)
 @click.option(
     "-t",
     "--timeout",
@@ -117,7 +140,9 @@ def compile_manuscript(
 )
 @click.option("--yes", "-y", is_flag=True, default=False, help="Skip confirmations.")
 @click.option("--json", "as_json", is_flag=True, default=False, help="Emit JSON.")
-def compile_supplementary(project, draft, engine, timeout, dry_run, yes, as_json):
+def compile_supplementary(
+    project, draft, engine, language, timeout, dry_run, yes, as_json
+):
     """Compile supplementary materials to PDF.
 
     \b
@@ -133,12 +158,22 @@ def compile_supplementary(project, draft, engine, timeout, dry_run, yes, as_json
         return 1
     if dry_run:
         if as_json:
-            _emit_json({"would_compile": "supplementary", "project": str(project_path)})
+            _emit_json(
+                {
+                    "would_compile": "supplementary",
+                    "project": str(project_path),
+                    "language": language,
+                }
+            )
         else:
             click.echo(f"Would compile supplementary at {project_path}.")
         return 0
     result = compile_mod.supplementary(
-        str(project_path), draft=draft, engine=engine, timeout=timeout
+        str(project_path),
+        draft=draft,
+        engine=engine,
+        timeout=timeout,
+        language=language,
     )
     return _print_compile_result(result, as_json)
 

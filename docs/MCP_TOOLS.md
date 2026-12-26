@@ -56,9 +56,9 @@ scitex-writer mcp install       # Show Claude Desktop config guide
 | `writer_compile_archive` | Snapshot the compiled outputs into the versions directory |
 | `writer_compile_content` | Compile raw LaTeX content to PDF with color modes |
 | `writer_compile_diff` | Build the version-diff PDF: git history -> latexdiff -> latexmk |
-| `writer_compile_manuscript` | Compile manuscript LaTeX document to PDF |
+| `writer_compile_manuscript` | Compile manuscript to PDF; `language` ("ja") builds `languages/ja/` |
 | `writer_compile_revision` | Compile revision document to PDF with change tracking |
-| `writer_compile_supplementary` | Compile supplementary materials to PDF |
+| `writer_compile_supplementary` | Compile the supplement to PDF; `language` ("ja") builds `languages/ja/` |
 | `writer_count_words` | Count words (a Japanese text: characters) + figure/table elements per section and write count files |
 
 ### article (3 tools)
