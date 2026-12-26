@@ -10,7 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **`check-languages` compares a paper with its translations:** a translation lies in `languages/<lang>/`,
-  under the same paths as the paper, and `config.yaml` names it (`languages: {original: en, others: [ja]}`).
+  under the same paths as the paper, and `config.yaml` names it (`languages: {original: en, others: [ja]}`; a language is
+  named by its code).
   The check goes paragraph by paragraph: a value, citation, reference or float that only one side has is
   an error; a paragraph that changed on one side since both were confirmed is named as behind. It cannot
   tell whether a translation is right. Also `checks.languages()` and `writer_checks_languages`.

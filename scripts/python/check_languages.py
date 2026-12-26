@@ -34,10 +34,14 @@ import yaml
 PAIRS = ".pairs.json"
 HEADING = re.compile(r"\\(?:sub)*(?:section|paragraph)\*?\s*(?=\{)")
 COMMAND = re.compile(
-    r"\\(clewval|clewmark|clewfig|sclaim|cite[a-z]*|ref|label|scitexfig|scitextab|url|includegraphics|input)"
+    r"\\(vclaim|clewval|clewmark|clewfig|sclaim|[A-Za-z]*[cC]ite[a-z]*"
+    r"|(?!hyperref)[A-Za-z]*ref(?:range)?|label|scitexfig|scitextab"
+    r"|url|includegraphics|input)"
     r"\*?(?:\[[^\]]*\])*\{([^{}]*)\}"
 )
 FILE_ARGUMENT = re.compile(r"\{\.{1,2}/[^{}\s]*\}")
+# ja, pt-BR, zh-Hans, es-419: it becomes a folder name, so nothing else is taken.
+CODE = re.compile(r"[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?")
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 
 
@@ -60,6 +64,16 @@ def sections(text):
         if block[start:].strip():
             out[-1].append(block[start:])
     return [[re.sub(r"\s+", " ", p).strip() for p in s] for s in out]
+
+
+def language_code(name):
+    """The name if it is a language code; ends the check with a message if not."""
+    if isinstance(name, str) and CODE.fullmatch(name):
+        return name
+    hint = ' (YAML reads no as false: write "no")' if name is False else ""
+    raise SystemExit(
+        f"a language is named by its code (ja, pt-BR, zh-Hans), not {name!r}{hint}"
+    )
 
 
 def checksum(paragraph):
@@ -252,8 +266,9 @@ def main(argv=None):
     ap.add_argument("--kind", choices=("person", "agent"))
     args = ap.parse_args(argv)
     original, others = read_config(args.project)
-    if args.language:
+    if args.language is not None:
         others = [args.language]
+    others = [language_code(name) for name in others]
     if not others:
         print("  [PASS] one language only (config.yaml names no others)")
         return 0

@@ -251,3 +251,74 @@ def test_a_paper_in_one_language_passes(tmp_path):
     code = cl.main([str(tmp_path)])
     # Assert
     assert code == 0
+
+
+@pytest.mark.parametrize(
+    "command", ["vclaim", "eqref", "cref", "Cref", "autoref", "pageref", "nameref"]
+)
+def test_another_name_in_any_value_or_reference_command_is_an_error(paper, command):
+    # Arrange
+    _edit(paper, "The room", f"\\{command}{{fig:1}} The room")
+    _edit(paper / "languages/ja", "部屋は", f"\\{command}{{fig:2}} 部屋は")
+    # Act
+    errors = _messages(paper, "error")
+    # Assert
+    assert errors == [
+        f"only in the original: ['\\\\{command}{{fig:1}}']; "
+        f"only in ja: ['\\\\{command}{{fig:2}}']"
+    ]
+
+
+@pytest.mark.parametrize("command", ["vclaim", "eqref", "cref", "autoref"])
+def test_digits_in_the_name_of_a_claim_or_reference_are_no_numbers(command):
+    # Arrange
+    text = f"\\{command}{{fig:1}} shows 7 cats"
+    # Act
+    found = cl.numbers(text)
+    # Assert
+    assert found == {"7": 1}
+
+
+@pytest.mark.parametrize("name", ["../en", "/etc", "ja/..", "Japanese", "", "."])
+def test_only_a_code_names_a_language(paper, name):
+    # Arrange
+    # Act
+    # Assert
+    with pytest.raises(SystemExit, match="a language is named by its code"):
+        cl.main([str(paper), "--language", name])
+
+
+def test_a_language_in_the_config_is_named_by_its_code(paper):
+    # Arrange
+    (paper / "config.yaml").write_text("languages: {others: [../../etc]}\n")
+    # Act
+    # Assert
+    with pytest.raises(SystemExit, match="a language is named by its code"):
+        cl.main([str(paper)])
+
+
+@pytest.mark.parametrize("code", ["ja", "pt-BR", "zh-Hans", "zh-Hant-TW", "es-419"])
+def test_a_language_code_is_accepted(code):
+    # Arrange
+    # Act
+    accepted = cl.language_code(code)
+    # Assert
+    assert accepted == code
+
+
+def test_norwegian_read_as_false_by_yaml_gets_a_hint(paper):
+    # Arrange
+    (paper / "config.yaml").write_text("languages: {others: [no]}\n")
+    # Act
+    # Assert
+    with pytest.raises(SystemExit, match='write "no"'):
+        cl.main([str(paper)])
+
+
+def test_the_text_of_a_hyperref_may_differ():
+    # Arrange
+    text = "\\hyperref[sec:a]{the section}"
+    # Act
+    found = cl.commands(text)
+    # Assert
+    assert not found

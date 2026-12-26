@@ -536,7 +536,8 @@ def check_languages(
 
     Args:
         project_dir: Project root.
-        language: Only this one. When ``None``, all of ``languages.others``.
+        language: Only this one, named by its code (``ja``, ``pt-BR``,
+            ``zh-Hans``). When ``None``, all of ``languages.others``.
         confirm: A text (path below the project) or ``all``: record that both
             languages say the same, instead of reporting. Needs ``by`` and
             ``kind``; refused while the text has an error.
@@ -548,7 +549,7 @@ def check_languages(
     project_path = resolve_project_path(project_dir)
     script = _script_path(project_path, "check_languages.py")
     given = {"language": language, "confirm": confirm, "by": by, "kind": kind}
-    args = [x for k, v in given.items() if v for x in (f"--{k}", v)]
+    args = [x for k, v in given.items() if v is not None for x in (f"--{k}", v)]
     return _run_script(script, project_path, args, timeout)
 
 
