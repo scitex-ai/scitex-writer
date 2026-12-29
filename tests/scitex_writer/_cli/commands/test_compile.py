@@ -62,3 +62,25 @@ def test_dry_run_names_the_language(tmp_path, command):
     )
     # Assert
     assert json.loads(done.stdout)["language"] == "ja"
+
+
+def test_successful_compile_shows_omitted_word_count(capsys):
+    # Arrange
+    from scitex_writer._cli._helpers import _print_compile_result
+    from scitex_writer._compile._parser import parse_output
+
+    warning = "texcount is unavailable. Omitting the generated word-count block."
+    _, warnings = parse_output(f"WARN: Word count warning: {warning}", "")
+
+    # Act
+    status = _print_compile_result(
+        {"success": True, "pdf_path": "paper.pdf", "warnings": warnings}, as_json=False
+    )
+    output = capsys.readouterr()
+
+    # Assert
+    assert (status, output.out, output.err) == (
+        0,
+        "PDF: paper.pdf\n",
+        f"Warning: {warning}\n",
+    )

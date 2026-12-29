@@ -84,6 +84,10 @@ _report_tex_tool() {
     fi
     cat "$TOOL_PROBES/$1.said"
     echo "- $1"
+    if [ "$1" = "tectonic" ]; then
+        echo "    - Install Tectonic: https://tectonic-typesetting.github.io/"
+        return 1
+    fi
     if [ "$PKG_MANAGER" = "apt" ]; then
         echo "    - ${SUDO_PREFIX}apt install $2"
     elif [ "$PKG_MANAGER" = "yum" ]; then
@@ -99,6 +103,7 @@ check_pdflatex() { _report_tex_tool pdflatex texlive-latex-base texlive-latex; }
 check_bibtex() { _report_tex_tool bibtex texlive-bibtex-extra texlive-bibtex; }
 check_latexdiff() { _report_tex_tool latexdiff latexdiff texlive-latexdiff; }
 check_texcount() { _report_tex_tool texcount texlive-extra-utils texlive-texcount; }
+check_tectonic() { _report_tex_tool tectonic; }
 
 check_yq() {
     # yq is invoked directly by config/load_config.sh to read every YAML path.
@@ -190,6 +195,12 @@ check_all_dependencies() {
     local required_output=""
     local optional_output=""
     local optional_slow=""
+    local tool
+    local tex_tools=(pdflatex bibtex latexdiff texcount)
+    if [ "${SCITEX_WRITER_SELECTED_ENGINE:-}" = "tectonic" ]; then
+        tex_tools=(tectonic)
+    fi
+    local required_tools=("${tex_tools[@]}" yq bibtexparser)
 
     # Log run timestamp
     echo "=== $(date '+%Y-%m-%d %H:%M:%S') ===" >>"$LOG_PATH"
@@ -200,15 +211,14 @@ check_all_dependencies() {
     start_native_check=$(date +%s%N)
 
     # Check if all required native commands exist (fast check only)
-    if ! command -v pdflatex &>/dev/null || ! _native_answers pdflatex --version; then
-        all_native_available=false
-    elif ! command -v bibtex &>/dev/null || ! _native_answers bibtex --version; then
-        all_native_available=false
-    elif ! command -v latexdiff &>/dev/null; then
-        all_native_available=false
-    elif ! command -v texcount &>/dev/null || ! _native_answers texcount --version; then
-        all_native_available=false
-    fi
+    for tool in "${tex_tools[@]}"; do
+        # Some working latexdiff versions exit nonzero on --version.
+        if ! command -v "$tool" &>/dev/null ||
+            { [ "$tool" != "latexdiff" ] && ! _native_answers "$tool" --version; }; then
+            all_native_available=false
+            break
+        fi
+    done
 
     local end_native_check
     end_native_check=$(date +%s%N)
@@ -225,8 +235,12 @@ check_all_dependencies() {
         local start_warmup
         start_warmup=$(date +%s%N)
         get_container_runtime &>/dev/null
-        load_texlive_module &>/dev/null
-        setup_latex_container &>/dev/null
+        if [ "${SCITEX_WRITER_SELECTED_ENGINE:-}" = "tectonic" ]; then
+            setup_tectonic_container &>/dev/null
+        else
+            load_texlive_module &>/dev/null
+            setup_latex_container &>/dev/null
+        fi
         setup_mermaid_container &>/dev/null
         local end_warmup
         end_warmup=$(date +%s%N)
@@ -270,12 +284,12 @@ check_all_dependencies() {
     # The tools that may live in a container: one start per image
     TOOL_PROBES="$temp_dir/probes"
     mkdir "$TOOL_PROBES"
-    probe_tools "$TOOL_PROBES" pdflatex bibtex latexdiff texcount mmdc &
+    probe_tools "$TOOL_PROBES" "${tex_tools[@]}" mmdc &
 
     # Wait for all background jobs
     wait
     local name
-    for name in req_pdflatex req_bibtex req_latexdiff req_texcount opt_mmdc; do
+    for name in "${tex_tools[@]/#/req_}" opt_mmdc; do
         "check_${name#*_}" >"$temp_dir/$name" 2>&1
         echo $? >"$temp_dir/$name.exit"
     done
@@ -292,7 +306,7 @@ check_all_dependencies() {
     local slow_output=""
     local missing="" slow=""
     local exit_code
-    for tool in pdflatex bibtex latexdiff texcount yq bibtexparser; do
+    for tool in "${required_tools[@]}"; do
         exit_code=$(cat "$temp_dir/req_${tool}.exit" 2>/dev/null || echo 1)
         if [ "$exit_code" -eq 0 ]; then
             tool_status[$tool]="✓"
@@ -313,7 +327,6 @@ check_all_dependencies() {
     done
 
     # Collect optional results
-    local tool
     for result_file in "$temp_dir"/opt_*.exit; do
         tool=$(basename "$result_file" .exit | sed 's/opt_//')
         exit_code=$(cat "$result_file" 2>/dev/null || echo 1)
@@ -350,12 +363,9 @@ check_all_dependencies() {
     else
         # Show summary table using cached results (no additional checks!)
         echo_success "    Required tools:"
-        printf "      %-20s %s\n" "pdflatex" "${tool_status[pdflatex]}"
-        printf "      %-20s %s\n" "bibtex" "${tool_status[bibtex]}"
-        printf "      %-20s %s\n" "latexdiff" "${tool_status[latexdiff]}"
-        printf "      %-20s %s\n" "texcount" "${tool_status[texcount]}"
-        printf "      %-20s %s\n" "yq" "${tool_status[yq]}"
-        printf "      %-20s %s\n" "bibtexparser" "${tool_status[bibtexparser]}"
+        for tool in "${required_tools[@]}"; do
+            printf "      %-20s %s\n" "$tool" "${tool_status[$tool]}"
+        done
     fi
 
     if [ "$has_missing_optional" = true ]; then

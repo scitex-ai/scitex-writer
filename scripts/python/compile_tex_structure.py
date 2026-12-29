@@ -32,10 +32,10 @@ from _expand_inputs import (  # noqa: E402,F401  (re-exported)
     runtime_text,
 )
 from _figure_anchors import inject_recorder as inject_figure_recorder  # noqa: E402
-from _label_words import count_line, label_words  # noqa: E402
-from _rounded_numbers import notice  # noqa: E402
+from _label_words import COUNT_LINE, count_line, label_words  # noqa: E402
 from _printed_claims import count_printed_claims  # noqa: E402
 from _project_pictures import link_project_pictures  # noqa: E402
+from _rounded_numbers import notice  # noqa: E402
 from _signature_footer import (  # noqa: E402
     build_footer_injection,
     footer_already_present,
@@ -48,8 +48,9 @@ from _tex_signature import generate_signature  # noqa: E402
 from _theme import read_config_theme as _read_config_theme  # noqa: E402,F401
 from _theme import resolve_dark_mode as _resolve_dark_mode  # noqa: E402
 from _unwritten_rule import leave_out_unwritten  # noqa: E402
-from _verification_box import drop_box_without_marks  # noqa: E402
+from _unwritten_rule import load as load_unwritten_rule  # noqa: E402
 from _user_preamble import inject_user_preamble  # noqa: E402
+from _verification_box import drop_box_without_marks  # noqa: E402
 
 # Unique marker for the inlined dark-mode block; also used as the idempotency
 # sentinel so a repeated flatten does not stack a second copy.
@@ -74,6 +75,83 @@ _CLEW_SIGNATURE_TOGGLE_RE = re.compile(r"(?m)^\s*\\clewpressignaturetrue\b")
 _CLEW_INTRO_TOGGLE_RE = re.compile(r"(?m)^\s*\\clewpresintrotrue\b")
 
 
+def _generated_word_count_pattern():
+    """Recognize the shipped front-matter layouts without consuming prose."""
+    directory = r"(?:\./)?01_manuscript/contents/wordcounts/"
+
+    def read(section):
+        return rf"\\readwordcount\{{{directory}{section}_count\.txt\}}"
+
+    def noun(section, singular, plural):
+        return (
+            rf"\\readwordcountnoun\{{{directory}{section}_count\.txt\}}"
+            rf"\{{{singular}\}}\{{{plural}\}}"
+        )
+
+    figure = rf"(?:{read('figure')}\s+figures|{noun('figure', 'figure', 'figures')})"
+    table = (
+        rf"(?:{read('table')}\s+tables|\\scitextabletotal\{{\}}\s+tables"
+        r"|\\scitextabletotalnoun\{table\}\{tables\})"
+    )
+    abstract = rf"(?:{read('abstract')}\s+words|{noun('abstract', 'word', 'words')})"
+    imrd = rf"(?:{read('imrd')}\s+words|{noun('imrd', 'word', 'words')})"
+    sections = (
+        rf"{read(section)}\s+for\s+{section}"
+        for section in ("introduction", "methods", "results", "discussion")
+    )
+    breakdown = r",\s*".join(sections)
+    summary = (
+        rf"{figure},\s*{table},\s*{abstract}\s+for\s+abstract,\s+and\s+"
+        rf"{imrd}\s+for\s+main\s+text(?:\s*\({breakdown}\))?"
+    )
+    current = rf"\\scitexcountline\{{{directory}line\.txt\}}\{{\s*{summary}\s*\}}"
+    # The lines count_line() puts into a translated copy are Writer's own, too.
+    translated = "|".join(re.escape(line) for line in COUNT_LINE.values())
+    return re.compile(
+        rf"(?m)^[ \t]*(?:\\noindent\s*\\small\s*"
+        rf"(?:{current}|{summary}|{translated})\s*\\normalsize"
+        rf"|\\begin\{{wordcount\}}\s*{summary}\s*\\end\{{wordcount\}})[ \t]*$"
+    )
+
+
+_GENERATED_WORD_COUNT = _generated_word_count_pattern()
+_WORD_TOTAL_FILE = (
+    r"(?:abstract|introduction|methods|results|discussion|imrd)_count\.txt\b"
+)
+_EXPLICIT_COUNT_READ = re.compile(
+    rf"\\readwordcount(?:noun)?\s*\{{[^{{}}\n]*{_WORD_TOTAL_FILE}"
+    rf'|\\openin\s*(?:\\[A-Za-z@]+|\d+)\s*=?\s*(?:"[^"\n]*|[^\s{{}}"]*){_WORD_TOTAL_FILE}'
+)
+_CUSTOM_COUNT_READER = re.compile(
+    r"\\readwordcount(?:noun)?\b\s*\{"
+    r"(?![^{}\n]*(?:figure|table)_count\.txt\s*\})[^{}\n]+\}"
+    r"|\\scitexcountline\s*\{[^{}\n]+\}"
+)
+
+
+def _omit_generated_word_count(content, base_tex):
+    """Remove generated blocks from flattened TeX and reject remaining word totals."""
+    mask_comments = load_unwritten_rule().mask_comments
+    for match in reversed(list(_GENERATED_WORD_COUNT.finditer(mask_comments(content)))):
+        begin, end = match.span()
+        content = (
+            content[:begin] + "% Generated word-count block omitted." + content[end:]
+        )
+
+    runtime = mask_comments(runtime_text(content, base_tex))
+    masked = mask_comments(content)
+    body = masked.partition(r"\begin{document}")[2]
+    reference = _EXPLICIT_COUNT_READ.search(masked + "\n" + runtime)
+    reference = reference or _CUSTOM_COUNT_READER.search(body + "\n" + runtime)
+    if reference:
+        raise ValueError(
+            f"texcount is unavailable and Writer cannot safely omit a custom word-count "
+            f"layout in {base_tex} (found {reference.group()!r}). "
+            "Install texcount or remove the custom word-count reference."
+        )
+    return content
+
+
 def compile_tex_structure(
     base_tex: Path,
     output_tex: Path,
@@ -81,6 +159,7 @@ def compile_tex_structure(
     dark_mode: bool = False,
     tectonic_mode: bool = False,
     signature_footer: bool = False,
+    omit_word_count: bool = False,
 ) -> bool:
     r"""
     Compile TeX structure by expanding all \input{} commands.
@@ -92,6 +171,7 @@ def compile_tex_structure(
         dark_mode: Enable dark mode (black background, white text)
         tectonic_mode: Disable incompatible packages for tectonic engine
         signature_footer: Inject the opt-in visible footer (default OFF)
+        omit_word_count: Omit generated word totals when texcount is unavailable
 
     Returns:
         True if successful
@@ -141,6 +221,12 @@ def compile_tex_structure(
     expanded_content = inject_user_preamble(
         expanded_content, base_tex.resolve().parent.parent
     )
+    if omit_word_count:
+        try:
+            expanded_content = _omit_generated_word_count(expanded_content, base_tex)
+        except ValueError as error:
+            print(f"ERROR: {error}", file=sys.stderr)
+            return False
     document = base_tex.resolve().parent
     for line in notice(document.parent, document.name):
         print(line, file=sys.stderr)
@@ -402,6 +488,7 @@ def main():
         dark_mode=dark_mode,
         tectonic_mode=tectonic_mode,
         signature_footer=signature_footer,
+        omit_word_count=os.getenv("SCITEX_WRITER_OMIT_WORD_COUNT") == "true",
     )
 
     exit(0 if success else 1)
