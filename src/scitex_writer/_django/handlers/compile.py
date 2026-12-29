@@ -6,10 +6,13 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 
 from django.http import FileResponse, JsonResponse
 from scitex_logging import getLogger
 
+from scitex_writer._compile._by_itself import Job, made_by_itself_here
+from scitex_writer._compile._slot_queue import current_person
 from scitex_writer._utils._paper_languages import paper_languages
 from scitex_writer._utils._workspace_files import UNREADABLE
 
@@ -38,6 +41,8 @@ def _refuse(project, reason: str, doc_type, detail: str) -> None:
 
 
 MAX_FULL_LOG_CHARS = 400_000
+#: How long the button waits until a PDF made by itself has ended.
+MAKES_WAY_SECONDS = 5.0
 
 
 def _full_log_text(project, result: dict) -> str:
@@ -89,10 +94,49 @@ def _do_compile(
     person=None,
     language=None,
 ) -> None:
+    from scitex_writer._compile._by_itself import (
+        CalledOff,
+        made_by_itself_here,
+        made_from,
+        state_of,
+        working_on,
+    )
     from scitex_writer.compile import compiling_for
 
-    with compiling_for(person):  # a thread starts without the request's
-        _compile_now(project, doc_type, draft, dark_mode, claims_store, language)
+    job, wanted = project._job, (doc_type, language, dark_mode)
+    folder = WHOLE_PDFS.get(doc_type, "").partition("/")[0]
+    remembers = made_by_itself_here() and bool(folder)
+    try:
+        before = state_of(project.files, folder, language) if remembers else {}
+        # A thread starts without the request's person.
+        with compiling_for(person), working_on(job):
+            _compile_now(project, doc_type, draft, dark_mode, claims_store, language)
+        if remembers and _was_answered(project._compile_result):
+            after = state_of(project.files, folder, language)
+            project._made_from[wanted] = made_from(before, after, job.made)
+    except CalledOff:
+        project._compile_result = {"success": False, "called_off": True}
+    finally:
+        project._job, project._compiling = None, False
+
+
+def _was_answered(result) -> bool:
+    """The engine said yes or no to this text; asking again changes nothing."""
+    from scitex_writer._compile._diagnostics import explain_failure
+
+    if not isinstance(result, dict):
+        return False
+    failure = explain_failure(result)
+    return failure is None or not failure["server_side"]
+
+
+def _is_the_one_of_now(project, doc_type: str, language, dark_mode: bool) -> bool:
+    """Whether the paper is still what its last PDF was made from."""
+    from scitex_writer._compile._by_itself import state_of
+
+    made = project._made_from.get((doc_type, language, dark_mode))
+    folder = WHOLE_PDFS[doc_type].partition("/")[0]
+    return made is not None and made == state_of(project.files, folder, language)
 
 
 def _compile_now(project, doc_type, draft, dark_mode, claims_store, language) -> None:
@@ -173,22 +217,37 @@ def _compile_now(project, doc_type, draft, dark_mode, claims_store, language) ->
             ),
         }
         project._compile_log = f"{type(exc).__name__}: {exc}"
-    finally:
-        project._compiling = False
+
+
+def _makes_way(project) -> bool:
+    """A PDF nobody asked for makes way for the button, which wants the text of now."""
+    job = project._job
+    if job is None or not job.by_itself:
+        return False
+    job.call_off()
+    until = time.monotonic() + MAKES_WAY_SECONDS
+    while project._compiling and time.monotonic() < until:
+        time.sleep(0.05)
+    return not project._compiling
 
 
 def handle_compile(request, project):
     if request.method != "POST":
         _refuse(project, "method-not-allowed", None, f"{request.method} to compile")
         return JsonResponse({"error": "POST required"}, status=405)
-    if project._compiling:
-        _refuse(project, "busy", None, "Compilation already in progress")
-        return JsonResponse({"error": "Compilation already in progress"}, status=409)
-
     try:
         data = json.loads(request.body) if request.body else {}
     except json.JSONDecodeError:
         data = {}
+
+    by_itself = data.get("by_itself") is True
+    if by_itself and not made_by_itself_here():
+        return JsonResponse({"status": "off"})
+    if by_itself and project._compiling:
+        return JsonResponse({"status": "running"})
+    if project._compiling and not _makes_way(project):
+        _refuse(project, "busy", None, "Compilation already in progress")
+        return JsonResponse({"error": "Compilation already in progress"}, status=409)
 
     doc_type = data.get("doc_type", "manuscript")
     draft = bool(data.get("draft", False))
@@ -201,13 +260,22 @@ def handle_compile(request, project):
     # Dark mode from request body (current UI theme) falls back to
     # ProjectState.dark_mode which is persisted per-project.
     dark_mode = bool(data.get("dark_mode", project.dark_mode))
+    if by_itself and doc_type not in WHOLE_PDFS:
+        return JsonResponse({"error": f"Unknown doc_type: {doc_type}"}, status=400)
+    if by_itself and _is_the_one_of_now(project, doc_type, language, dark_mode):
+        return JsonResponse({"status": "kept"})
     project.dark_mode = dark_mode
-
-    from scitex_writer._compile._slot_queue import current_person
 
     claims_store = _claims_store(request)
 
-    project._compiling = True
+    with project._lock:
+        if project._compiling:  # another request was faster
+            if by_itself:
+                return JsonResponse({"status": "running"})
+            error = "Compilation already in progress"
+            return JsonResponse({"error": error}, status=409)
+        project._compiling = True
+        project._job = Job(by_itself)
     project._compile_log = ""
     project._compile_result = None
 
@@ -249,11 +317,16 @@ def handle_compile_status(request, project):
     from scitex_writer._compile._diagnostics import explain_failure
     from scitex_writer._compile._slots import queue_place
 
-    result = project._compile_result
-    failure = None if project._compiling or result is None else explain_failure(result)
+    result, job = project._compile_result, project._job
+    if job is not None:
+        job.wanted()
+    called_off = bool(isinstance(result, dict) and result.get("called_off"))
+    told = project._compiling or result is None or called_off
+    failure = None if told else explain_failure(result)
     return JsonResponse(
         {
             "compiling": project._compiling,
+            "called_off": called_off,
             "result": result,
             "failure": failure,
             "log": project._compile_log,

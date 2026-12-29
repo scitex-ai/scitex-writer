@@ -900,3 +900,56 @@ for (const [language, path, older] of [
     assert.equal(fixture.pane.older, older);
   });
 }
+
+// --- the whole paper is made by itself when it is chosen ------------------
+
+/** The whole paper is chosen where the server makes it by itself; its PDF of before is there. */
+async function chosenWhole(started, status = DONE, { savedBefore = true } = {}) {
+  const fixture = loadController(null, {
+    respond: (path) => answer(200, path.endsWith("api/compile/status") ? status : started),
+    section: SECTION, pdfs: ["manuscript"],
+  });
+  fixture.controller.byItself = true;
+  if (savedBefore) fixture.controller.textSaved();
+  fixture.controller.chooseWhole(true);
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  return fixture;
+}
+
+test("choosing the whole paper asks for its PDF by itself", async (t) => {
+  const fixture = await chosenWhole({ status: "started" });
+  t.after(() => fixture.dom.window.close());
+  assert.equal(asked(fixture).by_itself, true);
+});
+
+test("a PDF made by itself is not brought into view", async (t) => {
+  const fixture = await chosenWhole({ status: "started" });
+  t.after(() => fixture.dom.window.close());
+  assert.equal(fixture.pane.broughtIntoView, 0);
+});
+
+for (const [name, started, status, older] of [
+  ["was made", { status: "started" }, DONE, false],
+  ["failed", { status: "started" }, REFUSED_STATUS, true],
+  ["was called off", { status: "started" }, { compiling: false, result: { success: false }, called_off: true, log: "" }, true],
+  ["was begun by another page", { status: "running" }, DONE, true],
+  ["is not made here", { status: "off" }, DONE, true],
+]) {
+  test(`after a change, when the PDF by itself ${name}, the one shown is ${older ? "called older" : "not called older"}`, async (t) => {
+    const fixture = await chosenWhole(started, status);
+    t.after(() => fixture.dom.window.close());
+    assert.equal(fixture.pane.older, older);
+  });
+}
+
+test("the button takes the place of a PDF made by itself, and a failure leaves it older", async (t) => {
+  const fixture = loadController(REFUSED_STATUS, { section: SECTION, pdfs: ["manuscript"] });
+  t.after(() => fixture.dom.window.close());
+  fixture.controller.byItself = true;
+  fixture.controller.textSaved();
+  fixture.controller.chooseWhole(true);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  await fixture.controller.compile();
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  assert.equal(fixture.pane.older, true);
+});

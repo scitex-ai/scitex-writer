@@ -61,6 +61,8 @@ interface CompileStatusResponse {
     diagnostics?: CompileDiagnostics;
   } | null;
   failure?: CompileFailure | null;
+  /** Nobody waited for it any more. */
+  called_off?: boolean;
   log: string;
   /** Where the paper, or a section preview, stands while it waits. */
   queue?: QueuePlace | null;
@@ -138,10 +140,18 @@ export class CompileController {
   private startsWhole = false;
   private showsWhole = false;
   private makesWhole = false;
+  /** This server makes the PDF of the whole paper when that is chosen. */
+  byItself = false;
+  /** Nobody pressed a button for the one being made: a failure opens no log. */
+  private quiet = false;
+  /** Counts what was started here: an answer about an earlier one is dropped. */
+  private turn = 0;
   private off = false;
   private shownLanguage = "";
   /** Kinds of document whose text was saved after their PDF was made. */
   private readonly olderPapers = new Set<string>();
+  /** The one of them that is being made again; older still if that fails. */
+  private beingRenewed = "";
   private paperShown = false;
   /** The text the shown preview of a section was made from. */
   private previewText: string | null = null;
@@ -259,32 +269,64 @@ export class CompileController {
   async compile(): Promise<void> {
     if (this.off) return;
     if (this.mode === "preview") { await this.compilePreview(false); return; }
-    if (this.status === "compiling" || this.makesWhole) return;
+    if (this.makesWhole ? !this.quiet : this.status === "compiling") return;
+    await this.makeWhole(false);
+  }
+
+  /** `quiet`: by itself, only if the paper changed, while this page is open. */
+  private async makeWhole(quiet: boolean): Promise<void> {
     this.makesWhole = true;
+    this.quiet = quiet;
+    const turn = ++this.turn;
+    if (this.polling) window.clearTimeout(this.polling);
     const paper = this.paperName;
     const [docType, language] = paper.split(".");
-    this.opts.showPdf?.();
-    this.updateLamp("compiling");
-    this.setLog("");
-    this.showDiagnostics(null, true);
-    let wasOlder = false;
+    this.putBack(); // the one this takes the place of was not made
+    const say = (): void => {
+      this.updateLamp("compiling");
+      this.setLog("");
+      this.showDiagnostics(null, true);
+    };
+    if (!quiet) {
+      this.opts.showPdf?.();
+      say();
+    }
     try {
       await this.opts.beforeCompile?.();
+      if (turn !== this.turn) return;
       // What is saved from here on is not in the PDF.
-      wasOlder = this.olderPapers.delete(paper);
+      this.beingRenewed = this.olderPapers.delete(paper) ? paper : "";
       const { effectivePdfDarkMode } = await import("./pdf-theme");
-      await apiPost("api/compile", {
+      const { status } = await apiPost<{ status: string }>("api/compile", {
         doc_type: docType,
         ...(language ? { language } : {}),
         draft: false,
         dark_mode: effectivePdfDarkMode(),
+        ...(quiet ? { by_itself: true } : {}),
       });
-      this.pollStatus(paper, wasOlder);
+      if (turn !== this.turn) return; // the button was pressed meanwhile
+      // Kept, or begun by somebody else: it may be without the last change.
+      if (status === "kept" || status === "running" || status === "off") this.putBack();
+      if (status === "kept" || status === "off") {
+        this.makesWhole = false;
+        this.reportOlder();
+        return;
+      }
+      if (quiet && this.mode === "full") say();
+      this.pollStatus(paper);
     } catch (err) {
+      if (turn !== this.turn) return;
       this.makesWhole = false;
-      if (wasOlder) this.olderPapers.add(paper);
-      this.showRequestFailure(err);
+      this.putBack();
+      if (quiet) this.reportOlder();
+      else this.showRequestFailure(err);
     }
+  }
+
+  /** No new PDF came: the one shown is as old as before. */
+  private putBack(): void {
+    if (this.beingRenewed) this.olderPapers.add(this.beingRenewed);
+    this.beingRenewed = "";
   }
 
   /** Makes again what is shown: the section, or the whole paper. */
@@ -319,7 +361,10 @@ export class CompileController {
     this.showsWhole = false;
     if (this.off) await this.showExistingPdf();
     else if (this.mode === "preview") await this.compilePreview(true);
-    else await this.loadPaper(this.paperName);
+    else {
+      await this.loadPaper(this.paperName);
+      if (this.byItself && this.mode === "full" && !this.makesWhole) await this.makeWhole(true);
+    }
   }
 
   private async loadPaper(paper: string): Promise<boolean> {
@@ -470,12 +515,14 @@ export class CompileController {
     return missing !== null;
   }
 
-  private pollStatus(paper: string, wasOlder: boolean): void {
+  private pollStatus(paper: string): void {
     if (this.polling) window.clearTimeout(this.polling);
+    const turn = this.turn;
     const tick = async () => {
       try {
         const status =
           await apiGet<CompileStatusResponse>("api/compile/status");
+        if (turn !== this.turn) return;
         const watched = this.mode === "full";
         if (watched) {
           if (status.log) this.setLog(status.log);
@@ -486,10 +533,15 @@ export class CompileController {
           return;
         }
         this.makesWhole = false;
+        if (status.result?.success) this.beingRenewed = "";
+        else this.putBack();
+        if (status.called_off) {
+          if (watched) this.updateLamp("idle");
+          return;
+        }
         if (!watched) {
           // A section is open meanwhile: the light and the log are its own.
           const made = status.result?.success ?? false;
-          if (!made && wasOlder) this.olderPapers.add(paper);
           this.opts.onStatusChange?.("full", made ? "ok" : "error");
           for (const cb of this.afterCompileListeners) cb(made);
           return;
@@ -500,13 +552,12 @@ export class CompileController {
           return;
         }
         const success = status.result?.success ?? false;
-        if (!success && wasOlder) this.olderPapers.add(paper);
         if (!status.log) {
           this.setLog(status.failure?.detail || status.result?.error || "");
         }
         const diagnostics = status.result?.diagnostics;
         if (success) {
-          if (this.showSuccess(diagnostics)) this.setLogOpen(true);
+          if (this.showSuccess(diagnostics) && !this.quiet) this.setLogOpen(true);
         } else {
           const failure = status.failure
             ? localizePlaceFailure(worded(status.failure))
@@ -514,7 +565,7 @@ export class CompileController {
           this.updateLamp("error");
           this.showFailure(failure);
           this.showDiagnostics(diagnostics, false, failure);
-          this.setLogOpen(true);
+          if (!this.quiet) this.setLogOpen(true);
         }
         if (success && this.mode === "full" && this.paperName === paper) {
           const shown = await this.loadPaper(paper);
@@ -529,7 +580,9 @@ export class CompileController {
         }
       } catch (err) {
         this.makesWhole = false;
-        if (this.mode === "full") this.showRequestFailure(err);
+        this.putBack();
+        if (this.mode === "full" && !this.quiet) this.showRequestFailure(err);
+        else if (this.mode === "full") this.updateLamp("idle");
       }
     };
     this.polling = window.setTimeout(tick, 400);

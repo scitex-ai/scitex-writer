@@ -31,6 +31,7 @@ def _missing_parts(project_dir) -> list:
 
 
 def handle_project_info(request, project):
+    from scitex_writer._compile._by_itself import made_by_itself_here
     from scitex_writer._compile._turned_off import compiling_is_off
     from scitex_writer._utils._paper_languages import (
         original_is_kept,
@@ -61,6 +62,8 @@ def handle_project_info(request, project):
             "whole_pdfs": whole_pdfs(project),
             # True: the editor starts no compile and says so (compile.ts).
             "compile_off": compiling_is_off(),
+            # Only where it is so: the page makes no request for it elsewhere.
+            **({"whole_by_itself": True} if made_by_itself_here() else {}),
             "missing_parts": _missing_parts(project_dir),
             "has_shared": (project_dir / "00_shared").exists(),
         }

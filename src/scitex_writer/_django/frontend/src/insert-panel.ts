@@ -43,7 +43,7 @@ interface PanelOptions {
   onSelect?: (pane: InsertPaneId) => void;
   /** Fills the History pane: what changed in the open section, who approved the paper. */
   renderHistory: (pane: HTMLElement) => void;
-  renderPeople: (pane: HTMLElement) => void;
+  renderPeople: (pane: HTMLElement) => Promise<void>;
 }
 
 export class InsertPanel {
@@ -255,7 +255,10 @@ export class InsertPanel {
     const pane = document.createElement("div");
     pane.className = "insert-panel-body";
     this.opts.panel.replaceChildren(pane);
-    this.opts.renderPeople(pane);
+    this.opts.renderPeople(pane).catch((err) => {
+      console.error("[insert] people", err);
+      if (pane.isConnected) this.setError(insertText("peopleFailed"));
+    });
   }
 
   private setLoading(): void {

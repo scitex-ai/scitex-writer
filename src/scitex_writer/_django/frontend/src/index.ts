@@ -41,7 +41,6 @@ import { SectionTabs } from "./sections";
 import { Approvals } from "./approvals";
 import { openProposals } from "./proposals";
 import { SinceRead } from "./since-read";
-import { renderPeople } from "./people";
 import { mountToolbar } from "./toolbar";
 import { wireHostThemeToggle } from "./host-theme-fallback";
 import { LeftOutLine } from "./left-out-line";
@@ -475,11 +474,14 @@ async function bootstrap(): Promise<void> {
             return inserted;
           },
           renderHistory: (pane) => sinceRead.render(asHistory(pane), true),
-          renderPeople: (pane) =>
+          renderPeople: async (pane) => {
+            const { renderPeople } = await import("./people");
+            if (!pane.isConnected) return; // another one was opened meanwhile
             renderPeople(pane, {
               getDocType: () => currentDocType,
               renderApprovals: (box) => approvals.render(box),
-            }),
+            });
+          },
           onSelect: (pane) => {
             if (previewView === pane) {
               insert?.close();
@@ -760,6 +762,7 @@ async function bootstrap(): Promise<void> {
   }
   void leftOut?.refresh(currentDocType).then(tellSample);
   if (paperLanguage) compile?.showLanguage(sections?.language ?? "");
+  if (compile) compile.byItself = info.whole_by_itself === true;
   if (compile && info.whole_pdfs?.includes(compile.paperName)) compile.openWithWholePaper();
   await sections?.load(currentDocType, tried || asked.section || last.section);
   if (missing.length)

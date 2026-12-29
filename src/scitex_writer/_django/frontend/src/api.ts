@@ -282,6 +282,8 @@ export interface ProjectInfo {
   has_shared: boolean;
   /** Documents whose whole PDF was made before. */
   whole_pdfs?: string[];
+  /** This server makes the PDF of the whole paper when that is chosen. */
+  whole_by_itself?: boolean;
   /** An operator turned compiling off on this server. */
   compile_off?: boolean;
   missing_parts?: MissingPart[];

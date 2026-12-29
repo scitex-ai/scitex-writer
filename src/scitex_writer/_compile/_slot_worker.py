@@ -301,8 +301,11 @@ def _runs_as(uid: int) -> bool:
     return False
 
 
-def run_engine(engine: Path, base: Path, job: dict, uid, beat) -> dict:
-    """Run the engine; ``{returncode, stdout, stderr, timed_out}``."""
+def run_engine(engine: Path, base: Path, job: dict, uid, beat, wanted) -> dict:
+    """Run the engine; ``{returncode, stdout, stderr, timed_out}``.
+
+    It is ended when *wanted* says that the host took the job back.
+    """
     project = base / PROJECT
     outputs = {}
     # The preview's own limit ends it in words; this one is the last resort.
@@ -319,7 +322,7 @@ def run_engine(engine: Path, base: Path, job: dict, uid, beat) -> dict:
             preexec_fn=_become_engine(uid),
         )
         deadline = time.monotonic() + limit
-        while process.poll() is None and time.monotonic() < deadline:
+        while process.poll() is None and time.monotonic() < deadline and wanted():
             beat()
             time.sleep(POLL_SECONDS)
         timed_out = process.returncode is None
@@ -493,7 +496,7 @@ def serve_one(slot: Path, engine: Path, work: Path, uid=ENGINE_ID, wait=None) ->
     try:
         job = checked_job(json.loads((folder / "job.json").read_text("utf-8")))
         before = _prepare(folder, base, uid, beat)
-        answer = run_engine(engine, base, job, uid, beat)
+        answer = run_engine(engine, base, job, uid, beat, folder.is_dir)
         _open_up(base, uid)
         made, before = (
             (base / MADE, {}) if job["kind"] == CONTENT else (base / PROJECT, before)
