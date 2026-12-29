@@ -14,11 +14,15 @@ database is opened here.
 
 from __future__ import annotations
 
+import json
 import os
 from typing import Iterator
 
 import pytest
+from click.testing import CliRunner
 
+from scitex_writer._cli.commands.claims import claims_group
+from scitex_writer._mcp.handlers._claim import render_claims
 from scitex_writer._mcp.handlers._claim_store import claims_store_description
 
 _ISOLATED = ("SCITEX_STORE_DSN", "HOME", "SCITEX_DIR")
@@ -56,6 +60,74 @@ def test_an_explicit_dsn_is_the_named_target(fresh_machine):
     described = claims_store_description()
     # Assert
     assert "db.example" in described
+
+
+@pytest.mark.parametrize(
+    "legacy",
+    [
+        {"claims": {"example": {"type": "value", "value": {"value": 1}}}},
+        {"version": "1.0", "claims": {}, "author_notes": "Keep this note."},
+    ],
+)
+def test_compile_render_refuses_legacy_claims_before_opening_store(tmp_path, legacy):
+    # Arrange
+    shared = tmp_path / "00_shared"
+    shared.mkdir()
+    (tmp_path / "01_manuscript").mkdir()
+    source = shared / "claims.json"
+    original = json.dumps(legacy)
+    source.write_text(original, encoding="utf-8")
+    # The test's default DSN cannot be reached.
+
+    # Act
+    result = render_claims(str(tmp_path))
+
+    # Assert
+    assert (
+        result["success"],
+        "scitex-writer claims migrate" in result["error"],
+        source.read_text(encoding="utf-8"),
+        (shared / "claims.json.pre-clew").exists(),
+    ) == (False, True, original, False)
+
+
+def test_migrate_without_legacy_claims_needs_no_store(tmp_path):
+    # Arrange
+    (tmp_path / "00_shared").mkdir()
+
+    # Act
+    result = CliRunner().invoke(
+        claims_group, ["migrate", "-p", str(tmp_path), "--json"]
+    )
+
+    # Assert
+    assert json.loads(result.output) == {
+        "success": True,
+        "dry_run": False,
+        "notices": ["No legacy claims to migrate."],
+    }
+
+
+def test_migrate_keeps_a_different_original_safe(tmp_path):
+    # Arrange
+    shared = tmp_path / "00_shared"
+    shared.mkdir()
+    source = shared / "claims.json"
+    source.write_text('{"claims":{"example":{"value":{"value":1}}}}', encoding="utf-8")
+    backup = shared / "claims.json.pre-clew"
+    backup.write_text('{"claims":{"original":{"value":{"value":2}}}}', encoding="utf-8")
+    before = source.read_bytes(), backup.read_bytes()
+
+    # Act
+    result = CliRunner().invoke(
+        claims_group, ["migrate", "-p", str(tmp_path), "--json"]
+    )
+
+    # Assert
+    assert (
+        "contains a different original" in json.loads(result.output)["error"],
+        (source.read_bytes(), backup.read_bytes()),
+    ) == (True, before)
 
 
 # EOF

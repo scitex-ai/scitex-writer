@@ -28,10 +28,11 @@ pytestmark = pytest.mark.usefixtures("clew_store")
 
 
 def _project_with_claims(tmp_path, claims: dict):
-    """A real project tree with a real 00_shared/claims.json."""
+    """A real project tree with the committed export of its claims."""
     shared = tmp_path / "00_shared"
     shared.mkdir(parents=True)
-    (shared / "claims.json").write_text(json.dumps({"claims": claims}))
+    export = {"_derived_from": "scitex-clew", "claims": claims}
+    (shared / "claims.json").write_text(json.dumps(export))
     return tmp_path
 
 

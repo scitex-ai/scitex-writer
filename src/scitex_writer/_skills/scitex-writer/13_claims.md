@@ -31,9 +31,12 @@ input -> executable -> output that produced it.
 - `00_shared/claims.json` is a **derived export** of the store
   (`"_derived_from": "scitex-clew"`), regenerated after every change. Do not
   edit it; edits are overwritten (the store wins, with a warning).
-- A **legacy** writer-owned `claims.json` is migrated into clew on first read,
-  loudly (WARN log + `notices`); the original is kept as
-  `00_shared/claims.json.pre-clew`.
+- Import a **legacy** writer-owned `claims.json` explicitly with
+  `scitex-writer claims migrate -p ./my-paper`. With a claim store available,
+  compilation reports an unmigrated file and stops. The migration reports
+  the destination store and keeps the original as `00_shared/claims.json.pre-clew`.
+  A host configured without a claim store leaves the legacy file in place
+  and prints placeholders for claim values.
 - No scitex-clew, or store unreachable (`SCITEX_STORE_DSN`): every claim call
   returns `success: False, error_kind: "clew_unavailable"`, and the compile's
   Claims Render step aborts. There is **no** local-JSON fallback.

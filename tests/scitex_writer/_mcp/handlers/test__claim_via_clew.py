@@ -27,7 +27,9 @@ import warnings
 from pathlib import Path
 
 import pytest
+from click.testing import CliRunner
 
+from scitex_writer._cli.commands.claims import claims_group
 from scitex_writer._mcp.handlers._claim import (
     add_claim,
     get_claim,
@@ -368,7 +370,7 @@ class TestRegistrationThroughClew:
 
 
 # ---------------------------------------------------------------------------
-# Legacy claims.json: migrated on read, loudly
+# Legacy claims.json: migrated by an explicit command
 # ---------------------------------------------------------------------------
 
 
@@ -386,12 +388,15 @@ class TestLegacyMigration:
         (project / "00_shared" / "claims.json").write_text(json.dumps(LEGACY))
         return project
 
+    def _migrate(self, project):
+        return CliRunner().invoke(claims_group, ["migrate", "-p", str(project)])
+
     def test_legacy_claims_are_registered_in_clew(self, tmp_path, clew_store):
         # Arrange
         project = self._legacy_project(tmp_path)
 
         # Act
-        list_claims(str(project))
+        self._migrate(project)
 
         # Assert
         assert "n_subjects" in _clew_rows(project)
@@ -401,28 +406,30 @@ class TestLegacyMigration:
         project = self._legacy_project(tmp_path)
 
         # Act
-        result = list_claims(str(project))
+        result = self._migrate(project)
 
         # Assert
-        assert any("MIGRATING legacy" in n for n in result["notices"])
+        assert (result.exit_code, "MIGRATING legacy" in result.output) == (0, True)
 
     def test_original_file_is_kept_as_a_backup(self, tmp_path, clew_store):
         # Arrange
         project = self._legacy_project(tmp_path)
+        original = json.dumps(LEGACY, indent=2).replace("\n", "\r\n").encode()
+        (project / "00_shared" / "claims.json").write_bytes(original)
 
         # Act
-        list_claims(str(project))
+        self._migrate(project)
         backup = project / "00_shared" / "claims.json.pre-clew"
 
         # Assert
-        assert json.loads(backup.read_text()) == LEGACY
+        assert backup.read_bytes() == original
 
     def test_legacy_file_becomes_the_derived_export(self, tmp_path, clew_store):
         # Arrange
         project = self._legacy_project(tmp_path)
 
         # Act
-        list_claims(str(project))
+        self._migrate(project)
         export = json.loads((project / "00_shared" / "claims.json").read_text())
 
         # Assert
@@ -431,7 +438,7 @@ class TestLegacyMigration:
     def test_second_read_does_not_announce_again(self, tmp_path, clew_store):
         # Arrange
         project = self._legacy_project(tmp_path)
-        list_claims(str(project))
+        self._migrate(project)
 
         # Act
         result = list_claims(str(project))
@@ -472,9 +479,10 @@ class TestNoStoreFailsLoudly:
         assert not (project / "00_shared" / "claims.json").exists()
 
     def test_list_does_not_fall_back_to_reading_the_json(self, tmp_path):
-        # Arrange: a perfectly readable legacy file is present
+        # Arrange: a perfectly readable derived export is present
         project = _project(tmp_path)
-        (project / "00_shared" / "claims.json").write_text(json.dumps(LEGACY))
+        export = {**LEGACY, "_derived_from": DERIVED_MARKER}
+        (project / "00_shared" / "claims.json").write_text(json.dumps(export))
 
         # Act
         result = list_claims(str(project))

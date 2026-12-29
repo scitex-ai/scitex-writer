@@ -85,6 +85,8 @@ REASON_EXPLANATIONS: Mapping[str, tuple[str, str]] = {
         "compile stopped instead of printing stale numbers. If the detail "
         "says the claim store is unreachable, the problem is on the server: "
         "try again in a few minutes and contact support if it persists. "
+        "If it names `claims migrate`, the claims are in an older file: run that "
+        "command once (it keeps the original), or ask whoever runs the server. "
         "Otherwise fix 00_shared/claims.json",
     ),
     "version-stamp-failed": (
