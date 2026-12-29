@@ -20,10 +20,14 @@ from typing import Iterator
 
 import pytest
 from click.testing import CliRunner
+from scitex_sdk.file_versions import NO_FILE, FileChanged, file_version
 
 from scitex_writer._cli.commands.claims import claims_group
 from scitex_writer._mcp.handlers._claim import render_claims
-from scitex_writer._mcp.handlers._claim_store import claims_store_description
+from scitex_writer._mcp.handlers._claim_store import (
+    claims_store_description,
+    write_export,
+)
 
 _ISOLATED = ("SCITEX_STORE_DSN", "HOME", "SCITEX_DIR")
 
@@ -128,6 +132,21 @@ def test_migrate_keeps_a_different_original_safe(tmp_path):
         "contains a different original" in json.loads(result.output)["error"],
         (source.read_bytes(), backup.read_bytes()),
     ) == (True, before)
+
+
+@pytest.mark.parametrize("expected", [NO_FILE, file_version(b'{"claims": {}}')])
+def test_claim_export_preserves_file_added_during_sync(tmp_path, expected):
+    # Arrange
+    shared = tmp_path / "00_shared"
+    shared.mkdir()
+    source = shared / "claims.json"
+
+    # Act: another writer publishes a new source before the export.
+    source.write_text('{"claims":{"new":{"value":1}}}', encoding="utf-8")
+
+    # Assert
+    with pytest.raises(FileChanged):
+        write_export(tmp_path, {}, expected=expected)
 
 
 # EOF
