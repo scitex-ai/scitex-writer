@@ -100,6 +100,9 @@ def convert_figure(
     output_path: Union[str, Path],
     dpi: int = 300,
     quality: int = 95,
+    *,
+    use_media_box: bool = False,
+    respect_user_unit: bool = True,
 ) -> Dict[str, Any]:
     """
     Convert figure between formats.
@@ -114,6 +117,10 @@ def convert_figure(
         Resolution for rasterization (PDF/SVG to raster)
     quality : int, default 95
         JPEG quality (1-100)
+    use_media_box : bool, default False
+        Render the full PDF page, including areas outside its CropBox.
+    respect_user_unit : bool, default True
+        Scale PDF pages by their UserUnit value.
 
     Returns
     -------
@@ -139,7 +146,14 @@ def convert_figure(
 
     # Handle PDF input
     if input_ext == ".pdf":
-        _convert_pdf_to_image(input_path, output_path, dpi, quality)
+        _convert_pdf_to_image(
+            input_path,
+            output_path,
+            dpi,
+            quality,
+            use_media_box=use_media_box,
+            respect_user_unit=respect_user_unit,
+        )
     else:
         # Standard image conversion with PIL
         _convert_image_to_image(input_path, output_path, quality)
@@ -158,35 +172,29 @@ def convert_figure(
 
 
 def _convert_pdf_to_image(
-    input_path: Path, output_path: Path, dpi: int, quality: int
+    input_path: Path,
+    output_path: Path,
+    dpi: int,
+    quality: int,
+    *,
+    use_media_box: bool,
+    respect_user_unit: bool,
 ) -> None:
     """Convert PDF to image format."""
-    try:
-        import fitz
-        from PIL import Image
-    except ImportError:
-        raise ImportError("PyMuPDF and Pillow required for PDF conversion")
+    from ._pdf_images import pdf_to_images
 
-    doc = fitz.open(input_path)
-    page = doc[0]
-    zoom = dpi / 72.0
-    matrix = fitz.Matrix(zoom, zoom)
-    pix = page.get_pixmap(matrix=matrix)
-
-    output_ext = output_path.suffix.lower()
-    if output_ext in [".jpg", ".jpeg"]:
-        # Save as PNG first, then convert
-        import io
-
-        img_data = pix.tobytes("png")
-        img = Image.open(io.BytesIO(img_data))
-        if img.mode != "RGB":
-            img = img.convert("RGB")
-        img.save(str(output_path), "JPEG", quality=quality)
-    else:
-        pix.save(str(output_path))
-
-    doc.close()
+    rendered = pdf_to_images(
+        input_path,
+        output_path.parent,
+        pages=0,
+        dpi=dpi,
+        page_filename=lambda _: output_path.name,
+        use_media_box=use_media_box,
+        quality=quality,
+        respect_user_unit=respect_user_unit,
+    )
+    if not rendered:
+        raise IndexError("Page 0 out of range. PDF has no pages.")
 
 
 def _convert_image_to_image(input_path: Path, output_path: Path, quality: int) -> None:
