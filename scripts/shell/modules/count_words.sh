@@ -103,15 +103,19 @@ EOF_RULES
 # Cache texcount command (resolved once, used multiple times)
 TEXCOUNT_CMD=""
 
+texcount_available_for_tectonic() {
+    local -a command_words
+    read -ra command_words <<<"$TEXCOUNT_CMD"
+    if command -v timeout >/dev/null; then
+        timeout -k 2 "${SCITEX_WRITER_TOOL_PROBE_SECONDS:-10}" "${command_words[@]}" --version >/dev/null 2>&1
+    else
+        "${command_words[@]}" --version >/dev/null 2>&1
+    fi
+}
+
 _count_words() {
     local input_file="$1"
     local output_file="$2"
-
-    # Use cached command if available
-    if [ -z "$TEXCOUNT_CMD" ]; then
-        echo_error "    texcount not found"
-        return 1
-    fi
 
     # NEVER write an empty/non-numeric count file: an empty file makes the
     # manuscript's \readwordcount emit \num{} -> siunitx "Invalid number" ->
@@ -204,6 +208,12 @@ count_characters() {
 }
 
 main() {
+    if [ "${SCITEX_WRITER_ASSET_COUNTS_ONLY:-false}" = true ]; then
+        mkdir -p "$SCITEX_WRITER_WORDCOUNT_DIR" || return 1
+        count_tables && count_figures
+        return
+    fi
+
     local unit
     unit="$(count_characters)" || return 1
 
@@ -217,17 +227,30 @@ main() {
     fi
 
     # Resolve texcount command once at startup
-    TEXCOUNT_CMD=$(get_cmd_texcount "$ORIG_DIR")
+    TEXCOUNT_CMD=$(get_cmd_texcount "$ORIG_DIR") || TEXCOUNT_CMD=""
 
-    if [ -z "$TEXCOUNT_CMD" ]; then
+    if [ -n "$TEXCOUNT_CMD" ] &&
+        [ "${SCITEX_WRITER_SELECTED_ENGINE:-}" = "tectonic" ] &&
+        ! texcount_available_for_tectonic; then
+        TEXCOUNT_CMD=""
+    fi
+    if [ -z "$TEXCOUNT_CMD" ] && [ "${SCITEX_WRITER_SELECTED_ENGINE:-}" != "tectonic" ]; then
         echo_error "    texcount not found"
         return 1
     fi
 
+    if [ -z "$TEXCOUNT_CMD" ]; then
+        if [ -n "${SCITEX_WRITER_WORDCOUNT_STATUS_FILE:-}" ]; then
+            : >"$SCITEX_WRITER_WORDCOUNT_STATUS_FILE" || return 1
+        fi
+        echo_warning "Word count warning: texcount is unavailable. Omitting the generated word-count block." >&2
+        return 0
+    fi
+
     init
-    write_texcount_rules
     count_tables
     count_figures
+    write_texcount_rules
     count_IMRaD
     rm -f "$TEXCOUNT_RULES"
     display_counts
