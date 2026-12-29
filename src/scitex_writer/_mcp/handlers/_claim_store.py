@@ -45,7 +45,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from scitex_logging import getLogger
-from scitex_sdk.file_versions import file_version
+from scitex_sdk.file_versions import NO_FILE, file_version
 
 from ..._utils._workspace_files import WorkspaceFiles
 from ._claim_clew import (  # noqa: F401  (ClewUnavailableError re-exported)
@@ -470,9 +470,8 @@ def sync(
                 )
 
     if store or derived or legacy:
-        write_export(
-            project_path, store, expected=file_version(written) if legacy else None
-        )
+        expected = NO_FILE if written is None else file_version(written)
+        write_export(project_path, store, expected=expected)
     for notice in notices:
         logger.warning("scitex-writer claims: %s", notice)
     return store, notices
