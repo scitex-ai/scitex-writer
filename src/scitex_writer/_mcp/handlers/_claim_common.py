@@ -17,7 +17,7 @@ def _display(entry: Dict[str, Any]) -> str:
 
 
 def _load_claims(project_path: Path) -> Dict:
-    """All claims of the project, FROM THE CLEW STORE (migrating claims.json).
+    """All claims of the project, read from the Clew store.
 
     Raises ClewUnavailableError when clew or its store is unavailable — there
     is deliberately no fallback to reading the JSON file directly.

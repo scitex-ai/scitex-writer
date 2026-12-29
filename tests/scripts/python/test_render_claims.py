@@ -20,7 +20,8 @@ def _make_project(tmp_path, claims=None):
     shared.mkdir(parents=True)
     if claims is not None:
         (shared / "claims.json").write_text(
-            json.dumps({"version": "1.0", "claims": claims}), encoding="utf-8"
+            json.dumps({"_derived_from": "scitex-clew", "claims": claims}),
+            encoding="utf-8",
         )
     return tmp_path
 
