@@ -5,11 +5,13 @@
 """Layout findings on real PDFs that each test draws with pdfium itself."""
 
 import ctypes
+from threading import Thread
 
 import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 import pytest
 
+from scitex_writer._utils._pdf_images import _PDFIUM_LOCK
 from scitex_writer._utils._pdf_layout import layout_findings
 
 WIDTH, HEIGHT, TOP, STEP = 400, 700, 600, 14
@@ -62,7 +64,7 @@ def _body(lines, last_heading=None):
     return step
 
 
-def _table(edges, columns, head=0):
+def _table(edges, columns, head=0, word="word"):
     """Columns of text between vertical rules; ``columns`` holds line counts."""
 
     def step(pdf, page):
@@ -74,7 +76,7 @@ def _table(edges, columns, head=0):
             _rule(page, x, low, top)
         for left, count in zip(edges, columns):
             for n in range(count):
-                _text(pdf, page, left + 3, top - 12 - n * STEP, "word")
+                _text(pdf, page, left + 3, top - 12 - n * STEP, word)
 
     return step
 
@@ -215,7 +217,7 @@ def test_page_number_does_not_hide_a_nearly_empty_page(draw):
 
 def test_narrow_column_with_most_of_the_text_is_reported(draw):
     # Arrange
-    path = draw(_table([40, 260, 340], [10, 34]))
+    path = draw(_table([40, 260, 340], [10, 34], word="long wrapped"))
     # Act
     found = _kinds(path)
     # Assert
@@ -224,7 +226,7 @@ def test_narrow_column_with_most_of_the_text_is_reported(draw):
 
 def test_columns_as_wide_as_their_text_needs_are_not_reported(draw):
     # Arrange
-    path = draw(_table([40, 190, 340], [30, 34]))
+    path = draw(_table([40, 190, 340], [30, 34], word="a line that fills its cell"))
     # Act
     found = _kinds(path)
     # Assert
@@ -356,6 +358,83 @@ def test_bold_first_cell_in_the_last_row_of_a_table_without_rules_is_fine(draw):
     found = _kinds(path)
     # Assert
     assert found == []
+
+
+def _numbers(entry):
+    """A narrow column of short entries beside a wide, nearly empty one."""
+
+    def step(pdf, page):
+        _table([40, 80, 360], [0, 1])(pdf, page)
+        for x in (40, 80, 360):
+            _rule(page, x, 100, 620)
+        for n in range(20):
+            _text(pdf, page, 43, TOP - n * STEP, entry(n))
+
+    return step
+
+
+@pytest.mark.parametrize("entry", [str, lambda n: f"{n}.1234", lambda n: "no"])
+def test_narrow_column_with_one_short_entry_in_each_row_is_fine(draw, entry):
+    # Arrange
+    path = draw(_numbers(entry))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == []
+
+
+@pytest.mark.parametrize(
+    "last", ["All readings were taken twice.", "a = b + c", "n = 12"]
+)
+def test_bold_sentence_or_formula_at_the_foot_is_not_a_heading(draw, last):
+    # Arrange
+    path = draw(_body(30, last_heading=last), _body(12))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == []
+
+
+def test_short_heading_with_a_full_stop_is_still_reported(draw):
+    # Arrange
+    path = draw(_body(30, last_heading="2. Methods."), _body(12))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == [(1, "lone-heading")]
+
+
+def test_divider_page_before_the_next_part_is_fine(draw):
+    # Arrange
+    path = draw(_body(30), _body(0, last_heading="Appendix"), _body(12))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == []
+
+
+def test_heading_alone_on_the_last_page_is_reported(draw):
+    # Arrange
+    path = draw(_body(30), _body(0, last_heading="Appendix"))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == [(2, "nearly-empty-page")]
+
+
+def test_reading_waits_while_another_thread_uses_pdfium(draw):
+    # Arrange
+    path = draw(_body(30), _body(1), _body(12))
+    found = []
+    reader = Thread(target=lambda: found.extend(_kinds(path)))
+    # Act
+    with _PDFIUM_LOCK:
+        reader.start()
+        reader.join(0.3)
+        waited = reader.is_alive() and not found
+    reader.join(10)
+    # Assert
+    assert (waited, found) == (True, [(2, "nearly-empty-page")])
 
 
 def test_message_names_the_heading(draw):

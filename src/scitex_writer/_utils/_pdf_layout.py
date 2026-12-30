@@ -14,9 +14,11 @@ works for LaTeX, browser and office output alike. Three faults are reported:
 
 These are hints for a person who then looks at the page. No finding does not
 mean that the page is well laid out. Scanned pages hold no letters and are
-skipped. Known false alarm: a last line that is bold throughout but no heading,
-such as a bold note, is reported as ``lone-heading``. On a page with two columns
-of running text each column is looked at by itself; three columns are not.
+skipped. A bold sentence, a formula and a page that holds only a heading (a
+divider) are taken as intended. Known false alarms: a short bold note without a
+full stop is reported as ``lone-heading``, and a narrow column of long codes as
+``squeezed-column``. On a page with two columns of running text each column is
+looked at by itself; three columns are not.
 """
 
 from __future__ import annotations
@@ -29,14 +31,25 @@ from pathlib import Path
 from statistics import median
 from typing import List, Optional, Tuple
 
+from ._pdf_images import _PDFIUM_LOCK, _open_pdfium
+
 LEFT_OVER_LINES = 2
 """A page with at most this many lines of its own is nearly empty."""
 
 HEADING_SIZE = 1.08
 """A line this many times larger than the body text counts as a heading."""
 
+SENTENCE_WORDS = 4
+"""A line of this many words that ends with a full stop is a sentence."""
+
+RELATIONS = "=≠≈≡≤≥∝∼"
+"""A line with one of these signs is a formula, not a heading."""
+
 SQUEEZED_LINES = 12
-"""Shorter columns are not worth a report."""
+"""Columns with fewer wrapped lines are not worth a report."""
+
+CELL_PADDING = 8.0
+"""The most space, in pt, that a table cell leaves free beside its text."""
 
 SQUEEZED_RATIO = 1.5
 """How much more text, in how much less width, makes a column squeezed."""
@@ -139,7 +152,7 @@ def layout_findings(pdf_file) -> List[LayoutFinding]:
     for number, page in enumerate(pages, 1):
         last_page = number == len(pages)
         for message in (
-            _nearly_empty(page, number == 1),
+            _nearly_empty(page, body, number == 1, last_page),
             None if last_page else _lone_heading(page, body),
         ):
             if message:
@@ -148,13 +161,28 @@ def layout_findings(pdf_file) -> List[LayoutFinding]:
     return found
 
 
-def _nearly_empty(page: _Page, first: bool) -> Optional[Tuple[str, str]]:
+def _nearly_empty(
+    page: _Page, body: float, first: bool, last_page: bool
+) -> Optional[Tuple[str, str]]:
     if first or page.drawn or not 0 < len(page.lines) <= LEFT_OVER_LINES:
         return None
+    if not last_page and all(_looks_like_heading(x, body) for x in page.lines):
+        return None  # a divider before the next part
     return (
         "nearly-empty-page",
         f"the page holds only: {_quote(' / '.join(x.text for x in page.lines))}",
     )
+
+
+def _looks_like_heading(line: _Line, body: float) -> bool:
+    return line.bold or line.size >= HEADING_SIZE * body
+
+
+def _is_sentence_or_formula(text: str) -> bool:
+    text = text.strip()
+    if any(sign in text for sign in RELATIONS) or text.endswith("。"):
+        return True
+    return text.endswith(".") and len(text.split()) >= SENTENCE_WORDS
 
 
 def _lone_heading(page: _Page, body: float) -> Optional[Tuple[str, str]]:
@@ -223,10 +251,9 @@ def _heading_at_foot(
         max(x.chars[-1].right for x in lines),
     )
 
-    def is_heading(line):
-        return line.bold or line.size >= HEADING_SIZE * body
-
-    if not is_heading(last) or all(is_heading(x) for x in lines):
+    if not _looks_like_heading(last, body) or _is_sentence_or_formula(last.text):
+        return None
+    if all(_looks_like_heading(x, body) for x in lines):
         return None  # a page of headings only is a title page
     if not last.bold and last.size < HEADING_SIZE * above[-1].size:
         return None  # the paragraph above goes on
@@ -240,10 +267,37 @@ def _heading_at_foot(
     return "lone-heading", f"a heading is the last line: {_quote(last.text)}"
 
 
+def _wrapped(lines: List[_Line], left: float, right: float) -> List[_Line]:
+    """Return the lines of a cell column that were broken for lack of width.
+
+    A line was broken if the first word of the next line had no room left in it.
+    Short entries below each other, and numbers, are rows of their own.
+    """
+    if not lines:
+        return []
+    padding = min(CELL_PADDING, max(0.0, min(x.chars[0].left for x in lines) - left))
+    room = right - left - 2 * padding
+    broken = set()
+    for n, (line, below) in enumerate(zip(lines, lines[1:])):
+        if not all(any(c.text.isalpha() for c in x.chars) for x in (line, below)):
+            continue
+        word = [below.chars[0]]
+        for char in below.chars[1:]:
+            height = char.high - char.low
+            if char.left - word[-1].right > 0.15 * height:
+                break
+            word.append(char)
+        space = 0.25 * line.size
+        needed = line.chars[-1].right - line.chars[0].left + space
+        if needed + word[-1].right - word[0].left > room:
+            broken |= {n, n + 1}
+    return [lines[n] for n in sorted(broken)]
+
+
 def _squeezed(page: _Page) -> List[Tuple[str, str]]:
     found = []
     for table in page.tables:
-        columns = []
+        columns, broken = [], []
         for left, right in zip(table.edges, table.edges[1:]):
             inside = [
                 c
@@ -251,16 +305,19 @@ def _squeezed(page: _Page) -> List[Tuple[str, str]]:
                 if left <= (c.left + c.right) / 2 < right
                 and table.low <= c.middle <= table.high
             ]
-            columns.append((right - left, _lines(inside)))
-        if not columns:
+            lines = _lines(inside)
+            columns.append((right - left, lines))
+            if len(_wrapped(lines, left, right)) >= SQUEEZED_LINES:
+                broken.append(columns[-1])
+        if not broken:
             continue
-        width, lines = max(columns, key=lambda c: len(c[1]))
+        width, lines = max(broken, key=lambda c: len(c[1]))
         roomy = [
             (w, x)
             for w, x in columns
             if w >= SQUEEZED_RATIO * width and len(lines) >= SQUEEZED_RATIO * len(x)
         ]
-        if len(lines) >= SQUEEZED_LINES and roomy:
+        if roomy:
             other, few = max(roomy, key=lambda c: c[0])
             found.append(
                 (
@@ -336,16 +393,24 @@ def _read(path: Path) -> List[_Page]:
     import pypdfium2 as pdfium
 
     try:
-        document = pdfium.PdfDocument(path)
+        with _open_pdfium(path) as (document, page_count):
+            return [_read_page(document, i) for i in range(page_count)]
     except (pdfium.PdfiumError, FileNotFoundError) as error:
         raise ValueError(f"cannot read {path} as a PDF: {error}") from error
-    try:
-        return [_read_page(document[i]) for i in range(len(document))]
-    finally:
-        document.close()
 
 
-def _read_page(page) -> _Page:
+def _read_page(document, number: int) -> _Page:
+    """Read one page; the lock is free between pages, so rendering can go on."""
+    with _PDFIUM_LOCK:
+        page = document[number]
+        try:
+            height, rules, drawn, chars = _read_objects(page)
+        finally:
+            page.close()
+    return _Page(height, chars, _lines(chars), _tables(rules), drawn)
+
+
+def _read_objects(page):
     import pypdfium2.raw as raw
 
     height = page.get_height()
@@ -358,9 +423,11 @@ def _read_page(page) -> _Page:
         elif min(right - left, high - low) >= 20:
             drawn.append((left, low, right, high))
     textpage = page.get_textpage()
-    chars = _read_chars(textpage)
-    textpage.close()
-    return _Page(height, chars, _lines(chars), _tables(rules), drawn)
+    try:
+        chars = _read_chars(textpage)
+    finally:
+        textpage.close()
+    return height, rules, drawn, chars
 
 
 def _read_chars(textpage) -> List[_Char]:
