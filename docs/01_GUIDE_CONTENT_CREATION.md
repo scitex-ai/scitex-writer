@@ -4,34 +4,35 @@ Comprehensive guide for creating figures, tables, and managing manuscript conten
 
 ## Quick Start
 
+Paths are relative to the [Writer workspace](01_GUIDE_QUICK_START.md).
+
 ### Adding a Figure
 1. Create figure in PNG format (300 DPI)
-2. Name: `.XX_description.png`
-3. Place in: `manuscript/contents/figures/contents/`
-4. Create caption: `.XX_description.tex`
-5. Reference: `Figure~\ref{fig:XX}`
+2. Name: `XX_description.png`
+3. Place in: `01_manuscript/contents/figures/caption_and_media/`
+4. Create caption: `XX_description.tex`
+5. Reference: `Figure~\ref{fig:XX_description}`
 
 ### Adding a Table
 1. Create table in CSV format
-2. Name: `.XX_description.csv`
-3. Place in: `manuscript/contents/tables/contents/`
-4. Create caption: `.XX_description.tex`
-5. Reference: `Table~\ref{tab:XX}`
+2. Name: `XX_description.csv`
+3. Place in: `01_manuscript/contents/tables/caption_and_media/`
+4. Create caption: `XX_description.tex`
+5. Reference: `Table~\ref{tab:XX_description}`
 
 ## Figure Management
 
 ### Directory Structure
 ```
-manuscript/contents/figures/
+01_manuscript/contents/figures/
 ├── compiled/           # Auto-generated (DO NOT EDIT)
-├── contents/          # Place your files here
-│   ├── .XX.png        # Image files
-│   └── .XX.tex        # Caption files
-└── templates/         # Templates for new figures
+└── caption_and_media/ # Place your files here
+    ├── XX.png         # Image files
+    └── XX.tex         # Caption files
 ```
 
 ### Naming Conventions
-All figures follow pattern: `.XX_descriptive_name.ext`
+Suggested numbered pattern: `XX_descriptive_name.ext`
 - `XX`: Two-digit number (01, 02, etc.)
 - `descriptive_name`: Short description
 - `.ext`: `.png` for images, `.tex` for captions
@@ -41,19 +42,19 @@ All figures follow pattern: `.XX_descriptive_name.ext`
 #### Method 1: Direct Image
 1. Create PNG/JPG (300 DPI recommended)
 2. Name according to convention
-3. Place in contents directory
+3. Place in `caption_and_media/`
 
 #### Method 2: PowerPoint
+
+From a Writer repository checkout with LibreOffice on `PATH`:
 ```bash
-./compile -m --pptx2png
+./compile.sh manuscript --ppt2tif
 ```
 
-#### Method 3: SVG Vector Graphics
-1. Create in Inkscape, Illustrator, etc.
-2. Export as SVG
-3. Name with convention (`.03_flowchart.svg`)
-4. Place in contents directory
-5. Create caption file
+#### Method 3: Export Vector Artwork to PNG
+1. Create the illustration in Inkscape, Illustrator, or another vector editor.
+2. Export `03_flowchart.png` at the size and resolution needed for the paper.
+3. Place it and `03_flowchart.tex` in `caption_and_media/`.
 
 #### Method 4: TikZ (LaTeX Drawing)
 ```latex
@@ -90,14 +91,14 @@ Width options: `0.75\textwidth` to `1\textwidth`
 
 In manuscript text:
 ```latex
-Figure~\ref{fig:XX}
+Figure~\ref{fig:03_flowchart}
 ```
 
-For multi-panel figures:
+For panels in a figure labeled `fig:01_workflow`:
 ```latex
-Figure~\ref{fig:01}A
-Figure~\ref{fig:01}(i)
-Figure~\ref{fig:01}B--D
+Figure~\ref{fig:01_workflow}A
+Figure~\ref{fig:01_workflow}(i)
+Figure~\ref{fig:01_workflow}B--D
 ```
 
 ### Multi-Panel Figures
@@ -192,15 +193,15 @@ Panel labeling conventions:
 
 ### Directory Structure
 ```
-manuscript/contents/tables/
+01_manuscript/contents/tables/
 ├── compiled/     # Auto-generated (DO NOT EDIT)
-└── contents/     # Place your files here
-    ├── .XX.csv   # Data files
-    └── .XX.tex   # Caption files
+└── caption_and_media/     # Place your files here
+    ├── XX.csv   # Data files
+    └── XX.tex   # Caption files
 ```
 
 ### Naming Conventions
-Pattern: `.XX_descriptive_name.ext`
+Pattern: `XX_descriptive_name.ext`
 - `XX`: Two-digit number (01, 02, etc.)
 - `descriptive_name`: Short description
 - `.ext`: `.csv` for data, `.tex` for captions
@@ -214,9 +215,9 @@ Value1,Value2,Value3
 Value4,Value5,Value6
 ```
 
-2. Name according to convention (`.01_results.csv`)
-3. Place in contents directory
-4. Create caption file (`.01_results.tex`)
+2. Name according to convention (`01_results.csv`)
+3. Place in `caption_and_media/`
+4. Create caption file (`01_results.tex`)
 
 ### Table Captions
 
@@ -331,20 +332,19 @@ Alignment values:
 
 In manuscript text:
 ```latex
-Table~\ref{tab:XX}
+Table~\ref{tab:01_results}
 ```
 
 Example:
 ```latex
-Table~\ref{tab:01} shows the performance comparison.
+Table~\ref{tab:01_results} shows the performance comparison.
 ```
 
 ## Compilation
 
 ### Processing Figures
 ```bash
-./compile --figs
-./compile -f
+scitex-writer compile-manuscript
 ```
 
 Steps:
@@ -360,7 +360,7 @@ Steps:
 
 ### Processing Tables
 ```bash
-./compile
+scitex-writer compile-manuscript
 ```
 
 Steps:
@@ -383,9 +383,9 @@ Add to supplementary to reference manuscript:
 ```
 
 Compilation order:
-1. `./compile_supplementary`
-2. `./compile_manuscript`
-3. `./compile_manuscript` (again to resolve references)
+1. `scitex-writer compile-supplementary`
+2. `scitex-writer compile-manuscript`
+3. `scitex-writer compile-manuscript` (again to resolve references)
 
 ## Best Practices
 
@@ -406,6 +406,5 @@ Compilation order:
 
 ## Additional Resources
 
-- See the `to_claude/guidelines/` directory for language-specific guides
-- Check `structure/` directory for overall repository structure
+- See the [agent guide](01_GUIDE_AGENTS.md) for a workspace walkthrough
 - Review examples in manuscript template files
