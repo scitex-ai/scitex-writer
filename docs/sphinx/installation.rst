@@ -6,6 +6,7 @@ Requirements
 
 - Python 3.10 or higher
 - A LaTeX toolchain to build PDFs
+- A working ``yq`` on ``PATH`` to read the manuscript configuration
 
 Install from PyPI
 -----------------
@@ -44,7 +45,15 @@ On Ubuntu or Debian, print the TeX Live package installation command:
 
     scitex-writer list-deps --apt
 
-Install the listed packages, then check the available engines with
+Install the listed packages. On macOS, run ``brew install yq``. On other
+systems, follow the `Go yq installation guide <https://github.com/mikefarah/yq#install>`_.
+Check that this command prints ``ready``.
+
+.. code-block:: bash
+
+    printf 'writer: ready\n' | yq -r '.writer'
+
+Check the available LaTeX engines with
 ``scitex-writer list-engines``. To build the optional Writer-managed TeX Live
 image, install Apptainer and run ``python -m pip install scitex-container`` in
 the Writer environment. Then run
