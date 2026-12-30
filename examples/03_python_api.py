@@ -10,10 +10,20 @@ Usage: python examples/03_python_api.py
 """
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import scitex_writer as sw
 
+try:
+    import scitex_session as stx
+except ModuleNotFoundError as error:
+    if error.name != "scitex_session":
+        raise
+    # The read-only example also runs with a base Writer installation.
+    stx = SimpleNamespace(session=lambda function: function)
 
+
+@stx.session
 def main():
     """Demonstrate scitex-writer Python API."""
     print("=== Example 03: Python API ===")
