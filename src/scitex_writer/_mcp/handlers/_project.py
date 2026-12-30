@@ -4,6 +4,7 @@
 
 """Project management handlers: clone, info, PDF paths, document types."""
 
+from pathlib import Path
 from typing import Literal, Optional
 
 from ..._project._create import clone_writer_project
