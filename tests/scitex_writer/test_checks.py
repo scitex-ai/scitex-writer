@@ -47,41 +47,45 @@ def test_module_exports_references_float_order_limits_and_overflow():
     ]
 
 
-def _one_heading(pdf_file):
-    return [LayoutFinding(3, "lone-heading", 'a heading is the last line: "Methods"')]
+def _findings(*levels):
+    found = [
+        LayoutFinding(n, x, "some-kind", "a line") for n, x in enumerate(levels, 1)
+    ]
+    return lambda pdf_file: found
 
 
-def test_pdf_layout_names_page_and_fault():
+def test_pdf_layout_names_level_page_and_fault_with_errors_first():
     # Arrange
     # Act
-    result = checks.pdf_layout("paper.pdf", handler=_one_heading)
+    result = checks.pdf_layout("paper.pdf", handler=_findings("look", "error"))
     # Assert
-    assert (
-        'page 3: lone-heading: a heading is the last line: "Methods"'
-        in (result["stdout"])
-    )
+    assert result["stdout"].splitlines() == [
+        "paper.pdf: 1 error(s), 1 place(s) to look at",
+        "  ERROR page 2: some-kind: a line",
+        "  LOOK page 1: some-kind: a line",
+    ]
 
 
-def test_pdf_layout_only_warns_by_default():
+def test_pdf_layout_never_fails_on_a_place_to_look_at():
     # Arrange
     # Act
-    result = checks.pdf_layout("paper.pdf", handler=_one_heading)
+    result = checks.pdf_layout("paper.pdf", handler=_findings("look", "look"))
     # Assert
-    assert (result["exit_code"], result["summary"]["warnings"]) == (0, 1)
+    assert (result["exit_code"], result["summary"]["warnings"]) == (0, 2)
 
 
-def test_pdf_layout_strict_fails_on_a_finding():
+def test_pdf_layout_fails_on_a_proven_fault():
     # Arrange
     # Act
-    result = checks.pdf_layout("paper.pdf", strict=True, handler=_one_heading)
+    result = checks.pdf_layout("paper.pdf", handler=_findings("look", "error"))
     # Assert
     assert (result["exit_code"], result["summary"]["errors"]) == (1, 1)
 
 
-def test_pdf_layout_strict_passes_without_findings():
+def test_pdf_layout_passes_without_findings():
     # Arrange
     # Act
-    result = checks.pdf_layout("paper.pdf", strict=True, handler=lambda pdf_file: [])
+    result = checks.pdf_layout("paper.pdf", handler=_findings())
     # Assert
     assert (result["success"], result["exit_code"]) == (True, 0)
 

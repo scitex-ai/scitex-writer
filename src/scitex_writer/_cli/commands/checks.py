@@ -406,28 +406,22 @@ def check_citation_trust_cmd(
 
 @main_group.command("check-pdf-layout")
 @click.argument("pdf_file", type=click.Path(dir_okay=False))
-@click.option(
-    "--strict",
-    is_flag=True,
-    default=False,
-    help="Treat a finding as an error (non-zero exit).",
-)
 @click.option("--json", "as_json", is_flag=True, default=False, help="Emit JSON.")
-def check_pdf_layout_cmd(pdf_file, strict, as_json):
+def check_pdf_layout_cmd(pdf_file, as_json):
     """Find layout faults a reader sees at once in PDF_FILE, however it was made.
 
-    Reports a heading alone at the foot of a page, a page that holds only one
-    or two left-over lines, and a narrow table column that is full beside a
-    wide one that is not. The findings are hints: look at the page.
+    ERROR (exit code 1) is proven by the positions on the page: text that runs
+    off the page, letters on top of each other, a squeezed table column, a last
+    page with one or two lines. LOOK never fails: open the page and judge, for
+    example whether a heading stands alone at its foot.
 
     \b
     Example:
         $ scitex-writer check-pdf-layout 01_manuscript/manuscript.pdf
-        $ scitex-writer check-pdf-layout proposal.pdf --strict
     """
     from ... import checks
 
-    result = checks.pdf_layout(pdf_file, strict=strict)
+    result = checks.pdf_layout(pdf_file)
     if as_json:
         _emit_json(result)
         return result["exit_code"]

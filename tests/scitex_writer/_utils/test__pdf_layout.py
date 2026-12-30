@@ -26,7 +26,11 @@ def _text(pdf, page, x, y, text, font="Helvetica", size=10):
 
 
 def _rule(page, x, low, high):
-    item = raw.FPDFPageObj_CreateNewRect(x, low, 0.5, high - low)
+    _bar(page, x, low, 0.5, high - low)
+
+
+def _bar(page, x, y, width, height):
+    item = raw.FPDFPageObj_CreateNewRect(x, y, width, height)
     raw.FPDFPath_SetDrawMode(item, raw.FPDF_FILLMODE_WINDING, False)
     raw.FPDFPage_InsertObject(page.raw, item)
 
@@ -64,8 +68,11 @@ def _body(lines, last_heading=None):
     return step
 
 
-def _table(edges, columns, head=0, word="word"):
-    """Columns of text between vertical rules; ``columns`` holds line counts."""
+def _table(edges, columns, head=0, word="word", ruled=False):
+    """Columns of text between vertical rules; ``columns`` holds line counts.
+
+    ``ruled`` draws a rule above and below, which makes each column one cell.
+    """
 
     def step(pdf, page):
         for n in range(head):
@@ -74,6 +81,8 @@ def _table(edges, columns, head=0, word="word"):
         low = top - max(columns) * STEP - 8
         for x in edges:
             _rule(page, x, low, top)
+        for y in (low, top) if ruled else ():
+            _bar(page, edges[0], y, edges[-1] - edges[0], 0.5)
         for left, count in zip(edges, columns):
             for n in range(count):
                 _text(pdf, page, left + 3, top - 12 - n * STEP, word)
@@ -83,6 +92,10 @@ def _table(edges, columns, head=0, word="word"):
 
 def _kinds(path):
     return [(f.page, f.kind) for f in layout_findings(path)]
+
+
+def _errors(path):
+    return [(f.page, f.kind) for f in layout_findings(path) if f.level == "error"]
 
 
 def test_plain_pages_have_no_findings(draw):
@@ -171,7 +184,7 @@ def test_title_page_with_only_large_text_is_not_a_lone_heading(draw):
 def test_bold_total_row_of_a_table_is_not_a_lone_heading(draw):
     # Arrange
     def step(pdf, page):
-        _table([40, 200, 360], [10, 10], head=3)(pdf, page)
+        _table([40, 200, 360], [9, 10], head=3)(pdf, page)
         _bold(pdf, page, 43, TOP - 12 * STEP, "Total")
 
     path = draw(step, _body(12))
@@ -360,66 +373,162 @@ def test_bold_first_cell_in_the_last_row_of_a_table_without_rules_is_fine(draw):
     assert found == []
 
 
-def _numbers(entry):
+def _entries(pdf, page):
     """A narrow column of short entries beside a wide, nearly empty one."""
+    for x in (40, 80, 360):
+        _rule(page, x, 300, 620)
+    for n in range(20):
+        _text(pdf, page, 43, TOP - n * STEP, f"{n}.12")
+    _text(pdf, page, 83, TOP, "The same for all rows.")
 
+
+def _last_line(text, font="Helvetica-Bold", size=10):
     def step(pdf, page):
-        _table([40, 80, 360], [0, 1])(pdf, page)
-        for x in (40, 80, 360):
-            _rule(page, x, 100, 620)
-        for n in range(20):
-            _text(pdf, page, 43, TOP - n * STEP, entry(n))
+        _body(30)(pdf, page)
+        _text(pdf, page, 40, TOP - 31 * STEP, text, font, size)
 
     return step
 
 
-@pytest.mark.parametrize("entry", [str, lambda n: f"{n}.1234", lambda n: "no"])
-def test_narrow_column_with_one_short_entry_in_each_row_is_fine(draw, entry):
+def _part_with_subtitle(pdf, page):
+    _text(pdf, page, 150, 400, "Part II", "Helvetica-Bold", 20)
+    _text(pdf, page, 150, 370, "What came after")
+
+
+BAD = {
+    "heading at the foot": [_last_line("Discussion"), _body(12)],
+    "heading with a sample size": [_last_line("Second analysis (n = 9)"), _body(12)],
+    "heading with a full stop": [_last_line("2. Methods."), _body(12)],
+    "one line left over": [_body(30), _body(1)],
+    "narrow column": [_table([40, 80, 360], [30, 2], word="wrapped")],
+    "narrow cell": [_table([40, 80, 360], [30, 2], word="wrapped", ruled=True)],
+}
+GOOD = {
+    "plain pages": [_body(30), _body(12)],
+    "bold sentence at the foot": [_last_line("All was read twice."), _body(12)],
+    "equation at the foot": [_last_line("a = b + c", "Helvetica", 16), _body(12)],
+    "expression at the foot": [_last_line("a(x) + b(x)", "Helvetica", 16), _body(12)],
+    "divider": [_body(30), _body(0, last_heading="Appendix"), _body(12)],
+    "divider with a subtitle": [_body(30), _part_with_subtitle, _body(12)],
+    "back cover": [_body(30), _body(0, last_heading="Thank you")],
+    "column of numbers": [_entries],
+}
+
+
+@pytest.mark.parametrize("steps", BAD.values(), ids=BAD)
+def test_every_bad_paper_is_at_least_a_place_to_look_at(draw, steps):
     # Arrange
-    path = draw(_numbers(entry))
+    path = draw(*steps)
     # Act
     found = _kinds(path)
     # Assert
+    assert found
+
+
+@pytest.mark.parametrize("steps", GOOD.values(), ids=GOOD)
+def test_no_good_paper_has_an_error(draw, steps):
+    # Arrange
+    path = draw(*steps)
+    # Act
+    found = _errors(path)
+    # Assert
     assert found == []
+
+
+def test_text_wrapped_in_a_narrow_cell_between_rules_is_an_error(draw):
+    # Arrange
+    path = draw(*BAD["narrow cell"])
+    # Act
+    found = _errors(path)
+    # Assert
+    assert found == [(1, "squeezed-column")]
+
+
+def test_long_narrow_column_without_rules_is_only_a_place_to_look_at(draw):
+    # Arrange
+    path = draw(*BAD["narrow column"])
+    # Act
+    found = [(f.level, f.kind) for f in layout_findings(path)]
+    # Assert
+    assert found == [("look", "squeezed-column")]
+
+
+def test_last_page_with_one_line_left_over_is_an_error(draw):
+    # Arrange
+    path = draw(*BAD["one line left over"])
+    # Act
+    found = _errors(path)
+    # Assert
+    assert found == [(2, "left-over-lines")]
+
+
+@pytest.mark.parametrize("x, y", [(300, 400), (-8, 300), (40, -4), (40, 696)])
+def test_line_that_runs_off_any_side_of_the_page_is_an_error(draw, x, y):
+    # Arrange
+    def step(pdf, page):
+        _body(20)(pdf, page)
+        _text(pdf, page, x, y, "A line that is too long for its place")
+
+    path = draw(step)
+    # Act
+    found = _errors(path)
+    # Assert
+    assert found == [(1, "text-cut-off")]
+
+
+def test_text_wholly_outside_the_page_is_not_cut_off(draw):
+    """Printers put marks beside the page; no reader misses them."""
+
+    # Arrange
+    def step(pdf, page):
+        _body(20)(pdf, page)
+        _text(pdf, page, WIDTH + 20, 295, "proof 7")
+
+    path = draw(step)
+    # Act
+    found = _errors(path)
+    # Assert
+    assert found == []
+
+
+def _over(text, dx=2, dy=3, size=10, mode=None):
+    """Print ``text`` over the first of twenty lines of text."""
+
+    def step(pdf, page):
+        _body(20)(pdf, page)
+        _text(pdf, page, 40 + dx, TOP + dy, text, size=size)
+        if mode is not None:
+            item = raw.FPDFPage_GetObject(page.raw, raw.FPDFPage_CountObjects(page) - 1)
+            raw.FPDFTextObj_SetTextRenderMode(item, mode)
+
+    return step
+
+
+def test_text_printed_over_other_text_is_an_error(draw):
+    # Arrange
+    path = draw(_over("Another remark in the same place"))
+    # Act
+    found = _errors(path)
+    # Assert
+    assert found == [(1, "text-overlap")]
 
 
 @pytest.mark.parametrize(
-    "last", ["All readings were taken twice.", "a = b + c", "n = 12"]
+    "step",
+    [
+        _over("Plain sentence number 0.", dx=0.3, dy=0),
+        _over("DRAFT", dx=10, dy=-20, size=60),
+        _over("Another remark", mode=raw.FPDF_TEXTRENDERMODE_INVISIBLE),
+    ],
+    ids=["printed twice to look bold", "watermark", "invisible text of a scan"],
 )
-def test_bold_sentence_or_formula_at_the_foot_is_not_a_heading(draw, last):
+def test_letters_that_overlap_on_purpose_are_no_error(draw, step):
     # Arrange
-    path = draw(_body(30, last_heading=last), _body(12))
+    path = draw(step)
     # Act
-    found = _kinds(path)
+    found = _errors(path)
     # Assert
     assert found == []
-
-
-def test_short_heading_with_a_full_stop_is_still_reported(draw):
-    # Arrange
-    path = draw(_body(30, last_heading="2. Methods."), _body(12))
-    # Act
-    found = _kinds(path)
-    # Assert
-    assert found == [(1, "lone-heading")]
-
-
-def test_divider_page_before_the_next_part_is_fine(draw):
-    # Arrange
-    path = draw(_body(30), _body(0, last_heading="Appendix"), _body(12))
-    # Act
-    found = _kinds(path)
-    # Assert
-    assert found == []
-
-
-def test_heading_alone_on_the_last_page_is_reported(draw):
-    # Arrange
-    path = draw(_body(30), _body(0, last_heading="Appendix"))
-    # Act
-    found = _kinds(path)
-    # Assert
-    assert found == [(2, "nearly-empty-page")]
 
 
 def test_reading_waits_while_another_thread_uses_pdfium(draw):

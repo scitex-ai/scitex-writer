@@ -518,16 +518,16 @@ def languages(
 @_supports_return_as
 def pdf_layout(
     pdf_file: str,
-    strict: bool = False,
     handler: _Optional[_Callable[..., list]] = None,
 ) -> dict:
     """Find layout faults a reader sees at once, in any finished PDF.
 
-    Reports a heading alone at the foot of a page, a page that holds only one
-    or two left-over lines, and a narrow table column that is full beside a
-    wide one that is not. The findings are hints: look at the page. A finding
-    is a warning; ``strict=True`` makes it an error with ``exit_code`` 1. A
-    file that cannot be read gives ``exit_code`` 2.
+    ``ERROR`` is what the positions on the page prove: text that runs off the
+    page, letters on top of each other, a squeezed table column, a last page
+    with one or two lines. It gives ``exit_code`` 1. ``LOOK`` is what only a
+    person can judge, such as a possible heading alone at the foot of a page:
+    look at each of these pages. It counts as a warning and never fails. A file
+    that cannot be read gives ``exit_code`` 2.
 
     Returns a dict with ``success``, ``exit_code``, ``stdout``, ``stderr``,
     and ``summary={passed, warnings, errors}``.
@@ -546,19 +546,21 @@ def pdf_layout(
             "stderr": str(error),
             "summary": {"passed": 0, "warnings": 0, "errors": 1},
         }
-    lines = [f"{pdf_file}: {len(found)} layout finding(s)"]
-    lines += [f"  page {x.page}: {x.kind}: {x.message}" for x in found]
-    failed = bool(found) and strict
+    errors = sum(x.level == "error" for x in found)
+    looks = len(found) - errors
+    lines = [f"{pdf_file}: {errors} error(s), {looks} place(s) to look at"]
+    for level in ("error", "look"):
+        lines += [
+            f"  {level.upper()} page {x.page}: {x.kind}: {x.message}"
+            for x in found
+            if x.level == level
+        ]
     return {
-        "success": not failed,
-        "exit_code": int(failed),
+        "success": not errors,
+        "exit_code": int(errors > 0),
         "stdout": "\n".join(lines),
         "stderr": "",
-        "summary": {
-            "passed": int(not found),
-            "warnings": 0 if strict else len(found),
-            "errors": len(found) if strict else 0,
-        },
+        "summary": {"passed": int(not found), "warnings": looks, "errors": errors},
     }
 
 

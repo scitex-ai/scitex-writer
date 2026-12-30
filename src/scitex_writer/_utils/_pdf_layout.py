@@ -5,19 +5,28 @@
 """Find layout faults a reader sees at once, in any finished PDF.
 
 It reads the positions of letters and lines with pdfium, not the source, so it
-works for LaTeX, browser and office output alike. Three faults are reported:
+works for LaTeX, browser and office output alike. A finding has a level.
 
-* ``lone-heading``      -- a heading is the last thing on a page
-* ``nearly-empty-page`` -- a page holds only one or two left-over lines
-* ``squeezed-column``   -- a narrow table column makes its rows long while a
-  wider column beside it stays half empty
+``error``: the positions prove it.
 
-These are hints for a person who then looks at the page. No finding does not
-mean that the page is well laid out. Scanned pages hold no letters and are
-skipped. A bold sentence, a formula and a page that holds only a heading (a
-divider) are taken as intended. Known false alarms: a short bold note without a
-full stop is reported as ``lone-heading``, and a narrow column of long codes as
-``squeezed-column``. On a page with two columns of running text each column is
+* ``text-cut-off``      -- a line runs off the page
+* ``text-overlap``      -- letters are printed on top of other letters
+* ``squeezed-column``   -- a narrow table column wraps its text into long rows
+  while a wider column beside it stays half empty
+* ``left-over-lines``   -- the last page holds only one or two lines
+
+``look``: possible, and only a person who looks at the page can tell.
+
+* ``lone-heading``      -- a heading, or another bold or larger line, is the
+  last thing on a page
+* ``nearly-empty-page`` -- a page holds only one or two lines; a divider does too
+* ``squeezed-column``   -- as above, but without rules between the rows its lines
+  may be rows of their own
+
+This list is wide on purpose: a needless look costs seconds, a missed heading
+goes out. No finding does not mean that the page is well laid out. Scanned pages
+hold no letters and are skipped; text cut off inside a page, by a figure or a
+cell, is not seen. On a page with two columns of running text each column is
 looked at by itself; three columns are not.
 """
 
@@ -33,20 +42,20 @@ from typing import List, Optional, Tuple
 
 from ._pdf_images import _PDFIUM_LOCK, _open_pdfium
 
+ERROR = "error"
+"""The positions on the page prove the fault."""
+
+LOOK = "look"
+"""A person has to look: it is a fault on one page and intended on another."""
+
 LEFT_OVER_LINES = 2
 """A page with at most this many lines of its own is nearly empty."""
 
 HEADING_SIZE = 1.08
 """A line this many times larger than the body text counts as a heading."""
 
-SENTENCE_WORDS = 4
-"""A line of this many words that ends with a full stop is a sentence."""
-
-RELATIONS = "=≠≈≡≤≥∝∼"
-"""A line with one of these signs is a formula, not a heading."""
-
 SQUEEZED_LINES = 12
-"""Columns with fewer wrapped lines are not worth a report."""
+"""Shorter columns are not worth a report."""
 
 CELL_PADDING = 8.0
 """The most space, in pt, that a table cell leaves free beside its text."""
@@ -63,15 +72,25 @@ COLUMN_GAP = 8.0
 COLUMN_FILL = 0.8
 """Running text fills its column this far; the cells of a table do not."""
 
+CUT = 1.0
+"""A letter this far, in pt, outside the page is cut off."""
+
+OVERLAP = 0.3
+"""This part of the smaller letter must be covered by the other one."""
+
+OVERLAP_LETTERS = 3
+"""So many letters on one line must overlap; one or two may be a formula."""
+
 MARGIN_BAND = 0.12
 """Repeated lines in this part of the page height are headers and footers."""
 
 
 @dataclass(frozen=True)
 class LayoutFinding:
-    """One fault: the page (from 1), its kind and a sentence for the author."""
+    """One fault: page (from 1), level, kind and a sentence that quotes the line."""
 
     page: int
+    level: str
     kind: str
     message: str
 
@@ -85,6 +104,9 @@ class _Char:
     high: float
     size: float
     bold: bool
+    index: int
+    ink: Tuple[float, float, float, float]  # left, low, right, high
+    seen: bool
 
     @property
     def middle(self) -> float:
@@ -130,10 +152,12 @@ class _Table:
 @dataclass
 class _Page:
     height: float
+    box: Tuple[float, float, float, float]  # left, low, right, high
     chars: List[_Char]
     lines: List[_Line]
     tables: List[_Table]
     drawn: List[Tuple[float, float, float, float]]  # left, low, right, high
+    level_rules: List[Tuple[float, float, float]]  # left, right, height
 
 
 def layout_findings(pdf_file) -> List[LayoutFinding]:
@@ -151,41 +175,30 @@ def layout_findings(pdf_file) -> List[LayoutFinding]:
     found = []
     for number, page in enumerate(pages, 1):
         last_page = number == len(pages)
-        for message in (
-            _nearly_empty(page, body, number == 1, last_page),
-            None if last_page else _lone_heading(page, body),
-        ):
-            if message:
-                found.append(LayoutFinding(number, *message))
-        found += [LayoutFinding(number, *m) for m in _squeezed(page)]
+        faults = _cut_off(page) + _overlapping(page) + _squeezed(page)
+        faults.append(_short_page(page, body, number == 1, last_page))
+        if not last_page:
+            faults.append(_lone_heading(page, body))
+        found += [LayoutFinding(number, *fault) for fault in faults if fault]
     return found
 
 
-def _nearly_empty(
+def _short_page(
     page: _Page, body: float, first: bool, last_page: bool
-) -> Optional[Tuple[str, str]]:
+) -> Optional[Tuple[str, str, str]]:
     if first or page.drawn or not 0 < len(page.lines) <= LEFT_OVER_LINES:
         return None
-    if not last_page and all(_looks_like_heading(x, body) for x in page.lines):
-        return None  # a divider before the next part
-    return (
-        "nearly-empty-page",
-        f"the page holds only: {_quote(' / '.join(x.text for x in page.lines))}",
-    )
+    message = f"the page holds only: {_quote(' / '.join(x.text for x in page.lines))}"
+    if last_page and not all(_is_heading(x, body) for x in page.lines):
+        return ERROR, "left-over-lines", message
+    return LOOK, "nearly-empty-page", message
 
 
-def _looks_like_heading(line: _Line, body: float) -> bool:
+def _is_heading(line: _Line, body: float) -> bool:
     return line.bold or line.size >= HEADING_SIZE * body
 
 
-def _is_sentence_or_formula(text: str) -> bool:
-    text = text.strip()
-    if any(sign in text for sign in RELATIONS) or text.endswith("。"):
-        return True
-    return text.endswith(".") and len(text.split()) >= SENTENCE_WORDS
-
-
-def _lone_heading(page: _Page, body: float) -> Optional[Tuple[str, str]]:
+def _lone_heading(page: _Page, body: float) -> Optional[Tuple[str, str, str]]:
     if not page.lines:
         return None
     for lines in _columns(page):
@@ -244,16 +257,14 @@ def _columns(page: _Page) -> List[List[_Line]]:
 
 def _heading_at_foot(
     page: _Page, lines: List[_Line], body: float
-) -> Optional[Tuple[str, str]]:
+) -> Optional[Tuple[str, str, str]]:
     *above, last = sorted(lines, key=lambda x: -x.middle)
     start, end = (
         min(x.chars[0].left for x in lines),
         max(x.chars[-1].right for x in lines),
     )
 
-    if not _looks_like_heading(last, body) or _is_sentence_or_formula(last.text):
-        return None
-    if all(_looks_like_heading(x, body) for x in lines):
+    if not _is_heading(last, body) or all(_is_heading(x, body) for x in lines):
         return None  # a page of headings only is a title page
     if not last.bold and last.size < HEADING_SIZE * above[-1].size:
         return None  # the paragraph above goes on
@@ -264,7 +275,7 @@ def _heading_at_foot(
         for left, low, right, _ in page.drawn
     ):
         return None
-    return "lone-heading", f"a heading is the last line: {_quote(last.text)}"
+    return LOOK, "lone-heading", f"a heading is the last line: {_quote(last.text)}"
 
 
 def _wrapped(lines: List[_Line], left: float, right: float) -> List[_Line]:
@@ -294,10 +305,15 @@ def _wrapped(lines: List[_Line], left: float, right: float) -> List[_Line]:
     return [lines[n] for n in sorted(broken)]
 
 
-def _squeezed(page: _Page) -> List[Tuple[str, str]]:
+def _squeezed(page: _Page) -> List[Tuple[str, str, str]]:
+    """Report a narrow column that is long beside a wide one that is not.
+
+    Only rules above and below a cell prove that its lines are one wrapped text.
+    Otherwise they may be rows of their own, such as a column of numbers.
+    """
     found = []
     for table in page.tables:
-        columns, broken = [], []
+        columns = []
         for left, right in zip(table.edges, table.edges[1:]):
             inside = [
                 c
@@ -305,29 +321,117 @@ def _squeezed(page: _Page) -> List[Tuple[str, str]]:
                 if left <= (c.left + c.right) / 2 < right
                 and table.low <= c.middle <= table.high
             ]
-            lines = _lines(inside)
-            columns.append((right - left, lines))
-            if len(_wrapped(lines, left, right)) >= SQUEEZED_LINES:
-                broken.append(columns[-1])
-        if not broken:
+            columns.append((left, right, _lines(inside)))
+        if not columns:
             continue
-        width, lines = max(broken, key=lambda c: len(c[1]))
+        left, right, lines = max(columns, key=lambda c: len(c[2]))
+        width = right - left
         roomy = [
-            (w, x)
-            for w, x in columns
-            if w >= SQUEEZED_RATIO * width and len(lines) >= SQUEEZED_RATIO * len(x)
+            (b - a, x)
+            for a, b, x in columns
+            if b - a >= SQUEEZED_RATIO * width and len(lines) >= SQUEEZED_RATIO * len(x)
         ]
-        if roomy:
-            other, few = max(roomy, key=lambda c: c[0])
-            found.append(
-                (
-                    "squeezed-column",
-                    f"a column {width:.0f} pt wide holds {len(lines)} lines, one"
-                    f" {other:.0f} pt wide only {len(few)}; the narrow one starts:"
-                    f" {_quote(lines[0].text)}",
-                )
+        if len(lines) < SQUEEZED_LINES or not roomy:
+            continue
+        wrapped = sum(
+            len(_wrapped(cell, left, right))
+            for cell in _cells(page, table, lines, (left + right) / 2)
+        )
+        other, few = max(roomy, key=lambda c: c[0])
+        found.append(
+            (
+                ERROR if wrapped >= SQUEEZED_LINES else LOOK,
+                "squeezed-column",
+                f"a column {width:.0f} pt wide holds {len(lines)} lines, one"
+                f" {other:.0f} pt wide only {len(few)}; the narrow one starts:"
+                f" {_quote(lines[0].text)}",
             )
+        )
     return found
+
+
+def _cells(
+    page: _Page, table: _Table, lines: List[_Line], x: float
+) -> List[List[_Line]]:
+    """Return the lines of each cell of a column that has a rule on both sides."""
+    rules = sorted(
+        (
+            y
+            for left, right, y in page.level_rules
+            if left <= x <= right and table.low - 2 <= y <= table.high + 2
+        ),
+        reverse=True,
+    )
+    return [
+        [line for line in lines if low < line.middle < high]
+        for high, low in zip(rules, rules[1:])
+    ]
+
+
+def _cut_off(page: _Page) -> List[Tuple[str, str, str]]:
+    """Report lines of which a part lies outside the page."""
+    left, low, right, high = page.box
+
+    def beyond(ink):
+        return (
+            ink[0] < left - CUT
+            or ink[1] < low - CUT
+            or ink[2] > right + CUT
+            or ink[3] > high + CUT
+        )
+
+    def visible(ink):
+        return ink[0] < right and ink[2] > left and ink[1] < high and ink[3] > low
+
+    found = []
+    for line in _lines(page.chars):
+        inks = [c.ink for c in line.chars if c.seen]
+        if any(map(beyond, inks)) and any(map(visible, inks)):
+            message = f"a line runs off the page: {_quote(line.text)}"
+            found.append((ERROR, "text-cut-off", message))
+    return found
+
+
+def _overlapping(page: _Page) -> List[Tuple[str, str, str]]:
+    """Report letters printed on top of other letters, once a page.
+
+    Letters that follow each other may touch (kerning, slanted type), a letter
+    printed twice is a way to make it bold, and a much larger one a watermark.
+    """
+    chars = [c for c in page.chars if c.seen and c.text.isalnum()]
+    chars.sort(key=lambda c: c.ink[0])
+    hits: Counter = Counter()
+    first = {}
+    for n, a in enumerate(chars):
+        for b in chars[n + 1 :]:
+            if b.ink[0] >= a.ink[2]:
+                break
+            if a.text == b.text or abs(a.index - b.index) <= 2:
+                continue
+            if max(a.size, b.size) > 1.5 * min(a.size, b.size):
+                continue
+            wide = min(a.ink[2], b.ink[2]) - b.ink[0]
+            tall = min(a.ink[3], b.ink[3]) - max(a.ink[1], b.ink[1])
+            if tall <= 0 or wide * tall < OVERLAP * min(_area(a), _area(b)):
+                continue
+            place = round(a.middle / max(a.size, 1.0))
+            hits[place] += 1
+            first.setdefault(place, a)
+    if not hits or max(hits.values()) < OVERLAP_LETTERS:
+        return []
+    start = first[max(hits, key=lambda p: hits[p])]
+    near = [
+        c
+        for c in sorted(page.chars, key=lambda c: c.index)
+        if abs(c.middle - start.middle) < start.size / 4
+    ]
+    text = _quote(_Line(near).text)
+    return [(ERROR, "text-overlap", f"letters lie on top of each other near: {text}")]
+
+
+def _area(char: _Char) -> float:
+    left, low, right, high = char.ink
+    return (right - left) * (high - low)
 
 
 def _quote(text: str, limit: int = 60) -> str:
@@ -404,22 +508,25 @@ def _read_page(document, number: int) -> _Page:
     with _PDFIUM_LOCK:
         page = document[number]
         try:
-            height, rules, drawn, chars = _read_objects(page)
+            read = _read_objects(page)
         finally:
             page.close()
-    return _Page(height, chars, _lines(chars), _tables(rules), drawn)
+    height, box, rules, level_rules, drawn, chars = read
+    return _Page(height, box, chars, _lines(chars), _tables(rules), drawn, level_rules)
 
 
 def _read_objects(page):
     import pypdfium2.raw as raw
 
-    height = page.get_height()
-    rules, drawn = [], []
+    height, box = page.get_height(), page.get_cropbox()
+    rules, level_rules, drawn = [], [], []
     kinds = (raw.FPDF_PAGEOBJ_PATH, raw.FPDF_PAGEOBJ_IMAGE, raw.FPDF_PAGEOBJ_SHADING)
     for item in page.get_objects(filter=kinds):
         left, low, right, high = item.get_bounds()
         if item.type == raw.FPDF_PAGEOBJ_PATH and right - left < 2 < high - low:
             rules.append(((left + right) / 2, low, high))
+        elif item.type == raw.FPDF_PAGEOBJ_PATH and high - low < 2 < right - left:
+            level_rules.append((left, right, (low + high) / 2))
         elif min(right - left, high - low) >= 20:
             drawn.append((left, low, right, high))
     textpage = page.get_textpage()
@@ -427,7 +534,7 @@ def _read_objects(page):
         chars = _read_chars(textpage)
     finally:
         textpage.close()
-    return height, rules, drawn, chars
+    return height, box, rules, level_rules, drawn, chars
 
 
 def _read_chars(textpage) -> List[_Char]:
@@ -448,5 +555,10 @@ def _read_chars(textpage) -> List[_Char]:
             or raw.FPDFText_GetFontWeight(textpage, i) >= 600
         )
         size = raw.FPDFText_GetFontSize(textpage, i)
-        chars.append(_Char(text, left, right, low, high, size, bold))
+        ink = textpage.get_charbox(i)
+        mode = raw.FPDFTextObj_GetTextRenderMode(
+            raw.FPDFText_GetTextObject(textpage, i)
+        )
+        seen = mode != raw.FPDF_TEXTRENDERMODE_INVISIBLE
+        chars.append(_Char(text, left, right, low, high, size, bold, i, ink, seen))
     return chars
