@@ -37,10 +37,13 @@
 
 ## Quick Start
 
+After [installing Writer, LaTeX, and yq](#installation), run the shell and
+Python examples from the directory where you want to create `my-paper`.
+
 ```bash
-scitex-writer create-project ~/proj/my-paper     # workspace at ~/proj/my-paper/.scitex/writer
-scitex-writer compile-manuscript -p ~/proj/my-paper
-scitex-writer gui open ~/proj/my-paper            # browser editor with PDF preview
+scitex-writer create-project ./my-paper     # workspace at ./my-paper/.scitex/writer
+scitex-writer compile-manuscript -p ./my-paper
+scitex-writer gui open ./my-paper            # browser editor with PDF preview
 ```
 
 ```python
@@ -77,12 +80,19 @@ uv pip install "scitex-writer[all]"
 
 `pip install scitex-writer` gives the compile engine; `[all]` adds the desktop
 GUI window, scitex-scholar citation checks and scitex-clew claims. Requires
-Python >= 3.10 and a LaTeX toolchain:
+Python >= 3.10, a LaTeX toolchain, and a working `yq` on `PATH` to read the
+manuscript configuration.
 
 ```bash
 scitex-writer list-deps --apt      # prints the apt-get install line (Ubuntu/Debian)
 scitex-writer list-engines         # which of tectonic / latexmk / 3-pass is available
+printf 'writer: ready\n' | yq -r '.writer'  # prints ready
 ```
+
+On Ubuntu or Debian, the printed apt command includes `yq` and apt installs
+its `jq` dependency. On macOS, use `brew install yq`. On other systems,
+install [Mike Farah's Go yq](https://github.com/mikefarah/yq) and put it on
+`PATH`.
 
 `pip install -U scitex-writer` upgrades the compile engine for every project;
 projects carry no engine copy. `scitex-writer update-project` previews template
@@ -119,9 +129,11 @@ flowchart TB
 A project is a directory whose workspace lives at `<project>/.scitex/writer/`:
 `00_shared/` (title, authors, `.bib` files), `01_manuscript/`,
 `02_supplementary/`, `03_revision/` (each with `contents/` for sections,
-figures and tables) and `config/`. Figures are paired with a caption `.tex`
-and converted from PNG, SVG, PDF, TIFF or Mermaid; tables are CSV plus caption.
-Every compile archives the previous version and writes a `latexdiff` PDF.
+figures and tables) and `config/`. Pair figures with a caption `.tex` file.
+The manuscript pipeline processes PNG, JPEG (`.jpg`), TIFF, and Mermaid figures.
+Export vector artwork to PNG before adding it. Tables use CSV and a caption.
+When a previous build is available, a full compile can archive it and produce
+a `latexdiff` PDF. Use `--no-diff` to skip the comparison.
 [Figures and tables](src/scitex_writer/_skills/scitex-writer/12_figures-and-tables.md) ·
 [Compilation](src/scitex_writer/_skills/scitex-writer/10_compilation.md) ·
 [Claims](src/scitex_writer/_skills/scitex-writer/13_claims.md)
@@ -154,19 +166,21 @@ sw.guidelines.get("abstract")                  # IMRAD writing guidance
 
 <br>
 
+From the same directory as Quick Start, use the project path and supply your own example files.
+
 ```bash
 scitex-writer --help-recursive                  # every command
-scitex-writer compile-supplementary
-scitex-writer compile-revision
-scitex-writer export-manuscript
-scitex-writer bib list-entries
-scitex-writer figures add fig01 plot.png "Caption"
-scitex-writer tables add results data.csv "Caption"
+scitex-writer compile-supplementary -p ./my-paper
+scitex-writer compile-revision -p ./my-paper
+scitex-writer export-manuscript ./my-paper
+scitex-writer bib list-entries -p ./my-paper
+scitex-writer figures add -p ./my-paper fig01 plot.png "Caption"
+scitex-writer tables add -p ./my-paper results data.csv "Caption"
 scitex-writer guidelines show-abstract -d draft.tex
 ```
 
 The repository also ships `make manuscript` / `make revision` targets and
-`compile.sh` for compiling a checkout without Python.
+`compile.sh` for compiling the repository template from a checkout.
 
 </details>
 

@@ -20,7 +20,7 @@ scitex-writer mcp doctor
 
 # Show Claude Desktop config
 echo "3. Claude Desktop installation guide:"
-scitex-writer mcp installation
+scitex-writer mcp install
 
 echo "=== Done ==="
 

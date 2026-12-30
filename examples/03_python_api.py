@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# stx-allow-file: STX-S001  (reason: read-only public API demo for a Writer-only installation)
 # -*- coding: utf-8 -*-
 # Timestamp: 2026-02-18
 # File: examples/03_python_api.py
@@ -9,18 +10,25 @@ Usage: python examples/03_python_api.py
 """
 
 from pathlib import Path
-
-import scitex as stx
+from types import SimpleNamespace
 
 import scitex_writer as sw
 
+try:
+    import scitex_session as stx
+except ModuleNotFoundError as error:
+    if error.name != "scitex_session":
+        raise
+    # The read-only example also runs with a base Writer installation.
+    stx = SimpleNamespace(session=lambda function: function)
+
 
 @stx.session
-def main(CONFIG=stx.session.INJECTED, logger=stx.session.INJECTED):
+def main():
     """Demonstrate scitex-writer Python API."""
     print("=== Example 03: Python API ===")
 
-    project_dir = str(Path(__file__).parent.parent)
+    project_dir = str(Path(__file__).resolve().parent.parent)
 
     # 1. List document types
     print("\n1. Document types:")
@@ -33,7 +41,10 @@ def main(CONFIG=stx.session.INJECTED, logger=stx.session.INJECTED):
     result = sw.project.info(project_dir)
     if result["success"]:
         print(f"   Project: {result['project_dir']}")
-        print(f"   Has compile.sh: {result.get('has_compile_script', False)}")
+        manuscript_pdf = result["compiled_pdfs"]["manuscript"]
+        print(
+            f"   Manuscript PDF: {manuscript_pdf or 'run compile-manuscript to build it'}"
+        )
 
     # 3. List figures
     print("\n3. Figures in project:")
