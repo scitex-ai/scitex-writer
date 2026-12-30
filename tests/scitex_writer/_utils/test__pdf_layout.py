@@ -240,6 +240,124 @@ def test_narrow_column_with_little_text_is_not_reported(draw):
     assert found == []
 
 
+def _figure_file(path):
+    """A vector figure as LaTeX includes it: a PDF of its own, with axes."""
+    pdf = pdfium.PdfDocument.new()
+    page = pdf.new_page(300, 200)
+    for x in (20, 90, 160, 230, 290):
+        _rule(page, x, 10, 190)
+    item = raw.FPDFPageObj_CreateNewRect(30, 20, 200, 120)
+    raw.FPDFPath_SetDrawMode(item, raw.FPDF_FILLMODE_WINDING, False)
+    raw.FPDFPage_InsertObject(page.raw, item)
+    page.gen_content()
+    pdf.save(path)
+    return pdfium.PdfDocument(path)
+
+
+def _place(pdf, page, figure, x, y):
+    source = raw.FPDF_NewXObjectFromPage(pdf.raw, figure.raw, 0)
+    item = raw.FPDF_NewFormObjectFromXObject(source)
+    raw.FPDFPageObj_Transform(item, 1, 0, 0, 1, x, y)
+    raw.FPDFPage_InsertObject(page.raw, item)
+    raw.FPDF_CloseXObject(source)
+
+
+def test_page_with_one_included_figure_and_its_caption_is_not_empty(draw, tmp_path):
+    # Arrange
+    figure = _figure_file(tmp_path / "figure.pdf")
+
+    def step(pdf, page):
+        _place(pdf, page, figure, 40, 300)
+        _text(pdf, page, 40, 280, "Figure 1. An invented example.")
+
+    path = draw(_body(30), step, _body(12))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == []
+
+
+def test_heading_above_an_included_figure_is_not_reported(draw, tmp_path):
+    # Arrange
+    figure = _figure_file(tmp_path / "figure.pdf")
+
+    def step(pdf, page):
+        _body(10, last_heading="Results")(pdf, page)
+        _place(pdf, page, figure, 40, 100)
+
+    path = draw(step, _body(12))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == []
+
+
+def test_plot_with_grid_lines_and_dense_labels_is_no_table(draw, tmp_path):
+    # Arrange
+    figure = _figure_file(tmp_path / "figure.pdf")
+
+    def step(pdf, page):
+        _body(8)(pdf, page)
+        _place(pdf, page, figure, 40, 200)
+        for n in range(16):
+            _text(pdf, page, 42, 380 - n * 11, f"{n}.0", size=6)
+        _text(pdf, page, 40, 180, "Figure 1. An invented example.")
+
+    path = draw(step, _body(12))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == []
+
+
+def test_heading_at_the_foot_of_the_left_of_two_columns_is_reported(draw):
+    # Arrange
+    def step(pdf, page):
+        for n in range(30):
+            _text(pdf, page, 40, TOP - n * STEP, "Plain words on the left", size=9)
+            _text(pdf, page, 215, TOP - n * STEP, "Plain words on the right", size=9)
+        _text(pdf, page, 215, TOP - 30 * STEP, "Plain words on the right", size=9)
+        _bold(pdf, page, 40, TOP - 30 * STEP, "Methods")
+
+    path = draw(step, _body(12))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == [(1, "lone-heading")]
+
+
+def test_heading_with_text_below_it_in_the_left_of_two_columns_is_fine(draw):
+    # Arrange
+    def step(pdf, page):
+        for n in range(30):
+            _text(pdf, page, 215, TOP - n * STEP, "Plain words on the right", size=9)
+            if n != 28:
+                _text(pdf, page, 40, TOP - n * STEP, "Plain words on the left", size=9)
+        _bold(pdf, page, 40, TOP - 28 * STEP, "Methods")
+
+    path = draw(step, _body(12))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == []
+
+
+def test_bold_first_cell_in_the_last_row_of_a_table_without_rules_is_fine(draw):
+    # Arrange
+    def step(pdf, page):
+        for n in range(20):
+            _text(pdf, page, 40, TOP - n * STEP, "Item" + " and more" * (n % 4), size=9)
+            _text(pdf, page, 300, TOP - n * STEP, str(10 ** (n % 5)), size=9)
+        _text(pdf, page, 40, TOP - 20 * STEP, "Total", "Helvetica-Bold", 9)
+        _text(pdf, page, 300, TOP - 20 * STEP, "99", size=9)
+
+    path = draw(step, _body(12))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == []
+
+
 def test_message_names_the_heading(draw):
     # Arrange
     path = draw(_body(30, last_heading="4. How we compare"), _body(12))

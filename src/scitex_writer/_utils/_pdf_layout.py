@@ -14,7 +14,9 @@ works for LaTeX, browser and office output alike. Three faults are reported:
 
 These are hints for a person who then looks at the page. No finding does not
 mean that the page is well laid out. Scanned pages hold no letters and are
-skipped.
+skipped. Known false alarm: a last line that is bold throughout but no heading,
+such as a bold note, is reported as ``lone-heading``. On a page with two columns
+of running text each column is looked at by itself; three columns are not.
 """
 
 from __future__ import annotations
@@ -38,6 +40,15 @@ SQUEEZED_LINES = 12
 
 SQUEEZED_RATIO = 1.5
 """How much more text, in how much less width, makes a column squeezed."""
+
+COLUMN_LINES = 10
+"""Two columns of text are assumed only if this many lines share one gap."""
+
+COLUMN_GAP = 8.0
+"""The least width, in pt, of the gap between two columns."""
+
+COLUMN_FILL = 0.8
+"""Running text fills its column this far; the cells of a table do not."""
 
 MARGIN_BAND = 0.12
 """Repeated lines in this part of the page height are headers and footers."""
@@ -109,7 +120,7 @@ class _Page:
     chars: List[_Char]
     lines: List[_Line]
     tables: List[_Table]
-    drawn: List[Tuple[float, float]]  # (low, high) of pictures and shapes
+    drawn: List[Tuple[float, float, float, float]]  # left, low, right, high
 
 
 def layout_findings(pdf_file) -> List[LayoutFinding]:
@@ -149,18 +160,82 @@ def _nearly_empty(page: _Page, first: bool) -> Optional[Tuple[str, str]]:
 def _lone_heading(page: _Page, body: float) -> Optional[Tuple[str, str]]:
     if not page.lines:
         return None
-    *above, last = sorted(page.lines, key=lambda x: -x.middle)
+    for lines in _columns(page):
+        found = _heading_at_foot(page, lines, body)
+        if found:
+            return found
+    return None
+
+
+def _columns(page: _Page) -> List[List[_Line]]:
+    """Return the lines of each of two text columns, or all lines as one."""
+    gaps = []
+    for line in page.lines:
+        if any(t.low <= line.middle <= t.high for t in page.tables):
+            continue
+        for before, char in zip(line.chars, line.chars[1:]):
+            if char.left - before.right >= COLUMN_GAP:
+                gaps.append((before.right, char.left, line))
+    best: List[Tuple[float, float, _Line]] = []
+    for left, right, _ in gaps:
+        middle = (left + right) / 2
+        shared = [g for g in gaps if g[0] < middle < g[1]]
+        best = max(best, shared, key=len)
+    if len(best) < max(COLUMN_LINES, len(page.lines) / 2):
+        return [page.lines]
+    x = (max(g[0] for g in best) + min(g[1] for g in best)) / 2
+    sides: List[List[_Line]] = [[], []]
+    for line in page.lines:
+        if any(c.left < x < c.right for c in line.chars) or not (
+            any(line is g[2] for g in best)
+            or line.chars[-1].right < x
+            or line.chars[0].left > x
+        ):
+            sides[0].append(line)  # over the full width: it belongs to both
+            sides[1].append(line)
+            continue
+        for side, chars in zip(
+            sides,
+            (
+                [c for c in line.chars if c.right <= x],
+                [c for c in line.chars if c.left >= x],
+            ),
+        ):
+            if chars:
+                side.append(_Line(chars))
+    for left_side, side in ((True, sides[0]), (False, sides[1])):
+        widths = [
+            s.chars[-1].right - s.chars[0].left
+            for s in side
+            if (s.chars[-1].right <= x if left_side else s.chars[0].left >= x)
+        ]
+        if not widths or median(widths) < COLUMN_FILL * max(widths):
+            return [page.lines]
+    return sides
+
+
+def _heading_at_foot(
+    page: _Page, lines: List[_Line], body: float
+) -> Optional[Tuple[str, str]]:
+    *above, last = sorted(lines, key=lambda x: -x.middle)
+    start, end = (
+        min(x.chars[0].left for x in lines),
+        max(x.chars[-1].right for x in lines),
+    )
 
     def is_heading(line):
         return line.bold or line.size >= HEADING_SIZE * body
 
-    if not is_heading(last) or all(is_heading(x) for x in page.lines):
+    if not is_heading(last) or all(is_heading(x) for x in lines):
         return None  # a page of headings only is a title page
     if not last.bold and last.size < HEADING_SIZE * above[-1].size:
         return None  # the paragraph above goes on
     if any(t.low <= last.middle <= t.high for t in page.tables):
         return None
-    if any(low < last.low for low, _ in page.drawn):
+    if any(
+        low < last.low and left < end and right > start
+        for left, low, right, _ in page.drawn
+    ):
         return None
     return "lone-heading", f"a heading is the last line: {_quote(last.text)}"
 
@@ -281,7 +356,7 @@ def _read_page(page) -> _Page:
         if item.type == raw.FPDF_PAGEOBJ_PATH and right - left < 2 < high - low:
             rules.append(((left + right) / 2, low, high))
         elif min(right - left, high - low) >= 20:
-            drawn.append((low, high))
+            drawn.append((left, low, right, high))
     textpage = page.get_textpage()
     chars = _read_chars(textpage)
     textpage.close()
