@@ -405,7 +405,7 @@ def check_citation_trust_cmd(
 
 
 @main_group.command("check-pdf-layout")
-@click.argument("pdf_file", type=click.Path(dir_okay=False))
+@click.argument("pdf_file", type=click.Path(dir_okay=False, readable=False))
 @click.option(
     "--strict",
     is_flag=True,

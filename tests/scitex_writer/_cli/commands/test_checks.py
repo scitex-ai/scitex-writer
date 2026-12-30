@@ -1,7 +1,10 @@
 """Smoke test: `scitex_writer._cli.commands.checks` imports cleanly."""
 
 import importlib
+import json
+import os
 
+import pytest
 from click.testing import CliRunner
 
 
@@ -40,3 +43,59 @@ def test_check_pdf_layout_exits_nonzero_for_a_file_that_is_no_pdf(tmp_path):
     )
     # Assert
     assert result.return_value == 2
+
+
+def _in_a_closed_folder(tmp_path):
+    folder = tmp_path / "closed"
+    folder.mkdir()
+    (folder / "paper.pdf").write_bytes(b"%PDF-1.4")
+    folder.chmod(0o600)
+    return folder / "paper.pdf"
+
+
+def _without_read_permission(tmp_path):
+    path = tmp_path / "locked.pdf"
+    path.write_bytes(b"%PDF-1.4")
+    path.chmod(0o000)
+    return path
+
+
+def _link_to_itself(tmp_path):
+    path = tmp_path / "loop.pdf"
+    path.symlink_to(path)
+    return path
+
+
+@pytest.fixture(params=[_in_a_closed_folder, _without_read_permission, _link_to_itself])
+def pdf_out_of_reach(request, tmp_path):
+    """A path the system refuses to open, each for another reason."""
+    if os.geteuid() == 0 and request.param is not _link_to_itself:
+        pytest.skip("root may open every file")
+    yield request.param(tmp_path)
+    if (tmp_path / "closed").exists():
+        (tmp_path / "closed").chmod(0o700)
+
+
+def test_check_pdf_layout_exits_two_with_a_message_when_out_of_reach(pdf_out_of_reach):
+    # Arrange
+    module = importlib.import_module("scitex_writer._cli.commands.checks")
+    # Act
+    result = CliRunner().invoke(
+        module.check_pdf_layout_cmd, [str(pdf_out_of_reach)], standalone_mode=False
+    )
+    # Assert
+    assert (result.return_value, "cannot read" in result.output) == (2, True)
+
+
+def test_check_pdf_layout_exits_two_with_json_when_out_of_reach(pdf_out_of_reach):
+    # Arrange
+    module = importlib.import_module("scitex_writer._cli.commands.checks")
+    # Act
+    result = CliRunner().invoke(
+        module.check_pdf_layout_cmd,
+        [str(pdf_out_of_reach), "--json"],
+        standalone_mode=False,
+    )
+    told = json.loads(result.output or "{}")
+    # Assert
+    assert (result.return_value, told.get("exit_code")) == (2, 2)

@@ -498,9 +498,11 @@ def _read(path: Path) -> List[_Page]:
     import pypdfium2 as pdfium
 
     try:
+        with open(path, "rb"):
+            pass  # the system says best why a file is out of reach
         with _open_pdfium(path) as (document, page_count):
             return [_read_page(document, i) for i in range(page_count)]
-    except (pdfium.PdfiumError, FileNotFoundError) as error:
+    except (pdfium.PdfiumError, OSError) as error:
         raise ValueError(f"cannot read {path} as a PDF: {error}") from error
 
 
