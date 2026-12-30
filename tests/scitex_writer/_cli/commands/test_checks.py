@@ -3,6 +3,8 @@
 import importlib
 import json
 import os
+import subprocess
+import sys
 
 import pytest
 from click.testing import CliRunner
@@ -99,3 +101,15 @@ def test_check_pdf_layout_exits_two_with_json_when_out_of_reach(pdf_out_of_reach
     told = json.loads(result.output or "{}")
     # Assert
     assert (result.return_value, told.get("exit_code")) == (2, 2)
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="the system has no named pipes")
+def test_check_pdf_layout_does_not_wait_for_a_pipe_nobody_writes_to(tmp_path):
+    # Arrange
+    pipe = tmp_path / "pipe.pdf"
+    os.mkfifo(pipe)
+    command = [sys.executable, "-m", "scitex_writer", "check-pdf-layout", str(pipe)]
+    # Act
+    result = subprocess.run(command, capture_output=True, text=True, timeout=20)
+    # Assert
+    assert (result.returncode, "not a regular file" in result.stderr) == (2, True)

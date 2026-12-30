@@ -34,7 +34,9 @@ looked at by itself; three columns are not.
 from __future__ import annotations
 
 import ctypes
+import os
 import re
+import stat
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -498,6 +500,8 @@ def _read(path: Path) -> List[_Page]:
     import pypdfium2 as pdfium
 
     try:
+        if not stat.S_ISREG(os.stat(path).st_mode):
+            raise OSError("not a regular file")  # opening a pipe would wait
         with open(path, "rb"):
             pass  # the system says best why a file is out of reach
         with _open_pdfium(path) as (document, page_count):
