@@ -42,6 +42,7 @@ from ._mcp.handlers import check_printed_numbers as _check_printed_numbers
 from ._mcp.handlers import check_ref_integrity as _check_ref_integrity
 from ._mcp.handlers import check_references as _check_references
 from ._mcp.handlers import check_table_decimals as _check_table_decimals
+from ._utils._pdf_layout import layout_findings as _layout_findings
 
 try:
     from scitex_dev.decorators import supports_return_as as _supports_return_as
@@ -514,6 +515,53 @@ def languages(
     return handler(project_dir, language, confirm, by, kind)
 
 
+@_supports_return_as
+def pdf_layout(
+    pdf_file: str,
+    strict: bool = False,
+    handler: _Optional[_Callable[..., list]] = None,
+) -> dict:
+    """Find layout faults a reader sees at once, in any finished PDF.
+
+    Reports a heading alone at the foot of a page, a page that holds only one
+    or two left-over lines, and a narrow table column that is full beside a
+    wide one that is not. The findings are hints: look at the page. A finding
+    is a warning; ``strict=True`` makes it an error with ``exit_code`` 1. A
+    file that cannot be read gives ``exit_code`` 2.
+
+    Returns a dict with ``success``, ``exit_code``, ``stdout``, ``stderr``,
+    and ``summary={passed, warnings, errors}``.
+
+    ``handler`` is the underlying check implementation; it defaults to
+    :func:`scitex_writer._utils._pdf_layout.layout_findings`.
+    """
+    handler = handler or _layout_findings
+    try:
+        found = handler(pdf_file)
+    except ValueError as error:
+        return {
+            "success": False,
+            "exit_code": 2,
+            "stdout": "",
+            "stderr": str(error),
+            "summary": {"passed": 0, "warnings": 0, "errors": 1},
+        }
+    lines = [f"{pdf_file}: {len(found)} layout finding(s)"]
+    lines += [f"  page {x.page}: {x.kind}: {x.message}" for x in found]
+    failed = bool(found) and strict
+    return {
+        "success": not failed,
+        "exit_code": int(failed),
+        "stdout": "\n".join(lines),
+        "stderr": "",
+        "summary": {
+            "passed": int(not found),
+            "warnings": 0 if strict else len(found),
+            "errors": len(found) if strict else 0,
+        },
+    }
+
+
 __all__ = [
     "references",
     "float_order",
@@ -528,6 +576,7 @@ __all__ = [
     "number_literals",
     "printed_numbers",
     "languages",
+    "pdf_layout",
 ]
 
 # EOF

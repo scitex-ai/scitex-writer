@@ -1,0 +1,260 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# File: tests/scitex_writer/_utils/test__pdf_layout.py
+
+"""Layout findings on real PDFs that each test draws with pdfium itself."""
+
+import ctypes
+
+import pypdfium2 as pdfium
+import pypdfium2.raw as raw
+import pytest
+
+from scitex_writer._utils._pdf_layout import layout_findings
+
+WIDTH, HEIGHT, TOP, STEP = 400, 700, 600, 14
+
+
+def _text(pdf, page, x, y, text, font="Helvetica", size=10):
+    item = raw.FPDFPageObj_NewTextObj(pdf.raw, font.encode(), ctypes.c_float(size))
+    data = (text + "\0").encode("utf-16-le")
+    raw.FPDFText_SetText(item, ctypes.cast(data, ctypes.POINTER(raw.FPDF_WCHAR)))
+    raw.FPDFPageObj_Transform(item, 1, 0, 0, 1, x, y)
+    raw.FPDFPage_InsertObject(page.raw, item)
+
+
+def _rule(page, x, low, high):
+    item = raw.FPDFPageObj_CreateNewRect(x, low, 0.5, high - low)
+    raw.FPDFPath_SetDrawMode(item, raw.FPDF_FILLMODE_WINDING, False)
+    raw.FPDFPage_InsertObject(page.raw, item)
+
+
+def _bold(pdf, page, x, y, text):
+    _text(pdf, page, x, y, text, font="Helvetica-Bold")
+
+
+@pytest.fixture
+def draw(tmp_path):
+    """Return a function that writes one PDF from one drawing step per page."""
+
+    def write(*steps, footer=True):
+        pdf = pdfium.PdfDocument.new()
+        for number, step in enumerate(steps, 1):
+            page = pdf.new_page(WIDTH, HEIGHT)
+            step(pdf, page)
+            if footer:
+                _text(pdf, page, 190, 20, f"{number} / {len(steps)}", size=8)
+            page.gen_content()
+        target = tmp_path / "paper.pdf"
+        pdf.save(target)
+        return target
+
+    return write
+
+
+def _body(lines, last_heading=None):
+    def step(pdf, page):
+        for n in range(lines):
+            _text(pdf, page, 40, TOP - n * STEP, f"Plain sentence number {n}.")
+        if last_heading:
+            _bold(pdf, page, 40, TOP - lines * STEP, last_heading)
+
+    return step
+
+
+def _table(edges, columns, head=0):
+    """Columns of text between vertical rules; ``columns`` holds line counts."""
+
+    def step(pdf, page):
+        for n in range(head):
+            _text(pdf, page, 40, TOP - n * STEP, "Lead-in sentence.")
+        top = TOP - head * STEP + 12
+        low = top - max(columns) * STEP - 8
+        for x in edges:
+            _rule(page, x, low, top)
+        for left, count in zip(edges, columns):
+            for n in range(count):
+                _text(pdf, page, left + 3, top - 12 - n * STEP, "word")
+
+    return step
+
+
+def _kinds(path):
+    return [(f.page, f.kind) for f in layout_findings(path)]
+
+
+def test_plain_pages_have_no_findings(draw):
+    # Arrange
+    path = draw(_body(30), _body(12))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == []
+
+
+def test_heading_alone_at_the_foot_of_a_page_is_reported(draw):
+    # Arrange
+    path = draw(_body(30, last_heading="4. How we compare"), _body(12))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == [(1, "lone-heading")]
+
+
+def test_larger_plain_heading_at_the_foot_is_reported(draw):
+    # Arrange
+    def step(pdf, page):
+        _body(30)(pdf, page)
+        _text(pdf, page, 40, TOP - 31 * STEP, "Methods", size=14)
+
+    path = draw(step, _body(12))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == [(1, "lone-heading")]
+
+
+def test_heading_only_a_tenth_larger_than_the_text_is_reported(draw):
+    """Browsers store some fonts without a name, so only the size tells."""
+
+    # Arrange
+    def step(pdf, page):
+        _body(30)(pdf, page)
+        _text(pdf, page, 40, TOP - 31 * STEP, "Methods", size=11)
+
+    path = draw(step, _body(12))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == [(1, "lone-heading")]
+
+
+def test_text_larger_than_a_long_small_table_is_not_a_heading(draw):
+    # Arrange
+    def step(pdf, page):
+        for n in range(30):
+            _text(pdf, page, 40, TOP - n * STEP, f"Small table text {n}", size=8)
+        for n in range(30, 33):
+            _text(pdf, page, 40, TOP - n * STEP, f"Plain sentence number {n}.")
+
+    path = draw(step, step)
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == []
+
+
+def test_heading_at_the_end_of_the_last_page_is_not_reported(draw):
+    # Arrange
+    path = draw(_body(30), _body(12, last_heading="End"))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == []
+
+
+def test_title_page_with_only_large_text_is_not_a_lone_heading(draw):
+    # Arrange
+    def title(pdf, page):
+        for n in range(4):
+            _bold(pdf, page, 40, TOP - n * 30, f"Title line {n}")
+
+    path = draw(title, _body(30))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == []
+
+
+def test_bold_total_row_of_a_table_is_not_a_lone_heading(draw):
+    # Arrange
+    def step(pdf, page):
+        _table([40, 200, 360], [10, 10], head=3)(pdf, page)
+        _bold(pdf, page, 43, TOP - 12 * STEP, "Total")
+
+    path = draw(step, _body(12))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == []
+
+
+def test_heading_with_a_drawing_below_it_is_not_reported(draw):
+    # Arrange
+    def step(pdf, page):
+        _body(10, last_heading="Figure 1")(pdf, page)
+        item = raw.FPDFPageObj_CreateNewRect(40, 100, 300, 200)
+        raw.FPDFPath_SetDrawMode(item, raw.FPDF_FILLMODE_WINDING, False)
+        raw.FPDFPage_InsertObject(page.raw, item)
+
+    path = draw(step, _body(12))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == []
+
+
+def test_page_that_holds_one_left_over_line_is_reported(draw):
+    # Arrange
+    path = draw(_body(30), _body(1), _body(12))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == [(2, "nearly-empty-page")]
+
+
+def test_page_number_does_not_hide_a_nearly_empty_page(draw):
+    # Arrange
+    path = draw(_body(30), _body(1), _body(12), footer=True)
+    without = draw(_body(30), _body(1), _body(12), footer=False)
+    # Act
+    both = (_kinds(path), _kinds(without))
+    # Assert
+    assert both[0] == both[1]
+
+
+def test_narrow_column_with_most_of_the_text_is_reported(draw):
+    # Arrange
+    path = draw(_table([40, 260, 340], [10, 34]))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == [(1, "squeezed-column")]
+
+
+def test_columns_as_wide_as_their_text_needs_are_not_reported(draw):
+    # Arrange
+    path = draw(_table([40, 190, 340], [30, 34]))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == []
+
+
+def test_narrow_column_with_little_text_is_not_reported(draw):
+    # Arrange
+    path = draw(_table([40, 80, 340], [10, 34]))
+    # Act
+    found = _kinds(path)
+    # Assert
+    assert found == []
+
+
+def test_message_names_the_heading(draw):
+    # Arrange
+    path = draw(_body(30, last_heading="4. How we compare"), _body(12))
+    # Act
+    message = layout_findings(path)[0].message
+    # Assert
+    assert "4. How we compare" in message
+
+
+def test_file_that_is_no_pdf_raises(tmp_path):
+    # Arrange
+    path = tmp_path / "broken.pdf"
+    path.write_text("not a PDF")
+    # Act
+    call = pytest.raises(ValueError, match="broken.pdf")
+    # Assert
+    with call:
+        layout_findings(path)

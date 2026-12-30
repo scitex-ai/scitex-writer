@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from scitex_writer import checks
+from scitex_writer._utils._pdf_layout import LayoutFinding
 
 
 class _RecordingHandler:
@@ -42,7 +43,56 @@ def test_module_exports_references_float_order_limits_and_overflow():
         "number_literals",
         "printed_numbers",
         "languages",
+        "pdf_layout",
     ]
+
+
+def _one_heading(pdf_file):
+    return [LayoutFinding(3, "lone-heading", 'a heading is the last line: "Methods"')]
+
+
+def test_pdf_layout_names_page_and_fault():
+    # Arrange
+    # Act
+    result = checks.pdf_layout("paper.pdf", handler=_one_heading)
+    # Assert
+    assert (
+        'page 3: lone-heading: a heading is the last line: "Methods"'
+        in (result["stdout"])
+    )
+
+
+def test_pdf_layout_only_warns_by_default():
+    # Arrange
+    # Act
+    result = checks.pdf_layout("paper.pdf", handler=_one_heading)
+    # Assert
+    assert (result["exit_code"], result["summary"]["warnings"]) == (0, 1)
+
+
+def test_pdf_layout_strict_fails_on_a_finding():
+    # Arrange
+    # Act
+    result = checks.pdf_layout("paper.pdf", strict=True, handler=_one_heading)
+    # Assert
+    assert (result["exit_code"], result["summary"]["errors"]) == (1, 1)
+
+
+def test_pdf_layout_strict_passes_without_findings():
+    # Arrange
+    # Act
+    result = checks.pdf_layout("paper.pdf", strict=True, handler=lambda pdf_file: [])
+    # Assert
+    assert (result["success"], result["exit_code"]) == (True, 0)
+
+
+def test_pdf_layout_reports_a_file_it_cannot_read(tmp_path):
+    # Arrange
+    path = tmp_path / "missing.pdf"
+    # Act
+    result = checks.pdf_layout(str(path))
+    # Assert
+    assert (result["exit_code"], "missing.pdf" in result["stderr"]) == (2, True)
 
 
 def test_languages_forwards_all_arguments_to_handler():
