@@ -13,12 +13,13 @@ works for LaTeX, browser and office output alike. A finding has a level.
 * ``text-overlap``      -- letters are printed on top of other letters
 * ``squeezed-column``   -- a narrow table column wraps its text into long rows
   while a wider column beside it stays half empty
-* ``left-over-lines``   -- the last page holds only one or two lines
 
 ``look``: possible, and only a person who looks at the page can tell.
 
 * ``lone-heading``      -- a heading, or another bold or larger line, is the
   last thing on a page
+* ``left-over-lines``   -- the last page holds only one or two lines; a colophon
+  or an attribution may be short on purpose
 * ``nearly-empty-page`` -- a page holds only one or two lines; a divider does too
 * ``squeezed-column``   -- as above, but without rules between the rows its lines
   may be rows of their own
@@ -190,7 +191,7 @@ def _short_page(
         return None
     message = f"the page holds only: {_quote(' / '.join(x.text for x in page.lines))}"
     if last_page and not all(_is_heading(x, body) for x in page.lines):
-        return ERROR, "left-over-lines", message
+        return LOOK, "left-over-lines", message
     return LOOK, "nearly-empty-page", message
 
 

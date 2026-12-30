@@ -410,6 +410,7 @@ GOOD = {
     "expression at the foot": [_last_line("a(x) + b(x)", "Helvetica", 16), _body(12)],
     "divider": [_body(30), _body(0, last_heading="Appendix"), _body(12)],
     "divider with a subtitle": [_body(30), _part_with_subtitle, _body(12)],
+    "colophon": [_body(30), _body(12), _body(1)],
     "back cover": [_body(30), _body(0, last_heading="Thank you")],
     "column of numbers": [_entries],
 }
@@ -453,13 +454,13 @@ def test_long_narrow_column_without_rules_is_only_a_place_to_look_at(draw):
     assert found == [("look", "squeezed-column")]
 
 
-def test_last_page_with_one_line_left_over_is_an_error(draw):
+def test_last_page_with_one_line_left_over_is_only_a_place_to_look_at(draw):
     # Arrange
     path = draw(*BAD["one line left over"])
     # Act
-    found = _errors(path)
+    found = [(f.level, f.page, f.kind) for f in layout_findings(path)]
     # Assert
-    assert found == [(2, "left-over-lines")]
+    assert found == [("look", 2, "left-over-lines")]
 
 
 @pytest.mark.parametrize("x, y", [(300, 400), (-8, 300), (40, -4), (40, 696)])

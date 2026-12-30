@@ -28,9 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`check-pdf-layout FILE` finds faults a reader sees at once:** it reads the finished PDF, so it also works for
   papers that were not made with LaTeX. `ERROR` is what the positions prove (text off the page, letters on top of
-  each other, a squeezed table column, a last page with one or two lines) and gives exit code 1. `LOOK` lists
-  pages to open and judge, such as a possible heading alone at the foot of a page, and never fails. Also
-  `checks.pdf_layout()`.
+  each other, a squeezed table column) and gives exit code 1. `LOOK` lists pages to open and judge, such as a
+  possible heading alone at the foot of a page or a last page with one or two lines, and never fails, not even
+  with `--strict`. Also `checks.pdf_layout()`.
 
 - **Every page says which draft it is:** `Draft v0.7, 2026-12-26 16:38` at the foot, on the left. The
   version is the paper's git tag; without a tag the line holds date and time. It moves no text. On by

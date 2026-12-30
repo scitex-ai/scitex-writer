@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from scitex_writer import checks
 from scitex_writer._utils._pdf_layout import LayoutFinding
 
@@ -80,6 +82,15 @@ def test_pdf_layout_fails_on_a_proven_fault():
     result = checks.pdf_layout("paper.pdf", handler=_findings("look", "error"))
     # Assert
     assert (result["exit_code"], result["summary"]["errors"]) == (1, 1)
+
+
+@pytest.mark.parametrize("levels, code", [(["look"], 0), (["look", "error"], 1)])
+def test_pdf_layout_strict_fails_on_an_error_and_never_on_a_look(levels, code):
+    # Arrange
+    # Act
+    result = checks.pdf_layout("paper.pdf", strict=True, handler=_findings(*levels))
+    # Assert
+    assert result["exit_code"] == code
 
 
 def test_pdf_layout_passes_without_findings():

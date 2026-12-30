@@ -518,16 +518,18 @@ def languages(
 @_supports_return_as
 def pdf_layout(
     pdf_file: str,
+    strict: bool = False,
     handler: _Optional[_Callable[..., list]] = None,
 ) -> dict:
     """Find layout faults a reader sees at once, in any finished PDF.
 
     ``ERROR`` is what the positions on the page prove: text that runs off the
-    page, letters on top of each other, a squeezed table column, a last page
-    with one or two lines. It gives ``exit_code`` 1. ``LOOK`` is what only a
-    person can judge, such as a possible heading alone at the foot of a page:
-    look at each of these pages. It counts as a warning and never fails. A file
-    that cannot be read gives ``exit_code`` 2.
+    page, letters on top of each other, a squeezed table column. It gives
+    ``exit_code`` 1. ``LOOK`` is what only a person can judge, such as a possible
+    heading alone at the foot of a page or a last page with one or two lines:
+    look at each of these pages. It counts as a warning and never fails.
+    ``strict`` is accepted as in the other checks and changes neither level. A
+    file that cannot be read gives ``exit_code`` 2.
 
     Returns a dict with ``success``, ``exit_code``, ``stdout``, ``stderr``,
     and ``summary={passed, warnings, errors}``.
