@@ -74,7 +74,7 @@ def mcp_install(as_json, dry_run, yes):
     del dry_run, yes  # audit §2 — no-op flags
     from ..mcp import cmd_config
 
-    return cmd_config()
+    return cmd_config(as_json=as_json)
 
 
 @mcp_group.command("list-tools")
@@ -117,7 +117,7 @@ def mcp_doctor(as_json):
     """
     from ..mcp import cmd_doctor
 
-    return cmd_doctor()
+    return cmd_doctor(as_json=as_json)
 
 
 @mcp_group.command("start")

@@ -102,6 +102,15 @@ def test_deps_apt_has_parallel(runner):
     assert "parallel" in result.output
 
 
+def test_deps_apt_includes_the_yaml_reader(runner):
+    # Arrange
+    args = ["list-deps", "--apt"]
+    # Act
+    result = runner.invoke(main_group, args)
+    # Assert
+    assert "yq" in result.output.split()
+
+
 def test_deps_json_lists_packages_in_order(runner):
     # Arrange
     args = ["list-deps", "--json"]

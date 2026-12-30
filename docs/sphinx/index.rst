@@ -3,7 +3,7 @@
 SciTeX Writer - LaTeX Manuscript Compilation
 =============================================
 
-**SciTeX Writer** is a LaTeX manuscript compilation system designed for scientific documents. It provides four interfaces: Python API, CLI, GUI editor, and MCP server for AI agents.
+**SciTeX Writer** is a LaTeX manuscript compilation system designed for scientific documents. You can use it from the shell, Python API, CLI, browser editor, or MCP server.
 
 .. toctree::
    :maxdepth: 2
@@ -23,7 +23,7 @@ Key Features
 
 - **Five Interfaces**: Shell/Make, Python API, CLI, GUI editor, and MCP server
 - **GUI Editor**: Browser-based LaTeX editor with PDF preview (``scitex-writer gui open``)
-- **Container-based Compilation**: Consistent LaTeX compilation across environments
+- **LaTeX Compilation**: Use local tools or an optional TeX Live container
 - **Document Types**: Manuscript, Supplementary, and Revision documents
 - **Bibliography Management**: BibTeX handling with list, add, remove, merge operations
 - **Figure/Table Management**: Automatic format conversion and organization
