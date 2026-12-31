@@ -11,6 +11,7 @@ dependency on the root group, so command modules import them freely.
 from __future__ import annotations
 
 import json
+import shutil
 from dataclasses import asdict, is_dataclass
 
 import click
@@ -43,6 +44,16 @@ def _print_help_recursive(ctx: click.Context, _param, value):
 
 def _emit_json(payload) -> None:
     click.echo(json.dumps(payload, indent=2, default=str))
+
+
+def _warn_if_yq_missing() -> None:
+    """Give human CLI users the next step when yq is missing."""
+    if shutil.which("yq") is None:
+        click.echo(
+            "Install yq from https://github.com/mikefarah/yq and add it to PATH"
+            " before compiling a PDF.",
+            err=True,
+        )
 
 
 # =========================================================================

@@ -15,7 +15,7 @@ from __future__ import annotations
 import click
 
 from .._core import main_group
-from .._helpers import _emit_json
+from .._helpers import _emit_json, _warn_if_yq_missing
 
 # =========================================================================
 # list-engines  (flat verb-noun top-level command, per §1 — same house
@@ -53,6 +53,7 @@ def list_engines_cmd(as_json):
         mark = "✓" if e["available"] else "✗"
         version = e["version"] or ("not available" if not e["available"] else "")
         click.echo(f"  {mark} {e['engine']:<10} ({version:<10}) {e['info']}")
+    _warn_if_yq_missing()
     return 0
 
 

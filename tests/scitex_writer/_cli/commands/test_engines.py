@@ -54,6 +54,16 @@ def test_engines_default_lists_all_three(runner):
     assert all(e in result.output for e in ("tectonic", "latexmk", "3pass"))
 
 
+def test_engines_suggest_installing_yq_when_missing(runner, tmp_path):
+    # Arrange
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    # Act
+    result = runner.invoke(main_group, ["list-engines"], env={"PATH": str(tools)})
+    # Assert
+    assert (result.exit_code, "Install yq" in result.stderr) == (0, True)
+
+
 def test_engines_json_exits_zero(runner):
     # Arrange
     args = ["list-engines", "--json"]

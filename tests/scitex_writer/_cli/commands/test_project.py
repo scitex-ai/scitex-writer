@@ -16,7 +16,10 @@ import json
 import shlex
 from pathlib import Path
 
+from click.testing import CliRunner
+
 from scitex_writer._cli import main
+from scitex_writer._cli._core import main_group
 from scitex_writer._cli.commands import project as project_module
 from scitex_writer._cli.commands.project import refuse_reason
 
@@ -178,6 +181,21 @@ def test_a_non_empty_directory_is_still_not_written_without_yes(tmp_path):
 # ---------------------------------------------------------------------------
 # an existing project: report it, do not re-clone
 # ---------------------------------------------------------------------------
+
+
+def test_a_fresh_project_suggests_installing_yq_when_missing(tmp_path):
+    # Arrange
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    project = tmp_path / "sample paper"
+    # Act
+    result = CliRunner().invoke(
+        main_group,
+        ["create-project", str(project), "--git-strategy", "none"],
+        env={"PATH": str(tools), "SCITEX_WRITER_TEMPLATE_URL": None},
+    )
+    # Assert
+    assert (result.exit_code, "Install yq" in result.stderr) == (0, True)
 
 
 def test_an_existing_workspace_succeeds(tmp_path, capsys):
