@@ -37,6 +37,11 @@
 
 ## Quick Start
 
+Complete [Installation](#installation) before compiling. If Git reports
+`Author identity unknown`, set your identity with
+`git config --global user.name "Your Name"` and
+`git config --global user.email "you@example.com"` before creating the project.
+
 ```bash
 scitex-writer create-project ~/proj/my-paper     # workspace at ~/proj/my-paper/.scitex/writer
 scitex-writer compile-manuscript -p ~/proj/my-paper
@@ -77,12 +82,22 @@ uv pip install "scitex-writer[all]"
 
 `pip install scitex-writer` gives the compile engine; `[all]` adds the desktop
 GUI window, scitex-scholar citation checks and scitex-clew claims. Requires
-Python >= 3.10 and a LaTeX toolchain:
+Python >= 3.10, a LaTeX toolchain, and a working `yq` on `PATH`.
+
+On Ubuntu or Debian, run the apt command printed below as root or with `sudo`.
+If the command omits `yq`, install it separately before compiling. The YAML
+check should print `ready`.
 
 ```bash
-scitex-writer list-deps --apt      # prints the apt-get install line (Ubuntu/Debian)
-scitex-writer list-engines         # which of tectonic / latexmk / 3-pass is available
+scitex-writer list-deps --apt
+sudo apt-get install -y yq jq       # if yq is missing from the printed command
+printf 'writer: ready\n' | yq -r '.writer'
+scitex-writer list-engines
 ```
+
+If Writer reports missing LaTeX tools, install the packages printed by
+`scitex-writer list-deps --apt` and retry. On macOS, use `brew install yq`.
+On other systems, install [Go yq](https://github.com/mikefarah/yq#install).
 
 `pip install -U scitex-writer` upgrades the compile engine for every project;
 projects carry no engine copy. `scitex-writer update-project` previews template
