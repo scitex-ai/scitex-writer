@@ -118,7 +118,7 @@ main() {
 main "$@"
 
 # --------------------------------------------------------------------------------
-# Start of Source Code from: /home/ywatanabe/proj/scitex-writer/scripts/shell/modules/check_dependancy_commands.sh
+# Start of Source Code from: ~/proj/scitex-writer/scripts/shell/modules/check_dependancy_commands.sh
 # --------------------------------------------------------------------------------
 # #!/bin/bash
 # # -*- coding: utf-8 -*-
@@ -469,5 +469,5 @@ main "$@"
 # 
 # # EOF
 # --------------------------------------------------------------------------------
-# End of Source Code from: /home/ywatanabe/proj/scitex-writer/scripts/shell/modules/check_dependancy_commands.sh
+# End of Source Code from: ~/proj/scitex-writer/scripts/shell/modules/check_dependancy_commands.sh
 # --------------------------------------------------------------------------------

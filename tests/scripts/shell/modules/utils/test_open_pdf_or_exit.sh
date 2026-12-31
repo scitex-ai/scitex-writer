@@ -61,7 +61,7 @@ main() {
 main "$@"
 
 # --------------------------------------------------------------------------------
-# Start of Source Code from: /home/ywatanabe/proj/scitex-writer/scripts/shell/modules/utils/open_pdf_or_exit.sh
+# Start of Source Code from: ~/proj/scitex-writer/scripts/shell/modules/utils/open_pdf_or_exit.sh
 # --------------------------------------------------------------------------------
 # #!/bin/bash
 # 
@@ -111,5 +111,5 @@ main "$@"
 # ## EOF
 
 # --------------------------------------------------------------------------------
-# End of Source Code from: /home/ywatanabe/proj/scitex-writer/scripts/shell/modules/utils/open_pdf_or_exit.sh
+# End of Source Code from: ~/proj/scitex-writer/scripts/shell/modules/utils/open_pdf_or_exit.sh
 # --------------------------------------------------------------------------------

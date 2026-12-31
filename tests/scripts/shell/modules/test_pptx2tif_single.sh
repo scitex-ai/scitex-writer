@@ -61,7 +61,7 @@ main() {
 main "$@"
 
 # --------------------------------------------------------------------------------
-# Start of Source Code from: /home/ywatanabe/proj/scitex-writer/scripts/shell/modules/pptx2tif_single.sh
+# Start of Source Code from: ~/proj/scitex-writer/scripts/shell/modules/pptx2tif_single.sh
 # --------------------------------------------------------------------------------
 # #!/bin/bash
 # # -*- coding: utf-8 -*-
@@ -194,9 +194,9 @@ main "$@"
 # { main "$@" ; } 2>&1 | tee "$LOG_PATH"
 # 
 # # Usage:
-# # ./scripts/shell/modules/pptx2tif.sh -i /home/ywatanabe/proj/ripple-wm/paper/manuscript/contents/figures/contents/.10_vswr_jump.pptx
+# # ./scripts/shell/modules/pptx2tif.sh -i figures/example.pptx
 # 
 # # EOF
 # --------------------------------------------------------------------------------
-# End of Source Code from: /home/ywatanabe/proj/scitex-writer/scripts/shell/modules/pptx2tif_single.sh
+# End of Source Code from: ~/proj/scitex-writer/scripts/shell/modules/pptx2tif_single.sh
 # --------------------------------------------------------------------------------
