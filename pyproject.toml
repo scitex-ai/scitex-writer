@@ -387,7 +387,7 @@ select = ["E", "F", "W", "I"]
 ignore = ["E501"]
 
 [tool.scitex-linter]
-library_dirs = ["src", "tests", "examples", ".github/ci/writer_release_identity"]
+library_dirs = ["src", "tests", "examples"]
 
 [tool.ruff.lint.per-file-ignores]
 # Legacy scripts - more lenient
