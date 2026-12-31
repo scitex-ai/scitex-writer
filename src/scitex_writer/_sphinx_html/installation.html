@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Installation &mdash; SciTeX Writer v2.65.0</title>
+  <title>Installation &mdash; SciTeX Writer v2.66.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -14,7 +14,7 @@
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=7631db0c"></script>
+      <script src="_static/documentation_options.js?v=e44e05e7"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -234,6 +234,10 @@ sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w
 <code class="docutils literal notranslate"><span class="pre">scitex-writer</span> <span class="pre">list-deps</span> <span class="pre">--apt</span></code> and retry. On macOS, use <code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">install</span> <span class="pre">yq</span></code>.
 On other systems, follow the <a class="reference external" href="https://github.com/mikefarah/yq#install">Go yq installation guide</a>. Run <code class="docutils literal notranslate"><span class="pre">scitex-writer</span> <span class="pre">list-engines</span></code>
 to check which LaTeX engines are available.</p>
+<p>To build the optional Writer-managed TeX Live
+image, install Apptainer and run <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pip</span> <span class="pre">install</span> <span class="pre">scitex-container</span></code> in
+the Writer environment. Then run
+<code class="docutils literal notranslate"><span class="pre">scitex-writer</span> <span class="pre">containers</span> <span class="pre">install</span> <span class="pre">texlive</span> <span class="pre">--yes</span></code>.</p>
 </section>
 <section id="verification">
 <h2>Verification<a class="headerlink" href="#verification" title="Link to this heading"></a></h2>

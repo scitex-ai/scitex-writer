@@ -17,16 +17,28 @@ Complete installation instructions for SciTeX Writer for different environments 
 
 ## Quick Start
 
+Install Writer in your Python environment:
+
 ```bash
-# 1. Clone or download the repository
-git clone https://github.com/scitex-ai/scitex-writer.git
-cd scitex-writer
-
-# 2. Run compilation (auto-checks dependencies)
-./scripts/shell/compile_manuscript.sh
-
-# 3. If dependencies missing, install suggested packages and retry
+python -m pip install scitex-writer
+scitex-writer --help
+scitex-writer list-engines
 ```
+
+Compilation needs a LaTeX engine and a working `yq` on `PATH`. On Ubuntu
+and Debian, run `scitex-writer list-deps --apt` and use the printed command
+to install missing system packages. It includes `yq`, whose apt package
+depends on `jq`. On macOS, use `brew install yq`. On other systems, install
+[Mike Farah's Go yq](https://github.com/mikefarah/yq) and put it on `PATH`.
+
+Check that yq can read YAML before compiling. This should print `ready`.
+
+```bash
+printf 'writer: ready\n' | yq -r '.writer'
+```
+The `scitex-writer[all]` extra adds the desktop window and optional
+integrations. Follow the [quick start](01_GUIDE_QUICK_START.md) to create
+and compile a paper.
 
 ---
 
@@ -42,6 +54,7 @@ cd scitex-writer
 | Package | Purpose | Ubuntu/Debian | macOS |
 |---------|---------|---------------|-------|
 | `texlive-latex-extra` | LaTeX core + packages | `apt-get install` | `brew install texlive` |
+| `yq` | Read manuscript YAML configuration | `apt-get install yq` | `brew install yq` |
 | `latexdiff` | Diff PDF generation | `apt-get install` | `brew install latexdiff` |
 | `parallel` | Parallel job execution | `apt-get install` | `brew install parallel` |
 | `imagemagick` | Image format conversion | `apt-get install` | `brew install imagemagick` |
@@ -52,10 +65,9 @@ cd scitex-writer
 | Package | Purpose | When Needed |
 |---------|---------|------------|
 | `python3-pip` | Python package manager | Python integration |
-| `flask` | Web framework | GUI editor (`uv pip install 'scitex-writer[all]'`) |
+| `pywebview` | Desktop editor window | Included in `scitex-writer[all]` |
 | `git-lfs` | Large file storage | Binary assets in git |
-| `docker` | Container runtime | Docker-based workflows |
-| `singularity` | Container runtime | HPC environments |
+| `apptainer` | Container runtime | Optional Writer-managed TeX Live image |
 
 ---
 
@@ -72,7 +84,7 @@ cd scitex-writer
 sudo apt-get update
 
 # 2. Install core dependencies
-sudo apt-get install texlive-latex-extra latexdiff parallel imagemagick ghostscript
+sudo apt-get install texlive-latex-extra latexdiff parallel imagemagick ghostscript yq
 
 # 3. Clone repository
 git clone https://github.com/scitex-ai/scitex-writer.git
@@ -99,7 +111,7 @@ SUCC: TOTAL COMPILATION TIME: 15s
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
 # 2. Install dependencies
-brew install texlive latexdiff parallel imagemagick ghostscript
+brew install texlive latexdiff parallel imagemagick ghostscript yq
 
 # 3. Clone repository
 git clone https://github.com/scitex-ai/scitex-writer.git
@@ -118,7 +130,7 @@ wsl --install Ubuntu-22.04
 
 # 2. Open Ubuntu terminal and run Ubuntu instructions above
 sudo apt-get update
-sudo apt-get install texlive-latex-extra latexdiff parallel imagemagick ghostscript
+sudo apt-get install texlive-latex-extra latexdiff parallel imagemagick ghostscript yq
 git clone https://github.com/scitex-ai/scitex-writer.git
 cd scitex-writer
 ./scripts/shell/compile_manuscript.sh
@@ -128,56 +140,17 @@ cd scitex-writer
 
 ### Container-Based
 
-**Best for**: Guaranteed consistency, CI/CD, no local setup needed
-
-#### Docker
-
-```bash
-# 1. Build image (optional, pulls pre-built by default)
-docker build -t scitex-writer:latest .
-
-# 2. Run container
-docker run --rm -v $(pwd):/work scitex-writer:latest \
-  ./scripts/shell/compile_manuscript.sh
-
-# 3. View output
-ls -la manuscript.pdf
-```
-
-**docker-compose.yml** example:
-```yaml
-version: '3'
-services:
-  scitex:
-    image: scitex-writer:latest
-    volumes:
-      - .:/work
-    command: ./scripts/shell/compile_manuscript.sh
-```
-
-**GUI Editor via Docker**:
-```bash
-# Build GUI image (includes Flask + LaTeX)
-docker build -f scripts/containers/Dockerfile.gui -t scitex-writer-gui .
-
-# Run (opens on http://localhost:31298)
-docker run --rm -p 31298:31298 -v $(pwd):/workspace scitex-writer-gui
-```
-
-#### Singularity (HPC)
+On a machine with Apptainer, install `scitex-container` in the Writer Python
+environment before building the TeX Live container:
 
 ```bash
-# 1. Build Singularity image
-singularity build scitex-writer.sif docker://ywatanabe1989/scitex-writer:latest
-
-# 2. Run compilation
-singularity exec scitex-writer.sif ./scripts/shell/compile_manuscript.sh
-
-# 3. Or bind to local directory
-singularity run --bind $(pwd):/work scitex-writer.sif
+python -m pip install scitex-container
+scitex-writer containers install texlive --dry-run
+scitex-writer containers install texlive --yes
 ```
 
----
+The dry run previews the action. The final command builds the image locally.
+See `scitex-writer containers install --help` for the destination and options.
 
 ### HPC/Cluster Environments
 
@@ -336,16 +309,10 @@ chmod 644 scripts/shell/.compile_manuscript.sh.log
 ./scripts/shell/compile_manuscript.sh
 ```
 
-#### Issue: "Container not found" or "Singularity image error"
+#### Issue: TeX Live container unavailable
 
-**Solution**: Pull/build container
-```bash
-# Docker
-docker pull ywatanabe1989/scitex-writer:latest
-
-# Singularity
-singularity pull scitex-writer.sif docker://ywatanabe1989/scitex-writer:latest
-```
+Run `scitex-writer list-engines` to check the available engines. For a
+Writer-managed image, use the [Apptainer setup](#container-based).
 
 ### Getting Help
 
@@ -382,5 +349,5 @@ After successful installation:
   - Windows 11 (WSL2)
   - CentOS/RHEL 7+
 - **LaTeX**: TeX Live 2020+ recommended
-- **Python**: 3.8+ for Python API
+- **Python**: 3.10 or newer
 - **Last Updated**: 2025-11-10

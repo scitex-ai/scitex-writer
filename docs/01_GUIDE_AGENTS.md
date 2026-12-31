@@ -5,13 +5,14 @@ Complete guide for AI agents to create scientific manuscripts using SciTeX Write
 ## Quick Start
 
 ```bash
-export SCITEX_WRITER_DOC_TYPE=manuscript
-./compile_manuscript
-
-# Output
-manuscript: 01_manuscript/manuscript.pdf
-changes: 01_manuscript/diff.pdf
+scitex-writer create-project ./my-paper
+cd ./my-paper/.scitex/writer
+scitex-writer compile-manuscript
 ```
+
+The output is `01_manuscript/manuscript.pdf`. When a previous build can be
+compared, the diff is `01_manuscript/manuscript_diff.pdf`. Paths below are
+relative to this workspace.
 
 ## Project to Manuscript Workflow
 
@@ -22,15 +23,15 @@ Use symlinks to maintain single source of truth (don't copy):
 ```bash
 # Link figures
 ln -s ~/proj/my-research/scripts/analysis/output/fig1.png \
-      01_manuscript/contents/figures/caption_and_media/.01_seizure_prediction.png
+      01_manuscript/contents/figures/caption_and_media/01_simulated_temperature.png
 
 # Link tables
 ln -s ~/proj/my-research/data/results/performance.csv \
-      01_manuscript/contents/tables/caption_and_media/.01_performance.csv
+      01_manuscript/contents/tables/caption_and_media/01_performance.csv
 
 # Link diagrams
 ln -s ~/proj/my-research/docs/workflow.mmd \
-      01_manuscript/contents/figures/caption_and_media/.02_workflow.mmd
+      01_manuscript/contents/figures/caption_and_media/02_workflow.mmd
 ```
 
 ### 2. Write Content
@@ -40,55 +41,52 @@ Edit files in `01_manuscript/contents/`:
 ```latex
 % introduction.tex
 \section{Introduction}
-Neural interactions through phase-amplitude coupling...
+This example compares two simulated temperature sensors.
 
 % Reference figures
-As shown in Figure~\ref{fig:01_seizure_prediction}...
+As shown in Figure~\ref{fig:01_simulated_temperature}...
 
-% Citations (from 00_shared/bibliography.bib)
-Previous work \cite{Tort2010} demonstrated...
+% Citations (from 00_shared/bib_files/bibliography.bib)
+Use \cite{example-key} after adding that key to the bibliography.
 ```
 
 Note: Bibliography is 00_shared:
-- Edit: `00_shared/bibliography.bib`
+- Edit: `00_shared/bib_files/bibliography.bib`
 - Used by: manuscript, supplementary, revision
 
 ### 3. Add Figure Captions
 
-Create `01_manuscript/contents/figures/caption_and_media/.01_seizure_prediction.tex`:
+Create `01_manuscript/contents/figures/caption_and_media/01_simulated_temperature.tex`:
 
 ```latex
-\textbf{Seizure prediction performance.}
-(A) ROC curves across patients.
-(B) Feature importance analysis.
-(C) Temporal dynamics of prediction confidence.
+\caption{\textbf{Simulated temperature readings.}
+(A) Readings from sensor A.
+(B) Readings from sensor B.}
 ```
 
 ### 4. Compile
 
 ```bash
-./compile_manuscript  # Everything handled automatically
+scitex-writer compile-manuscript  # Everything handled automatically
 ```
 
 ## File Naming Rules
 
-### CRITICAL: Naming Conventions
+### Suggested Numbered Names
 
-**Figures**: `.XX_descriptive_name.{jpg|png|tif|mmd}`
-- Must start with `.`
+**Figures**: `XX_descriptive_name.{jpg|png|tif|mmd}`
 - XX = two-digit number (01, 02, 03...)
 - descriptive_name = lowercase with underscores
-- Example: `.01_seizure_prediction.png`
+- Example: `01_simulated_temperature.png`
 
-**Tables**: `.XX_descriptive_name.csv`
-- Must start with `.`
+**Tables**: `XX_descriptive_name.csv`
 - XX = two-digit number
 - descriptive_name = lowercase with underscores
-- Example: `.01_patient_demographics.csv`
+- Example: `01_simulated_readings.csv`
 
 **Captions**: Same name with `.tex` extension
-- `.01_seizure_prediction.tex` (figure caption)
-- `.01_patient_demographics.tex` (table caption)
+- `01_simulated_temperature.tex` (figure caption)
+- `01_simulated_readings.tex` (table caption)
 
 ### LaTeX Citation Syntax
 
@@ -103,32 +101,26 @@ Create `01_manuscript/contents/figures/caption_and_media/.01_seizure_prediction.
 
 ### Directory Layout
 
-```
-01_manuscript/
-├── manuscript.tex               # Main entry point
-├── contents/
-│   ├── abstract.tex
-│   ├── introduction.tex
-│   ├── methods.tex
-│   ├── results.tex
-│   ├── discussion.tex
-│   ├── figures/
-│   │   ├── caption_and_media/  # Place figure files here
-│   │   │   ├── .01_figure.png
-│   │   │   └── .01_figure.tex
-│   │   └── compiled/            # Auto-generated
-│   └── tables/
-│       ├── caption_and_media/  # Place table files here
-│       │   ├── .01_table.csv
-│       │   └── .01_table.tex
-│       └── compiled/            # Auto-generated
+```text
+.scitex/writer/
 ├── 00_shared/
 │   ├── authors.tex
 │   ├── title.tex
 │   ├── keywords.tex
-│   └── bibliography.bib
-└── scripts/
-    └── (compilation scripts)
+│   └── bib_files/bibliography.bib
+├── 01_manuscript/
+│   ├── base.tex
+│   └── contents/
+│       ├── abstract.tex
+│       ├── introduction.tex
+│       ├── methods.tex
+│       ├── results.tex
+│       ├── discussion.tex
+│       ├── figures/caption_and_media/
+│       └── tables/caption_and_media/
+├── 02_supplementary/
+├── 03_revision/
+└── config/
 ```
 
 ### Content Sections
@@ -148,43 +140,21 @@ Detailed discussion of related research...
 
 ## Compilation Options
 
-### Full Compilation
 ```bash
-./compile_manuscript  # Full document with all features
+scitex-writer compile-manuscript
+scitex-writer compile-manuscript --draft --no-diff
+scitex-writer compile-manuscript --help
 ```
 
-### With Figure Processing
-```bash
-./compile_manuscript --figs
-./compile_manuscript -f
-```
-
-Processes:
-- PowerPoint to PNG conversion
-- Image cropping and normalization
-- Caption integration
-- Resolution optimization
-
-### View Differences
-```bash
-./compile_manuscript --diff
-```
-
-Shows change tracking from previous version
-
-### Debug Mode
-```bash
-./compile_manuscript --debug
-```
-
-Provides verbose output and keeps intermediate files
+A full build processes figures and tables. The draft command uses a faster
+build and skips the comparison PDF. Inspect the build output for errors.
 
 ## Using with LLMs
 
 ### Workflow for Claude, GPT, etc.
 
 1. **Provide context**:
-   - Share research outputs (figures, tables, raw data)
+   - For a demonstration, use invented examples. Share research materials only when they are cleared for use with the service.
    - Provide manuscript skeleton or outlines
 
 2. **Request manuscript generation**:
@@ -203,13 +173,13 @@ Provides verbose output and keeps intermediate files
 ### Example Prompt
 
 ```
-Create a manuscript introduction for a paper on seizure prediction using PAC analysis.
+Draft a LaTeX introduction for an invented comparison of two temperature sensors.
 
 Requirements:
 - Use LaTeX formatting
 - Include references to Figure 1 and Table 1
 - 500-700 words
-- Research context: your research dataset
+- Research context: simulated readings, with no real observations
 
 Structure:
 - Motivate the problem (2 paragraphs)
@@ -221,54 +191,50 @@ Structure:
 
 ### Adding Figures for LLM Processing
 
-1. **Generate figure** (Python, R, etc.):
-```python
-import matplotlib.pyplot as plt
-plt.savefig('seizure_prediction.png', dpi=300)
-```
+1. **Choose a figure**: use a PNG of invented temperature readings.
 
 2. **Link to manuscript**:
 ```bash
-ln -s /path/to/seizure_prediction.png \
-      01_manuscript/contents/figures/caption_and_media/.01_seizure_prediction.png
+ln -s /path/to/simulated_temperature.png \
+      01_manuscript/contents/figures/caption_and_media/01_simulated_temperature.png
 ```
 
 3. **Create caption** (LLM can help):
 ```latex
-% File: .01_seizure_prediction.tex
-\caption{\textbf{Seizure prediction performance.}
-(A) ROC curves for single-patient models...
-(B) Comparison across all patients...}
+% File: 01_simulated_temperature.tex
+\caption{\textbf{Simulated temperature readings.}
+(A) Readings from sensor A.
+(B) Readings from sensor B.}
 % width=0.9\textwidth
 ```
 
 4. **Reference in text**:
 ```latex
-Figure~\ref{fig:01_seizure_prediction} shows...
+Figure~\ref{fig:01_simulated_temperature} shows...
 ```
 
 ## Table Workflow
 
 ### Adding Tables for LLM Processing
 
-1. **Generate table** (CSV format):
+1. **Use invented readings** (CSV format):
 ```csv
-Patient,Accuracy,Sensitivity,Specificity
-P001,0.92,0.89,0.94
-P002,0.88,0.85,0.91
+Sensor,MeanTemperatureC,ReadingCount
+A,20.1,10
+B,20.4,10
 ```
 
 2. **Link to manuscript**:
 ```bash
 ln -s /path/to/results.csv \
-      01_manuscript/contents/tables/caption_and_media/.01_results.csv
+      01_manuscript/contents/tables/caption_and_media/01_results.csv
 ```
 
 3. **Create caption**:
 ```latex
-% File: .01_results.tex
-\caption{\textbf{Classification performance.}
-Summary of accuracy, sensitivity, and specificity...}
+% File: 01_results.tex
+\caption{\textbf{Simulated sensor readings.}
+Mean temperature and number of readings per sensor.}
 % alignment=auto
 % fontsize=small
 ```
@@ -282,9 +248,9 @@ Table~\ref{tab:01_results} presents...
 
 ### Track Manuscript Changes
 
-Each compilation creates diff with previous version:
+When a previous build can be compared, a full build produces:
 ```
-01_manuscript/diff.pdf      # Shows all changes
+01_manuscript/manuscript_diff.pdf      # Shows all changes
 01_manuscript/manuscript.pdf # Current version
 ```
 
@@ -303,12 +269,12 @@ git diff HEAD~1  # See what changed in this commit
 **Figure not appearing**
 - Check file path and naming
 - Verify .PNG and .TEX files have same base name
-- Examine debug output with `--debug` flag
+- Examine the compile output and the LaTeX log
 
 **Bibliography errors**
-- Ensure `00_shared/bibliography.bib` is valid
+- Ensure `00_shared/bib_files/bibliography.bib` is valid
 - Verify all \cite{} keys exist in bibliography
-- Run `./compile_manuscript` again if keys were added
+- Run `scitex-writer compile-manuscript` again if keys were added
 
 **Compilation fails**
 - Check for LaTeX syntax errors in content
@@ -325,7 +291,7 @@ git diff HEAD~1  # See what changed in this commit
 
 ### Custom LaTeX Templates
 
-Override default styling by editing files in `styles/`:
+Override default styling by editing files in `00_shared/latex_styles/`:
 - Document class options
 - Color schemes
 - Font selections
@@ -353,5 +319,4 @@ Create additional documents in `02_supplementary/`:
 ## Resources
 
 - See `01_GUIDE_CONTENT_CREATION.md` for detailed figure/table guide
-- Check `to_claude/guidelines/` for language-specific standards
-- Review `structure/` directory for repository organization
+- See the [quick start](01_GUIDE_QUICK_START.md) for the workspace layout

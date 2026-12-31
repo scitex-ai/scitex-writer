@@ -55,6 +55,11 @@ On other systems, follow the `Go yq installation guide
 <https://github.com/mikefarah/yq#install>`_. Run ``scitex-writer list-engines``
 to check which LaTeX engines are available.
 
+To build the optional Writer-managed TeX Live
+image, install Apptainer and run ``python -m pip install scitex-container`` in
+the Writer environment. Then run
+``scitex-writer containers install texlive --yes``.
+
 Verification
 ------------
 
