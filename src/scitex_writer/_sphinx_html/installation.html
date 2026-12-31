@@ -51,7 +51,7 @@
 <li class="toctree-l2"><a class="reference internal" href="#requirements">Requirements</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#install-from-pypi">Install from PyPI</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#install-from-source">Install from Source</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#docker-setup">Docker Setup</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#latex-setup">LaTeX Setup</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#verification">Verification</a></li>
 </ul>
 </li>
@@ -194,7 +194,8 @@
 <h2>Requirements<a class="headerlink" href="#requirements" title="Link to this heading"></a></h2>
 <ul class="simple">
 <li><p>Python 3.10 or higher</p></li>
-<li><p>Docker (for container-based LaTeX compilation)</p></li>
+<li><p>A LaTeX toolchain to build PDFs</p></li>
+<li><p>A working <code class="docutils literal notranslate"><span class="pre">yq</span></code> on <code class="docutils literal notranslate"><span class="pre">PATH</span></code> to read the manuscript configuration</p></li>
 </ul>
 </section>
 <section id="install-from-pypi">
@@ -214,19 +215,25 @@ pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </s
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span><span class="s2">".[dev]"</span>
 </pre></div>
 </div>
-<p>With GUI editor (requires Flask):</p>
+<p>With the desktop editor and optional integrations:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'scitex-writer[all]'</span>
 </pre></div>
 </div>
 </section>
-<section id="docker-setup">
-<h2>Docker Setup<a class="headerlink" href="#docker-setup" title="Link to this heading"></a></h2>
-<p>SciTeX Writer uses Docker for consistent LaTeX compilation. Make sure Docker is installed and running:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Verify Docker is available</span>
-docker<span class="w"> </span>--version
+<section id="latex-setup">
+<h2>LaTeX Setup<a class="headerlink" href="#latex-setup" title="Link to this heading"></a></h2>
+<p>On Ubuntu or Debian, run the command printed by <code class="docutils literal notranslate"><span class="pre">scitex-writer</span> <span class="pre">list-deps</span>
+<span class="pre">--apt</span></code> as root or with <code class="docutils literal notranslate"><span class="pre">sudo</span></code>. If that command omits <code class="docutils literal notranslate"><span class="pre">yq</span></code>, install it
+separately before compiling. The YAML check should print <code class="docutils literal notranslate"><span class="pre">ready</span></code>.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>scitex-writer<span class="w"> </span>list-deps<span class="w"> </span>--apt
+sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>yq<span class="w"> </span>jq<span class="w">       </span><span class="c1"># if yq is missing from the printed command</span>
+<span class="nb">printf</span><span class="w"> </span><span class="s1">'writer: ready\n'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>yq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.writer'</span>
 </pre></div>
 </div>
-<p>The compilation system will automatically pull the required LaTeX image when needed.</p>
+<p>If Writer reports missing LaTeX tools, install the packages printed by
+<code class="docutils literal notranslate"><span class="pre">scitex-writer</span> <span class="pre">list-deps</span> <span class="pre">--apt</span></code> and retry. On macOS, use <code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">install</span> <span class="pre">yq</span></code>.
+On other systems, follow the <a class="reference external" href="https://github.com/mikefarah/yq#install">Go yq installation guide</a>. Run <code class="docutils literal notranslate"><span class="pre">scitex-writer</span> <span class="pre">list-engines</span></code>
+to check which LaTeX engines are available.</p>
 </section>
 <section id="verification">
 <h2>Verification<a class="headerlink" href="#verification" title="Link to this heading"></a></h2>

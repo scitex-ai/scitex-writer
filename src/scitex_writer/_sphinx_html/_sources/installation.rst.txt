@@ -5,7 +5,8 @@ Requirements
 ------------
 
 - Python 3.10 or higher
-- Docker (for container-based LaTeX compilation)
+- A LaTeX toolchain to build PDFs
+- A working ``yq`` on ``PATH`` to read the manuscript configuration
 
 Install from PyPI
 -----------------
@@ -29,23 +30,30 @@ For development:
 
     pip install -e ".[dev]"
 
-With GUI editor (requires Flask):
+With the desktop editor and optional integrations:
 
 .. code-block:: bash
 
     uv pip install 'scitex-writer[all]'
 
-Docker Setup
-------------
+LaTeX Setup
+-----------
 
-SciTeX Writer uses Docker for consistent LaTeX compilation. Make sure Docker is installed and running:
+On Ubuntu or Debian, run the command printed by ``scitex-writer list-deps
+--apt`` as root or with ``sudo``. If that command omits ``yq``, install it
+separately before compiling. The YAML check should print ``ready``.
 
 .. code-block:: bash
 
-    # Verify Docker is available
-    docker --version
+    scitex-writer list-deps --apt
+    sudo apt-get install -y yq jq       # if yq is missing from the printed command
+    printf 'writer: ready\n' | yq -r '.writer'
 
-The compilation system will automatically pull the required LaTeX image when needed.
+If Writer reports missing LaTeX tools, install the packages printed by
+``scitex-writer list-deps --apt`` and retry. On macOS, use ``brew install yq``.
+On other systems, follow the `Go yq installation guide
+<https://github.com/mikefarah/yq#install>`_. Run ``scitex-writer list-engines``
+to check which LaTeX engines are available.
 
 Verification
 ------------
