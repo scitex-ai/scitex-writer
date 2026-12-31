@@ -33,6 +33,10 @@ from ._mcp.utils import resolve_project_path as _resolve_project_path
 from ._utils._added_media import copy_is_refused as _copy_is_refused
 from ._utils._added_media import differs_from as _differs_from
 from ._utils._added_media import link_target as _link_target
+from ._utils._gone_links import ENDINGS as _ENDINGS
+from ._utils._gone_links import TABLES as _TABLES
+from ._utils._gone_links import gone_links as _gone_links
+from ._utils._gone_links import problem as _problem
 from ._utils._saving import float_version as _float_version
 from ._utils._saving import refused as _refused
 from ._utils._saving import save_float as _save_float
@@ -58,7 +62,9 @@ def list(
 
     Returns:
         Dict with tables list and count. The ``version`` of a table is what
-        ``add`` takes to replace it safely.
+        ``add`` takes to replace it safely. ``problem`` is there when the
+        table is a link and its file is gone or cannot be read; ``version``
+        is None then.
     """
     try:
         project_path = _resolve_project_path(project_dir)
@@ -78,8 +84,17 @@ def list(
         if not table_dir.exists():
             return {"success": True, "tables": [], "count": 0}
 
+        problems = {}
+        for link in _gone_links(table_dir, _ENDINGS[_TABLES]):
+            problems.setdefault(link.stem, []).append(
+                _problem(link, _TABLES, project_path)
+            )
+
         tables = []
-        for csv_file in sorted(table_dir.glob("*.csv")):
+        # A link whose file is gone is a table, too, whatever its ending.
+        found = {p.with_suffix(".csv") for p in table_dir.glob("*.csv")}
+        found |= {table_dir / f"{stem}.csv" for stem in problems}
+        for csv_file in sorted(found):
             caption_file = csv_file.with_suffix(".tex")
             tables.append(
                 {
@@ -89,8 +104,13 @@ def list(
                     if caption_file.exists()
                     else None,
                     "has_caption": caption_file.exists(),
-                    "version": _float_version(
-                        table_dir, [caption_file.name, csv_file.name]
+                    "version": None
+                    if csv_file.stem in problems
+                    else _float_version(table_dir, [caption_file.name, csv_file.name]),
+                    **(
+                        {"problem": "; ".join(problems[csv_file.stem])}
+                        if csv_file.stem in problems
+                        else {}
                     ),
                 }
             )
@@ -127,7 +147,8 @@ def add(
             scripts/ is linked instead of copied, when csv_content is its text.
 
     Returns:
-        Dict with csv_path, caption_path, label, version, replaced, and
+        Dict with csv_path, caption_path, label, version, replaced,
+        ``linked_to`` when the file is linked and not copied, and
         ``warning`` when csv_content is not the text of ``source``, or when
         the author's own rule will refuse the copy.
     """
@@ -176,6 +197,7 @@ def add(
             "caption_path": str(caption_path),
             "label": label,
             **saved,
+            **({"linked_to": str(link_to)} if link_to else {}),
             **({"warning": " ".join(warnings)} if warnings else {}),
         }
     except Exception as e:
@@ -213,10 +235,10 @@ def remove(
         caption_path = table_dir / f"{name}.tex"
 
         removed = []
-        if csv_path.exists():
+        if csv_path.exists() or csv_path.is_symlink():
             csv_path.unlink()
             removed.append(str(csv_path))
-        if caption_path.exists():
+        if caption_path.exists() or caption_path.is_symlink():
             caption_path.unlink()
             removed.append(str(caption_path))
 
@@ -264,7 +286,7 @@ def archive(
         archived = []
         for ext in [".csv", ".tex"]:
             src = table_dir / f"{name}{ext}"
-            if src.exists():
+            if src.exists() or src.is_symlink():
                 dest = legacy_dir / src.name
                 _shutil.move(str(src), str(dest))
                 archived.append({"from": str(src), "to": str(dest)})

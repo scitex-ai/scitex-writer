@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.66.0] - 2026-12-31
+
+The public 2.66.0 release includes the changes listed under 2.64.0 and 2.65.0.
+
+### Added
+
+- **`check-pdf-layout FILE` finds faults a reader sees at once:** it reads the finished PDF, so it also works for
+  papers that were not made with LaTeX. `ERROR` is what the positions prove (text off the page, letters on top of
+  each other, a squeezed table column) and gives exit code 1. `LOOK` lists pages to open and judge, such as a
+  possible heading alone at the foot of a page or a last page with one or two lines, and never fails, not even
+  with `--strict`. Also `checks.pdf_layout()`.
+
+- The onboarding test installs Writer from PyPI on a clean GitHub runner and compiles a sample manuscript.
+  The installation guides cover Git identity, TeX and yq.
+
+### Fixed
+
+- Creating a project in an existing empty directory uses that directory.
+- MCP JSON output stays machine-readable.
+- PDF figure export uses PDFium and handles page rotation and the full page box.
+- The PyPI README links to the published documentation.
+
+## [2.65.0] - 2026-12-27
+
 ### Added
 
 - **The editor opens a paper in its other languages:** beside the section list one chooses, for example, `English` or
@@ -26,12 +50,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   an error; a paragraph that changed on one side since both were confirmed is named as behind. It cannot
   tell whether a translation is right. Also `checks.languages()` and `writer_checks_languages`.
 
-- **`check-pdf-layout FILE` finds faults a reader sees at once:** it reads the finished PDF, so it also works for
-  papers that were not made with LaTeX. `ERROR` is what the positions prove (text off the page, letters on top of
-  each other, a squeezed table column) and gives exit code 1. `LOOK` lists pages to open and judge, such as a
-  possible heading alone at the foot of a page or a last page with one or two lines, and never fails, not even
-  with `--strict`. Also `checks.pdf_layout()`.
-
 - **Every page says which draft it is:** `Draft v0.7, 2026-12-26 16:38` at the foot, on the left. The
   version is the paper's git tag; without a tag the line holds date and time. It moves no text. On by
   default; for the submission set `paper_version: false` in `config.yaml`.
@@ -45,10 +63,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An Excel number keeps the zeros Excel shows:** a cell shown as 0.40 is printed as 0.40, no longer as
+  0.4. Zeros are only added; a number with more digits than Excel shows is not rounded.
+
+## [2.64.0] - 2026-12-26
+
+Not published as a separate PyPI release.
+
+### Fixed
+
 - **Tables made from a CSV printed rounded numbers; look at the papers you made with 2.0.0 to 2.63.0,
   also those already sent.** Decimal numbers were cut to three places without a word: p = 0.04996
   became 0.05. A number below 0.01 got three figures (0.0012345 became 1.23e-03), and a column was
-  filled with zeros (0.5 became 0.50). A table now prints its CSV or Excel numbers as they are.
+  filled with zeros (0.5 became 0.50). **Zeros at the end were lost as well: 0.40 became 0.4.** A table
+  now prints the numbers of its CSV as they are written, 0.40 as 0.40, and those of an Excel sheet as
+  they are stored: a cell that Excel shows as 0.40 but stores as 0.4 is still printed as 0.4.
   - **Find them**: `scitex-writer check-printed-numbers` names file, line, the number as written and as
     it was printed (`cells_changed` in Python and `--json`). A compile says once which tables changed.
   - **Repair it**: compile again with this version; `update-project` is not needed.
@@ -56,8 +85,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `df.to_csv(path, float_format="%.3f")`. A table with long numbers becomes wider, so its text is
     scaled down more. `table_decimals` now names a column whose numbers have different lengths; with
     the level `error` this stops a compile that passed before.
-- **An Excel number keeps the zeros Excel shows:** a cell shown as 0.40 is printed as 0.40, no longer as
-  0.4. Zeros are only added; a number with more digits than Excel shows is not rounded.
 - `csv2latex` and the preview picture of a CSV show the numbers as they are written, too. Rounding you
   ask for with `float_format` stays.
 - **Two numbers in a wide table could read as one.** In a table with more than four columns, "24" and
@@ -79,6 +106,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tables add` and `figures add` link a file from the project's `scripts/`, as the editor does, so that
   it reaches the PDF when your code writes it again. Other files are copied; when your setting
   `media_provenance: error` will refuse the copy, the command says so at once and not only the compile.
+  The command says in one line that the file is linked, so that you keep it where it is.
+- **A table or figure that is a link to a file that is gone stops the compile.** Such a table was missing
+  in the PDF without a word, and a figure became a grey picture; for a linked `.jpg` that grey picture
+  was even written to the place of your own file in `scripts/`. The compile now names the link, where it
+  points and what to do: make the file again with your script, put a copy of it in the place of the
+  link, or remove the link when you no longer need it. A link you no longer need stops a compile that
+  passed before, also beside a good file of the same name. The same for captions, for a file that
+  cannot be read, and in the manuscript, the supplementary and the revision. `tables list` and
+  `figures list` name such a link; one of them made `figures list` fail.
 - `tables add` with the name of a CSV file that does not exist is an error. The name itself was stored
   as the table.
 - The PDF that compares two versions is built with the same container image as the manuscript.
@@ -96,6 +132,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   nothing to judge and why; with `--strict` or the level `error` that is an error.
 - `check-printed-numbers` says "was printed as" only when a writer up to 2.63.0 is known to have compiled
   the paper in this folder, otherwise "would have been printed as". A compile notes its version for that.
+- With Tectonic, a bibliography file may have any name; with `&`, `|`, `[` or `*` in it the name was
+  read wrongly.
 
 ## [2.63.0] - 2026-12-26
 

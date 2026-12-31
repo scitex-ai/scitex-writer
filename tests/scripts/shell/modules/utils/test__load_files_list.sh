@@ -61,7 +61,7 @@ main() {
 main "$@"
 
 # --------------------------------------------------------------------------------
-# Start of Source Code from: /home/ywatanabe/proj/scitex-writer/scripts/shell/modules/utils/_load_files_list.sh
+# Start of Source Code from: ~/proj/scitex-writer/scripts/shell/modules/utils/_load_files_list.sh
 # --------------------------------------------------------------------------------
 # #!/bin/bash
 # # -*- coding: utf-8 -*-
@@ -101,5 +101,5 @@ main "$@"
 # 
 # # EOF
 # --------------------------------------------------------------------------------
-# End of Source Code from: /home/ywatanabe/proj/scitex-writer/scripts/shell/modules/utils/_load_files_list.sh
+# End of Source Code from: ~/proj/scitex-writer/scripts/shell/modules/utils/_load_files_list.sh
 # --------------------------------------------------------------------------------

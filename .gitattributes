@@ -1,2 +1,4 @@
 # Sphinx-generated docs bundle — exclude from GitHub language stats.
 src/*/_sphinx_html/** linguist-generated
+# Keep source exports consistent with the release package data.
+src/scitex_writer/_django/static/writer/assets/*.js.map export-ignore

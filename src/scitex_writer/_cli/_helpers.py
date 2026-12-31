@@ -79,6 +79,21 @@ def _print_compile_result(result, as_json) -> int:
     return 1
 
 
+def _say_linked(added: dict) -> None:
+    """One line when the added file is linked: it must stay where it is."""
+    if added.get("linked_to"):
+        click.echo(f"  Linked, not copied: {added['linked_to']} (keep it there)")
+
+
+def _say_problems(entries: list) -> None:
+    """The links of a list whose file is gone, and what to do."""
+    from .._utils._gone_links import WHAT_TO_DO
+
+    for entry in entries:
+        if entry.get("problem"):
+            click.echo(f"Warning: {entry['problem']}. {WHAT_TO_DO}.", err=True)
+
+
 # =========================================================================
 # tables / figures / checks constants
 # =========================================================================

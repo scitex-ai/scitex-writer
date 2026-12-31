@@ -30,7 +30,7 @@ For development:
 
     pip install -e ".[dev]"
 
-With optional integrations and the desktop window:
+With the desktop editor and optional integrations:
 
 .. code-block:: bash
 
@@ -39,22 +39,23 @@ With optional integrations and the desktop window:
 LaTeX Setup
 -----------
 
-On Ubuntu or Debian, print the TeX Live package installation command:
+On Ubuntu or Debian, run the command printed by ``scitex-writer list-deps
+--apt`` as root or with ``sudo``. If that command omits ``yq``, install it
+separately before compiling. The YAML check should print ``ready``.
 
 .. code-block:: bash
 
     scitex-writer list-deps --apt
-
-Install the listed packages. On macOS, run ``brew install yq``. On other
-systems, follow the `Go yq installation guide <https://github.com/mikefarah/yq#install>`_.
-Check that this command prints ``ready``.
-
-.. code-block:: bash
-
+    sudo apt-get install -y yq jq       # if yq is missing from the printed command
     printf 'writer: ready\n' | yq -r '.writer'
 
-Check the available LaTeX engines with
-``scitex-writer list-engines``. To build the optional Writer-managed TeX Live
+If Writer reports missing LaTeX tools, install the packages printed by
+``scitex-writer list-deps --apt`` and retry. On macOS, use ``brew install yq``.
+On other systems, follow the `Go yq installation guide
+<https://github.com/mikefarah/yq#install>`_. Run ``scitex-writer list-engines``
+to check which LaTeX engines are available.
+
+To build the optional Writer-managed TeX Live
 image, install Apptainer and run ``python -m pip install scitex-container`` in
 the Writer environment. Then run
 ``scitex-writer containers install texlive --yes``.

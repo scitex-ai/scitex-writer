@@ -10,9 +10,7 @@ name: sdist-wheel-import
 # a broken sdist. This job builds the sdist, builds a wheel FROM that sdist, and
 # imports the wheel in a CLEAN venv — the only place the exclude actually bites.
 #
-# Runs on a GitHub-hosted machine; the
-# release pipeline enforces the same gate inside its SIF (build-in-sif.sh)
-# so a tag can never publish a wheel that fails this check.
+# The tag release also builds the wheel from the sdist and imports it in a fresh venv.
 
 on:
   push:

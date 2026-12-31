@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Installation &mdash; SciTeX Writer v2.63.0</title>
+  <title>Installation &mdash; SciTeX Writer v2.66.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -14,7 +14,7 @@
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=89bf609b"></script>
+      <script src="_static/documentation_options.js?v=e44e05e7"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -215,25 +215,26 @@ pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </s
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span><span class="s2">".[dev]"</span>
 </pre></div>
 </div>
-<p>With optional integrations and the desktop window:</p>
+<p>With the desktop editor and optional integrations:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'scitex-writer[all]'</span>
 </pre></div>
 </div>
 </section>
 <section id="latex-setup">
 <h2>LaTeX Setup<a class="headerlink" href="#latex-setup" title="Link to this heading"></a></h2>
-<p>On Ubuntu or Debian, print the TeX Live package installation command:</p>
+<p>On Ubuntu or Debian, run the command printed by <code class="docutils literal notranslate"><span class="pre">scitex-writer</span> <span class="pre">list-deps</span>
+<span class="pre">--apt</span></code> as root or with <code class="docutils literal notranslate"><span class="pre">sudo</span></code>. If that command omits <code class="docutils literal notranslate"><span class="pre">yq</span></code>, install it
+separately before compiling. The YAML check should print <code class="docutils literal notranslate"><span class="pre">ready</span></code>.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>scitex-writer<span class="w"> </span>list-deps<span class="w"> </span>--apt
+sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>yq<span class="w"> </span>jq<span class="w">       </span><span class="c1"># if yq is missing from the printed command</span>
+<span class="nb">printf</span><span class="w"> </span><span class="s1">'writer: ready\n'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>yq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.writer'</span>
 </pre></div>
 </div>
-<p>Install the listed packages. On macOS, run <code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">install</span> <span class="pre">yq</span></code>. On other
-systems, follow the <a class="reference external" href="https://github.com/mikefarah/yq#install">Go yq installation guide</a>.
-Check that this command prints <code class="docutils literal notranslate"><span class="pre">ready</span></code>.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">printf</span><span class="w"> </span><span class="s1">'writer: ready\n'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>yq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.writer'</span>
-</pre></div>
-</div>
-<p>Check the available LaTeX engines with
-<code class="docutils literal notranslate"><span class="pre">scitex-writer</span> <span class="pre">list-engines</span></code>. To build the optional Writer-managed TeX Live
+<p>If Writer reports missing LaTeX tools, install the packages printed by
+<code class="docutils literal notranslate"><span class="pre">scitex-writer</span> <span class="pre">list-deps</span> <span class="pre">--apt</span></code> and retry. On macOS, use <code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">install</span> <span class="pre">yq</span></code>.
+On other systems, follow the <a class="reference external" href="https://github.com/mikefarah/yq#install">Go yq installation guide</a>. Run <code class="docutils literal notranslate"><span class="pre">scitex-writer</span> <span class="pre">list-engines</span></code>
+to check which LaTeX engines are available.</p>
+<p>To build the optional Writer-managed TeX Live
 image, install Apptainer and run <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pip</span> <span class="pre">install</span> <span class="pre">scitex-container</span></code> in
 the Writer environment. Then run
 <code class="docutils literal notranslate"><span class="pre">scitex-writer</span> <span class="pre">containers</span> <span class="pre">install</span> <span class="pre">texlive</span> <span class="pre">--yes</span></code>.</p>
