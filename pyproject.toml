@@ -257,8 +257,11 @@ Issues = "https://github.com/scitex-ai/scitex-writer/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/scitex_writer"]
-# Build tools are resolved from npm; only frontend sources and built assets ship.
-exclude = ["/src/scitex_writer/_django/frontend/node_modules"]
+# JavaScript source maps are development diagnostics.
+exclude = [
+    "/src/scitex_writer/_django/frontend/node_modules",
+    "/src/scitex_writer/_django/static/writer/assets/*.js.map",
+]
 # The vendored-script refresh reads the INSTALLED package's scripts/
 # (`workspace_layout.package_scripts_dir`), so a wheel that does not carry them
 # cannot heal an existing workspace at all: `package_scripts_dir()` finds
@@ -333,6 +336,7 @@ include = [
 # `import scitex_writer.writer` on clean installs (prod outage 2026-07-08).
 exclude = [
     "/src/scitex_writer/_django/frontend/node_modules",
+    "/src/scitex_writer/_django/static/writer/assets/*.js.map",
     "/01_manuscript/contents/bibliography.bib",
     "/01_manuscript/contents/latex_styles",
     "/02_supplementary/contents/bibliography.bib",
@@ -383,7 +387,7 @@ select = ["E", "F", "W", "I"]
 ignore = ["E501"]
 
 [tool.scitex-linter]
-library_dirs = ["src", "tests", "examples"]
+library_dirs = ["src", "tests", "examples", ".github/ci/writer_release_identity"]
 
 [tool.ruff.lint.per-file-ignores]
 # Legacy scripts - more lenient
