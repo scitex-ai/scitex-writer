@@ -15,7 +15,7 @@ import click
 from ... import ensure_workspace
 from ...workspace_layout import is_inside
 from .._core import main_group
-from .._helpers import _emit_json
+from .._helpers import _emit_json, _warn_if_yq_missing
 
 # =========================================================================
 # update (mutating top-level — needs object; keep `update` as alias via shim)
@@ -327,6 +327,7 @@ def create_project(project, git_strategy, branch, tag, dry_run, yes, as_json):
     if existed:
         click.echo("  Nothing to do — the workspace already exists.")
     else:
+        _warn_if_yq_missing()
         click.echo("  Created. Next:")
         for step in next_steps(project_path):
             click.echo(f"    {step}")
