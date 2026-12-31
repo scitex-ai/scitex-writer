@@ -1,7 +1,7 @@
 Quick Start
 ===========
 
-This guide helps you get started with SciTeX Writer.
+Complete :doc:`installation` before compiling your manuscript.
 
 Create a Project
 ----------------
@@ -11,6 +11,10 @@ Create the project from the template:
 .. code-block:: bash
 
     scitex-writer create-project ./my-manuscript
+
+If Git reports ``Author identity unknown``, set your identity with
+``git config --global user.name "Your Name"`` and
+``git config --global user.email "you@example.com"`` before creating the project.
 
 Or using Python:
 
