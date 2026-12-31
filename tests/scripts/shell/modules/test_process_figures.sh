@@ -61,7 +61,7 @@ main() {
 main "$@"
 
 # --------------------------------------------------------------------------------
-# Start of Source Code from: /home/ywatanabe/proj/scitex-writer/scripts/shell/modules/process_figures.sh
+# Start of Source Code from: ~/proj/scitex-writer/scripts/shell/modules/process_figures.sh
 # --------------------------------------------------------------------------------
 # #!/bin/bash
 # # -*- coding: utf-8 -*-
@@ -169,5 +169,5 @@ main "$@"
 # 
 # # EOF
 # --------------------------------------------------------------------------------
-# End of Source Code from: /home/ywatanabe/proj/scitex-writer/scripts/shell/modules/process_figures.sh
+# End of Source Code from: ~/proj/scitex-writer/scripts/shell/modules/process_figures.sh
 # --------------------------------------------------------------------------------

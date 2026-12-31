@@ -61,7 +61,7 @@ main() {
 main "$@"
 
 # --------------------------------------------------------------------------------
-# Start of Source Code from: /home/ywatanabe/proj/scitex-writer/scripts/shell/modules/apply_citation_style.sh
+# Start of Source Code from: ~/proj/scitex-writer/scripts/shell/modules/apply_citation_style.sh
 # --------------------------------------------------------------------------------
 # #!/bin/bash
 # # -*- coding: utf-8 -*-
@@ -143,5 +143,5 @@ main "$@"
 # # EOF
 
 # --------------------------------------------------------------------------------
-# End of Source Code from: /home/ywatanabe/proj/scitex-writer/scripts/shell/modules/apply_citation_style.sh
+# End of Source Code from: ~/proj/scitex-writer/scripts/shell/modules/apply_citation_style.sh
 # --------------------------------------------------------------------------------

@@ -61,7 +61,7 @@ main() {
 main "$@"
 
 # --------------------------------------------------------------------------------
-# Start of Source Code from: /home/ywatanabe/proj/scitex-writer/scripts/shell/modules/utils/rename_archive_diff_files.sh
+# Start of Source Code from: ~/proj/scitex-writer/scripts/shell/modules/utils/rename_archive_diff_files.sh
 # --------------------------------------------------------------------------------
 # #!/bin/bash
 # # -*- coding: utf-8 -*-
@@ -167,5 +167,5 @@ main "$@"
 # 
 # # EOF
 # --------------------------------------------------------------------------------
-# End of Source Code from: /home/ywatanabe/proj/scitex-writer/scripts/shell/modules/utils/rename_archive_diff_files.sh
+# End of Source Code from: ~/proj/scitex-writer/scripts/shell/modules/utils/rename_archive_diff_files.sh
 # --------------------------------------------------------------------------------

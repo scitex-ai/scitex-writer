@@ -399,7 +399,7 @@ if __name__ == "__main__":
     pytest.main([os.path.abspath(__file__), "-v"])
 
 # --------------------------------------------------------------------------------
-# Start of Source Code from: /home/ywatanabe/proj/scitex-writer/scripts/python/check_float_order.py
+# Start of Source Code from: ~/proj/scitex-writer/scripts/python/check_float_order.py
 # --------------------------------------------------------------------------------
 # #!/usr/bin/env python3
 # # -*- coding: utf-8 -*-
@@ -428,7 +428,7 @@ if __name__ == "__main__":
 # NC = "\033[0m"
 #
 # --------------------------------------------------------------------------------
-# End of Source Code from: /home/ywatanabe/proj/scitex-writer/scripts/python/check_float_order.py
+# End of Source Code from: ~/proj/scitex-writer/scripts/python/check_float_order.py
 # --------------------------------------------------------------------------------
 
 

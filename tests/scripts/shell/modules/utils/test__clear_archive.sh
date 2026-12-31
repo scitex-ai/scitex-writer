@@ -61,7 +61,7 @@ main() {
 main "$@"
 
 # --------------------------------------------------------------------------------
-# Start of Source Code from: /home/ywatanabe/proj/scitex-writer/scripts/shell/modules/utils/_clear_archive.sh
+# Start of Source Code from: ~/proj/scitex-writer/scripts/shell/modules/utils/_clear_archive.sh
 # --------------------------------------------------------------------------------
 # #!/bin/bash
 # 
@@ -73,5 +73,5 @@ main "$@"
 # ## EOF
 
 # --------------------------------------------------------------------------------
-# End of Source Code from: /home/ywatanabe/proj/scitex-writer/scripts/shell/modules/utils/_clear_archive.sh
+# End of Source Code from: ~/proj/scitex-writer/scripts/shell/modules/utils/_clear_archive.sh
 # --------------------------------------------------------------------------------

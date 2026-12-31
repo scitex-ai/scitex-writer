@@ -61,7 +61,7 @@ main() {
 main "$@"
 
 # --------------------------------------------------------------------------------
-# Start of Source Code from: /home/ywatanabe/proj/scitex-writer/scripts/shell/modules/yq_wrapper.sh
+# Start of Source Code from: ~/proj/scitex-writer/scripts/shell/modules/yq_wrapper.sh
 # --------------------------------------------------------------------------------
 # #!/bin/bash
 # # Universal yq wrapper - handles both Python and Go versions
@@ -344,5 +344,5 @@ main "$@"
 # main "$@"
 
 # --------------------------------------------------------------------------------
-# End of Source Code from: /home/ywatanabe/proj/scitex-writer/scripts/shell/modules/yq_wrapper.sh
+# End of Source Code from: ~/proj/scitex-writer/scripts/shell/modules/yq_wrapper.sh
 # --------------------------------------------------------------------------------
