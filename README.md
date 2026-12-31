@@ -39,6 +39,9 @@
 
 After [installing Writer, LaTeX, and yq](#installation), run the shell and
 Python examples from the directory where you want to create `my-paper`.
+If Git reports `Author identity unknown`, set your name and email with
+`git config --global user.name "Your Name"` and
+`git config --global user.email "you@example.com"` before creating the project.
 
 ```bash
 scitex-writer create-project ./my-paper     # workspace at ./my-paper/.scitex/writer
@@ -89,10 +92,12 @@ scitex-writer list-engines         # which of tectonic / latexmk / 3-pass is ava
 printf 'writer: ready\n' | yq -r '.writer'  # prints ready
 ```
 
-On Ubuntu or Debian, the printed apt command includes `yq` and apt installs
-its `jq` dependency. On macOS, use `brew install yq`. On other systems,
-install [Mike Farah's Go yq](https://github.com/mikefarah/yq) and put it on
-`PATH`.
+If Writer reports missing LaTeX tools on Ubuntu or Debian, run the command
+printed by `scitex-writer list-deps --apt` as root (or prefix it with `sudo`).
+If that command omits `yq` and the YAML check above fails, install it with
+`sudo apt-get install -y yq jq` (omit `sudo` when running as root).
+On macOS, use `brew install yq`. On other systems, install
+[Mike Farah's Go yq](https://github.com/mikefarah/yq) and put it on `PATH`.
 
 `pip install -U scitex-writer` upgrades the compile engine for every project;
 projects carry no engine copy. `scitex-writer update-project` previews template
