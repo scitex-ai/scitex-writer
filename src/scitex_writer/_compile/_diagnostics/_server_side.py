@@ -69,6 +69,7 @@ _ENGINE_BROKEN = re.compile(
 #: Steps that look at the author's work and stop the compile.
 _CHECK_STOPPED = re.compile(
     r"Compile verification failed|Overflow check failed|Asset processing failed"
+    r"|is a link to .+, and that (?:file is gone|file cannot be read|is a folder)"
     r"|Bibliography merge failed|Excel table .+ cannot be read|(?:Claims|Clew) render failed"
 )
 _UNREADABLE_BIB = re.compile(r"ERROR: Failed to parse \S+\.bib: .+")

@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quick Start &mdash; SciTeX Writer v2.63.0</title>
+  <title>Quick Start &mdash; SciTeX Writer v2.66.0</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -14,7 +14,7 @@
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=89bf609b"></script>
+      <script src="_static/documentation_options.js?v=e44e05e7"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -190,13 +190,16 @@
              
   <section id="quick-start">
 <h1>Quick Start<a class="headerlink" href="#quick-start" title="Link to this heading"></a></h1>
-<p>This guide helps you get started with SciTeX Writer.</p>
+<p>Complete <a class="reference internal" href="installation.html"><span class="doc">Installation</span></a> before compiling your manuscript.</p>
 <section id="create-a-project">
 <h2>Create a Project<a class="headerlink" href="#create-a-project" title="Link to this heading"></a></h2>
 <p>Create the project from the template:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>scitex-writer<span class="w"> </span>create-project<span class="w"> </span>./my-manuscript
 </pre></div>
 </div>
+<p>If Git reports <code class="docutils literal notranslate"><span class="pre">Author</span> <span class="pre">identity</span> <span class="pre">unknown</span></code>, set your identity with
+<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">config</span> <span class="pre">--global</span> <span class="pre">user.name</span> <span class="pre">&quot;Your</span> <span class="pre">Name&quot;</span></code> and
+<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">config</span> <span class="pre">--global</span> <span class="pre">user.email</span> <span class="pre">&quot;you&#64;example.com&quot;</span></code> before creating the project.</p>
 <p>Or using Python:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">scitex_writer</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sw</span>
 <span class="n">sw</span><span class="o">.</span><span class="n">ensure_workspace</span><span class="p">(</span><span class="s2">"./my-manuscript"</span><span class="p">)</span>

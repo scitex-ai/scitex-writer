@@ -1,5 +1,5 @@
 # Timestamp: "2026-01-19 08:30:21 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-writer-demo/GITIGNORED/mcp_demo.org
+# File: ~/proj/scitex-writer-demo/GITIGNORED/mcp_demo.org
 
 * SciTeX Writer MCP Demo (DO NOT CHANGE THIS SECTION)
 
@@ -64,7 +64,7 @@ Perform similar demonstration to revision: tex contents edition and pdf complati
 - Timestamp: 2026-01-19 08:05:03
 - Project: scitex-writer-demo-20260119-080503
 - Status: Successfully cloned scitex-writer template
-- Location: /home/ywatanabe/proj/scitex-writer-demo/scitex-writer-demo-20260119-080503
+- Location: ~/proj/scitex-writer-demo/scitex-writer-demo-20260119-080503
 
 ** Phase 2: Structure [COMPLETED]
 - Timestamp: 2026-01-19 08:08:12

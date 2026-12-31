@@ -58,7 +58,8 @@ def list(
         extensions: File extensions to include (default: common image formats).
 
     Returns:
-        Dict with figures list and count.
+        Dict with figures list and count. ``problem`` is there when a figure
+        is a link and its file is gone or cannot be read.
     """
     return _list_figures(project_dir, extensions)
 
@@ -101,7 +102,8 @@ def add(
             name. Without it a figure of this name is replaced.
 
     Returns:
-        Dict with image_path, caption_path, label, version, replaced, and
+        Dict with image_path, caption_path, label, version, replaced,
+        ``linked_to`` when the image is linked and not copied, and
         ``warning`` when the author's own rule will refuse the copy.
     """
     try:
@@ -145,6 +147,7 @@ def add(
             "caption_path": str(caption_path),
             "label": label,
             **saved,
+            **({"linked_to": str(link_to)} if link_to else {}),
             **({"warning": warning} if warning else {}),
         }
     except Exception as e:
