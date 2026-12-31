@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import pytest
+
 from scitex_writer import checks
+from scitex_writer._utils._pdf_layout import LayoutFinding
 
 
 class _RecordingHandler:
@@ -42,7 +45,69 @@ def test_module_exports_references_float_order_limits_and_overflow():
         "number_literals",
         "printed_numbers",
         "languages",
+        "pdf_layout",
     ]
+
+
+def _findings(*levels):
+    found = [
+        LayoutFinding(n, x, "some-kind", "a line") for n, x in enumerate(levels, 1)
+    ]
+    return lambda pdf_file: found
+
+
+def test_pdf_layout_names_level_page_and_fault_with_errors_first():
+    # Arrange
+    # Act
+    result = checks.pdf_layout("paper.pdf", handler=_findings("look", "error"))
+    # Assert
+    assert result["stdout"].splitlines() == [
+        "paper.pdf: 1 error(s), 1 place(s) to look at",
+        "  ERROR page 2: some-kind: a line",
+        "  LOOK page 1: some-kind: a line",
+    ]
+
+
+def test_pdf_layout_never_fails_on_a_place_to_look_at():
+    # Arrange
+    # Act
+    result = checks.pdf_layout("paper.pdf", handler=_findings("look", "look"))
+    # Assert
+    assert (result["exit_code"], result["summary"]["warnings"]) == (0, 2)
+
+
+def test_pdf_layout_fails_on_a_proven_fault():
+    # Arrange
+    # Act
+    result = checks.pdf_layout("paper.pdf", handler=_findings("look", "error"))
+    # Assert
+    assert (result["exit_code"], result["summary"]["errors"]) == (1, 1)
+
+
+@pytest.mark.parametrize("levels, code", [(["look"], 0), (["look", "error"], 1)])
+def test_pdf_layout_strict_fails_on_an_error_and_never_on_a_look(levels, code):
+    # Arrange
+    # Act
+    result = checks.pdf_layout("paper.pdf", strict=True, handler=_findings(*levels))
+    # Assert
+    assert result["exit_code"] == code
+
+
+def test_pdf_layout_passes_without_findings():
+    # Arrange
+    # Act
+    result = checks.pdf_layout("paper.pdf", handler=_findings())
+    # Assert
+    assert (result["success"], result["exit_code"]) == (True, 0)
+
+
+def test_pdf_layout_reports_a_file_it_cannot_read(tmp_path):
+    # Arrange
+    path = tmp_path / "missing.pdf"
+    # Act
+    result = checks.pdf_layout(str(path))
+    # Assert
+    assert (result["exit_code"], "missing.pdf" in result["stderr"]) == (2, True)
 
 
 def test_languages_forwards_all_arguments_to_handler():

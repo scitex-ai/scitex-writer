@@ -8,6 +8,7 @@
 Plain-Python helpers; called from the Click root in `_cli/__init__.py`.
 """
 
+import json
 import shutil
 import sys
 
@@ -174,7 +175,9 @@ def cmd_list_tools(
         module_filter = module_filter.lower()
         if module_filter not in modules:
             sys.stdout.write(f"ERROR: Unknown module '{module_filter}'\n")
-            sys.stdout.write(f"Available modules: {', '.join(sorted(modules.keys()))}\n")
+            sys.stdout.write(
+                f"Available modules: {', '.join(sorted(modules.keys()))}\n"
+            )
             return 1
         modules = {module_filter: modules[module_filter]}
 
@@ -197,14 +200,20 @@ def cmd_list_tools(
         sys.stdout.write(json.dumps(output, indent=2) + "\n")
         return 0
 
-    sys.stdout.write(_style("SciTeX Writer MCP: scitex-writer", "cyan", bold=True) + "\n")
+    sys.stdout.write(
+        _style("SciTeX Writer MCP: scitex-writer", "cyan", bold=True) + "\n"
+    )
     sys.stdout.write(f"Tools: {total} ({len(modules)} modules)\n")
-    sys.stdout.write("Returns: Result{success, data, error, error_code, context, hints_on_error}\n")
+    sys.stdout.write(
+        "Returns: Result{success, data, error, error_code, context, hints_on_error}\n"
+    )
     sys.stdout.write("\n")
 
     for module in sorted(modules.keys()):
         mod_tools = sorted(modules[module])
-        sys.stdout.write(_style(f"{module}: {len(mod_tools)} tools", "green", bold=True) + "\n")
+        sys.stdout.write(
+            _style(f"{module}: {len(mod_tools)} tools", "green", bold=True) + "\n"
+        )
         for tool_name in mod_tools:
             tool_obj = tool_map.get(tool_name)
 
@@ -244,12 +253,8 @@ def cmd_list_tools(
     return 0
 
 
-def cmd_doctor() -> int:
+def cmd_doctor(as_json: bool = False) -> int:
     """Check MCP server health and configuration."""
-    sys.stdout.write(f"scitex-writer {__version__}\n")
-    sys.stdout.write("Health Check\n")
-    sys.stdout.write("=" * 40 + "\n")
-
     checks = []
 
     try:
@@ -275,36 +280,63 @@ def cmd_doctor() -> int:
     else:
         checks.append(("CLI", False, "not in PATH"))
 
-    all_ok = True
+    all_ok = all(ok for _, ok, _ in checks)
+    if as_json:
+        payload = {
+            "version": __version__,
+            "success": all_ok,
+            "checks": [
+                {"name": name, "ok": ok, "detail": info} for name, ok, info in checks
+            ],
+        }
+        sys.stdout.write(json.dumps(payload, indent=2) + "\n")
+        return 0 if all_ok else 1
+
+    sys.stdout.write(f"scitex-writer {__version__}\n")
+    sys.stdout.write("Health Check\n")
+    sys.stdout.write("=" * 40 + "\n")
     for name, ok, info in checks:
         status = "✓" if ok else "✗"
-        if not ok:
-            all_ok = False
         sys.stdout.write(f"  {status} {name}: {info}\n")
 
     sys.stdout.write("\n")
     if all_ok:
         sys.stdout.write("All checks passed!\n")
     else:
-        sys.stdout.write("Some checks failed. Run 'pip install scitex-writer' to fix.\n")
+        sys.stdout.write(
+            "Some checks failed. Run 'pip install scitex-writer' to fix.\n"
+        )
 
     return 0 if all_ok else 1
 
 
-def cmd_config() -> int:
+def cmd_config(as_json: bool = False) -> int:
     """Show Claude Desktop configuration snippet."""
+    scitex_path = shutil.which("scitex-writer")
+    if as_json:
+        if scitex_path:
+            command, args = scitex_path, ["mcp", "start"]
+        else:
+            command, args = sys.executable, ["-m", "scitex_writer", "mcp", "start"]
+        payload = {"mcpServers": {"scitex-writer": {"command": command, "args": args}}}
+        sys.stdout.write(json.dumps(payload, indent=2) + "\n")
+        return 0
+
     sys.stdout.write(f"scitex-writer {__version__}\n")
     sys.stdout.write("Add this to your Claude Desktop config file:\n")
-    sys.stdout.write("  macOS: ~/Library/Application Support/Claude/claude_desktop_config.json\n")
+    sys.stdout.write(
+        "  macOS: ~/Library/Application Support/Claude/claude_desktop_config.json\n"
+    )
     sys.stdout.write("  Linux: ~/.config/Claude/claude_desktop_config.json\n")
 
-    scitex_path = shutil.which("scitex-writer")
     if scitex_path:
         sys.stdout.write(f"Your installation path: {scitex_path}\n")
 
     sys.stdout.write("Option 1: CLI command (replace path with your installation)\n")
     sys.stdout.write(CLAUDE_DESKTOP_CONFIG_CLI + "\n")
-    sys.stdout.write("\nOption 2: Python module (replace path with your installation)\n")
+    sys.stdout.write(
+        "\nOption 2: Python module (replace path with your installation)\n"
+    )
     sys.stdout.write(CLAUDE_DESKTOP_CONFIG_PYTHON + "\n")
     return 0
 

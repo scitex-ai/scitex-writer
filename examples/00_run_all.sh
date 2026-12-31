@@ -22,6 +22,10 @@ for script in "$SCRIPT_DIR"/[0-9][0-9]_*.sh; do
     fi
 done
 
+echo "Running: 03_python_api.py"
+"$SCRIPT_DIR/03_python_api.py"
+echo ""
+
 echo "=== All examples completed ==="
 
 # EOF

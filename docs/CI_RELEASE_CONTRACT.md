@@ -62,6 +62,14 @@ checks the immutable tag/version/commit association, tests through the admitted
 pinned SIF, and verifies whole wheel/sdist proof before the existing OIDC
 publisher. Normal dependency resolution remains mandatory.
 
+### PDF figure renderer notices
+
+Writer declares pypdfium2 as a runtime dependency and does not bundle its
+binaries. Retain the installed pypdfium2 distribution's entire
+``.dist-info/licenses/`` directory when copying it into a release image or
+redistributing its wheel. It contains the PDFium and bundled-component
+notices alongside the pypdfium2 licence texts.
+
 ## Compile help and real compilation
 
 Project-template global, document and recursive help read usage text before configuration,

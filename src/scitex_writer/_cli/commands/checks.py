@@ -404,4 +404,39 @@ def check_citation_trust_cmd(
     return result.get("exit_code", 0)
 
 
+@main_group.command("check-pdf-layout")
+@click.argument("pdf_file", type=click.Path(dir_okay=False, readable=False))
+@click.option(
+    "--strict",
+    is_flag=True,
+    default=False,
+    help="Accepted as in the other checks: ERROR fails with and without it, LOOK never.",
+)
+@click.option("--json", "as_json", is_flag=True, default=False, help="Emit JSON.")
+def check_pdf_layout_cmd(pdf_file, strict, as_json):
+    """Find layout faults a reader sees at once in PDF_FILE, however it was made.
+
+    ERROR (exit code 1) is proven by the positions on the page: text that runs
+    off the page, letters on top of each other, a squeezed table column. LOOK
+    never fails, not even with --strict: open the page and judge, for example
+    whether a heading stands alone at its foot or a last page is short on purpose.
+
+    \b
+    Example:
+        $ scitex-writer check-pdf-layout 01_manuscript/manuscript.pdf
+        $ scitex-writer check-pdf-layout proposal.pdf --strict
+    """
+    from ... import checks
+
+    result = checks.pdf_layout(pdf_file, strict=strict)
+    if as_json:
+        _emit_json(result)
+        return result["exit_code"]
+    if result["stdout"]:
+        click.echo(result["stdout"])
+    if result["stderr"]:
+        click.echo(result["stderr"], err=True)
+    return result["exit_code"]
+
+
 # EOF

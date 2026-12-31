@@ -57,6 +57,7 @@ tags: [scitex-writer-cli-reference]
 | `check-citation-trust`  | Every cited entry is a real publication           |
 | `check-limits`          | Length limits (words or characters), reference cap |
 | `check-overflow`        | Content that runs off the page                    |
+| `check-pdf-layout FILE` | ERROR: proven layout faults; LOOK: pages to judge  |
 | `check-languages`       | Paper against its translations in `languages/`    |
 | `check-number-literals` | Numbers typed by hand instead of `\vclaim`        |
 | `check-printed-numbers` | Numbers the PDF shows rounded or misread           |

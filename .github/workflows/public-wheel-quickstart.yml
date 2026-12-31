@@ -1,0 +1,94 @@
+name: public-wheel-quickstart
+
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - README.md
+      - .github/workflows/public-wheel-quickstart.yml
+  push:
+    branches: [develop]
+    paths:
+      - README.md
+      - .github/workflows/public-wheel-quickstart.yml
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  quickstart:
+    runs-on: ubuntu-latest
+    container: ubuntu:24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    env:
+      GIT_CONFIG_NOSYSTEM: '1'
+    steps:
+      # The container starts without Python, Git, TeX or a Writer checkout.
+      - name: Install Python and Git
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git python3-venv
+          python3 -m venv "$RUNNER_TEMP/writer-python"
+          echo "$RUNNER_TEMP/writer-python/bin" >> "$GITHUB_PATH"
+          echo "GIT_CONFIG_GLOBAL=$RUNNER_TEMP/writer-gitconfig" >> "$GITHUB_ENV"
+
+      - name: Install the public package from PyPI
+        env:
+          PIP_INDEX_URL: https://pypi.org/simple
+        run: |
+          pip install scitex-writer
+          scitex-writer --version
+
+      - name: Check what Writer says when Git identity is missing
+        run: |
+          cd "$RUNNER_TEMP"
+          git config --global user.useConfigOnly true
+          if git var GIT_AUTHOR_IDENT; then
+            echo 'Git already has an author identity.' >&2
+            exit 1
+          fi
+          scitex-writer create-project ./git-identity-paper > git-identity.log 2>&1 || true
+          cat git-identity.log
+          grep -F 'git config --global user.name' git-identity.log
+          grep -F 'git config --global user.email' git-identity.log
+          git config --global user.name 'Your Name'
+          git config --global user.email 'you@example.com'
+
+      - name: Install yq before isolating the missing-TeX case
+        run: |
+          apt-get install -y yq jq
+          test "$(printf 'writer: ready\n' | yq -r '.writer')" = ready
+
+      - name: Create a sample and check what Writer says without TeX
+        run: |
+          cd "$RUNNER_TEMP"
+          if command -v pdflatex; then
+            echo 'The diagnostic test requires an environment without TeX.' >&2
+            exit 1
+          fi
+          scitex-writer create-project ./my-paper
+          if scitex-writer compile-manuscript -p ./my-paper > missing-tex.log 2>&1; then
+            echo 'The compile unexpectedly succeeded without TeX.' >&2
+            exit 1
+          fi
+          cat missing-tex.log
+          grep -Ei 'apt(-get)? install .*texlive|containers install texlive|install (native )?TeX Live' missing-tex.log
+
+      - name: Install the dependencies from the README
+        run: |
+          read -ra install_command <<< "$(scitex-writer list-deps --apt)"
+          "${install_command[@]}"
+
+      - name: Follow the quick start and verify the manuscript PDF
+        run: |
+          mkdir "$RUNNER_TEMP/quickstart"
+          cd "$RUNNER_TEMP/quickstart"
+          scitex-writer create-project ./my-paper
+          scitex-writer compile-manuscript -p ./my-paper
+          pdf=./my-paper/.scitex/writer/01_manuscript/manuscript.pdf
+          test -s "$pdf"
+          pdfinfo "$pdf"
+          pdftotext "$pdf" - | grep -F 'Compiled with SciTeX Writer'

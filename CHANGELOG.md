@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.66.0] - 2026-12-31
+
+The public 2.66.0 release includes the changes listed under 2.64.0 and 2.65.0.
+
+### Added
+
+- **`check-pdf-layout FILE` finds faults a reader sees at once:** it reads the finished PDF, so it also works for
+  papers that were not made with LaTeX. `ERROR` is what the positions prove (text off the page, letters on top of
+  each other, a squeezed table column) and gives exit code 1. `LOOK` lists pages to open and judge, such as a
+  possible heading alone at the foot of a page or a last page with one or two lines, and never fails, not even
+  with `--strict`. Also `checks.pdf_layout()`.
+
+- The onboarding test installs Writer from PyPI on a clean GitHub runner and compiles a sample manuscript.
+  The installation guides cover Git identity, TeX and yq.
+
+### Fixed
+
+- Creating a project in an existing empty directory uses that directory.
+- MCP JSON output stays machine-readable.
+- PDF figure export uses PDFium and handles page rotation and the full page box.
+- The PyPI README links to the published documentation.
+
 ## [2.65.0] - 2026-12-27
 
 ### Added
@@ -46,7 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.64.0] - 2026-12-26
 
-Not published on PyPI. Its changes reach PyPI with 2.65.0.
+Not published as a separate PyPI release.
 
 ### Fixed
 

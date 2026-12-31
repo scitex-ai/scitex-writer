@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://scitex.ai">
-    <img src="docs/scitex-icon-navy-inverted.png" alt="SciTeX Writer" width="80">
+    <img src="https://raw.githubusercontent.com/scitex-ai/scitex-writer/develop/docs/scitex-icon-navy-inverted.png" alt="SciTeX Writer" width="80">
   </a>
 </p>
 
@@ -37,15 +37,16 @@
 
 ## Quick Start
 
-Complete [Installation](#installation) before compiling. If Git reports
-`Author identity unknown`, set your identity with
+After [installing Writer, LaTeX, and yq](#installation), run the shell and
+Python examples from the directory where you want to create `my-paper`.
+If Git reports `Author identity unknown`, set your name and email with
 `git config --global user.name "Your Name"` and
 `git config --global user.email "you@example.com"` before creating the project.
 
 ```bash
-scitex-writer create-project ~/proj/my-paper     # workspace at ~/proj/my-paper/.scitex/writer
-scitex-writer compile-manuscript -p ~/proj/my-paper
-scitex-writer gui open ~/proj/my-paper            # browser editor with PDF preview
+scitex-writer create-project ./my-paper     # workspace at ./my-paper/.scitex/writer
+scitex-writer compile-manuscript -p ./my-paper
+scitex-writer gui open ./my-paper            # browser editor with PDF preview
 ```
 
 ```python
@@ -58,18 +59,18 @@ sw.export.manuscript("./my-paper/.scitex/writer")  # arXiv-ready tarball
 ## Demo
 
 <p align="center">
-  <img src="docs/demo-manuscript-light.png" alt="Compiled manuscript" width="380"/>
+  <img src="https://raw.githubusercontent.com/scitex-ai/scitex-writer/develop/docs/demo-manuscript-light.png" alt="Compiled manuscript" width="380"/>
 </p>
 <p align="center"><sub><b>Figure 1.</b> Compiled manuscript preview. A dark-mode build is available with <code>SCITEX_WRITER_DARK_MODE=true</code>.</sub></p>
 
 <p align="center">
-  <img src="docs/demo-gui-light.png" alt="Browser editor" width="380"/>
+  <img src="https://raw.githubusercontent.com/scitex-ai/scitex-writer/develop/docs/demo-gui-light.png" alt="Browser editor" width="380"/>
 </p>
 <p align="center"><sub><b>Figure 2.</b> Browser editor with file tree, section preview and compilation controls.</sub></p>
 
 <p align="center">
   <a href="https://scitex.ai/demos/watch/scitex-writer/">
-    <img src="examples/scitex-writer-v2.2.0-demo-thumbnail.png" alt="Demo video (click to watch)" width="600"/>
+    <img src="https://raw.githubusercontent.com/scitex-ai/scitex-writer/develop/examples/scitex-writer-v2.2.0-demo-thumbnail.png" alt="Demo video (click to watch)" width="600"/>
   </a>
 </p>
 <p align="center"><sub><b>Figure 3.</b> <a href="https://scitex.ai/demos/watch/scitex-writer/">Demo video</a>: an AI agent compiling a manuscript with scitex-writer.</sub></p>
@@ -134,12 +135,14 @@ flowchart TB
 A project is a directory whose workspace lives at `<project>/.scitex/writer/`:
 `00_shared/` (title, authors, `.bib` files), `01_manuscript/`,
 `02_supplementary/`, `03_revision/` (each with `contents/` for sections,
-figures and tables) and `config/`. Figures are paired with a caption `.tex`
-and converted from PNG, SVG, PDF, TIFF or Mermaid; tables are CSV plus caption.
-Every compile archives the previous version and writes a `latexdiff` PDF.
-[Figures and tables](src/scitex_writer/_skills/scitex-writer/12_figures-and-tables.md) ·
-[Compilation](src/scitex_writer/_skills/scitex-writer/10_compilation.md) ·
-[Claims](src/scitex_writer/_skills/scitex-writer/13_claims.md)
+figures and tables) and `config/`. Pair figures with a caption `.tex` file.
+The manuscript pipeline processes PNG, JPEG (`.jpg`), TIFF, and Mermaid figures.
+Export vector artwork to PNG before adding it. Tables use CSV and a caption.
+When a previous build is available, a full compile can archive it and produce
+a `latexdiff` PDF. Use `--no-diff` to skip the comparison.
+[Figures and tables](https://github.com/scitex-ai/scitex-writer/blob/develop/src/scitex_writer/_skills/scitex-writer/12_figures-and-tables.md) ·
+[Compilation](https://github.com/scitex-ai/scitex-writer/blob/develop/src/scitex_writer/_skills/scitex-writer/10_compilation.md) ·
+[Claims](https://github.com/scitex-ai/scitex-writer/blob/develop/src/scitex_writer/_skills/scitex-writer/13_claims.md)
 
 ## Five Interfaces
 
@@ -169,19 +172,21 @@ sw.guidelines.get("abstract")                  # IMRAD writing guidance
 
 <br>
 
+From the same directory as Quick Start, use the project path and supply your own example files.
+
 ```bash
 scitex-writer --help-recursive                  # every command
-scitex-writer compile-supplementary
-scitex-writer compile-revision
-scitex-writer export-manuscript
-scitex-writer bib list-entries
-scitex-writer figures add fig01 plot.png "Caption"
-scitex-writer tables add results data.csv "Caption"
+scitex-writer compile-supplementary -p ./my-paper
+scitex-writer compile-revision -p ./my-paper
+scitex-writer export-manuscript ./my-paper
+scitex-writer bib list-entries -p ./my-paper
+scitex-writer figures add -p ./my-paper fig01 plot.png "Caption"
+scitex-writer tables add -p ./my-paper results data.csv "Caption"
 scitex-writer guidelines show-abstract -d draft.tex
 ```
 
 The repository also ships `make manuscript` / `make revision` targets and
-`compile.sh` for compiling a checkout without Python.
+`compile.sh` for compiling the repository template from a checkout.
 
 </details>
 
@@ -195,7 +200,7 @@ bibliography, guidelines, claims, checks, export, migration and skills.
 `scitex-writer mcp list-tools` lists them; `scitex-writer mcp install` prints
 the Claude Desktop configuration.
 
-**[MCP tool reference](docs/MCP_TOOLS.md)**
+**[MCP tool reference](https://github.com/scitex-ai/scitex-writer/blob/develop/docs/MCP_TOOLS.md)**
 
 </details>
 
@@ -209,10 +214,10 @@ compilation; its PDF pane uses scitex-live-paper's PDF provider.
 `scitex-writer gui open --desktop` opens it in a desktop window. The same
 Django app and the `writer` REST plugin mount on a SciTeX hub through the
 `scitex.apps` and `scitex.apis` entry points.
-[Mounted editor](src/scitex_writer/_skills/scitex-writer/18_mounted-editor.md) ·
-[Host boundary](docs/GUI_HOST_BOUNDARY.md) ·
-[Documentation review](docs/DOCS_REVIEW.md) ·
-[CI release contract](docs/CI_RELEASE_CONTRACT.md)
+[Mounted editor](https://github.com/scitex-ai/scitex-writer/blob/develop/src/scitex_writer/_skills/scitex-writer/18_mounted-editor.md) ·
+[Host boundary](https://github.com/scitex-ai/scitex-writer/blob/develop/docs/GUI_HOST_BOUNDARY.md) ·
+[Documentation review](https://github.com/scitex-ai/scitex-writer/blob/develop/docs/DOCS_REVIEW.md) ·
+[CI release contract](https://github.com/scitex-ai/scitex-writer/blob/develop/docs/CI_RELEASE_CONTRACT.md)
 
 </details>
 
@@ -229,7 +234,7 @@ scitex-writer skills list
 scitex-dev skills export --package scitex-writer   # install for Claude Code
 ```
 
-[Skill pages](src/scitex_writer/_skills/scitex-writer/SKILL.md)
+[Skill pages](https://github.com/scitex-ai/scitex-writer/blob/develop/src/scitex_writer/_skills/scitex-writer/SKILL.md)
 
 </details>
 
@@ -269,5 +274,5 @@ flowchart LR
 ---
 
 <p align="center">
-  <a href="https://scitex.ai" target="_blank"><img src="docs/scitex-icon-navy-inverted.png" alt="SciTeX" width="40"/></a>
+  <a href="https://scitex.ai" target="_blank"><img src="https://raw.githubusercontent.com/scitex-ai/scitex-writer/develop/docs/scitex-icon-navy-inverted.png" alt="SciTeX" width="40"/></a>
 </p>
