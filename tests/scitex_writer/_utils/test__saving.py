@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from scitex_writer import bib, figures, tables
 from scitex_writer._dataclasses.core._DocumentSection import DocumentSection
@@ -177,13 +178,32 @@ def test_a_taken_table_name_can_be_refused(project):
     assert answer["success"] is False
 
 
-def test_replacing_a_table_without_a_version_is_said(project):
+def test_a_table_is_not_replaced_without_a_version(project):
     # Arrange
     tables.add(str(project), "01_t", "a\n1", "First")
     # Act
     answer = tables.add(str(project), "01_t", "a\n2", "Second")
     # Assert
-    assert answer["replaced"] is True
+    stored = (project / TABLES / "01_t.csv").read_text()
+    assert (answer.get("code"), stored) == ("file_changed", "a\n1")
+
+
+def test_the_mcp_tool_does_not_replace_a_table_without_a_version(project):
+    # Arrange
+    tables.add(str(project), "01_t", "a\n1", "First")
+    # Act
+    mcp_tool("writer_tables_add")(str(project), "01_t", "a\n2", "Second")
+    # Assert
+    assert (project / TABLES / "01_t.csv").read_text() == "a\n1"
+
+
+def test_the_refused_table_names_the_version_to_read(project):
+    # Arrange
+    version = tables.add(str(project), "01_t", "a\n1", "First")["version"]
+    # Act
+    answer = tables.add(str(project), "01_t", "a\n2", "Second")
+    # Assert
+    assert answer["current_version"] == version
 
 
 # ---- figures
@@ -199,13 +219,38 @@ def test_a_figure_changed_meanwhile_is_not_replaced(project, picture):
     assert (project / FIGURES / "01_f.tex").read_text() == "\\caption{By hand}"
 
 
+def test_a_figure_is_not_replaced_without_a_version(project, picture):
+    # Arrange
+    figures.add(str(project), "01_f", str(picture), "First")
+    picture.write_bytes(b"second picture")
+    # Act
+    answer = figures.add(str(project), "01_f", str(picture), "Second")
+    # Assert
+    stored = (project / FIGURES / "01_f.png").read_bytes()
+    assert (answer.get("code"), stored) == ("file_changed", b"first picture")
+
+
+def test_a_figure_is_replaced_on_its_listed_version(project, picture):
+    # Arrange
+    figures.add(str(project), "01_f", str(picture), "First")
+    version = figures.list(str(project))["figures"][0]["version"]
+    picture.write_bytes(b"second picture")
+    # Act
+    figures.add(str(project), "01_f", str(picture), "Second", version=version)
+    # Assert
+    assert (project / FIGURES / "01_f.png").read_bytes() == b"second picture"
+
+
 def test_a_figure_over_a_link_leaves_the_linked_file(project, picture, tmp_path):
     # Arrange
     original = tmp_path / "original.png"
     original.write_bytes(b"original")
     (project / FIGURES / "01_f.png").symlink_to(original)
     # Act
-    mcp_tool("writer_figures_add")(str(project), "01_f", str(picture), "Caption")
+    version = figures.list(str(project))["figures"][0]["version"]
+    mcp_tool("writer_figures_add")(
+        str(project), "01_f", str(picture), "Caption", version=version
+    )
     # Assert
     assert original.read_bytes() == b"original"
 
@@ -245,3 +290,58 @@ def test_without_a_folder_lock_the_version_is_still_compared(tmp_path):
     files._change_without_lock("abstract.tex", lambda old: old + b" text", None)
     # Assert
     assert path.read_text() == "somebody else's text"
+
+
+TAKEN = (
+    "{} is already there. Nothing was written. Choose another name, "
+    "or, to replace it, send the version it has now."
+)
+
+
+def test_a_taken_table_name_is_said_in_plain_words(project):
+    # Arrange
+    tables.add(str(project), "01_t", "a\n1", "First")
+    # Act
+    answer = tables.add(str(project), "01_t", "a\n2", "Second")
+    # Assert
+    assert answer["error"] == TAKEN.format("01_t.tex")
+
+
+def test_a_taken_figure_name_is_said_in_plain_words(project, picture):
+    # Arrange
+    figures.add(str(project), "01_f", str(picture), "First")
+    # Act
+    answer = figures.add(str(project), "01_f", str(picture), "Second")
+    # Assert
+    assert answer["error"] == TAKEN.format("01_f.tex")
+
+
+def test_a_new_table_saves_its_caption_and_csv(project):
+    # Arrange
+    data = "measure,value\nsleep,12"
+    caption = project / TABLES / "01_sleep.tex"
+    csv = caption.with_suffix(".csv")
+    # Act
+    answer = tables.add(str(project), "01_sleep", data, "Sleep measurements")
+    # Assert
+    assert (
+        answer.get("success"),
+        "Sleep measurements" in caption.read_text() if caption.is_file() else False,
+        csv.read_text() if csv.is_file() else None,
+    ) == (True, True, data)
+
+
+def test_a_new_figure_saves_its_caption_and_png(project, tmp_path):
+    # Arrange
+    picture = tmp_path / "sleep.png"
+    Image.new("RGB", (8, 8), color="navy").save(picture)
+    caption = project / FIGURES / "01_sleep.tex"
+    png = caption.with_suffix(".png")
+    # Act
+    answer = figures.add(str(project), "01_sleep", str(picture), "Sleep plot")
+    # Assert
+    assert (
+        answer.get("success"),
+        "Sleep plot" in caption.read_text() if caption.is_file() else False,
+        png.read_bytes() if png.is_file() else None,
+    ) == (True, True, picture.read_bytes())

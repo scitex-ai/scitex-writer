@@ -18,6 +18,7 @@ pytest.importorskip("django")
 from django.http import Http404
 from django.test import RequestFactory, override_settings
 
+from scitex_sdk.file_versions import file_version
 from scitex_writer._compile._confine import engine_base_env, sources_confined
 from scitex_writer._compile._event_log import read_events, record_event
 from scitex_writer._django.handlers.bib import handle_bib_files
@@ -158,7 +159,11 @@ def test_the_editor_saves_through_a_link_inside_the_workspace(workspace):
     (workspace / "00_shared/title.tex").write_text("old")
     link = workspace / "01_manuscript/contents/title.tex"
     link.symlink_to("../../00_shared/title.tex")
-    body = {"path": "01_manuscript/contents/title.tex", "content": "new"}
+    body = {
+        "path": "01_manuscript/contents/title.tex",
+        "content": "new",
+        "version": file_version(b"old"),
+    }
     # Act
     post(handle_file, workspace, body)
     # Assert
@@ -245,6 +250,7 @@ def test_a_folder_linked_inside_the_project_is_listed(workspace):
             "name": "methods",
             "path": f"{CONTENTS}/methods.tex",
             "filename": "methods.tex",
+            "length": {"words": 1, "characters": 7},
         }
     ]
 

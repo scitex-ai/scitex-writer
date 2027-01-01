@@ -19,6 +19,8 @@ from scitex_sdk.file_versions import FileBusy
 from scitex_writer._ports import scholar as _scholar
 from scitex_writer._ports import scholar_cli as _scholar_cli
 
+from ..._utils._in_use import InUse
+from ..._utils._manuscript_lock import RuntimeClosed
 from .._saving import refused_save
 from ..scholar_scope import resolve_scholar_scope
 from .bib import bib_texts
@@ -134,8 +136,8 @@ def handle_scholar_add_to_manuscript(request, project):
         project.files.change(BIB_FILE, with_entry)
     except _Present as present:
         return JsonResponse({"ok": True, "citation_key": present.key, "added": False})
-    except FileBusy as busy:
-        return refused_save(busy)
+    except (FileBusy, InUse, RuntimeClosed) as refusal:
+        return refused_save(refusal, request)
     return JsonResponse({"ok": True, "citation_key": added["key"], "added": True})
 
 

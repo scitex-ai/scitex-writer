@@ -41,9 +41,9 @@ function openMenu(isSectionPreview, lang, paperName = "manuscript") {
 
 for (const [section, lang, label] of [
   [true, "en", "Download this section only (preview)"],
-  [true, "ja", "この節だけをダウンロード（プレビュー）"],
+  [true, "ja", "この章だけの PDF をダウンロード"],
   [false, "en", "Download the whole PDF"],
-  [false, "ja", "全文のPDFをダウンロード"],
+  [false, "ja", "論文全体の PDF をダウンロード"],
 ]) {
   test(`the menu says what the download gives (${section ? "section" : "whole"}, ${lang})`, () => {
     assert.equal(openMenu(section, lang).label, label);

@@ -37,6 +37,7 @@ def add_annotation(
     project: str,
     card_id: Optional[str] = None,
     store: Optional[PathLike] = None,
+    on_board: bool = True,
 ) -> Dict[str, Any]:
     """POST orchestration (§3): validate → resolve source_ref → persist → emit.
 
@@ -53,6 +54,7 @@ def add_annotation(
         project=project,
         card_id=card_id,
         store=store,
+        on_board=on_board,
     )
     return {
         "ok": True,

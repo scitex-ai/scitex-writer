@@ -32,10 +32,40 @@
 .writer-toolbar-right > .compile-status-text {
   flex: 0 1 auto;
   min-width: 0;
+  max-width: 15cqw;
+}
+/* The state of the text keeps its words on one line and its place; the long
+   sentence on the PDF gives way (its whole text is its title and beside the PDF). */
+.save-status {
+  white-space: nowrap;
+}
+.writer-toolbar-center {
+  flex: 1 0 auto;
 }
 .writer-section-tabs {
   max-width: 50vw;
   max-width: 50cqw;
+}
+/* A paper in one language has nothing to choose. */
+.writer-more-row:has(#paper-language-select[hidden]) {
+  display: none;
+}
+
+/* Making the PDF stands in the middle of the row, whatever is beside it. */
+@container writer (min-width: 1100px) {
+  .writer-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+  .writer-toolbar-left {
+    min-width: 0;
+  }
+  .writer-toolbar-right {
+    margin-left: 0;
+  }
+  .writer-toolbar-center {
+    justify-content: flex-end;
+  }
 }
 
 @container writer (max-width: 768px) {
@@ -53,11 +83,11 @@
     flex: 1 0 auto;
     justify-content: flex-start;
   }
-  /* Keyboard-only controls earn no row space in a narrow writer. They live
-     inside the overflow disclosure, so hiding the whole disclosure hides them
-     together instead of naming each control. */
-  .writer-toolbar-overflow,
-  .current-file {
+  .writer-toolbar-right > .compile-status-text {
+    max-width: 22rem;
+  }
+  /* Keyboard-only controls earn no row space in a narrow writer. */
+  .writer-toolbar-center > #btn-show-shortcuts {
     display: none;
   }
 }
@@ -82,4 +112,79 @@
    "Back to Store" link would only cover the document picker. */
 body:has(> .site-dock) > .stx-shell-launcher-link {
   display: none;
+}
+
+/* Several write in one text at the same time: names above it, cursors in it. */
+.live-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 13px;
+}
+.live-line[hidden],
+.live-line [hidden] {
+  display: none;
+}
+.live-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+.live-names b {
+  max-width: 40vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 9px;
+  border-radius: 10px;
+  color: #fff;
+  font-weight: 600;
+}
+.live-kept {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+/* Each new overwrite is a new line: it is seen where an older one stood. */
+.live-kept p {
+  animation: live-told 3s ease-out;
+}
+@keyframes live-told {
+  from {
+    background: var(--warning-color, #d9a400);
+  }
+}
+.live-line p {
+  flex: 1 1 100%;
+  margin: 0;
+}
+.yRemoteSelectionHead {
+  position: absolute;
+  height: 100%;
+  border-left: 2px solid;
+}
+.yRemoteSelectionHead::after {
+  position: absolute;
+  top: -13px;
+  padding: 0 5px;
+  border-radius: 3px;
+  color: #fff;
+  font: 600 11px/14px sans-serif;
+  white-space: nowrap;
+  max-width: 40vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+@container writer (max-width: 768px) {
+  /* Keep the name in the presence bar, clear of the manuscript. */
+  .editor-container .yRemoteSelectionHead::after {
+    content: none;
+  }
 }

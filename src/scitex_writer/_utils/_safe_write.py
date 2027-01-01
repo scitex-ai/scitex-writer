@@ -46,7 +46,9 @@ def _open_or_make_dir(parent_fd: int, name: str) -> Optional[int]:
     directory (a symlink, a file) or cannot be created.
     """
     try:
-        return os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent_fd)
+        return os.open(
+            name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent_fd
+        )
     except FileNotFoundError:
         pass
     except OSError:
@@ -58,7 +60,9 @@ def _open_or_make_dir(parent_fd: int, name: str) -> Optional[int]:
     except OSError:
         return None
     try:
-        return os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent_fd)
+        return os.open(
+            name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent_fd
+        )
     except OSError:
         return None
 

@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer &mdash; SciTeX Writer v2.66.0</title>
+  <title>scitex_writer &mdash; SciTeX Writer v2.67.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -14,7 +14,7 @@
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=e44e05e7"></script>
+      <script src="../_static/documentation_options.js?v=959b4fbe"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -90,6 +90,7 @@
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.ClaimsStore"><code class="docutils literal notranslate"><span class="pre">ClaimsStore</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.claims_store_scope"><code class="docutils literal notranslate"><span class="pre">claims_store_scope()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.finished_jobs"><code class="docutils literal notranslate"><span class="pre">finished_jobs()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.language_versions"><code class="docutils literal notranslate"><span class="pre">language_versions()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.compiling_for"><code class="docutils literal notranslate"><span class="pre">compiling_for()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.manuscript"><code class="docutils literal notranslate"><span class="pre">manuscript()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#scitex_writer.compile.supplementary"><code class="docutils literal notranslate"><span class="pre">supplementary()</span></code></a></li>
@@ -206,10 +207,13 @@
 <li><p>article: Render article bundles to PDF in a configurable layout profile</p></li>
 <li><p>migration: Import from / export to external platforms (Overleaf)</p></li>
 <li><p>project: Clone, info, get_pdf</p></li>
+<li><p>comments: Read, answer (of a paper on a site)</p></li>
+<li><p>sections: Read, write (a section on a site, together with people)</p></li>
 <li><p>tables: List, add, remove, csv_to_latex</p></li>
 <li><p>figures: List, add, remove, convert</p></li>
 <li><p>bib: List, add, remove, merge</p></li>
 <li><p>guidelines: IMRAD writing tips</p></li>
+<li><p>languages: What a language has and the original (SSOT) lacks</p></li>
 <li><p>prompts: AI2 Asta integration</p></li>
 <li><p>gui: Browser-based editor (Django)</p></li>
 </ul>
@@ -716,6 +720,21 @@ without a compile service (<code class="docutils literal notranslate"><span clas
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a> of <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)">dict</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="scitex_writer.compile.language_versions">
+<span class="sig-prename descclassname"><span class="pre">scitex_writer.compile.</span></span><span class="sig-name descname"><span class="pre">language_versions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project_dir</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/scitex_writer/compile.html#language_versions"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_writer.compile.language_versions" title="Link to this definition"></a></dt>
+<dd><p>The PDFs the manuscript has in the paper’s other languages.</p>
+<p>For a page that shows them. Per version <code class="docutils literal notranslate"><span class="pre">language</span></code>, <code class="docutils literal notranslate"><span class="pre">files</span></code> (the PDF and
+what belongs to it, by the names the original’s have), <code class="docutils literal notranslate"><span class="pre">translation</span></code> and
+<code class="docutils literal notranslate"><span class="pre">texts_unchanged</span></code>: whether the original’s texts are still those the version
+was made from.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -1230,8 +1249,8 @@ is None then.</p>
 <li><p><strong>label</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – LaTeX label (default: tab:&lt;name&gt;).</p></li>
 <li><p><strong>doc_type</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Literal</span></code></a>[<code class="docutils literal notranslate"><span class="pre">'manuscript'</span></code>, <code class="docutils literal notranslate"><span class="pre">'supplementary'</span></code>]</span>) – Target document type.</p></li>
 <li><p><strong>version</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – The version of the table (from <code class="docutils literal notranslate"><span class="pre">list</span></code> or the last <code class="docutils literal notranslate"><span class="pre">add</span></code>)
-this is based on: refused when it changed since. “none” refuses a
-taken name. Without it a table of this name is replaced.</p></li>
+this is based on: refused when it changed since. Without it, or
+with “none”, a taken name is refused and nothing is replaced.</p></li>
 <li><p><strong>source</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – The file csv_content was read from. One in the project’s
 scripts/ is linked instead of copied, when csv_content is its text.</p></li>
 </ul>
@@ -1388,7 +1407,8 @@ comment-only fallback header – never a placeholder float.</p>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Dict with figures list and count. <code class="docutils literal notranslate"><span class="pre">problem</span></code> is there when a figure
+<dd class="field-odd"><p>Dict with figures list and count. The <code class="docutils literal notranslate"><span class="pre">version</span></code> of a figure is what
+<code class="docutils literal notranslate"><span class="pre">add</span></code> takes to replace it safely. <code class="docutils literal notranslate"><span class="pre">problem</span></code> is there when a figure
 is a link and its file is gone or cannot be read.</p>
 </dd>
 </dl>
@@ -1421,9 +1441,10 @@ upstream edits.</p>
 <li><p><strong>caption</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Figure caption text.</p></li>
 <li><p><strong>label</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – LaTeX label (default: fig:&lt;name&gt;).</p></li>
 <li><p><strong>doc_type</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Literal</span></code></a>[<code class="docutils literal notranslate"><span class="pre">'manuscript'</span></code>, <code class="docutils literal notranslate"><span class="pre">'supplementary'</span></code>]</span>) – Target document type.</p></li>
-<li><p><strong>version</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – The version the last <code class="docutils literal notranslate"><span class="pre">add</span></code> of this figure returned: refused
-when its caption or image changed since. “none” refuses a taken
-name. Without it a figure of this name is replaced.</p></li>
+<li><p><strong>version</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – The version of the figure (from <code class="docutils literal notranslate"><span class="pre">list</span></code> or the last <code class="docutils literal notranslate"><span class="pre">add</span></code>)
+this is based on: refused when its caption or image changed since.
+Without it, or with “none”, a taken name is refused and nothing is
+replaced.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>

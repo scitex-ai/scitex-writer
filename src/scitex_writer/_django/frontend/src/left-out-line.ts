@@ -1,22 +1,24 @@
 /**
- * The line above the PDF: which sections are not in it, because nothing is
- * written there yet. Each name opens the place to write it.
+ * The line above the PDF: so many sections are not in it, because nothing is
+ * written there yet. Who wants to know which ones asks for their names; each
+ * name opens the place to write it.
  */
 
 import { leftOutSections, type LeftOutSection } from "./api";
+import { sectionNameInPageLanguage } from "./front-matter-i18n";
 
 const STRINGS = {
   en: {
-    before: "Not in the finished PDF, because nothing is written there yet: ",
-    between: ", ",
-    after: ".",
-    keep: ' To print a sample text as it is, add the line "%% keep" under its heading.',
+    one: "1 section is still empty (not in the PDF)",
+    some: "{n} sections are still empty (not in the PDF)",
+    showOne: "Show it",
+    show: "Show them",
   },
   ja: {
-    before: "まだ書かれていないため、完成版のPDFに入らない節：",
-    between: "、",
-    after: "。",
-    keep: "見本の文をそのまま載せるには、見出しの下に「%% keep」の行を加えます。",
+    one: "まだ空の章が 1 つあります（PDF には出ません）",
+    some: "まだ空の章が {n} つあります（PDF には出ません）",
+    showOne: "章を見る",
+    show: "章を見る",
   },
 } as const;
 
@@ -53,11 +55,22 @@ export class LeftOutLine {
   private show(sections: LeftOutSection[]): void {
     const japanese = document.documentElement.lang.toLowerCase().startsWith("ja");
     const words = STRINGS[japanese ? "ja" : "en"];
-    const names = sections.flatMap((section, index) => [
-      ...(index ? [words.between] : []),
-      this.name(section),
-    ]);
-    this.element.replaceChildren(words.before, ...names, words.after, words.keep);
+    const one = sections.length === 1;
+    const names = document.createElement("span");
+    names.className = "left-out-names";
+    names.hidden = true;
+    names.append(...sections.map((section) => this.name(section)));
+    const show = document.createElement("button");
+    show.type = "button";
+    show.className = "left-out-show";
+    show.textContent = one ? words.showOne : words.show;
+    show.setAttribute("aria-expanded", "false");
+    show.addEventListener("click", () => {
+      names.hidden = !names.hidden;
+      show.setAttribute("aria-expanded", String(!names.hidden));
+    });
+    const said = (one ? words.one : words.some).replace("{n}", String(sections.length));
+    this.element.replaceChildren(said, show, names);
     this.element.hidden = sections.length === 0;
   }
 
@@ -65,7 +78,8 @@ export class LeftOutLine {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "left-out-name";
-    button.textContent = section.title;
+    const known = section.title.trim().toLowerCase().replace(/ /g, "_");
+    button.textContent = sectionNameInPageLanguage(known) ?? section.title;
     button.addEventListener("click", () => this.open(section.file));
     return button;
   }

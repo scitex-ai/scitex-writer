@@ -40,6 +40,7 @@ from ._utils._gone_links import problem as _problem
 from ._utils._saving import float_version as _float_version
 from ._utils._saving import refused as _refused
 from ._utils._saving import save_float as _save_float
+from ._utils._workspace_files import WorkspaceFiles as _WorkspaceFiles
 
 try:
     from scitex_dev.decorators import supports_return_as as _supports_return_as
@@ -141,8 +142,8 @@ def add(
         label: LaTeX label (default: tab:<name>).
         doc_type: Target document type.
         version: The version of the table (from ``list`` or the last ``add``)
-            this is based on: refused when it changed since. "none" refuses a
-            taken name. Without it a table of this name is replaced.
+            this is based on: refused when it changed since. Without it, or
+            with "none", a taken name is refused and nothing is replaced.
         source: The file csv_content was read from. One in the project's
             scripts/ is linked instead of copied, when csv_content is its text.
 
@@ -234,13 +235,15 @@ def remove(
         csv_path = table_dir / f"{name}.csv"
         caption_path = table_dir / f"{name}.tex"
 
-        removed = []
-        if csv_path.exists() or csv_path.is_symlink():
-            csv_path.unlink()
-            removed.append(str(csv_path))
-        if caption_path.exists() or caption_path.is_symlink():
-            caption_path.unlink()
-            removed.append(str(caption_path))
+        files = _WorkspaceFiles(project_path)
+        with files.draft_lock(table_dir.relative_to(project_path)):
+            removed = []
+            if csv_path.exists() or csv_path.is_symlink():
+                csv_path.unlink()
+                removed.append(str(csv_path))
+            if caption_path.exists() or caption_path.is_symlink():
+                caption_path.unlink()
+                removed.append(str(caption_path))
 
         if not removed:
             return {"success": False, "error": f"Table not found: {name}"}
@@ -281,15 +284,17 @@ def archive(
 
         table_dir = doc_dir / "contents" / "tables" / "caption_and_media"
         legacy_dir = doc_dir / "contents" / "tables" / "legacy"
-        legacy_dir.mkdir(parents=True, exist_ok=True)
+        files = _WorkspaceFiles(project_path)
+        with files.draft_lock(table_dir.relative_to(project_path)):
+            legacy_dir.mkdir(parents=True, exist_ok=True)
 
-        archived = []
-        for ext in [".csv", ".tex"]:
-            src = table_dir / f"{name}{ext}"
-            if src.exists() or src.is_symlink():
-                dest = legacy_dir / src.name
-                _shutil.move(str(src), str(dest))
-                archived.append({"from": str(src), "to": str(dest)})
+            archived = []
+            for ext in [".csv", ".tex"]:
+                src = table_dir / f"{name}{ext}"
+                if src.exists() or src.is_symlink():
+                    dest = legacy_dir / src.name
+                    _shutil.move(str(src), str(dest))
+                    archived.append({"from": str(src), "to": str(dest)})
 
         if not archived:
             return {"success": False, "error": f"Table not found: {name}"}

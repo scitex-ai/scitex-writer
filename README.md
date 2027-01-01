@@ -75,6 +75,33 @@ sw.export.manuscript("./my-paper/.scitex/writer")  # arXiv-ready tarball
 </p>
 <p align="center"><sub><b>Figure 3.</b> <a href="https://scitex.ai/demos/watch/scitex-writer/">Demo video</a>: an AI agent compiling a manuscript with scitex-writer.</sub></p>
 
+### Open a Writer manuscript offline with Live Paper
+
+Compile Writer’s sample manuscript, then open the PDF in a browser from a single HTML file.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/scitex-ai/scitex-writer/develop/docs/live-paper-390-pypi-0.5.80.png" alt="Live Paper displaying a one-page Writer sample at a screen width of 390 pixels" width="390"/>
+</p>
+<p align="center"><sub><b>Figure 4.</b> A sample manuscript in Live Paper 0.5.80 at 390 px.</sub></p>
+
+Follow the [Writer setup instructions](https://scitex-writer.readthedocs.io/en/latest/installation.html) for TeX, yq and Git.
+Start in an empty directory with your Python environment active.
+
+```bash
+pip install scitex-writer==2.66.0 scitex-live-paper==0.5.80
+scitex-writer create-project ./my-paper
+scitex-writer compile-manuscript -p ./my-paper
+mkdir ./bundle
+cp -f ./my-paper/.scitex/writer/01_manuscript/manuscript.pdf ./bundle/manuscript.pdf
+printf '[]\n' > ./bundle/claims.json
+scitex-live-paper render ./bundle --out ./site --single-file-viewer ./paper.html
+cmp ./bundle/manuscript.pdf ./site/manuscript.pdf
+```
+
+Double-click `paper.html` to view the sample offline.
+If `cmp` exits with status 0, the exported PDF matches the input byte for byte.
+The empty `claims.json` list means this example checks no claims in the manuscript.
+
 ## Installation
 
 ```bash
@@ -269,7 +296,7 @@ flowchart LR
 >
 >AGPL-3.0 — because we believe research infrastructure deserves the same freedoms as the software it runs on.
 
-<sub>The Writer icon in the "Compiled with SciTeX Writer" footer is Font Awesome Free "file-pen" by Fonticons, Inc., CC BY 4.0 (licence: `src/scitex_writer/_assets/FONT_AWESOME_FREE_LICENSE.txt`).</sub>
+<sub>The Writer icon in the "Compiled with SciTeX Writer" footer is Font Awesome Free "file-pen" by Fonticons, Inc., CC BY 4.0. The icons of the phone layout (`phone-icons.ts`) are the SVG files of Font Awesome Free 6.7.2, solid, by Fonticons, Inc., CC BY 4.0 (licence for both: `src/scitex_writer/_assets/FONT_AWESOME_FREE_LICENSE.txt`).</sub>
 
 ---
 

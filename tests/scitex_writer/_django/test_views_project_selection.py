@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 from django.test import Client, override_settings
 from django.urls import include, path
+from scitex_sdk.file_versions import file_version
 from scitex_sdk.ui import project_scope
 
 from scitex_writer._django import services
@@ -191,7 +192,7 @@ def test_late_alpha_manuscript_status_keeps_selected_beta_preserves_selected_bet
     assert projects.selected == '21' and projects.remembered == []
 
 
-@pytest.mark.parametrize('url,payload,relative', [('/plugin/writer/api/project/17/section/abstract/', {'content': 'Edited synthetic alpha.'}, '01_manuscript/contents/abstract.tex'), ('/plugin/writer/api/file?project=17', {'path': '00_shared/note.tex', 'content': 'Edited synthetic alpha.'}, '00_shared/note.tex')])
+@pytest.mark.parametrize('url,payload,relative', [('/plugin/writer/api/project/17/section/abstract/', {'content': 'Edited synthetic alpha.', 'version': file_version(b'Synthetic alpha abstract.')}, '01_manuscript/contents/abstract.tex'), ('/plugin/writer/api/file?project=17', {'path': '00_shared/note.tex', 'content': 'Edited synthetic alpha.'}, '00_shared/note.tex')])
 def test_late_authorized_alpha_save_keeps_selected_beta_denies_missing_csrf(mounted, url, payload, relative):
     # Arrange: pytest fixtures and local setup.
     client, roots = mounted
@@ -202,7 +203,7 @@ def test_late_authorized_alpha_save_keeps_selected_beta_denies_missing_csrf(moun
     assert denied.status_code == 403
 
 
-@pytest.mark.parametrize('url,payload,relative', [('/plugin/writer/api/project/17/section/abstract/', {'content': 'Edited synthetic alpha.'}, '01_manuscript/contents/abstract.tex'), ('/plugin/writer/api/file?project=17', {'path': '00_shared/note.tex', 'content': 'Edited synthetic alpha.'}, '00_shared/note.tex')])
+@pytest.mark.parametrize('url,payload,relative', [('/plugin/writer/api/project/17/section/abstract/', {'content': 'Edited synthetic alpha.', 'version': file_version(b'Synthetic alpha abstract.')}, '01_manuscript/contents/abstract.tex'), ('/plugin/writer/api/file?project=17', {'path': '00_shared/note.tex', 'content': 'Edited synthetic alpha.'}, '00_shared/note.tex')])
 def test_late_authorized_alpha_save_keeps_selected_beta_denial_preserves_selection(mounted, url, payload, relative):
     # Arrange: pytest fixtures and local setup.
     client, roots = mounted
@@ -213,7 +214,7 @@ def test_late_authorized_alpha_save_keeps_selected_beta_denial_preserves_selecti
     assert projects.selected == '21' and projects.remembered == []
 
 
-@pytest.mark.parametrize('url,payload,relative', [('/plugin/writer/api/project/17/section/abstract/', {'content': 'Edited synthetic alpha.'}, '01_manuscript/contents/abstract.tex'), ('/plugin/writer/api/file?project=17', {'path': '00_shared/note.tex', 'content': 'Edited synthetic alpha.'}, '00_shared/note.tex')])
+@pytest.mark.parametrize('url,payload,relative', [('/plugin/writer/api/project/17/section/abstract/', {'content': 'Edited synthetic alpha.', 'version': file_version(b'Synthetic alpha abstract.')}, '01_manuscript/contents/abstract.tex'), ('/plugin/writer/api/file?project=17', {'path': '00_shared/note.tex', 'content': 'Edited synthetic alpha.'}, '00_shared/note.tex')])
 def test_late_authorized_alpha_save_keeps_selected_beta_accepts_valid_csrf(mounted, url, payload, relative):
     # Arrange: pytest fixtures and local setup.
     client, roots = mounted
@@ -225,7 +226,7 @@ def test_late_authorized_alpha_save_keeps_selected_beta_accepts_valid_csrf(mount
     assert response.status_code == 200
 
 
-@pytest.mark.parametrize('url,payload,relative', [('/plugin/writer/api/project/17/section/abstract/', {'content': 'Edited synthetic alpha.'}, '01_manuscript/contents/abstract.tex'), ('/plugin/writer/api/file?project=17', {'path': '00_shared/note.tex', 'content': 'Edited synthetic alpha.'}, '00_shared/note.tex')])
+@pytest.mark.parametrize('url,payload,relative', [('/plugin/writer/api/project/17/section/abstract/', {'content': 'Edited synthetic alpha.', 'version': file_version(b'Synthetic alpha abstract.')}, '01_manuscript/contents/abstract.tex'), ('/plugin/writer/api/file?project=17', {'path': '00_shared/note.tex', 'content': 'Edited synthetic alpha.'}, '00_shared/note.tex')])
 def test_late_authorized_alpha_save_keeps_selected_beta_writes_alpha_file(mounted, url, payload, relative):
     # Arrange: pytest fixtures and local setup.
     client, roots = mounted
@@ -237,7 +238,7 @@ def test_late_authorized_alpha_save_keeps_selected_beta_writes_alpha_file(mounte
     assert (roots['17'] / '.scitex/writer' / relative).read_text() == payload['content']
 
 
-@pytest.mark.parametrize('url,payload,relative', [('/plugin/writer/api/project/17/section/abstract/', {'content': 'Edited synthetic alpha.'}, '01_manuscript/contents/abstract.tex'), ('/plugin/writer/api/file?project=17', {'path': '00_shared/note.tex', 'content': 'Edited synthetic alpha.'}, '00_shared/note.tex')])
+@pytest.mark.parametrize('url,payload,relative', [('/plugin/writer/api/project/17/section/abstract/', {'content': 'Edited synthetic alpha.', 'version': file_version(b'Synthetic alpha abstract.')}, '01_manuscript/contents/abstract.tex'), ('/plugin/writer/api/file?project=17', {'path': '00_shared/note.tex', 'content': 'Edited synthetic alpha.'}, '00_shared/note.tex')])
 def test_late_authorized_alpha_save_keeps_selected_beta_save_preserves_selection(mounted, url, payload, relative):
     # Arrange: pytest fixtures and local setup.
     client, roots = mounted
@@ -250,7 +251,7 @@ def test_late_authorized_alpha_save_keeps_selected_beta_save_preserves_selection
     assert projects.selected == '21' and projects.remembered == []
 
 
-@pytest.mark.parametrize('url,payload,relative', [('/plugin/writer/api/project/17/section/abstract/', {'content': 'Edited synthetic alpha.'}, '01_manuscript/contents/abstract.tex'), ('/plugin/writer/api/file?project=17', {'path': '00_shared/note.tex', 'content': 'Edited synthetic alpha.'}, '00_shared/note.tex')])
+@pytest.mark.parametrize('url,payload,relative', [('/plugin/writer/api/project/17/section/abstract/', {'content': 'Edited synthetic alpha.', 'version': file_version(b'Synthetic alpha abstract.')}, '01_manuscript/contents/abstract.tex'), ('/plugin/writer/api/file?project=17', {'path': '00_shared/note.tex', 'content': 'Edited synthetic alpha.'}, '00_shared/note.tex')])
 def test_late_authorized_alpha_save_keeps_selected_beta_preserves_beta_file(mounted, url, payload, relative):
     # Arrange: pytest fixtures and local setup.
     client, roots = mounted

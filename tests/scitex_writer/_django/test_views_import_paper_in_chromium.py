@@ -102,3 +102,25 @@ def test_a_file_that_is_no_paper_is_refused_in_words(page, tmp_path):
     page.screenshot(path=tmp_path / "4-refused.png")
     # Assert
     assert "Save it in Word as .docx" in said.inner_text()
+
+
+def test_the_reason_stays_when_the_list_of_papers_comes_late(page, tmp_path):
+    # Arrange
+    wrong = tmp_path / "old.docx"
+    wrong.write_bytes(b"an old .doc")
+    asked = []
+    page.route(
+        "**/api/import/paper*",
+        lambda route: (
+            asked.append(route) if route.request.method == "GET" else route.continue_()
+        ),
+    )
+    page.locator("#btn-import-paper").click()
+    page.locator(".import-paper input[type=file]").set_input_files(wrong)
+    said = page.locator(".import-paper-error")
+    said.wait_for(timeout=PATIENCE_MS)
+    # Act
+    asked[0].continue_()
+    page.locator(".import-paper-there").wait_for(timeout=PATIENCE_MS)
+    # Assert
+    assert said.all_inner_texts() != []

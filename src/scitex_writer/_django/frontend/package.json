@@ -13,6 +13,10 @@
     "mermaid": "^11.16.1",
     "monaco-editor": "^0.45.0",
     "pdfjs-dist": "^4.10.38",
+    "y-monaco": "0.1.6",
+    "y-protocols": "1.0.7",
+    "yjs": "13.6.33",
+    "lib0": "0.2.121",
     "@scitex/sdk": "file:../../../../../scitex-sdk/src/scitex_sdk",
     "@scitex/rich-pdf": "file:../../../../../scitex-rich-pdf/src/scitex_rich_pdf/frontend"
   },

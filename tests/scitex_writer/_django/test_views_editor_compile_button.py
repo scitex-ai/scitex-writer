@@ -77,18 +77,10 @@ def test_compile_token_values_are_monochrome():
     )
 
 
-def test_compile_mode_options_follow_the_open_section():
-    # Arrange: operator 2026-10-23 — Draft names the open section (e.g.
-    # "Abstract"), Full names the document (e.g. "Manuscript"). The option
-    # text is set at runtime on every section load; pinned here at the wire.
+def test_what_the_pdf_is_made_of_follows_the_list_of_sections():
+    # Arrange
     source = _INDEX_TS.read_text(encoding="utf-8")
-    labels = _TOOLBAR_TS.read_text(encoding="utf-8")
     # Act
-    source += labels
+    follows = "compile?.chooseWhole(whole !== null)" in source
     # Assert
-    assert (
-        ("updateCompileModeLabels(root, section)" in source)
-        and ("preview.textContent = sectionLabel(section)" in source)
-        and ('option[value="preview"]' in source)
-        and ('option[value="full"]' in source)
-    )
+    assert follows

@@ -9,8 +9,9 @@ from pathlib import Path
 from typing import List, Literal, Optional, Union
 
 from ..._utils._figures import convert_figure as _convert_pdf_figure
-from ..._utils._pdf_images import pdf_to_images as _render_pdf_pages
 from ..._utils._gone_links import ENDINGS, FIGURES, fault, gone_links, problem
+from ..._utils._pdf_images import pdf_to_images as _render_pdf_pages
+from ..._utils._saving import float_version
 from ..utils import resolve_project_path
 
 
@@ -89,14 +90,17 @@ def list_figures(project_dir: str, extensions: Optional[List[str]] = None) -> di
                     for fig_path in fig_dir.rglob(f"*{ext}"):
                         if fig_path.is_symlink() and fault(fig_path):
                             continue  # named below
-                        figures.append(
-                            {
-                                "path": str(fig_path),
-                                "name": fig_path.name,
-                                "extension": fig_path.suffix,
-                                "size_bytes": fig_path.stat().st_size,
-                            }
-                        )
+                        figure = {
+                            "path": str(fig_path),
+                            "name": fig_path.name,
+                            "extension": fig_path.suffix,
+                            "size_bytes": fig_path.stat().st_size,
+                        }
+                        if fig_path.parent.name == "caption_and_media":
+                            figure["version"] = float_version(
+                                fig_path.parent, [f"{fig_path.stem}.tex", fig_path.name]
+                            )
+                        figures.append(figure)
 
             kinds = ENDINGS[FIGURES] if all_kinds else extensions
             for link in gone_links(fig_dir / "caption_and_media", kinds):

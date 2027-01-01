@@ -18,9 +18,14 @@ import json
 from pathlib import Path
 
 import pytest
-from django.test import RequestFactory
+from django.test import RequestFactory, override_settings
 
+from scitex_writer._annotations import list_annotations
 from scitex_writer._django import views
+from scitex_writer._django.handlers.annotation import handle_add_annotation
+from scitex_writer._django.services import ProjectState
+
+from ..test__editing_now import User
 
 
 @pytest.fixture
@@ -219,3 +224,66 @@ def test_post_without_a_store_names_the_reason(project_dir):
     data = json.loads(_post(project_dir, body).content)
     # Assert
     assert (data["ok"], data["reason"]) == (False, "annotation-store-unavailable")
+
+
+# ---- whose comment it is
+
+
+def _kept_author(project_dir, mode, user=None, **claimed):
+    """The author that is kept of a comment ``user`` sends."""
+    request = RequestFactory().post(
+        "/", json.dumps({**_text_body(), **claimed}), content_type="application/json"
+    )
+    request.user = user
+    project = ProjectState(Path(project_dir))
+    with override_settings(SCITEX_APP_MODE=mode):
+        handle_add_annotation(request, project)
+    [kept] = list_annotations(project=str(project.project_dir))
+    return kept["author"]
+
+
+@pytest.mark.parametrize("claimed", [{}, {"author": "Bob"}])
+def test_a_comment_in_a_shared_paper_has_the_name_of_who_sent_it(
+    pg_schema: str, project_dir, claimed
+):
+    # Arrange
+    ada = User("ada", "Ada")
+    # Act
+    kept = _kept_author(project_dir, "hub", ada, **claimed)
+    # Assert
+    assert kept == "Ada (ada)"
+
+
+def test_a_mail_address_is_not_kept_as_a_name(pg_schema: str, project_dir):
+    # Arrange
+    carol = User("carol@example.org")
+    # Act
+    kept = _kept_author(project_dir, "hub", carol, author="carol@example.org")
+    # Assert
+    assert kept == ""
+
+
+def test_on_the_persons_own_computer_nothing_changes(pg_schema: str, project_dir):
+    # Arrange
+    claimed = {"author": "reviewer-agent"}
+    # Act
+    kept = _kept_author(project_dir, "standalone", **claimed)
+    # Assert
+    assert kept == "reviewer-agent"
+
+
+# ---- papers of several people on one server
+
+
+def test_a_comment_on_a_shared_server_goes_to_no_card(seeded_card: str, project_dir):
+    """Two people may call their paper the same; its name alone finds a card."""
+    # Arrange
+    request = RequestFactory().post(
+        "/", json.dumps(_text_body()), content_type="application/json"
+    )
+    request.user = User("ada", "Ada")
+    # Act
+    with override_settings(SCITEX_APP_MODE="hub"):
+        response = handle_add_annotation(request, ProjectState(Path(project_dir)))
+    # Assert
+    assert json.loads(response.content)["notified"] is False

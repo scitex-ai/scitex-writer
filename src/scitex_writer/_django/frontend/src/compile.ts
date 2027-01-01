@@ -30,6 +30,8 @@ import {
 } from "./compile-place";
 import type { PDFViewer } from "./pdf-viewer";
 import { controlsTranslate } from "./controls-i18n";
+import { isMobileViewport } from "./mobile";
+import { phoneText } from "./phone-i18n";
 
 export type CompileMode = "preview" | "full";
 export type LampStatus = "idle" | "compiling" | "ok" | "warning" | "error";
@@ -89,8 +91,7 @@ interface CompileOptions {
   /** Whether the PDF shown was made before the last change of the text. */
   onOlder?: (older: boolean) => void;
   getDocType: () => string;
-  /** The language of the text shown, "" for the original; and the others there are. */
-  getLanguage?: () => string;
+  /** The languages the paper has besides the original's. */
   getLanguages?: () => string[];
   /** Saves what was typed; a compile of the whole paper waits for it. */
   beforeCompile?: () => Promise<void>;
@@ -120,13 +121,24 @@ function createStatusText(lamp: HTMLElement | null): HTMLElement | null {
   return el;
 }
 
+/** What the pane says before the first PDF, as in `pdf-viewer.ts`. */
+function noPdfYet(): { title: string; nextStep: string } {
+  if (isMobileViewport()) return { title: phoneText("noPdf"), nextStep: phoneText("noPdfHint") };
+  return { title: t("noPdf"), nextStep: t("noPdfHint") };
+}
+
 export class CompileController {
   private opts: CompileOptions;
   private mode: CompileMode = "preview";
   private polling: number | null = null;
   private status: LampStatus = "idle";
   private previewSequence = 0;
+  /** The page opens with the whole paper that was made before. */
+  private startsWhole = false;
+  private showsWhole = false;
+  private makesWhole = false;
   private off = false;
+  private shownLanguage = "";
   /** Kinds of document whose text was saved after their PDF was made. */
   private readonly olderPapers = new Set<string>();
   private paperShown = false;
@@ -142,6 +154,8 @@ export class CompileController {
   constructor(opts: CompileOptions) {
     this.opts = { ...opts, statusText: opts.statusText ?? createStatusText(opts.lamp) };
     this.wireEvents();
+    const { title, nextStep } = noPdfYet();
+    this.opts.pdf.setEmptyText(title, nextStep);
     this.updateLamp("idle");
     this.updateModeButton();
   }
@@ -210,25 +224,44 @@ export class CompileController {
    * first section is only the title page, which looks like a lost paper.
    */
   openWithWholePaper(): void {
-    this.mode = "full";
-    this.updateModeButton();
+    this.startsWhole = true;
+  }
+
+  /** What the PDF is made of follows what is chosen in the list of sections. */
+  chooseWhole(whole: boolean): void {
+    const mode = whole ? "full" : "preview";
+    if (mode === "preview" && this.mode === mode) return;
+    // A preview on its way is no longer asked for; a whole paper goes on.
+    this.previewSequence += 1;
+    this.startsWhole = false;
+    this.mode = mode;
+    if (this.off) this.updateModeButton();
+    else this.updateLamp(whole && this.makesWhole ? "compiling" : "idle");
+    // A section shows its own PDF as soon as it is open.
+    if (whole) void this.sectionChanged();
   }
 
   /** The whole document that belongs to the text shown, as its PDF is named. */
   get paperName(): string {
-    return nameOf(this.opts.getDocType(), this.opts.getLanguage?.() ?? "");
+    return nameOf(this.opts.getDocType(), this.shownLanguage);
   }
 
-  /** "Compile" makes the whole paper, whatever was shown before. */
+  /** The language of the text shown; "" for the original. A running compile goes on. */
+  showLanguage(language: string): void {
+    if (language === this.shownLanguage) return;
+    this.shownLanguage = language;
+    this.previewSequence += 1;
+    this.setLogOpen(false);
+    this.updateLamp(this.status === "compiling" ? "compiling" : "idle");
+  }
+
   async compile(): Promise<void> {
     if (this.off) return;
-    if (this.status === "compiling" && this.mode === "full") return;
+    if (this.mode === "preview") { await this.compilePreview(false); return; }
+    if (this.status === "compiling" || this.makesWhole) return;
+    this.makesWhole = true;
     const paper = this.paperName;
-    const [docType, language = ""] = paper.split(".");
-    // The preview of a section that is still being made is not waited for.
-    this.previewSequence += 1;
-    const fromSection = this.mode === "preview";
-    this.mode = "full";
+    const [docType, language] = paper.split(".");
     this.opts.showPdf?.();
     this.updateLamp("compiling");
     this.setLog("");
@@ -245,8 +278,9 @@ export class CompileController {
         draft: false,
         dark_mode: effectivePdfDarkMode(),
       });
-      this.pollStatus(paper, fromSection, wasOlder);
+      this.pollStatus(paper, wasOlder);
     } catch (err) {
+      this.makesWhole = false;
       if (wasOlder) this.olderPapers.add(paper);
       this.showRequestFailure(err);
     }
@@ -255,8 +289,9 @@ export class CompileController {
   /** Makes again what is shown: the section, or the whole paper. */
   async remake(): Promise<void> {
     if (this.off) return;
-    if (this.mode === "preview") await this.compilePreview(false);
-    else await this.compile();
+    // The whole paper of before stands beside a section until that is compiled.
+    if (this.showsWhole) this.mode = "full";
+    await this.compile();
   }
 
   sectionPending(): void {
@@ -268,10 +303,19 @@ export class CompileController {
     }
   }
 
-  get isSectionPreview(): boolean { return this.mode === "preview"; }
+  get isSectionPreview(): boolean {
+    return this.mode === "preview" && !this.showsWhole;
+  }
 
   /** Section navigation replaces the preview; full mode retains its artifact. */
   async sectionChanged(): Promise<void> {
+    if (this.startsWhole) {
+      this.startsWhole = false;
+      this.showsWhole = await this.loadPaper(this.paperName);
+      this.reportOlder();
+      if (this.showsWhole) return;
+    }
+    this.showsWhole = false;
     if (this.off) await this.showExistingPdf();
     else if (this.mode === "preview") await this.compilePreview(true);
     else await this.loadPaper(this.paperName);
@@ -297,7 +341,7 @@ export class CompileController {
 
   private reportOlder(): void {
     let older = false;
-    if (this.mode === "full") {
+    if (this.mode === "full" || this.showsWhole) {
       older = this.paperShown && this.olderPapers.has(this.paperName);
     } else if (this.previewText !== null) {
       // Not before: the page is still being built when this is made.
@@ -346,6 +390,7 @@ export class CompileController {
     const section = this.opts.getSection();
     if (!section) return;
     const sequence = ++this.previewSequence;
+    this.showsWhole = false;
     this.opts.pdf.clear();
     this.previewText = null;
     this.updateLamp("compiling");
@@ -412,16 +457,28 @@ export class CompileController {
     return missing !== null;
   }
 
-  private pollStatus(paper: string, fromSection: boolean, wasOlder: boolean): void {
+  private pollStatus(paper: string, wasOlder: boolean): void {
     if (this.polling) window.clearTimeout(this.polling);
     const tick = async () => {
       try {
         const status =
           await apiGet<CompileStatusResponse>("api/compile/status");
-        if (status.log) this.setLog(status.log);
-        showWaiting(this.opts.statusText, status.compiling ? status.queue : null);
+        const watched = this.mode === "full";
+        if (watched) {
+          if (status.log) this.setLog(status.log);
+          showWaiting(this.opts.statusText, status.compiling ? status.queue : null);
+        }
         if (status.compiling) {
           this.polling = window.setTimeout(tick, 800);
+          return;
+        }
+        this.makesWhole = false;
+        if (!watched) {
+          // A section is open meanwhile: the light and the log are its own.
+          const made = status.result?.success ?? false;
+          if (!made && wasOlder) this.olderPapers.add(paper);
+          this.opts.onStatusChange?.("full", made ? "ok" : "error");
+          for (const cb of this.afterCompileListeners) cb(made);
           return;
         }
         if (status.failure?.reason === TURNED_OFF) {
@@ -446,9 +503,9 @@ export class CompileController {
           this.showDiagnostics(diagnostics, false, failure);
           this.setLogOpen(true);
         }
-        if ((success || fromSection) && this.paperName === paper) {
+        if (success && this.mode === "full" && this.paperName === paper) {
           const shown = await this.loadPaper(paper);
-          if (success && shown && this.status === "ok") this.showReady();
+          if (shown && this.status === "ok") this.showReady();
         }
         for (const cb of this.afterCompileListeners) {
           try {
@@ -458,7 +515,8 @@ export class CompileController {
           }
         }
       } catch (err) {
-        this.showRequestFailure(err);
+        this.makesWhole = false;
+        if (this.mode === "full") this.showRequestFailure(err);
       }
     };
     this.polling = window.setTimeout(tick, 400);
@@ -471,15 +529,9 @@ export class CompileController {
     const lamp = this.opts.lamp;
     if (lamp) {
       lamp.className = `writer-lamp lamp-${status}`;
-      const title =
-        status === "compiling"
-          ? "Compiling…"
-          : status === "ok"
-            ? "Last compile: success"
-            : status === "error"
-              ? "Last compile: error"
-              : "Idle";
-      lamp.title = title;
+      const word = { compiling: "nowCompiling", ok: "lastOk", warning: "lastOk", error: "compileFailed", idle: null } as const;
+      const said = word[status];
+      lamp.title = said ? t(said) : "";
     }
     if (this.off) this.showFailure(null);
     this.opts.onStatusChange?.(this.mode, status);
@@ -601,9 +653,8 @@ export class CompileController {
       button.disabled = this.status === "compiling";
       button.closest("[role='radiogroup']")?.setAttribute("aria-label", controlsTranslate("compileMode"));
     }
-    if (this.off) {
-      const { compileBtn, modeToggleBtn, modeSelect, modeButtons } = this.opts;
-      disableCompileControls([compileBtn, modeToggleBtn, modeSelect, ...(modeButtons ?? [])]);
-    }
+    const { compileBtn, modeToggleBtn, modeSelect, modeButtons } = this.opts;
+    const controls = [compileBtn, modeToggleBtn, modeSelect, ...(modeButtons ?? [])];
+    if (this.off) disableCompileControls(controls);
   }
 }

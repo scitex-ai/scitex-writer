@@ -15,19 +15,77 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-
 #: A file name that carries Vite's content hash: ``pdf-BnPRJEQ6.js(.map)``.
 HASHED = re.compile(r"-[A-Za-z0-9_-]{8}\.[a-z0-9]+(\.map)?$")
+
+
+#: The builds whose pages may still be open somewhere, a tag or a commit each.
+#: Empty means: the last release before this source.
+STILL_OPEN: tuple[str, ...] = ()
+
+STATIC = "src/scitex_writer/_django/static/writer"
+
+
+def _git(root: Path, *words: str) -> bytes | None:
+    """What git answers; None where it cannot (no git, no such tag here)."""
+    try:
+        return subprocess.run(
+            ["git", "-C", str(root), *words], capture_output=True, check=True
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def open_builds(root: Path) -> list[str]:
+    """``STILL_OPEN``, or the last release before this source."""
+    if STILL_OPEN:
+        return list(STILL_OPEN)
+    tag = _git(root, "describe", "--tags", "--abbrev=0", "--match", "v*")
+    return (tag or b"").decode().split()
+
+
+def build_files(root: Path, ref: str) -> set[str]:
+    """Hashed files of the build at ``ref`` that an open page may still ask for."""
+    manifest = _git(root, "show", f"{ref}:{STATIC}/.vite/manifest.json")
+    listed = _git(root, "ls-tree", "-r", "--name-only", ref, "--", STATIC)
+    if manifest is None or listed is None:
+        raise SystemExit(
+            f"The build of {ref} cannot be read: fetch it, or change STILL_OPEN"
+        )
+    there = {line.removeprefix(f"{STATIC}/") for line in listed.decode().splitlines()}
+    return {n for n in _named(json.loads(manifest)) & there if HASHED.search(n)}
+
+
+def keep_open_builds(root: Path, destination: Path) -> set[str]:
+    """Put back what is missing of them; two builds in a row lose nothing."""
+    kept: set[str] = set()
+    for ref in open_builds(root):
+        names = build_files(root, ref)
+        missing = sorted(n for n in names if not (destination / n).is_file())
+        for name in missing:
+            (destination / name).parent.mkdir(parents=True, exist_ok=True)
+            (destination / name).write_bytes(
+                _git(root, "show", f"{ref}:{STATIC}/{name}") or b""
+            )
+        print(
+            f"{ref}: {len(names)} files kept for open editors, {len(missing)} put back"
+        )
+        kept |= names
+    return kept
+
+
+def _named(manifest: dict) -> set[str]:
+    named = set()
+    for item in manifest.values():
+        named |= {item["file"], *item.get("css", []), *item.get("assets", [])}
+    return named | {f"{name}.map" for name in named}
 
 
 def manifest_files(manifest: Path) -> set[str]:
     """Files a Vite manifest names, with their source maps; empty without one."""
     if not manifest.is_file():
         return set()
-    named = set()
-    for item in json.loads(manifest.read_text()).values():
-        named |= {item["file"], *item.get("css", []), *item.get("assets", [])}
-    return named | {f"{name}.map" for name in named}
+    return _named(json.loads(manifest.read_text()))
 
 
 def remove_leftovers(destination: Path, keep: set[str]) -> list[str]:
@@ -45,10 +103,23 @@ def remove_leftovers(destination: Path, keep: set[str]) -> list[str]:
     return removed
 
 
+def finish_assets(
+    root: Path, destination: Path, keep: set[str], *, prune_stale: bool = False
+) -> list[str]:
+    """Restore required old assets and retain existing assets by default."""
+    kept = keep | keep_open_builds(root, destination)
+    return remove_leftovers(destination, kept) if prune_stale else []
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--offline", action="store_true", help="Use the existing npm cache only"
+    )
+    parser.add_argument(
+        "--prune-stale",
+        action="store_true",
+        help="Remove unused hashed assets after older editor pages have been retired",
     )
     parser.add_argument("--receipt", type=Path)
     args = parser.parse_args()
@@ -78,7 +149,9 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="writer-frontend-build-") as directory:
         packages = Path(directory) / "packages"
         for name, package in providers.items():
-            module = "scitex_sdk" if name == "scitex-sdk" else "scitex_rich_pdf/frontend"
+            module = (
+                "scitex_sdk" if name == "scitex-sdk" else "scitex_rich_pdf/frontend"
+            )
             shutil.copytree(package, packages / name / "src" / module, ignore=ignored)
         frontend = packages / "scitex-writer/src/scitex_writer/_django/frontend"
         shutil.copytree(source, frontend, ignore=ignored)
@@ -114,7 +187,9 @@ def main() -> None:
             hashes[relative.as_posix()] = hashlib.sha256(
                 member.read_bytes()
             ).hexdigest()
-    removed = remove_leftovers(destination, previous | set(hashes))
+    removed = finish_assets(
+        root, destination, previous | set(hashes), prune_stale=args.prune_stale
+    )
     receipt = {
         "frontend_packages": versions,
         "method": "public helpers, temporary portable layout, npm ci, tsc/Vite",

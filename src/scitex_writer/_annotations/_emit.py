@@ -91,6 +91,7 @@ def emit(
     project: str,
     card_id: Optional[str] = None,
     store: Optional[PathLike] = None,
+    on_board: bool = True,
 ) -> Dict[str, Any]:
     """Persist the annotation, then emit the provisional notification.
 
@@ -98,10 +99,13 @@ def emit(
     ``{annotation_id, source_ref, persisted, notified, notify_error}``.
     ``notified`` is fail-soft (§3 step 4): a failed notify still returns a
     persisted record, and ``notify_error`` names WHY (never silent).
+    ``on_board=False`` keeps the comment with the paper and touches no card.
     """
     record = _persist(annotation, project=project)
-    target_card = card_id or default_card_id(project)
-    notified, notify_error = _notify(record, card_id=target_card, store=store)
+    notified, notify_error = False, "this server sends comments to no card"
+    if on_board:
+        target_card = card_id or default_card_id(project)
+        notified, notify_error = _notify(record, card_id=target_card, store=store)
     return {
         "annotation_id": record["annotation_id"],
         "source_ref": record["source_ref"],

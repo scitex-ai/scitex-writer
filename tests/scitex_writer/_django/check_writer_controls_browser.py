@@ -152,9 +152,6 @@ window.mountPdfMenu(document.querySelector('.writer-app'));
                     'document.querySelector(".insert-item-thumb").naturalWidth > 0'
                 )
                 assert row.locator(".insert-item-sub").count() == 0
-                assert (
-                    row.locator(".insert-item-snippet").inner_text() == r"\ref{fixture}"
-                )
                 before = page.evaluate("window.inserted.length")
                 row.locator("img").click()
                 assert page.evaluate("window.inserted.length") == before
@@ -166,7 +163,7 @@ window.mountPdfMenu(document.querySelector('.writer-app'));
                     )
                     == r"\ref{fixture}"
                 )
-                row.locator(".insert-item-action").click()
+                row.press("Enter")
                 assert page.evaluate("window.inserted.length") == before + 1
             assert page.locator("#btn-annot-menu").count() == 0
             assert (
@@ -174,7 +171,7 @@ window.mountPdfMenu(document.querySelector('.writer-app'));
                 == "none"
             )
             page.locator("#btn-pdf-menu").click()
-            page.get_by_role("menuitem", name="Markup mode").click()
+            page.get_by_role("menuitem", name="Markup", exact=True).click()
             assert page.evaluate("window.modes.at(-1)") == "markup"
             assert page.locator("#pdf-menu-list").evaluate(
                 '(el)=>el.classList.contains("u-hidden")'
@@ -197,7 +194,7 @@ window.mountPdfMenu(document.querySelector('.writer-app'));
                             "thumbnail rendered",
                             "row click inert",
                             "drag MIME preserved",
-                            "explicit Insert reference",
+                            "Enter inserts the reference",
                             "no duplicate ref",
                         ],
                         "shared_menu": [

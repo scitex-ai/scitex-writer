@@ -50,6 +50,21 @@ def standalone() -> bool:
     return mode == "standalone"
 
 
+def works_on_it(request) -> bool:
+    """Whether the person writes this paper with others, or only reads it.
+
+    The right to write is the one sign of it: a public project lets everybody
+    who is signed in comment, so ``role`` does not say who belongs to it.
+    """
+    access = getattr(request, "writer_project_access", None)
+    return standalone() or getattr(access, "can_write", None) is True
+
+
+def for_who_works_on_it() -> JsonResponse:
+    said = {"error": "Only for who works on this paper", "code": "only_reads"}
+    return JsonResponse(said, status=403)
+
+
 def project_boundary(*, page=False, project_from_url=False, project_selector=None):
     """Authorize every request before loading cached state or invoking handlers.
 

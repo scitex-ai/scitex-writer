@@ -340,6 +340,21 @@ def archive(
     return _process_archive(project_dir, doc_type, no_archive)
 
 
+def language_versions(project_dir: str) -> list[dict]:
+    """The PDFs the manuscript has in the paper's other languages.
+
+    For a page that shows them. Per version ``language``, ``files`` (the PDF and
+    what belongs to it, by the names the original's have), ``translation`` and
+    ``texts_unchanged``: whether the original's texts are still those the version
+    was made from.
+    """
+    from ._compile._language import language_versions as _versions
+    from ._mcp.utils import resolve_project_path
+    from .workspace_layout import resolve_workspace
+
+    return _versions(resolve_workspace(resolve_project_path(project_dir)))
+
+
 def finished_jobs(job_id: str = "") -> list[dict]:
     """The finished PDF compiles of the writer's API that are still kept.
 
@@ -364,6 +379,7 @@ __all__ = [
     "ClaimsStore",
     "claims_store_scope",
     "finished_jobs",
+    "language_versions",
     "compiling_for",
     "manuscript",
     "supplementary",

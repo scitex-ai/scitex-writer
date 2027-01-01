@@ -27,6 +27,11 @@
 .writer-mobile-files {
   display: none;
 }
+.writer-mobile-more,
+.writer-icon,
+.writer-toolbar .writer-phone-slot {
+  display: none;
+}
 
 @media (max-width: 768px) {
   body[data-writer-mobile-pane] .writer-app {
@@ -50,16 +55,48 @@
     gap: 4px;
     padding: 4px 6px;
     background: var(--toolbar-bg);
-    border-bottom: 1px solid var(--border-color);
+    /* The one bar below. */
+    order: 9;
+    border-top: 1px solid var(--border-color);
+  }
+
+  /* --- icons -------------------------------------------------------------- */
+
+  .writer-icon {
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+  }
+  .writer-mobile-pane-btn,
+  body[data-writer-mobile-pane] .writer-toolbar .save-status:not(:empty) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .writer-more-row .btn:has(> i) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .in-use-line .writer-icon {
+    margin-right: 6px;
+    vertical-align: -2px;
+  }
+  #btn-pdf-menu > i {
+    display: none;
   }
 
   .writer-mobile-pane-btn {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     min-width: var(--writer-touch-target-min);
     min-height: var(--writer-touch-target-min);
-    padding: 0 8px;
+    padding: 0 4px;
     background: transparent;
-    color: var(--text-secondary);
+    color: var(--text-primary);
     border: 1px solid transparent;
     border-radius: 6px;
     font: inherit;
@@ -81,6 +118,7 @@
      `display: flex` a pane needs is stated once. The panes stay in the DOM:
      switching only changes which one is laid out, so Monaco and the PDF keep
      their state instead of being torn down and rebuilt on every tap. */
+  body[data-writer-mobile-pane] .writer-mobile-more,
   body[data-writer-mobile-pane] .writer-mobile-files,
   body[data-writer-mobile-pane] .writer-editor-pane,
   body[data-writer-mobile-pane] .writer-preview-pane,
@@ -88,6 +126,7 @@
     display: none;
   }
 
+  body[data-writer-mobile-pane="more"] .writer-mobile-more,
   body[data-writer-mobile-pane="files"] .writer-mobile-files,
   body[data-writer-mobile-pane="editor"] .writer-editor-pane,
   body[data-writer-mobile-pane="preview"] .writer-preview-pane,
@@ -123,6 +162,7 @@
     padding: 6px;
   }
 
+  .writer-section-whole,
   .writer-section-item {
     display: flex;
     align-items: center;
@@ -139,47 +179,192 @@
     cursor: pointer;
   }
 
+  .writer-section-length {
+    flex: 0 0 auto;
+    margin-left: auto;
+    padding-left: 12px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .writer-section-last {
+    flex: 0 1 auto;
+    padding-left: 12px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 400;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .writer-section-whole.is-active,
   .writer-section-item.is-active {
     background: var(--bg-tertiary);
     border-color: var(--border-color);
     font-weight: 600;
   }
 
-  /* --- the toolbar: the actions row ---------------------------------------- */
+  /* --- the one bar above --------------------------------------------------- */
 
-  /* The toolbar is the ONLY place Compile, Log and the Draft/Full choice live
-     (the bottom action bar is gone), so all three stay on a phone: Compile is
-     the step every first manuscript needs. Only the section dropdown leaves,
-     for the Files pane, which shows the same sections from the same fetch. */
-  body[data-writer-mobile-pane] #section-tabs,
-  body[data-writer-mobile-pane] .current-file {
+  /* The section, the state. What else the toolbar
+     has stands under "More" (phone-bars.ts moves it there); until that ran,
+     nothing of it is laid out here. */
+  body[data-writer-mobile-pane] .writer-toolbar {
+    flex-wrap: nowrap;
+    gap: 6px;
+    height: 48px;
+    box-sizing: content-box;
+    padding: env(safe-area-inset-top, 0px) 6px 0;
+  }
+  body[data-writer-mobile-pane] .writer-toolbar-left {
+    flex: 0 1 auto;
+    min-width: 0;
+    gap: 4px;
+  }
+  /* The state keeps its width, the name of the section gives way: a list is
+     as wide as its longest entry and left the state less than its word. */
+  body[data-writer-mobile-pane] .writer-toolbar-center {
+    flex: 1 0 auto;
+    justify-content: flex-end;
+  }
+  body[data-writer-mobile-pane] .writer-toolbar-right {
+    /* After the state of the text. */
+    order: 1;
+    flex: 0 1 auto;
+    margin-left: 0;
+    min-width: 0;
+  }
+  body[data-writer-mobile-pane] .writer-toolbar > div > .writer-compile-modes,
+  body[data-writer-mobile-pane] .writer-toolbar > div > .btn,
+  body[data-writer-mobile-pane] .writer-toolbar > div > select[id="doc-type-select"] {
     display: none;
   }
-
-  body[data-writer-mobile-pane] .writer-toolbar {
-    padding: 6px 8px;
-    flex-wrap: wrap;
-    gap: 6px;
+  /* The PDF's own state and menu, beside the PDF only. */
+  body[data-writer-mobile-pane]:not([data-writer-mobile-pane="preview"]) .writer-toolbar-right,
+  body[data-writer-mobile-pane="preview"] .preview-header {
+    display: none;
   }
-
-  /* Its own full-width row: Draft/Full, then Compile, then Log; the outcome
-     line drops below them instead of squeezing the buttons. */
-  body[data-writer-mobile-pane] .writer-toolbar-right {
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    row-gap: 4px;
+  /* Beside the PDF the state of the text is its icon alone; the word is
+     still read aloud. */
+  body[data-writer-mobile-pane="preview"] .writer-toolbar-center,
+  body[data-writer-mobile-pane="preview"] .writer-toolbar .save-status {
+    flex: 0 0 auto;
   }
-
+  body[data-writer-mobile-pane="preview"] .writer-toolbar .save-status > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .writer-toolbar .writer-phone-slot {
+    display: inline-flex;
+  }
   body[data-writer-mobile-pane] .writer-toolbar-right > .compile-status-text {
-    order: 1;
-    flex: 1 1 100%;
-    max-width: none;
-    text-align: left;
+    flex: 0 1 auto;
+    max-width: 44vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    color: var(--text-primary);
+  }
+  /* A notice is short, and keeps its width as the state does. */
+  body[data-writer-mobile-pane] .writer-toolbar-right:has(> .compile-status-notice),
+  body[data-writer-mobile-pane] .writer-toolbar-right > .compile-status-notice {
+    flex: 0 0 auto;
   }
 
-  body[data-writer-mobile-pane] #btn-compile {
-    flex: 1 1 auto;
+  /* 16px, or a phone zooms into them. */
+  body[data-writer-mobile-pane] #section-tabs {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: none;
+    overflow: visible;
+  }
+  body[data-writer-mobile-pane] .writer-toolbar select {
+    max-width: 100%;
+    min-width: var(--writer-touch-target-min);
+    font-size: 16px;
+    background-color: transparent;
+    border-color: transparent;
+    text-overflow: ellipsis;
+  }
+  body[data-writer-mobile-pane] #section-tabs select {
+    font-size: 17px;
+    font-weight: 700;
+    /* A box: this is a choice, and it says which section is open. */
+    background-color: var(--bg-tertiary);
+    border-color: var(--border-color);
+    border-radius: 8px;
+  }
+  body[data-writer-mobile-pane] .writer-toolbar .save-status {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  /* The colours of the wide page are too pale for small words. */
+  .save-status.saved {
+    color: color-mix(in srgb, var(--success) 55%, var(--text-primary));
+  }
+  .save-status.saving {
+    color: color-mix(in srgb, var(--warning) 55%, var(--text-primary));
+  }
+  .save-status.error {
+    color: color-mix(in srgb, var(--danger) 75%, var(--text-primary));
+  }
+
+  /* --- More --------------------------------------------------------------- */
+
+  .writer-mobile-more {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    background: var(--bg-secondary);
+  }
+  .writer-more-row {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 52px;
+    padding: 4px 14px;
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-primary);
+    font-size: 15px;
+  }
+  .writer-more-wide {
+    width: 100%;
+    background: transparent;
+    border-width: 0 0 1px;
+    font: inherit;
+    font-size: 15px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .writer-more-wide::after {
+    content: "\203A";
+    font-size: 20px;
+    color: var(--text-secondary);
+  }
+  .writer-more-row .btn,
+  .writer-more-row select {
+    min-height: var(--writer-touch-target-min);
+    min-width: var(--writer-touch-target-min);
+    font-size: 16px;
+  }
+
+  /* --- nothing over the text ---------------------------------------------- */
+
+  /* The log stands above the bar below, and the text never behind it: a small
+     phone's editor may be lower than the 400px a desktop pane insists on. */
+  body[data-writer-mobile-pane] .writer-app .log-panel {
+    --log-panel-bottom-inset: 0px;
+    bottom: 53px;
+  }
+  body[data-writer-mobile-pane] .monaco-host {
+    min-height: 0;
   }
 
   /* Every remaining control is a finger target, not a 25px mouse target. */
@@ -227,11 +412,6 @@
   /* Finger drags scroll and pinch the PDF on a phone; they do not draw. */
   body[data-writer-mobile-pane="preview"] .pdf-viewer-host canvas {
     touch-action: pan-x pan-y pinch-zoom !important;
-  }
-
-  body[data-writer-mobile-pane="preview"] .preview-header {
-    flex-wrap: wrap;
-    row-gap: 4px;
   }
 
   /* The editor's own font size is set by Monaco, not here; the shell chrome is

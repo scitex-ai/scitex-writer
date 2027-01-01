@@ -8,14 +8,14 @@
  *   - a mode switch (Read / Markup / Review),
  *   - domain-category buttons (Claim / Issue / Citation-needed / Figure-check …),
  *   - pen-tool buttons (highlight / box / circle / arrow / freehand),
- *   - a per-comment box with OS voice → text (loosely-coupled Web Speech),
+ *   - a per-comment text box,
  *   - Markdown export of the comment thread.
  *
  * It drives the viewer through a narrow structural interface (AnnotationController)
  * so the two stay decoupled — the UI never imports the PDF component.
  */
 
-import {
+import { type Answer,
   ANNOTATION_CATEGORIES,
   type Annotation,
   type AnnotationCategory,
@@ -24,8 +24,9 @@ import {
   CATEGORY_LABELS,
   type EditorMode,
 } from "./annotations";
+import type { KeepingState } from "./comment-keeping";
+import { commentText, labelText } from "./comments-i18n";
 import { type ContextMenuItem, showContextMenu } from "./context-menu";
-import { createVoiceInput } from "./voice-input";
 
 /** The slice of PDFViewer the annotation UI drives (structural — keeps them decoupled). */
 export interface AnnotationController {
@@ -35,6 +36,9 @@ export interface AnnotationController {
   annotations(): Annotation[];
   setAnnotationText(id: string, text: string): void;
   setAnnotationCategory(id: string, category: AnnotationCategory): void;
+  setAnnotationStatus?(id: string, status: Annotation["status"]): void;
+  /** Whether what is written here is kept with the paper. */
+  readonly keepsComments?: boolean;
   removeAnnotation(id: string): void;
   exportMarkdown(title?: string): string;
 }
@@ -43,6 +47,7 @@ export interface AnnotationUIOptions {
   toolbar: HTMLElement;
   panel: HTMLElement;
   controller: AnnotationController;
+  onPropose?: (thread: string) => boolean;
   /** Existing PDF menu owns open/close behavior when supplied. */
   menu?: { button: HTMLButtonElement; list: HTMLElement };
 }
@@ -50,6 +55,10 @@ export interface AnnotationUIOptions {
 export interface AnnotationUIHandle {
   /** Wire to the viewer's onAnnotate — registers a freshly created mark. */
   onAnnotate(annotation: Annotation): void;
+  /** The comments of another PDF, or newer ones, are there. */
+  refresh(): void;
+  /** Whether everything written here has reached the paper. */
+  setKeeping(state: KeepingState): void;
 }
 
 interface ModeSpec {
@@ -77,6 +86,23 @@ const PEN_TOOLS: readonly ToolSpec[] = [
   { tool: "freehand", icon: "fa-pen", label: "Freehand" },
 ];
 
+function nameOf(name: string, agent = false): string {
+  return agent ? `${name} (${commentText("agent")})` : name;
+}
+
+function answerRow({ name, agent, text }: Answer): HTMLElement {
+  const row = document.createElement("div");
+  row.className = "annot-answer";
+  const who = document.createElement("span");
+  who.className = "annot-who";
+  who.textContent = nameOf(name, agent);
+  const words = document.createElement("p");
+  words.className = "annot-words";
+  words.textContent = text;
+  row.append(who, words);
+  return row;
+}
+
 function iconButton(icon: string, title: string): HTMLButtonElement {
   const b = document.createElement("button");
   b.type = "button";
@@ -89,22 +115,15 @@ function iconButton(icon: string, title: string): HTMLButtonElement {
 
 export function mountAnnotationUI(opts: AnnotationUIOptions): AnnotationUIHandle {
   const { toolbar, panel, controller } = opts;
-  let activeField: HTMLTextAreaElement | null = null;
-  let activeMic: HTMLElement | null = null;
-
-  const voice = createVoiceInput({
-    onResult: (text, isFinal) => {
-      if (!activeField || !isFinal) return;
-      const trimmed = text.trim();
-      if (!trimmed) return;
-      const sep =
-        activeField.value && !activeField.value.endsWith(" ") ? " " : "";
-      activeField.value = activeField.value + sep + trimmed;
-      activeField.dispatchEvent(new Event("input", { bubbles: true }));
-    },
-    onStateChange: (listening) => {
-      activeMic?.classList.toggle("listening", listening);
-    },
+  let exported = true;
+  let keeping: KeepingState = "saved";
+  const line = document.createElement("p");
+  line.className = "annot-only-here";
+  line.setAttribute("role", "status");
+  window.addEventListener("beforeunload", (event) => {
+    const onlyHere = !controller.keepsComments && !exported;
+    const waiting = keeping !== "saved";
+    if ((onlyHere && controller.annotations().length > 0) || waiting) event.preventDefault();
   });
 
   // --- toolbar: one hamburger, menu holds modes / categories / tools.
@@ -157,10 +176,10 @@ export function mountAnnotationUI(opts: AnnotationUIOptions): AnnotationUIHandle
     const section = document.createElement("div");
     section.className = "annot-menu-section";
     section.setAttribute("role", "group");
-    section.setAttribute("aria-label", label);
+    section.setAttribute("aria-label", labelText(label));
     const heading = document.createElement("span");
     heading.className = "annot-menu-heading";
-    heading.textContent = label;
+    heading.textContent = labelText(label);
     section.appendChild(heading);
     const row = document.createElement("div");
     row.className = "annot-menu-row";
@@ -179,7 +198,7 @@ export function mountAnnotationUI(opts: AnnotationUIOptions): AnnotationUIHandle
     button.addEventListener("click", () => setMenuOpen(false));
   }
 
-  const modeRow = menuSection("Modes");
+  const modeRow = menuSection("On the PDF");
   const modeButtons = new Map<EditorMode, HTMLButtonElement>();
   const modeShortcuts: Record<EditorMode, string> = {
     read: "Alt+1",
@@ -187,34 +206,34 @@ export function mountAnnotationUI(opts: AnnotationUIOptions): AnnotationUIHandle
     review: "Alt+3",
   };
   for (const spec of MODES) {
-    const b = iconButton(spec.icon, `${spec.label} mode`);
-    b.append(document.createTextNode(` ${spec.label}`));
+    const b = iconButton(spec.icon, labelText(spec.label));
+    b.append(document.createTextNode(` ${labelText(spec.label)}`));
     b.addEventListener("click", () => setMode(spec.mode));
     modeButtons.set(spec.mode, b);
     menuify(b, modeShortcuts[spec.mode]);
     modeRow.appendChild(b);
   }
 
-  const catRow = menuSection("Categories");
+  const catRow = menuSection("Kind of comment");
   const catButtons = new Map<AnnotationCategory, HTMLButtonElement>();
   for (const category of ANNOTATION_CATEGORIES) {
-    const b = iconButton(CATEGORY_ICONS[category], CATEGORY_LABELS[category]);
+    const b = iconButton(CATEGORY_ICONS[category], labelText(CATEGORY_LABELS[category]));
     b.dataset.category = category;
-    b.append(document.createTextNode(` ${CATEGORY_LABELS[category]}`));
+    b.append(document.createTextNode(` ${labelText(CATEGORY_LABELS[category])}`));
     b.addEventListener("click", () => setCategory(category));
     catButtons.set(category, b);
     menuify(b);
     catRow.appendChild(b);
   }
 
-  const toolRow = menuSection("Tools");
+  const toolRow = menuSection("Mark with");
   const toolButtons = new Map<AnnotationTool, HTMLButtonElement>();
   // Alt+1/2/3 are modes; tools take Alt+4..8 in row order (Alt+T and Alt+D
   // already belong to the PDF menu; Alt+F opens the browser menu).
   const toolShortcutKeys = ["4", "5", "6", "7", "8"];
   PEN_TOOLS.forEach((spec, index) => {
-    const b = iconButton(spec.icon, spec.label);
-    b.append(document.createTextNode(` ${spec.label}`));
+    const b = iconButton(spec.icon, labelText(spec.label));
+    b.append(document.createTextNode(` ${labelText(spec.label)}`));
     b.addEventListener("click", () => {
       setTool(spec.tool);
       setMode("markup");
@@ -225,14 +244,14 @@ export function mountAnnotationUI(opts: AnnotationUIOptions): AnnotationUIHandle
     toolRow.appendChild(b);
   });
 
-  const actionRow = menuSection("Comments");
-  const clearBtn = iconButton("fa-trash", "Delete all comments");
-  clearBtn.append(document.createTextNode(" Delete all"));
+  const actionRow = menuSection("All comments");
+  const clearBtn = iconButton("fa-trash", labelText("Delete all"));
+  clearBtn.append(document.createTextNode(` ${labelText("Delete all")}`));
   clearBtn.classList.add("annot-clear");
   clearBtn.addEventListener("click", clearAll);
 
-  const exportBtn = iconButton("fa-file-arrow-down", "Export comments as Markdown");
-  exportBtn.append(document.createTextNode(" Export"));
+  const exportBtn = iconButton("fa-file-arrow-down", labelText("Export"));
+  exportBtn.append(document.createTextNode(` ${labelText("Export")}`));
   exportBtn.classList.add("annot-export");
   exportBtn.addEventListener("click", exportMarkdown);
 
@@ -285,7 +304,6 @@ export function mountAnnotationUI(opts: AnnotationUIOptions): AnnotationUIHandle
     menuBtn.title = next === "markup" ? "PDF markup active" : "PDF tools";
 
     panel.dataset.mode = next;
-    if (next !== "markup") voice.stop();
   }
 
   function setCategory(next: AnnotationCategory): void {
@@ -300,10 +318,10 @@ export function mountAnnotationUI(opts: AnnotationUIOptions): AnnotationUIHandle
   }
 
   function clearAll(): void {
-    const items = controller.annotations();
+    const items = controller.annotations().filter(isOwn);
     if (items.length === 0) return;
     const ok = globalThis.confirm?.(
-      `Delete all ${items.length} comment${items.length === 1 ? "" : "s"}?`,
+      commentText("deleteOwn"),
     );
     if (ok === false) return;
     for (const annotation of [...items]) controller.removeAnnotation(annotation.id);
@@ -321,6 +339,18 @@ export function mountAnnotationUI(opts: AnnotationUIOptions): AnnotationUIHandle
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+    exported = true;
+  }
+
+  /** Without a name it was drawn in this window. */
+  function isOwn(annotation: Annotation): boolean {
+    return annotation.me !== false;
+  }
+
+  function sayWhereKept(): void {
+    line.textContent = commentText(controller.keepsComments ? keeping : "here");
+    const trouble = controller.keepsComments && ["failed", "refused"].includes(keeping);
+    line.classList.toggle("annot-not-saved", trouble);
   }
 
   function renderPanel(focusId?: string): void {
@@ -334,10 +364,12 @@ export function mountAnnotationUI(opts: AnnotationUIOptions): AnnotationUIHandle
       const empty = document.createElement("p");
       empty.className = "annot-empty";
       empty.textContent =
-        "No comments yet. Mark the PDF in Markup mode to start.";
+        commentText("empty");
       panel.appendChild(empty);
       return;
     }
+    sayWhereKept();
+    panel.appendChild(line);
     for (const annotation of items) {
       panel.appendChild(renderRow(annotation, annotation.id === focusId));
     }
@@ -347,14 +379,17 @@ export function mountAnnotationUI(opts: AnnotationUIOptions): AnnotationUIHandle
     const row = document.createElement("div");
     row.className = "annot-row";
     row.dataset.category = annotation.category;
+    row.dataset.status = annotation.status;
+    const own = isOwn(annotation);
     // Right-click quick menu (operator request): change category or delete
     // without hunting for the trash icon.
     row.addEventListener("contextmenu", (event) => {
+      if (!own) return;
       event.preventDefault();
       const items: ContextMenuItem[] = [
         ...ANNOTATION_CATEGORIES.filter((c) => c !== annotation.category).map(
           (category) => ({
-            label: `Set: ${CATEGORY_LABELS[category]}`,
+            label: labelText(CATEGORY_LABELS[category]),
             icon: CATEGORY_ICONS[category],
             onSelect: () => {
               controller.setAnnotationCategory(annotation.id, category);
@@ -364,7 +399,7 @@ export function mountAnnotationUI(opts: AnnotationUIOptions): AnnotationUIHandle
         ),
         { separator: true },
         {
-          label: "Delete comment",
+          label: labelText("Delete comment"),
           icon: "fa-trash",
           danger: true,
           onSelect: () => {
@@ -381,47 +416,77 @@ export function mountAnnotationUI(opts: AnnotationUIOptions): AnnotationUIHandle
     const badge = document.createElement("span");
     badge.className = "annot-badge";
     badge.innerHTML = `<i class="fas ${CATEGORY_ICONS[annotation.category]}"></i> ${
-      CATEGORY_LABELS[annotation.category]
+      labelText(CATEGORY_LABELS[annotation.category])
     }`;
     const page = document.createElement("span");
     page.className = "annot-page";
     page.textContent = `p.${annotation.page}`;
-    const del = iconButton("fa-trash", "Delete comment");
+    const del = iconButton("fa-trash", labelText("Delete comment"));
     del.classList.add("annot-del");
     del.addEventListener("click", () => {
       controller.removeAnnotation(annotation.id);
       renderPanel();
     });
-    head.append(badge, page, del);
+    head.append(badge, page);
+    if (annotation.name) {
+      const who = document.createElement("span");
+      who.className = "annot-who";
+      who.textContent = nameOf(annotation.name, annotation.agent);
+      head.append(who);
+    }
+    if (controller.keepsComments && controller.setAnnotationStatus) {
+      const isDone = annotation.status === "addressed";
+      const done = iconButton(isDone ? "fa-rotate-left" : "fa-check", commentText(isDone ? "open" : "done"));
+      done.classList.add("annot-done");
+      done.addEventListener("click", () => {
+        controller.setAnnotationStatus?.(annotation.id, isDone ? "open" : "addressed");
+        renderPanel();
+      });
+      head.append(done);
+    }
+    if (own) head.append(del);
 
     const body = document.createElement("div");
     body.className = "annot-row-body";
+    row.append(head);
+    if (annotation.earlier) {
+      const note = document.createElement("p");
+      note.className = "annot-earlier";
+      note.textContent = commentText("earlier");
+      row.append(note);
+    }
+    row.append(body, ...(annotation.answers ?? []).map(answerRow));
+    if (controller.keepsComments && opts.onPropose) {
+      const propose = document.createElement("button");
+      propose.type = "button";
+      propose.className = "btn btn-sm";
+      propose.textContent = labelText("Propose a paragraph change");
+      const note = document.createElement("small");
+      note.setAttribute("role", "status");
+      propose.addEventListener("click", () => {
+        note.textContent = opts.onPropose?.(annotation.id)
+          ? ""
+          : labelText("Save the comment before proposing a change.");
+      });
+      row.append(propose, note);
+    }
+    if (!own) {
+      const words = document.createElement("p");
+      words.className = "annot-words";
+      words.textContent = annotation.text;
+      body.appendChild(words);
+      return row;
+    }
     const textarea = document.createElement("textarea");
     textarea.className = "annot-text";
     textarea.rows = 2;
-    textarea.placeholder = "Comment… (dictate with OS voice input or the mic)";
+    textarea.placeholder = commentText("placeholder");
     textarea.value = annotation.text;
-    textarea.addEventListener("input", () =>
-      controller.setAnnotationText(annotation.id, textarea.value),
-    );
-    textarea.addEventListener("focus", () => {
-      activeField = textarea;
+    textarea.addEventListener("input", () => {
+      exported = false;
+      controller.setAnnotationText(annotation.id, textarea.value);
     });
     body.appendChild(textarea);
-
-    if (voice.supported) {
-      const mic = iconButton("fa-microphone", "Dictate this comment");
-      mic.classList.add("annot-mic");
-      mic.addEventListener("click", () => {
-        activeField = textarea;
-        activeMic = mic;
-        textarea.focus();
-        voice.toggle();
-      });
-      body.appendChild(mic);
-    }
-
-    row.append(head, body);
     if (focus) {
       queueMicrotask(() => textarea.focus());
     }
@@ -435,7 +500,17 @@ export function mountAnnotationUI(opts: AnnotationUIOptions): AnnotationUIHandle
 
   return {
     onAnnotate(annotation) {
+      exported = false;
       renderPanel(annotation.id);
+    },
+    refresh() {
+      // Nobody loses the place in a box because somebody else wrote something.
+      if (panel.contains(document.activeElement)) return;
+      renderPanel();
+    },
+    setKeeping(state) {
+      keeping = state;
+      sayWhereKept();
     },
   };
 }

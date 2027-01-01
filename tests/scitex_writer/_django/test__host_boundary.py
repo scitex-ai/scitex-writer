@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 from django.test import Client, override_settings
 from django.urls import include, path
+from scitex_sdk.file_versions import file_version
 from scitex_sdk.ui import project_scope
 
 from scitex_writer._django import services, views
@@ -362,7 +363,7 @@ def test_session_csrf_denial_and_authorized_save_ignore_body_working_dir_denies_
     # Arrange: pytest fixtures and local setup.
     client, _, candidate, foreign = mounted
     csrf = token(client)
-    data = {'path': '01_manuscript/contents/text.tex', 'content': 'Edited synthetic prose', 'working_dir': str(foreign)}
+    data = {'path': '01_manuscript/contents/text.tex', 'content': 'Edited synthetic prose', 'version': file_version(b'Synthetic prose'), 'working_dir': str(foreign)}
     url = '/plugin/writer/' + route + '?working_dir=' + str(foreign)
     # Act: exercise the real scenario.
     denied = client.post(url, data, content_type='application/json', HTTP_AUDIT_SESSION='synthetic')
@@ -374,7 +375,7 @@ def test_session_csrf_denial_and_authorized_save_ignore_body_working_dir_denied_
     # Arrange: pytest fixtures and local setup.
     client, _, candidate, foreign = mounted
     csrf = token(client)
-    data = {'path': '01_manuscript/contents/text.tex', 'content': 'Edited synthetic prose', 'working_dir': str(foreign)}
+    data = {'path': '01_manuscript/contents/text.tex', 'content': 'Edited synthetic prose', 'version': file_version(b'Synthetic prose'), 'working_dir': str(foreign)}
     url = '/plugin/writer/api/file?working_dir=' + str(foreign)
     # Act: exercise the real scenario.
     denied = client.post(url, data, content_type='application/json', HTTP_AUDIT_SESSION='synthetic')
@@ -386,7 +387,7 @@ def test_session_csrf_denial_and_authorized_save_ignore_body_working_dir_accepts
     # Arrange: pytest fixtures and local setup.
     client, _, candidate, foreign = mounted
     csrf = token(client)
-    data = {'path': '01_manuscript/contents/text.tex', 'content': 'Edited synthetic prose', 'working_dir': str(foreign)}
+    data = {'path': '01_manuscript/contents/text.tex', 'content': 'Edited synthetic prose', 'version': file_version(b'Synthetic prose'), 'working_dir': str(foreign)}
     url = '/plugin/writer/api/file?working_dir=' + str(foreign)
     # Act: exercise the real scenario.
     denied = client.post(url, data, content_type='application/json', HTTP_AUDIT_SESSION='synthetic')
@@ -401,7 +402,7 @@ def test_session_csrf_denial_and_authorized_save_ignore_body_working_dir_writes_
     # Arrange: pytest fixtures and local setup.
     client, _, candidate, foreign = mounted
     csrf = token(client)
-    data = {'path': '01_manuscript/contents/text.tex', 'content': 'Edited synthetic prose', 'working_dir': str(foreign)}
+    data = {'path': '01_manuscript/contents/text.tex', 'content': 'Edited synthetic prose', 'version': file_version(b'Synthetic prose'), 'working_dir': str(foreign)}
     url = '/plugin/writer/' + route + '?working_dir=' + str(foreign)
     # Act: exercise the real scenario.
     denied = client.post(url, data, content_type='application/json', HTTP_AUDIT_SESSION='synthetic')
@@ -415,7 +416,7 @@ def test_session_csrf_denial_and_authorized_save_ignore_body_working_dir_preserv
     # Arrange: pytest fixtures and local setup.
     client, _, candidate, foreign = mounted
     csrf = token(client)
-    data = {'path': '01_manuscript/contents/text.tex', 'content': 'Edited synthetic prose', 'working_dir': str(foreign)}
+    data = {'path': '01_manuscript/contents/text.tex', 'content': 'Edited synthetic prose', 'version': file_version(b'Synthetic prose'), 'working_dir': str(foreign)}
     url = '/plugin/writer/api/file?working_dir=' + str(foreign)
     # Act: exercise the real scenario.
     denied = client.post(url, data, content_type='application/json', HTTP_AUDIT_SESSION='synthetic')

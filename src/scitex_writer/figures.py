@@ -36,6 +36,7 @@ from ._utils._added_media import copy_is_refused as _copy_is_refused
 from ._utils._added_media import link_target as _link_target
 from ._utils._saving import refused as _refused
 from ._utils._saving import save_float as _save_float
+from ._utils._workspace_files import WorkspaceFiles as _WorkspaceFiles
 from .workspace_layout import resolve_workspace as _resolve_workspace
 
 try:
@@ -58,7 +59,8 @@ def list(
         extensions: File extensions to include (default: common image formats).
 
     Returns:
-        Dict with figures list and count. ``problem`` is there when a figure
+        Dict with figures list and count. The ``version`` of a figure is what
+        ``add`` takes to replace it safely. ``problem`` is there when a figure
         is a link and its file is gone or cannot be read.
     """
     return _list_figures(project_dir, extensions)
@@ -97,9 +99,10 @@ def add(
         caption: Figure caption text.
         label: LaTeX label (default: fig:<name>).
         doc_type: Target document type.
-        version: The version the last ``add`` of this figure returned: refused
-            when its caption or image changed since. "none" refuses a taken
-            name. Without it a figure of this name is replaced.
+        version: The version of the figure (from ``list`` or the last ``add``)
+            this is based on: refused when its caption or image changed since.
+            Without it, or with "none", a taken name is refused and nothing is
+            replaced.
 
     Returns:
         Dict with image_path, caption_path, label, version, replaced,
@@ -215,12 +218,14 @@ def remove(
             return {"success": False, "error": f"Invalid doc_type: {doc_type}"}
 
         fig_dir = doc_dir / "contents" / "figures" / "caption_and_media"
-        all_files = _find_all_figure_files(fig_dir, name)
+        files = _WorkspaceFiles(project_path)
+        with files.draft_lock(fig_dir.relative_to(project_path)):
+            all_files = _find_all_figure_files(fig_dir, name)
 
-        removed = []
-        for p in all_files:
-            p.unlink()
-            removed.append(str(p))
+            removed = []
+            for p in all_files:
+                p.unlink()
+                removed.append(str(p))
 
         if not removed:
             return {"success": False, "error": f"Figure not found: {name}"}
@@ -261,15 +266,17 @@ def archive(
 
         fig_dir = doc_dir / "contents" / "figures" / "caption_and_media"
         legacy_dir = doc_dir / "contents" / "figures" / "legacy"
-        legacy_dir.mkdir(parents=True, exist_ok=True)
+        files = _WorkspaceFiles(project_path)
+        with files.draft_lock(fig_dir.relative_to(project_path)):
+            legacy_dir.mkdir(parents=True, exist_ok=True)
 
-        all_files = _find_all_figure_files(fig_dir, name)
+            all_files = _find_all_figure_files(fig_dir, name)
 
-        archived = []
-        for p in all_files:
-            dest = legacy_dir / p.name
-            _shutil.move(str(p), str(dest))
-            archived.append({"from": str(p), "to": str(dest)})
+            archived = []
+            for p in all_files:
+                dest = legacy_dir / p.name
+                _shutil.move(str(p), str(dest))
+                archived.append({"from": str(p), "to": str(dest)})
 
         if not archived:
             return {"success": False, "error": f"Figure not found: {name}"}

@@ -16,12 +16,14 @@ import pytest
 pytest.importorskip("django")
 
 from django.test import RequestFactory, override_settings
+from django.utils import translation
 from django.utils.crypto import salted_hmac
 from scitex_sdk import host
 from scitex_sdk.file_versions import file_version
 from scitex_sdk.testing.saving import assert_second_save_is_refused
 
 from scitex_writer._django import _saving, views
+from scitex_writer._django._person_names import names_of  # noqa: E402
 from scitex_writer._django.handlers.files import handle_file, handle_sections
 from scitex_writer._django.services import ProjectState
 
@@ -153,22 +155,49 @@ def test_a_copy_is_saved_under_a_free_name(workspace):
     assert (workspace / copy).read_text() == "mine"
 
 
-def test_a_save_without_a_version_still_replaces(workspace):
+def test_a_save_without_a_version_replaces_nothing(workspace):
     # Arrange
-    read(workspace)
+    before = (workspace / SECTION).read_bytes()
     # Act
     save(workspace, "from an old page")
     # Assert
-    assert (workspace / SECTION).read_text() == "from an old page"
+    assert (workspace / SECTION).read_bytes() == before
 
 
-def test_a_save_without_a_version_gets_the_new_one(workspace):
+def test_a_save_without_a_version_is_refused_as_a_changed_file(workspace):
     # Arrange
-    text = "from an old page"
+    text = "from a program that did not read the file"
     # Act
     response = save(workspace, text)
     # Assert
-    assert answer(response)["version"] == file_version(text.encode())
+    assert (response.status_code, answer(response)["code"]) == (409, "file_changed")
+
+
+def test_the_refusal_of_a_save_without_a_version_says_what_to_do(workspace):
+    # Arrange
+    text = "from a program that did not read the file"
+    # Act
+    response = save(workspace, text)
+    # Assert
+    assert "Read the file again" in answer(response)["error"]
+
+
+def test_a_save_without_a_version_can_make_a_new_file(workspace):
+    # Arrange
+    new = f"{CONTENTS}/methods.tex"
+    # Act
+    response = save(workspace, "new text", path=new)
+    # Assert
+    assert answer(response)["version"] == file_version(b"new text")
+
+
+def test_a_program_that_read_the_file_can_save_it(workspace):
+    # Arrange
+    version = read(workspace)["version"]
+    # Act
+    save(workspace, "from an agent", version=version)
+    # Assert
+    assert (workspace / SECTION).read_text() == "from an agent"
 
 
 def test_a_save_without_a_version_is_noted(workspace):
@@ -200,6 +229,49 @@ def test_a_busy_folder_is_answered_with_busy(workspace):
     assert (response.status_code, answer(response)["code"]) == (503, "file_busy")
 
 
+@pytest.fixture
+def closed_runtime(workspace):
+    """The folder of the Writer's own notes is there, and closed to this account."""
+    folder = workspace / "runtime"
+    folder.mkdir(exist_ok=True)
+    folder.chmod(0)
+    yield workspace
+    folder.chmod(0o755)
+
+
+@pytest.mark.parametrize(
+    "language, words", [("en", "Ask whoever owns the paper"), ("ja", "論文の持ち主に")]
+)
+def test_a_closed_runtime_folder_is_answered_with_what_to_do(
+    closed_runtime, language, words
+):
+    # Arrange
+    version = read(closed_runtime)["version"]
+    # Act
+    with translation.override(language):
+        response = save(closed_runtime, "mine", version=version)
+    said = answer(response)
+    # Assert
+    assert (response.status_code, said["code"], words in said["error"]) == (
+        403,
+        "runtime_closed",
+        True,
+    )
+
+
+def test_a_closed_runtime_folder_leaves_the_old_text(closed_runtime):
+    # Arrange
+    before = read(closed_runtime)
+    # Act
+    save(closed_runtime, "mine", version=before["version"])
+    # Assert
+    assert read(closed_runtime)["content"] == before["content"]
+
+
+def person(key):
+    return names_of(SimpleNamespace(user=SimpleNamespace(pk=key))).now
+
+
 @override_settings(SCITEX_APP_MODE="hub")
 def test_the_page_names_an_account_as_before_so_kept_texts_are_found():
     # Arrange
@@ -208,6 +280,47 @@ def test_the_page_names_an_account_as_before_so_kept_texts_are_found():
     word = host.person_word(SimpleNamespace(pk=41))
     # Assert
     assert word == known
+
+
+@override_settings(SCITEX_APP_MODE="hub")
+def test_two_accounts_are_two_persons_for_the_page():
+    # Arrange
+    first = person(1)
+    # Act
+    second = person(2)
+    # Assert
+    assert first != second
+
+
+@override_settings(SCITEX_APP_MODE="hub")
+def test_one_account_is_the_same_person_on_every_visit():
+    # Arrange
+    first = person(1)
+    # Act
+    again = person(1)
+    # Assert
+    assert first == again
+
+
+@override_settings(SCITEX_APP_MODE="hub")
+def test_the_page_does_not_tell_the_account(workspace):
+    # Arrange
+    key = "account-4711"
+    # Act
+    word = person(key)
+    # Assert
+    assert len(word) >= 32 and key not in word
+
+
+@override_settings(SCITEX_APP_MODE="hub")
+@pytest.mark.parametrize("user", [None, SimpleNamespace(), SimpleNamespace(pk=None)])
+def test_an_account_without_a_key_is_nobody_for_the_page(user):
+    # Arrange
+    request = SimpleNamespace(user=user)
+    # Act
+    word = names_of(request).now
+    # Assert
+    assert word == ""
 
 
 def test_the_app_alone_has_one_local_person(workspace):

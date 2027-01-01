@@ -171,7 +171,7 @@ def test_rail_carries_pdf_first_then_tools(project_dir):
     body = _editor_html(project_dir)
     panes = re.findall(r'data-pane="(\w+)"', body)
     # Assert
-    assert panes == ["pdf", "cite", "fig", "table", "collab", "history"]
+    assert panes == ["pdf", "cite", "fig", "table", "collab", "history", "details"]
 
 
 def test_insert_panel_lives_in_the_switched_preview_pane(project_dir):

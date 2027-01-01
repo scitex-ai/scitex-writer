@@ -9,6 +9,7 @@ from django.middleware.csrf import get_token
 from django.test import Client, override_settings
 from django.urls import include, path
 from django.views.decorators.csrf import ensure_csrf_cookie
+from scitex_sdk.file_versions import file_version
 from scitex_sdk.testing.saving import assert_second_save_is_refused
 from scitex_sdk.ui import project_scope
 
@@ -123,6 +124,10 @@ def api_url(mounted, project_id, endpoint, *, version='', **query):
         query.setdefault("working_dir", str(mounted.roots[str(project_id)]))
     base = f"{mounted.prefix}{version}api/project/{project_id}/{endpoint}/"
     return base + ("?" + urlencode(query, doseq=True) if query else "")
+
+
+#: The version of the section as the fixture wrote it.
+UNTOUCHED = file_version(b"Synthetic abstract.")
 
 
 def section_url(mounted, project_id, section="abstract", **query):
@@ -348,6 +353,17 @@ def test_the_second_of_two_editors_of_a_section_is_refused(mounted):
     assert stored.read_text() == "the first person's text"
 
 
+def test_a_kept_original_is_not_saved_by_this_address_either(mounted):
+    # Arrange
+    config = "languages: {original: en, master: ai}"
+    (mounted.workspace / "config.yaml").write_text(config)
+    # Act
+    response = post(mounted, 17, "Edited.", version=UNTOUCHED)
+    # Assert
+    stored = mounted.workspace / "01_manuscript/contents/abstract.tex"
+    assert (response.status_code, stored.read_text()) == (403, "Synthetic abstract.")
+
+
 def test_a_section_that_is_missing_has_the_version_of_no_file(mounted):
     # Arrange
     section = "not-written-yet"
@@ -370,13 +386,13 @@ def test_written_sections_round_trip_with_real_session_csrf_accepts_authorized_w
     # Arrange: pytest fixtures and local setup.
     # Act: exercise the real scenario.
     # Assert
-    assert post(mounted, 17, 'Edited synthetic abstract.').status_code == 200
+    assert post(mounted, 17, 'Edited synthetic abstract.', version=UNTOUCHED).status_code == 200
 
 
 def test_written_sections_round_trip_with_real_session_csrf_reads_saved_content(mounted):
     # Arrange: pytest fixtures and local setup.
     # Act: exercise the real scenario.
-    post(mounted, 17, 'Edited synthetic abstract.')
+    post(mounted, 17, 'Edited synthetic abstract.', version=UNTOUCHED)
     # Assert
     assert get(mounted, 17).json()['content'] == 'Edited synthetic abstract.'
 
@@ -384,7 +400,7 @@ def test_written_sections_round_trip_with_real_session_csrf_reads_saved_content(
 def test_written_sections_round_trip_with_real_session_csrf_persists_saved_file(mounted):
     # Arrange: pytest fixtures and local setup.
     # Act: exercise the real scenario.
-    post(mounted, 17, 'Edited synthetic abstract.')
+    post(mounted, 17, 'Edited synthetic abstract.', version=UNTOUCHED)
     get(mounted, 17).json()
     # Assert
     assert (mounted.workspace / '01_manuscript/contents/abstract.tex').read_text() == 'Edited synthetic abstract.'
@@ -393,7 +409,7 @@ def test_written_sections_round_trip_with_real_session_csrf_persists_saved_file(
 def test_written_sections_round_trip_with_real_session_csrf_preserves_other_project(mounted):
     # Arrange: pytest fixtures and local setup.
     # Act: exercise the real scenario.
-    post(mounted, 17, 'Edited synthetic abstract.')
+    post(mounted, 17, 'Edited synthetic abstract.', version=UNTOUCHED)
     get(mounted, 17).json()
     (mounted.workspace / '01_manuscript/contents/abstract.tex').read_text()
     # Assert
@@ -899,7 +915,7 @@ def test_query_project_substitution_is_refused_before_remembering_preserves_sele
 def test_caller_working_directory_and_body_project_cannot_redirect_saves_returns_save_success(mounted):
     # Arrange: pytest fixtures and local setup.
     # Act: exercise the real scenario.
-    response = mounted.client.post(section_url(mounted, 17, working_dir=str(mounted.roots['21'])), {'content': 'Scoped edit.', 'project': '21', 'working_dir': str(mounted.roots['21'])}, content_type='application/json', HTTP_SYNTHETIC_ACTOR='owner', HTTP_X_CSRFTOKEN=csrf(mounted))
+    response = mounted.client.post(section_url(mounted, 17, working_dir=str(mounted.roots['21'])), {'content': 'Scoped edit.', 'version': UNTOUCHED, 'project': '21', 'working_dir': str(mounted.roots['21'])}, content_type='application/json', HTTP_SYNTHETIC_ACTOR='owner', HTTP_X_CSRFTOKEN=csrf(mounted))
     # Assert
     assert response.status_code == 200
 
@@ -908,7 +924,7 @@ def test_caller_working_directory_and_body_project_cannot_redirect_saves_returns
 def test_caller_working_directory_and_body_project_cannot_redirect_saves_writes_url_project_content(mounted):
     # Arrange: pytest fixtures and local setup.
     # Act: exercise the real scenario.
-    response = mounted.client.post(section_url(mounted, 17, working_dir=str(mounted.roots['21'])), {'content': 'Scoped edit.', 'project': '21', 'working_dir': str(mounted.roots['21'])}, content_type='application/json', HTTP_SYNTHETIC_ACTOR='owner', HTTP_X_CSRFTOKEN=csrf(mounted))
+    response = mounted.client.post(section_url(mounted, 17, working_dir=str(mounted.roots['21'])), {'content': 'Scoped edit.', 'version': UNTOUCHED, 'project': '21', 'working_dir': str(mounted.roots['21'])}, content_type='application/json', HTTP_SYNTHETIC_ACTOR='owner', HTTP_X_CSRFTOKEN=csrf(mounted))
     # Assert
     assert get(mounted, 17).json()['content'] == 'Scoped edit.'
 
@@ -917,7 +933,7 @@ def test_caller_working_directory_and_body_project_cannot_redirect_saves_writes_
 def test_caller_working_directory_and_body_project_cannot_redirect_saves_preserves_foreign_content(mounted):
     # Arrange: pytest fixtures and local setup.
     # Act: exercise the real scenario.
-    response = mounted.client.post(section_url(mounted, 17, working_dir=str(mounted.roots['21'])), {'content': 'Scoped edit.', 'project': '21', 'working_dir': str(mounted.roots['21'])}, content_type='application/json', HTTP_SYNTHETIC_ACTOR='owner', HTTP_X_CSRFTOKEN=csrf(mounted))
+    response = mounted.client.post(section_url(mounted, 17, working_dir=str(mounted.roots['21'])), {'content': 'Scoped edit.', 'version': UNTOUCHED, 'project': '21', 'working_dir': str(mounted.roots['21'])}, content_type='application/json', HTTP_SYNTHETIC_ACTOR='owner', HTTP_X_CSRFTOKEN=csrf(mounted))
     get(mounted, 17).json()
     # Assert
     assert get(mounted, 21).json()['content'] == 'Synthetic beta.'
@@ -1175,14 +1191,14 @@ def test_v2_numeric_routes_preserve_host_access_refusals(mounted, actor, status,
 def test_v2_numeric_save_uses_url_project_without_changing_selection(mounted):
     # Arrange
     projects.selected = '17'
+    saved = mounted.roots['21'] / '.scitex/writer/01_manuscript/contents/abstract.tex'
     # Act
     response = mounted.client.post(
         section_url(mounted, 21, version='v2/', working_dir=str(mounted.roots['17'])),
-        {'content': 'Scoped v2 edit.', 'project': '17', 'working_dir': str(mounted.roots['17'])},
+        {'content': 'Scoped v2 edit.', 'version': file_version(saved), 'project': '17', 'working_dir': str(mounted.roots['17'])},
         content_type='application/json', HTTP_SYNTHETIC_ACTOR='owner',
         HTTP_X_CSRFTOKEN=csrf(mounted),
     )
-    saved = mounted.roots['21'] / '.scitex/writer/01_manuscript/contents/abstract.tex'
     # Assert
     assert (response.status_code, saved.read_text(), projects.selected,
             (mounted.workspace / '01_manuscript/contents/abstract.tex').read_text()) == (

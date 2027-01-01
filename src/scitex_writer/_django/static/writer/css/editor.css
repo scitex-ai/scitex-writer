@@ -218,14 +218,6 @@
   color: var(--accent);
   white-space: nowrap;
 }
-.current-file {
-  font-size: 13px;
-  color: var(--text-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 300px;
-}
 .save-status {
   font-size: 12px;
   color: var(--text-muted);
@@ -424,9 +416,11 @@
   background: var(--hover-bg);
   border-color: var(--text-muted);
 }
-.btn-primary {
+/* With the focus too: a site around the page may have a paler face for that. */
+.btn-primary,
+.btn-primary:focus {
   background: var(--accent);
-  color: #fff;
+  color: var(--compile-text); /* readable on both faces, see below */
   border-color: var(--accent);
 }
 .btn-primary:hover {
@@ -455,10 +449,10 @@
 /* Light-theme danger zone: --compile-bg is #1a1a1a with #fff text while
  * .btn (the base every button shares) paints a flat --bg-secondary face on
  * ALL themes — in light mode that reads as a dark button, which is wrong for
- * every button EXCEPT Compile. Opt every button EXCEPT #btn-compile back out
- * to the light face + dark text on light theme. */
-[data-theme="light"] .btn:not(#btn-compile),
-.writer-app[data-theme="light"] .btn:not(#btn-compile) {
+ * every button EXCEPT Compile and the primary ones, which carry the accent.
+ * Opt every other button back out to the light face + dark text on light theme. */
+[data-theme="light"] .btn:not(#btn-compile, .btn-primary),
+.writer-app[data-theme="light"] .btn:not(#btn-compile, .btn-primary) {
   background: #ffffff;
   color: var(--text-primary, #333333);
   border-color: var(--border-default, #999999);
@@ -1286,11 +1280,6 @@ select:focus {
   padding: 2px 6px;
   font-size: 12px;
 }
-.word-count {
-  color: var(--text-muted);
-  font-size: 12px;
-  white-space: nowrap;
-}
 .monaco-host {
   width: 100%;
   height: 100%;
@@ -1484,9 +1473,9 @@ select:focus {
 /* Thumbnail grid for figures / tables */
 .insert-panel-body--grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 8px;
-  padding: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+  padding: 8px 12px 14px;
 }
 /* Operator 2026-10-23/24: fig/table cards sit on the app surface (same
  * quiet language as citation cards) — thumbnails render on the tertiary
@@ -1512,16 +1501,17 @@ select:focus {
 }
 .insert-item-thumb {
   width: 100%;
-  aspect-ratio: 1;
+  aspect-ratio: 4 / 3;
   object-fit: contain;
   background: var(--bg-tertiary);
   border-radius: 4px;
 }
 /* One-line affordance under the header: drag, don't click. */
 .insert-panel-drag-hint {
+  margin: 0;
   padding: 4px 12px 0;
-  font-size: 11px;
-  color: var(--text-muted);
+  font-size: 12px;
+  color: var(--text-secondary);
 }
 .insert-item-thumb--empty {
   display: flex;
@@ -1538,11 +1528,33 @@ select:focus {
   min-width: 0;
 }
 .insert-item--thumb .insert-item-label {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+.insert-panel-title {
+  margin: 12px 12px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.insert-panel-source {
+  margin: 8px 12px 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.insert-panel-source.is-connected::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--success);
 }
 .insert-item--thumb .insert-item-sub,
 .insert-item--thumb .insert-item-snippet {
@@ -1596,28 +1608,44 @@ select:focus {
 }
 .citations-search {
   flex: 1;
+  min-width: 0;
   padding: 6px 8px;
-  font-size: 12px;
-  background: var(--bg-2, #f5f5f5);
-  border: 1px solid var(--border, #ddd);
+  font-size: 13px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
   border-radius: 4px;
-  color: var(--text, #111);
+  color: var(--text-primary);
+}
+.citations-scholar {
+  margin: 0 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.citations-scholar:empty {
+  display: none;
+}
+.citations-scholar.is-connected::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--success);
 }
 .citations-enrich-hint {
   margin: 0 10px;
   padding: 6px 10px;
-  font-size: 11px;
+  font-size: 12px;
   border-radius: 4px;
-  background: var(--bg-2, #f5f5f5);
-  color: var(--text-secondary, #666);
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
 }
 .citations-enrich-hint--success {
-  background: #e9f7ee;
-  color: #2e7d32;
+  border-left: 3px solid var(--success);
 }
 .citations-enrich-hint--error {
-  background: #fdecea;
-  color: #c62828;
+  border-left: 3px solid var(--danger);
 }
 .citations-list {
   flex: 1;
@@ -1661,10 +1689,6 @@ select:focus {
   gap: 8px;
   margin-bottom: 4px;
 }
-.citation-key code {
-  font-size: 11px;
-  color: var(--accent);
-}
 .citation-badges {
   display: flex;
   gap: 4px;
@@ -1694,12 +1718,12 @@ select:focus {
 }
 .citation-sub {
   font-size: 11px;
-  color: var(--text-secondary, #666);
+  color: var(--text-secondary);
   margin-top: 2px;
 }
 .citation-abstract {
   font-size: 11px;
-  color: var(--text-secondary, #666);
+  color: var(--text-secondary);
   margin-top: 6px;
   max-height: 4.5em;
   overflow: hidden;
@@ -2047,56 +2071,6 @@ select:focus {
   display: none !important;
 }
 
-/* Side panel (right column; collapsed by default — operator: drop the pane,
- * keep its sections reachable from the manuscript/abstract toolbar row via
- * #btn-toggle-panel). Renamed Panel (was Details) to disambiguate from the
- * browser DevTools Elements/Details affordances. */
-.details-pane {
-  width: 260px;
-  min-width: 200px;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg-secondary);
-  border-left: 1px solid var(--border-color);
-  flex-shrink: 0;
-  overflow: hidden;
-}
-/* Collapsed by default: the editor/PDF own the width; the toolbar button
- * toggles this class. Phones keep their own single-pane switching. */
-.writer-panel-hidden {
-  display: none !important;
-}
-.details-header {
-  padding: 8px 12px;
-  font-weight: 600;
-  font-size: 13px;
-  color: var(--text-primary);
-  background: var(--bg-tertiary);
-  border-bottom: 1px solid var(--border-color);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.details-body {
-  flex: 1;
-  overflow: auto;
-  padding: 4px 0;
-}
-
-.details-compilation {
-  min-inline-size: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.details-compilation > legend {
-  padding: 8px 12px;
-  font-size: 13px;
-  font-weight: 600;
-}
-.details-compilation-children {
-  margin-inline-start: 10px;
-}
 .writer-compile-modes {
   display: flex;
   border: 1px solid var(--border-color);
@@ -2113,83 +2087,6 @@ select:focus {
 }
 .writer-compile-modes select:disabled {
   cursor: wait;
-}
-/* Declutter mandate 2026-10-16: the centre icon row (font size, theme,
-   shortcuts) collapses into one overflow disclosure. Native <details> keeps
-   it working with JS disabled; the popover positions under the trigger. */
-.writer-toolbar-overflow {
-  position: relative;
-}
-.writer-toolbar-overflow > summary {
-  list-style: none;
-  cursor: pointer;
-}
-.writer-toolbar-overflow > summary::-webkit-details-marker {
-  display: none;
-}
-.writer-toolbar-overflow-body {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  background: var(--bg-primary);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
-}
-.writer-toolbar-overflow-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-.details-section {
-  border-bottom: 1px solid var(--border-light);
-}
-.details-section-toggle {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 8px 12px;
-  background: transparent;
-  color: var(--text-primary);
-  border: none;
-  cursor: pointer;
-  font-size: 13px;
-  text-align: left;
-}
-.details-section-toggle:hover {
-  background: var(--hover-bg);
-}
-.details-section-title {
-  flex: 1;
-}
-.details-chevron {
-  transition: transform 0.15s;
-  opacity: 0.6;
-  font-size: 10px;
-}
-.details-section.open .details-chevron {
-  transform: rotate(90deg);
-}
-.details-section-body {
-  padding: 4px 12px 10px;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-.details-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 3px 0;
-  word-break: break-word;
 }
 .details-row kbd {
   padding: 1px 6px;

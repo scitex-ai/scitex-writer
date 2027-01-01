@@ -49,6 +49,8 @@ export class ImportPaper {
   private readonly input = element("input");
   private busy = false;
   private atStart = false;
+  /** Why the last file was refused; empty when none was. */
+  private refusal = "";
   private there: string[] = [];
 
   constructor(private readonly deps: ImportPaperDeps) {
@@ -90,7 +92,8 @@ export class ImportPaper {
       console.error("[import-paper] the project's files could not be listed", error);
       return;
     }
-    if (this.atStart && this.there.length) this.start();
+    // A paper may have been refused meanwhile: the reason stays.
+    if (this.atStart && this.there.length) this.start(this.refusal);
   }
 
   private fromProject(): HTMLElement {
@@ -104,6 +107,7 @@ export class ImportPaper {
 
   private start(error = ""): void {
     this.busy = false;
+    this.refusal = error;
     const lines: HTMLElement[] = [element("p", "", t("intro"))];
     if (error) {
       const said = element("p", "import-paper-error", error);

@@ -168,6 +168,18 @@ def test_file_read_write_roundtrip_resp_status_code_equals_n_200_and_intro_in_js
     )
 
 
+def test_a_file_comes_with_the_time_of_its_last_change(project_dir):
+    # Arrange
+    path = "01_manuscript/contents/01_intro.tex"
+    file = next(Path(project_dir).rglob(path))
+    os.utime(file, (1_700_000_000, 1_700_000_000))
+    request = RequestFactory().get(f"/api/file?path={path}&working_dir={project_dir}")
+    # Act
+    resp = views.api_dispatch(request, "api/file")
+    # Assert
+    assert json.loads(resp.content)["changed_at"] == 1_700_000_000
+
+
 def test_file_read_write_roundtrip_resp_status_code_equals_n_200(project_dir):
     # Arrange
     rf = RequestFactory()
@@ -195,6 +207,7 @@ def test_file_read_write_roundtrip_resp_status_code_equals_n_200(project_dir):
             {
                 "path": "01_manuscript/contents/01_intro.tex",
                 "content": new_content,
+                "version": json.loads(resp.content)["version"],
             }
         ),
     )
@@ -232,6 +245,7 @@ def test_file_read_write_roundtrip_path_project_dir_01_manuscript_contents_01_in
             {
                 "path": "01_manuscript/contents/01_intro.tex",
                 "content": new_content,
+                "version": json.loads(resp.content)["version"],
             }
         ),
     )

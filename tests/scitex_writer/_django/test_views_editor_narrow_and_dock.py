@@ -22,6 +22,7 @@ from scitex_writer._django import views
 
 _DJANGO_DIR = Path(__file__).resolve().parents[3] / "src" / "scitex_writer" / "_django"
 _NARROW_CSS = _DJANGO_DIR / "static" / "writer" / "css" / "editor-narrow-and-dock.css"
+_FILE_SAVING_TS = _DJANGO_DIR / "frontend" / "src" / "file-saving.ts"
 _INDEX_JS = _DJANGO_DIR / "static" / "writer" / "assets" / "index.js"
 
 
@@ -66,7 +67,7 @@ def test_narrow_rules_follow_the_writers_width_not_the_windows():
     )
     narrow = _media_block(css, "@container writer (max-width: 768px)")
     # Assert
-    assert container and "@media" not in css and ".writer-toolbar-overflow" in narrow
+    assert container and "@media" not in css and "#btn-show-shortcuts" in narrow
 
 
 def test_compile_never_shrinks_while_the_status_line_gives_way():
@@ -185,7 +186,13 @@ def test_reading_a_file_returns_cjk_content_intact(project_dir):
 
 def test_shipped_bundle_was_rebuilt_with_the_autosave_guard():
     # Arrange
-    bundle = _INDEX_JS.read_text(encoding="utf-8")
+    static = _DJANGO_DIR / "static" / "writer"
+    manifest = json.loads((static / ".vite" / "manifest.json").read_text("utf-8"))
+    bundle = " ".join(
+        (static / entry["file"]).read_text(encoding="utf-8")
+        for entry in manifest.values()
+        if entry.get("name") == "index"
+    )
     # Act
     guarded = re.search(
         r"try\{this\.editor\.setValue\([\w$]+\)\}finally\{this\.showing=!1\}", bundle

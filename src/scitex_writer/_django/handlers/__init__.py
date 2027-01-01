@@ -13,11 +13,15 @@ from .claim import (
     handle_render_claims,
 )
 from .claim_source import handle_claim_sources
+from .approvals import handle_approvals
+from .comments import handle_comments
 from .compile import handle_compile, handle_compile_status, handle_pdf
 from .core import handle_ping, handle_project_info
 from .files import handle_file, handle_list_files, handle_sections
+from .history import handle_history
 from .hints import handle_hints
 from .left_out import handle_left_out
+from .waiting import handle_waiting
 from .media import (
     handle_add_project_figure,
     handle_figures,
@@ -27,6 +31,7 @@ from .media import (
 )
 from .paper_import import handle_import_paper
 from .preview import handle_section_pdf, handle_section_preview
+from .proposals import handle_proposals
 from .scholar import (
     handle_scholar_add_to_manuscript,
     handle_scholar_enrich,
@@ -38,6 +43,7 @@ from .viewer import handle_citation, handle_claims_metadata, handle_dag
 # Endpoints where method on the same path selects a different handler are
 # handled by the dispatcher itself; the map below resolves exact endpoint
 # strings (after the leading slash) to (handler, allowed_methods) tuples.
+from .together import handle_kept_text, handle_together
 
 # fmt: off
 HANDLERS = {
@@ -81,6 +87,9 @@ HANDLERS = {
     # Sections that are not in the PDF, for nobody wrote them yet
     "api/left-out":           (handle_left_out,       ("GET",)),
 
+    # What the original of a paper in several languages has not got yet
+    "api/waiting":            (handle_waiting,        ("GET",)),
+
     # Scholar bridge (optional; degrades when scitex-scholar absent)
     "api/scholar/status":            (handle_scholar_status,            ("GET",)),
     "api/scholar/library":           (handle_scholar_library,           ("GET",)),
@@ -89,6 +98,17 @@ HANDLERS = {
 
     # Annotations (spike 0: persist + emit one text-comment; POST/GET)
     "api/annotations":        (None,                  ("GET", "POST")),  # dispatched by method
+
+    # Comments beside the PDF, kept with the paper
+    "api/approvals":          (handle_approvals,      ("GET", "POST", "DELETE")),
+    "api/comments":           (handle_comments,       ("GET", "POST", "PATCH", "DELETE")),
+
+    "api/proposals":          (handle_proposals,      ("GET", "POST", "PATCH")),
+
+    # Several writers in one text: a live connection asks here (_together._host)
+    "api/together":           (handle_together,       ("GET",)),
+    "api/kept-text":          (handle_kept_text,      ("GET",)),
+    "api/history":            (handle_history,        ("GET", "POST")),
 
     # Claims (non-parameterized)
     "api/claims":             (None,                  ("GET", "POST")),  # dispatched by method
@@ -107,6 +127,7 @@ __all__ = [
     "handle_get_claim",
     "handle_hints",
     "handle_left_out",
+    "handle_waiting",
     "handle_list_claims",
     "handle_remove_claim",
 ]

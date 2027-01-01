@@ -26,7 +26,7 @@ export default defineConfig({
     manifest: true,
     rollupOptions: {
       input: {
-        index: "src/index.ts",
+        index: "src/start.ts",
         viewer: "src/viewer.ts",
       },
       output: {
@@ -35,11 +35,16 @@ export default defineConfig({
         // modules while retaining every source and the existing entry URLs.
         onlyExplicitManualChunks: true,
         manualChunks(id) {
+          // Used by the entry and by the parts: it must not lie in the entry.
+          if (id.includes("vite/preload-helper")) return "load";
           // Both editor and base utilities import NLS. Keep it out of the
           // entry chunk so base -> entry cannot create an evaluation cycle.
           if (id.endsWith("/monaco-editor/esm/vs/nls.js")) return "nls";
           if (id.includes("/monaco-editor/esm/vs/base/"))
             return "monaco-base";
+          // What the rest of the editor is built on; none of it needs the entry.
+          if (/\/monaco-editor\/esm\/vs\/(platform|editor\/common)\//.test(id))
+            return "monaco-common";
         },
         entryFileNames: "assets/[name].js",
         chunkFileNames: "assets/[name]-[hash].js",

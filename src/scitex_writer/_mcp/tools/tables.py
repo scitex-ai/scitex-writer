@@ -79,8 +79,8 @@ def register_tools(mcp: FastMCP) -> None:
         """Add a new table (CSV + caption) to the project.
 
         version: the table's version from writer_tables_list, when you replace
-        one: refused if somebody changed it since. "none" refuses a taken name.
-        Without it a table of this name is replaced ("replaced" in the answer).
+        one: refused if somebody changed it since. Without it a taken name is
+        refused, and nothing is replaced.
         source: the file csv_content was read from; one in the project's
         scripts/ is linked instead of copied. Leave it out when you changed the
         content: a content that differs is written as a copy, with a warning.

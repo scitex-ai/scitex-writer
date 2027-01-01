@@ -1,0 +1,141 @@
+/* What changed since a person last read a section (frontend/src/since-read.ts). */
+.since-read-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--accent-bg);
+  font-size: 13px;
+}
+.since-read-line[hidden],
+.since-read-buttons [hidden] {
+  display: none;
+}
+.since-read-pane {
+  padding: 0 0 24px;
+}
+.since-read-head {
+  padding: 12px 16px;
+  background: var(--accent-bg);
+}
+.since-read-head h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.since-read-head p {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.since-read-list {
+  padding: 8px 16px;
+}
+.since-read-text {
+  margin: 12px 0 0;
+  font-size: 15px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.since-read-text.is-here {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+/* Colour is not the only sign: new words are underlined, removed ones struck out. */
+.since-read-text ins {
+  background: color-mix(in srgb, var(--success) 18%, transparent);
+  text-decoration: underline 2px var(--success);
+  text-underline-offset: 3px;
+}
+.since-read-text del {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: color-mix(in srgb, var(--danger) 65%, var(--text-primary));
+  text-decoration: line-through 2px var(--danger);
+}
+/* Without a gap "8" removed and "10" new would read as 810. */
+.since-read-text del + ins,
+.since-read-text ins + del {
+  margin-left: 0.4em;
+}
+.since-read-by,
+.since-read-gap {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.since-read-buttons {
+  display: flex;
+  gap: 10px;
+  padding: 8px 16px;
+}
+.since-read-buttons .btn {
+  flex: 1 1 0;
+  justify-content: center;
+  min-height: 40px;
+}
+/* The accent is dark on a light page and light on a dark one. */
+.since-read-buttons .btn-primary {
+  color: var(--bg-primary);
+}
+.since-read-steps {
+  margin: 0;
+  padding: 4px 16px 24px;
+  list-style: none;
+}
+.since-read-step {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border-light);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.since-read-step:hover {
+  background: var(--hover-bg);
+}
+.since-read-step span {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+.since-read-step span::after {
+  content: " ›";
+}
+.since-read-head .btn {
+  margin-top: 8px;
+}
+.since-read-head .since-read-all {
+  margin: 0 0 8px;
+}
+.since-read-head .btn-primary {
+  color: var(--bg-primary);
+}
+.writer-open-section-last {
+  margin-left: 8px;
+  line-height: 32px;
+  vertical-align: middle;
+  color: var(--text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.writer-open-section-last:empty {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .writer-open-section-last {
+    display: none;
+  }
+}
+.since-read-note {
+  margin: 12px 16px 0;
+  font-size: 14px;
+}

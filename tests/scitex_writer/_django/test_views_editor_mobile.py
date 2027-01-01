@@ -85,7 +85,7 @@ def test_editor_page_loads_the_mobile_stylesheet(project_dir):
 
 def test_editor_page_renders_the_pane_switcher(project_dir):
     # Arrange
-    panes = {"files", "editor", "preview", "details"}
+    panes = {"files", "editor", "preview", "more", "details"}
     # Act
     body = _editor_html(project_dir)
     # Assert
@@ -245,6 +245,7 @@ def test_phone_layout_starts_from_every_pane_hidden():
     hidden = _media_block(css, _MOBILE_QUERY)
     # Assert
     assert re.search(
+        r"body\[data-writer-mobile-pane\]\s+\.writer-mobile-more,\s*"
         r"body\[data-writer-mobile-pane\]\s+\.writer-mobile-files,\s*"
         r"body\[data-writer-mobile-pane\]\s+\.writer-editor-pane,\s*"
         r"body\[data-writer-mobile-pane\]\s+\.writer-preview-pane,\s*"
@@ -260,6 +261,7 @@ def test_each_pane_value_restores_exactly_its_own_pane():
         "files": ".writer-mobile-files",
         "editor": ".writer-editor-pane",
         "preview": ".writer-preview-pane",
+        "more": ".writer-mobile-more",
         "details": ".details-pane",
     }
     css = _MOBILE_CSS.read_text(encoding="utf-8")
@@ -445,18 +447,14 @@ def test_the_typescript_and_the_stylesheet_share_one_breakpoint():
     assert declared and f"@media ({declared.group(1)})" in css
 
 
-def test_the_phone_toolbar_keeps_compile_log_and_mode():
-    # Arrange: the bottom action bar is gone, so the toolbar is the only
-    # place these live; hiding them left a phone with no way to compile.
-    kept = ["#btn-compile", "#btn-toggle-log", "#compile-mode-select"]
-    css = _MOBILE_CSS.read_text(encoding="utf-8")
+def test_the_phone_has_a_place_for_compile_and_document(project_dir):
+    # Arrange: the bar above has the section and the state only, so what the
+    # toolbar has besides needs its place under "More".
+    kept = ("#btn-compile", "#doc-type-select")
     # Act
-    phone = _media_block(css, _MOBILE_QUERY)
-    hidden = " ".join(
-        match.group(1) for match in re.finditer(r"([^{}]*)\{\s*display:\s*none", phone)
-    )
+    body = _editor_html(project_dir)
     # Assert
-    assert [control for control in kept if control in hidden] == []
+    assert [one for one in kept if f'data-phone-slot="{one}"' not in body] == []
 
 
 def test_pressing_compile_on_a_phone_shows_the_pdf_pane():
@@ -478,7 +476,7 @@ def test_the_narrow_toolbar_rule_still_hides_secondary_controls_at_768():
     # Act
     narrow = _media_block(css, "@container writer (max-width: 768px)")
     # Assert
-    assert ".writer-toolbar-overflow" in narrow
+    assert "#btn-show-shortcuts" in narrow
 
 
 def test_shipped_bundle_was_rebuilt_with_the_mobile_layout():

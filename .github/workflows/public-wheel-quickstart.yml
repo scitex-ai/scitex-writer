@@ -92,3 +92,21 @@ jobs:
           test -s "$pdf"
           pdfinfo "$pdf"
           pdftotext "$pdf" - | grep -F 'Compiled with SciTeX Writer'
+
+      - name: Run the Writer and Live Paper README demo with public wheels
+        env:
+          PIP_INDEX_URL: https://pypi.org/simple
+        run: |
+          mkdir "$RUNNER_TEMP/writer-live-paper"
+          cd "$RUNNER_TEMP/writer-live-paper"
+          python3 -m venv .venv
+          source .venv/bin/activate
+          pip install scitex-writer==2.66.0 scitex-live-paper==0.5.80
+          scitex-writer create-project ./my-paper
+          scitex-writer compile-manuscript -p ./my-paper
+          mkdir ./bundle
+          cp -f ./my-paper/.scitex/writer/01_manuscript/manuscript.pdf ./bundle/manuscript.pdf
+          printf '[]\n' > ./bundle/claims.json
+          scitex-live-paper render ./bundle --out ./site --single-file-viewer ./paper.html
+          cmp ./bundle/manuscript.pdf ./site/manuscript.pdf
+          test -s ./paper.html

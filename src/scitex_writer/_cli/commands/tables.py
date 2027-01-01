@@ -80,10 +80,17 @@ def tables_list(project, doc_type, as_json):
 @click.option("-l", "--label", default=None, help="LaTeX label (default: tab:<name>).")
 @click.option("-p", "--project", default=".", help="Project path.")
 @click.option("-t", "--doc-type", type=_DOC_TYPE_RW, default="manuscript")
+@click.option(
+    "--version",
+    default=None,
+    help="Replace the table that has this version (see `tables list --json`).",
+)
 @click.option("--dry-run", is_flag=True, default=False, help="Print, don't write.")
 @click.option("--yes", "-y", is_flag=True, default=False, help="Skip confirmations.")
 @click.option("--json", "as_json", is_flag=True, default=False, help="Emit JSON.")
-def tables_add(name, csv_src, caption, label, project, doc_type, dry_run, yes, as_json):
+def tables_add(
+    name, csv_src, caption, label, project, doc_type, version, dry_run, yes, as_json
+):
     """Add a table from CSV content, file path, or '-' (stdin).
 
     \b
@@ -111,7 +118,7 @@ def tables_add(name, csv_src, caption, label, project, doc_type, dry_run, yes, a
             click.echo(f"Would add table {name}.")
         return 0
     result = tables.add(
-        project, name, csv_text, caption, label, doc_type, source=source
+        project, name, csv_text, caption, label, doc_type, version, source=source
     )
     if as_json:
         _emit_json(result)
