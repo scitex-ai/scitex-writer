@@ -14,6 +14,7 @@ from scitex_logging import getLogger
 from scitex_writer._compile._by_itself import Job, made_by_itself_here
 from scitex_writer._compile._slot_queue import current_person
 from scitex_writer._utils._paper_languages import paper_languages
+from scitex_writer._utils._pdf_places import places
 from scitex_writer._utils._workspace_files import UNREADABLE
 
 
@@ -370,6 +371,17 @@ def whole_pdfs(project) -> list[str]:
     return list(pdfs_made(project))
 
 
+def _section_texts(project, doc_type: str, language: str):
+    """``(path, text)`` of each section that can be read, as the page lists them."""
+    from .files import _sections
+
+    for section in _sections(project, doc_type, language):
+        try:
+            yield section["path"], project.files.read_text(section["path"])
+        except UNREADABLE:
+            continue
+
+
 def handle_pdf(request, project):
     doc_type = request.GET.get("doc_type", "manuscript")
     language = request.GET.get("language", "")
@@ -383,6 +395,11 @@ def handle_pdf(request, project):
         pdf = project.files.open(rel_path)
     except FileNotFoundError:
         return JsonResponse({"error": "PDF not found. Compile first."}, status=404)
+
+    if request.GET.get("places") == "1":
+        with pdf:
+            found = places(pdf, _section_texts(project, doc_type, language))
+        return JsonResponse({"places": found})
 
     as_attachment = request.GET.get("download") in ("1", "true")
     return FileResponse(
