@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import os
 import re
 import shutil
 import tempfile
@@ -64,19 +63,6 @@ def _preamble_fingerprint(project, document="01_manuscript"):
             pass
         digest.update(b"\0")
     return digest.hexdigest()
-
-
-def _picture_fingerprint(project, content):
-    """The state of the pictures the section includes: they are in the PDF too."""
-    from scitex_writer._compile.content import project_pictures
-
-    root = str(project.project_dir)
-    states = []
-    for name, place in project_pictures(content, root).items():
-        with project.files.open(place) as picture:
-            state = os.fstat(picture.fileno())
-        states.append([name, state.st_size, state.st_mtime_ns])
-    return states
 
 
 def _body_line_offset(result, name, content):
@@ -236,7 +222,7 @@ def handle_section_preview(request, project):
     """Compile the current buffer without saving or overwriting manuscript PDF."""
     from scitex_writer import __version__
     from scitex_writer import compile as writer_compile
-    from scitex_writer._compile.content import section_document
+    from scitex_writer._compile.content import project_picture_digests, section_document
 
     try:
         data = json.loads(request.body)
@@ -259,6 +245,16 @@ def handle_section_preview(request, project):
     body = _with_front_matter(project, path, content)
     color = "dark" if data.get("dark_mode") else "light"
     document = section_document(without_language(path)[0])
+    try:
+        pictures = project_picture_digests(body, str(project.project_dir))
+    except UNREADABLE:
+        return JsonResponse(
+            {
+                "success": False,
+                "section_path": path,
+                "error": "Could not read a figure. Preview the section again.",
+            }
+        )
     preview_id = hashlib.sha256(
         json.dumps(
             [
@@ -267,7 +263,7 @@ def handle_section_preview(request, project):
                 color,
                 __version__,
                 _preamble_fingerprint(project, document),
-                _picture_fingerprint(project, body),
+                sorted(pictures.items()),
             ],
             ensure_ascii=False,
         ).encode()
@@ -296,6 +292,7 @@ def handle_section_preview(request, project):
         timeout=60,
         document=document,
         keep_aux=True,
+        expected_project_pictures=pictures,
     )
     try:
         if not result.success or not project.files.is_file(artifact):

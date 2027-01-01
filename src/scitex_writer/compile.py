@@ -229,6 +229,7 @@ def content(
     latex_program: str = "pdflatex",
     *,
     figures: _Mapping[str, bytes] | None = None,
+    expected_project_pictures: _Mapping[str, str] | None = None,
 ) -> CompilationResult:
     """Compile raw LaTeX content to PDF.
 
@@ -254,6 +255,8 @@ def content(
         latex_program: LaTeX program used by latexmk, pdflatex or xelatex.
         figures: Image bytes keyed by filename. Reference each as
             ``figures/<filename>`` in the LaTeX source.
+        expected_project_pictures: Expected SHA-256 hashes by project
+            picture path. A changed picture prevents publishing the preview.
 
     Returns:
         ``CompilationResult`` dataclass. Always carries ``success`` /
@@ -287,6 +290,7 @@ def content(
         document=document,
         latex_program=latex_program,
         figures=figures,
+        expected_project_pictures=expected_project_pictures,
     )
 
 

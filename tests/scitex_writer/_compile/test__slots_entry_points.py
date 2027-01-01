@@ -355,4 +355,52 @@ def test_the_section_file_is_not_touched_by_its_preview(project, placed):  # noq
     assert (project / SECTION).read_text() == before
 
 
+
+@pytest.mark.parametrize(
+    ("name", "explicit", "linked"),
+    [
+        ("picture.png", None, False),
+        ("figures/measurements/picture.png", None, False),
+        ("figures/picture.png", b"caller picture", False),
+        ("figures/picture.png", None, True),
+        ("figures/plot.v2.png", None, False),
+        ("figures/measurements/picture.png", None, True),
+    ],
+)
+@needs_own_python
+def test_the_preview_worker_receives_the_selected_picture(
+    project,  # noqa: F811
+    placed,
+    name,
+    explicit,
+    linked,
+):
+    # Arrange
+    from scitex_writer._compile.content import compile_content
+
+    source = project / name
+    if linked:
+        (project / "measurements").mkdir()
+        (project / "figures").symlink_to("measurements", target_is_directory=True)
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_bytes(b"workspace picture")
+    seen = placed.parent / "picture-seen"
+    script = placed.parent / "engine/scripts/shell/compile_content.sh"
+    original = script.read_text()
+    test_engine = original.replace(
+        f'cp "{placed.parent / "made.pdf"}"',
+        f'cat "$(dirname "${{tex}}")/{name}" >"{seen}" || exit 1\n'
+        f'cp "{placed.parent / "made.pdf"}"',
+    )
+    write_script(script, test_engine)
+    options = {"figures": {"picture.png": explicit}} if explicit is not None else {}
+    # Act
+    result = compile_content(
+        rf"\includegraphics{{{name}}}", project_dir=str(project), **options
+    )
+    # Assert
+    observed = seen.read_bytes() if seen.is_file() else None
+    assert (result.success, observed) == (True, explicit or b"workspace picture")
+
+
 # EOF
