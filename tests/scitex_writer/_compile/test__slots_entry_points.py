@@ -355,35 +355,7 @@ def test_the_section_file_is_not_touched_by_its_preview(project, placed):  # noq
     assert (project / SECTION).read_text() == before
 
 
-
-@pytest.mark.parametrize(
-    ("name", "explicit", "linked"),
-    [
-        ("picture.png", None, False),
-        ("figures/measurements/picture.png", None, False),
-        ("figures/picture.png", b"caller picture", False),
-        ("figures/picture.png", None, True),
-        ("figures/plot.v2.png", None, False),
-        ("figures/measurements/picture.png", None, True),
-    ],
-)
-@needs_own_python
-def test_the_preview_worker_receives_the_selected_picture(
-    project,  # noqa: F811
-    placed,
-    name,
-    explicit,
-    linked,
-):
-    # Arrange
-    from scitex_writer._compile.content import compile_content
-
-    source = project / name
-    if linked:
-        (project / "measurements").mkdir()
-        (project / "figures").symlink_to("measurements", target_is_directory=True)
-    source.parent.mkdir(parents=True, exist_ok=True)
-    source.write_bytes(b"workspace picture")
+def _capture_preview_picture(placed, name):
     seen = placed.parent / "picture-seen"
     script = placed.parent / "engine/scripts/shell/compile_content.sh"
     original = script.read_text()
@@ -393,14 +365,65 @@ def test_the_preview_worker_receives_the_selected_picture(
         f'cp "{placed.parent / "made.pdf"}"',
     )
     write_script(script, test_engine)
-    options = {"figures": {"picture.png": explicit}} if explicit is not None else {}
+    return seen
+
+
+@pytest.mark.parametrize(
+    ("name", "figures", "expected"),
+    [
+        ("picture.png", None, b"workspace picture"),
+        ("figures/measurements/picture.png", None, b"workspace picture"),
+        ("figures/picture.png", {"picture.png": b"caller picture"}, b"caller picture"),
+        ("figures/plot.v2.png", None, b"workspace picture"),
+    ],
+)
+@needs_own_python
+def test_the_preview_worker_receives_the_selected_picture(
+    project,  # noqa: F811
+    placed,
+    name,
+    figures,
+    expected,
+):
+    # Arrange
+    from scitex_writer._compile.content import compile_content
+
+    source = project / name
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_bytes(b"workspace picture")
+    seen = _capture_preview_picture(placed, name)
     # Act
     result = compile_content(
-        rf"\includegraphics{{{name}}}", project_dir=str(project), **options
+        rf"\includegraphics{{{name}}}", project_dir=str(project), figures=figures
     )
     # Assert
-    observed = seen.read_bytes() if seen.is_file() else None
-    assert (result.success, observed) == (True, explicit or b"workspace picture")
+    assert (result.success, seen.read_bytes()) == (True, expected), result.message
+
+
+@pytest.mark.parametrize(
+    "name", ["figures/picture.png", "figures/measurements/picture.png"]
+)
+@needs_own_python
+def test_the_preview_worker_receives_pictures_through_a_workspace_link(
+    project,  # noqa: F811
+    placed,
+    name,
+):
+    # Arrange
+    from scitex_writer._compile.content import compile_content
+
+    (project / "measurements").mkdir()
+    (project / "figures").symlink_to("measurements", target_is_directory=True)
+    source = project / name
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_bytes(b"workspace picture")
+    seen = _capture_preview_picture(placed, name)
+    # Act
+    result = compile_content(rf"\includegraphics{{{name}}}", project_dir=str(project))
+    # Assert
+    assert (result.success, seen.read_bytes()) == (True, b"workspace picture"), (
+        result.message
+    )
 
 
 # EOF
