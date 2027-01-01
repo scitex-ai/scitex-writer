@@ -31,12 +31,10 @@ input -> executable -> output that produced it.
 - `00_shared/claims.json` is a **derived export** of the store
   (`"_derived_from": "scitex-clew"`), regenerated after every change. Do not
   edit it; edits are overwritten (the store wins, with a warning).
-- Import a **legacy** writer-owned `claims.json` explicitly with
-  `scitex-writer claims migrate -p ./my-paper`. With a claim store available,
-  compilation reports an unmigrated file and stops. The migration reports
-  the destination store and keeps the original as `00_shared/claims.json.pre-clew`.
-  A host configured without a claim store leaves the legacy file in place
-  and prints placeholders for claim values.
+- A **legacy** `claims.json` stops the compile until you run `scitex-writer
+  claims migrate -p ./my-paper` once; it names the store and keeps the original
+  as `00_shared/claims.json.pre-clew`. Without a claim store the file stays and
+  the PDF prints placeholders.
 - No scitex-clew, or store unreachable (`SCITEX_STORE_DSN`): every claim call
   returns `success: False, error_kind: "clew_unavailable"`, and the compile's
   Claims Render step aborts. There is **no** local-JSON fallback.
@@ -145,8 +143,7 @@ Earlier work reported \noclaim{73\%} agreement \cite{smith2020}.
 \end{noclaimblock}
 ```
 
-- No visual change: the text prints exactly as without the macro. It works
-  in captions and section titles too.
+- No visual change; it works in captions and section titles too.
 - Only for text that is *not* a result. A result belongs in a `\vclaim`.
 - The writer marks its own non-result text: every count the word-count line
   prints (`\readwordcount`, the table total), the `wordcount` environment,

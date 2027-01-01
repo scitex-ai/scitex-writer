@@ -171,7 +171,12 @@ def claims_list(project, as_json):
 )
 @click.option("--json", "as_json", is_flag=True, help="Emit JSON.")
 def claims_migrate(project, dry_run, as_json):
-    """Import legacy claims into Clew and keep the original file as a backup."""
+    """Import legacy claims into Clew and keep the original file as a backup.
+
+    \b
+    Example:
+        $ scitex-writer claims migrate -p ./my-paper
+    """
     from ..._mcp.handlers._claim_common import _display
     from ..._mcp.handlers._claim_store import CLAIMS_FILE, sync
     from ..._mcp.utils import resolve_project_path
