@@ -94,7 +94,6 @@ def test_a_process_without_the_rooms_does_not_say_that_all_is_saved():
     # Arrange
     signal = live_editing.save_and_close_rooms
     # Act
-    with pytest.raises(live_editing.NoRoomsHere) as refused:
-        asyncio.run(signal())
     # Assert
-    assert "server process" in str(refused.value)
+    with pytest.raises(live_editing.NoRoomsHere, match="server process"):
+        asyncio.run(signal())
