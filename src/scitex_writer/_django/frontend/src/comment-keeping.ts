@@ -66,6 +66,8 @@ export class CommentKeeping {
   /** By the number this page knows a comment by. */
   private readonly own = new Map<string, Own>();
   private readonly gone = new Set<string>();
+  /** As it was shown last: an answer may come when somebody has deleted its comment. */
+  private readonly last = new Map<string, Annotation>();
   /** Counts what happens here, to know an answer that is older than that. */
   private steps = 0;
   /** The PDF on the screen; its name comes with the next answer. */
@@ -121,7 +123,17 @@ export class CommentKeeping {
       const own = this.own.get(id);
       return own?.draft && !own.removed && own.paper === paper;
     });
-    return [...kept.map((one) => this.shown(one)), ...missing];
+    return [...kept.map((one) => this.shown(one)), ...missing, ...this.unanswered(paper, kept)];
+  }
+
+  /** Comments deleted by others, with an answer from here that nobody has: its words stay. */
+  private unanswered(paper: string, kept: KeptComment[]): Annotation[] {
+    const there = new Set(kept.map(({ id }) => id));
+    return [...this.own].flatMap(([id, own]) => {
+      const last = this.last.get(id);
+      if (!last || last.paper !== paper || own.removed || there.has(own.id)) return [];
+      return own.answers.length > 0 ? [{ ...last, answers: [...own.answers] }] : [];
+    });
   }
 
   add(paper: string, drawn: Annotation): void {
@@ -182,7 +194,7 @@ export class CommentKeeping {
     const { at, ...rest } = kept;
     const there = new Set(kept.answers?.map(({ mark }) => mark));
     const onTheWay = (mine?.[1].answers ?? []).filter(({ mark }) => !there.has(mark));
-    return {
+    const shown: Annotation = {
       ...rest,
       ...mine?.[1].change,
       answers: [...(kept.answers ?? []), ...onTheWay],
@@ -191,6 +203,8 @@ export class CommentKeeping {
       source: "writer",
       ts: new Date(at * 1000).toISOString(),
     };
+    this.last.set(shown.id, shown);
+    return shown;
   }
 
   private toSend(own: Own): boolean {

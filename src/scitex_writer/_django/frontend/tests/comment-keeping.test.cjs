@@ -290,3 +290,15 @@ test("an answer on its way is shown, and only once when the paper has it", async
   const [comment] = await keeping.read("manuscript", () => []);
   assert.deepEqual(Array.from(comment.answers, ({ text }) => text), ["One cycle."]);
 });
+
+test("an answer to a comment that somebody has just deleted stays on the page", async () => {
+  const { keeping, kept, server, settle } = scene();
+  kept.set("b1", { id: "b1", paper: "manuscript", page: 1, text: "Why?", name: "Bob", me: false, at: 1 });
+  await keeping.read("manuscript", () => []);
+  kept.delete("b1");
+  Object.assign(server, { away: true, status: 404 });
+  keeping.answer("b1", "One cycle.");
+  await settle();
+  const [comment] = await keeping.read("manuscript", () => []);
+  assert.deepEqual(Array.from(comment?.answers ?? [], ({ text }) => text), ["One cycle."]);
+});
