@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The engine `tectonic` makes a PDF again. It was called with an option that Tectonic refuses, so
+  `auto` always fell back to `latexmk`, and with Tectonic alone there was no PDF.
 - Who saved the first words into the legend of a figure's panel while the paper was being
   compiled could lose them.
 

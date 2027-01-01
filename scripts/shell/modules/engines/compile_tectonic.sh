@@ -110,9 +110,10 @@ compile_with_tectonic() {
         opts+=("--reruns=$SCITEX_WRITER_TECTONIC_RERUNS")
     fi
 
-    # Verbosity
-    if [ "$SCITEX_WRITER_VERBOSE_TECTONIC" != "true" ]; then
-        opts+=("--print=error")
+    # Everything TeX itself says; without it only what Tectonic says. It is a
+    # switch: with a value (--print=error) Tectonic refuses to start.
+    if [ "$SCITEX_WRITER_VERBOSE_TECTONIC" = "true" ]; then
+        opts+=("--print")
     fi
 
     # Run compilation
