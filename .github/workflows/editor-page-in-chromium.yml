@@ -23,11 +23,12 @@ concurrency:
 jobs:
   chromium:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    # About 5 minutes to install and 10 for the tests of one part.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3]
+        part: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,19 +60,29 @@ jobs:
       - name: Install the package with all its features, Playwright and a PDF reader
         run: |
           # All of the package's own list. The browser and the PDF reader are for the tests only.
-          pip install -e ".[all]" playwright pymupdf
+          pip install -e ".[all]" playwright pymupdf pytest-timeout
           playwright install --with-deps chromium
 
-      - name: Every fourth file of the page tests
+      # By test and not by file: one file holds half of the work. Each test has
+      # its own line in the log, and one that stands still is ended and named.
+      - name: Every sixth test of the page
         env:
           SCITEX_WRITER_TEST_TOGETHER_REQUIRED: pycrdt,channels,daphne,autobahn
         run: |
           set -o pipefail
-          ls tests/scitex_writer/_django/*_in_chromium.py | awk "NR % 4 == ${{ matrix.part }}" > files.txt
-          cat files.txt
-          test -s files.txt
-          python -m pytest -q -rs --tb=short $(cat files.txt) | tee page-tests.log
-          if grep -E "^SKIPPED.*(could not import|not installed|pdflatex|latexmk|TeX|pdftotext)" page-tests.log; then
-            echo "A part was missing, so these tests did not run."
-            exit 1
-          fi
+          missing="^SKIPPED.*(could not import|not installed|pdflatex|latexmk|TeX|pdftotext)"
+          stop_if_missing() {
+            if grep -E "$missing" "$1"; then
+              echo "A part was missing, so these tests did not run."
+              exit 1
+            fi
+          }
+          # -qq: the project asks for -v, and only below -q comes one name a line.
+          python -m pytest --collect-only -qq -rs \
+            tests/scitex_writer/_django/*_in_chromium.py > all.txt || { cat all.txt; exit 1; }
+          stop_if_missing all.txt
+          grep "::" all.txt | awk "NR % 6 == ${{ matrix.part }}" > tests.txt
+          echo "$(wc -l < tests.txt) of $(grep -c "::" all.txt) tests"
+          test -s tests.txt
+          python -m pytest -v -rs --tb=short --timeout=300 --durations=10 @tests.txt | tee page-tests.log
+          stop_if_missing page-tests.log
