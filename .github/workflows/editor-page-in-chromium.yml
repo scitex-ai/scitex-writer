@@ -23,7 +23,7 @@ concurrency:
 jobs:
   chromium:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -37,11 +37,29 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install the package, Playwright, the live server and a Japanese font
+      - name: Install TeX, for the tests that make a PDF from the page
+        timeout-minutes: 15
         run: |
-          pip install -e ".[dev]" playwright daphne "pycrdt>=0.14.13" "autobahn>=22.4.2"
+          packages=(
+            texlive-latex-extra texlive-fonts-recommended texlive-fonts-extra
+            texlive-science texlive-publishers texlive-bibtex-extra
+            texlive-xetex texlive-lang-japanese texlive-extra-utils
+            latexmk latexdiff cm-super fonts-noto-cjk
+            latex-cjk-common latex-cjk-japanese latex-cjk-japanese-wadalab
+            poppler-utils ghostscript imagemagick parallel
+          )
+          # The download (1.35 GB) takes 80 s. A slow server ends this step after
+          # ten minutes at the latest, with a message.
+          server=(-o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
+          sudo .github/ci/in_time.sh 45 3 apt-get "${server[@]}" update
+          sudo .github/ci/in_time.sh 150 3 \
+            apt-get "${server[@]}" install -y --no-install-recommends --download-only "${packages[@]}"
+          sudo apt-get install -y --no-install-recommends --no-download "${packages[@]}"
+
+      - name: Install the package, Playwright, a PDF reader and the live server
+        run: |
+          pip install -e ".[dev]" playwright daphne pymupdf "pycrdt>=0.14.13" "autobahn>=22.4.2"
           playwright install --with-deps chromium
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
 
       - name: Every fourth file of the page tests
         run: |
@@ -50,7 +68,7 @@ jobs:
           cat files.txt
           test -s files.txt
           python -m pytest -q -rs --tb=short $(cat files.txt) | tee page-tests.log
-          if grep -E "^SKIPPED.*(could not import|not installed)" page-tests.log; then
+          if grep -E "^SKIPPED.*(could not import|not installed|pdflatex|latexmk|TeX|pdftotext)" page-tests.log; then
             echo "A part was missing, so these tests did not run."
             exit 1
           fi

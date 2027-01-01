@@ -50,7 +50,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends --no-download "${packages[@]}"
 
       - name: Install the package
-        run: pip install -e ".[dev]" pypdf scitex-live-paper
+        # PyMuPDF reads the finished PDF in the tests only; the package does not ask for it.
+        run: pip install -e ".[dev]" pypdf pymupdf scitex-live-paper
 
       # A private PostgreSQL for the store-backed tests, as in the pytest matrix (ci.yml)
       - name: Run the tests that typeset
@@ -69,7 +70,7 @@ jobs:
       - name: None of them was skipped for want of TeX
         if: always()
         run: |
-          if grep -E '^SKIPPED.*(pdflatex|latexmk|latexdiff|xelatex|XeLaTeX|TeX|pdftotext|pypdf|PostgreSQL)' "$RUNNER_TEMP/latex-tests.log" |
+          if grep -E '^SKIPPED.*(pdflatex|latexmk|latexdiff|xelatex|XeLaTeX|TeX|pdftotext|pypdf|pymupdf|PostgreSQL)' "$RUNNER_TEMP/latex-tests.log" |
             grep -v 'needs .*apptainer/singularity'; then
             echo "::error::these tests need something that this job does not install"
             exit 1

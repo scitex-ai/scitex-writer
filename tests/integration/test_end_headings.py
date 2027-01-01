@@ -10,9 +10,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pymupdf
 import pytest
 from PIL import Image
+
+pymupdf = pytest.importorskip("pymupdf")
 
 ROOT = Path(__file__).resolve().parents[2]
 FIGURES = ROOT / "scripts/shell/modules/process_figures_modules"
