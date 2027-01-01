@@ -90,3 +90,34 @@ test("a server that says no: nothing is written", async () => {
   await places.take(proposal("old", "new"), open).catch(() => undefined);
   assert.deepEqual(open.done, ["saved"]);
 });
+
+/** The server keeps the yes, but its answer does not arrive. */
+async function lostAnswer(error) {
+  const open = page("One old word.");
+  let state = "pending";
+  open.decide = async (_id, decision) => {
+    state = decision === "take" ? "accept" : "pending";
+    if (decision === "take") throw error;
+  };
+  await places.take(proposal("old", "new"), open).catch(() => undefined);
+  return { state, written: open.done.slice(1) };
+}
+
+test("the answer to 'take' is lost on the way: the question stands again", async () => {
+  assert.deepEqual(await lostAnswer(new TypeError("network")), { state: "pending", written: [] });
+});
+
+test("an error page of a gateway is no answer either", async () => {
+  const error = Object.assign(new Error("504"), { status: 504, body: {} });
+  assert.deepEqual(await lostAnswer(error), { state: "pending", written: [] });
+});
+
+test("a worded no of the server is not asked again", async () => {
+  const open = page("One old word.");
+  open.decide = async (_id, decision) => {
+    open.done.push(decision);
+    throw Object.assign(new Error("409"), { status: 409, body: { error: "already decided" } });
+  };
+  await places.take(proposal("old", "new"), open).catch(() => undefined);
+  assert.deepEqual(open.done, ["saved", "take"]);
+});

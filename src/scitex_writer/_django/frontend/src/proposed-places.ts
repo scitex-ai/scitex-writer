@@ -63,7 +63,15 @@ export interface Taking {
 /** False: the paragraph changed meanwhile, and the proposal is open again. */
 export async function take(proposal: Proposal, page: Taking): Promise<boolean> {
   await page.settled();
-  await page.decide(proposal.id, "take");
+  try {
+    await page.decide(proposal.id, "take");
+  } catch (error) {
+    // No word of the server came, or a gateway's error page: it may have kept
+    // the yes, and the words are not in the text. It reopens only one's own yes.
+    const { body } = error as { body?: Record<string, unknown> };
+    if (!body?.error) await page.decide(proposal.id, "reopen").catch(() => undefined);
+    throw error;
+  }
   const from = onlyPlace(page.text() ?? "", proposal.before);
   if (from >= 0 && page.write(from, from + proposal.before.length, proposal.after)) return true;
   await page.decide(proposal.id, "reopen");
