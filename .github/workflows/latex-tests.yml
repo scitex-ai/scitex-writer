@@ -1,8 +1,9 @@
 name: latex-tests
 
 # The pytest matrix has no TeX, so every test that typesets something is skipped
-# there and a green matrix says nothing about the PDF. This job has TeX, runs the
-# test files that use it, and fails when one of them is still skipped for want of it.
+# there and a green matrix says nothing about the PDF. This job has TeX, Tectonic and
+# what else the matrix lacks (OpenCV, scitex-container, the release tags), runs the
+# test files that use them, and fails when one of them is still skipped.
 on:
   pull_request:
     branches: [main, develop]
@@ -25,6 +26,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          # The build of the last release is compared with this one: all commits and
+          # tags, and of the files only those that are asked for.
+          fetch-depth: 0
+          filter: blob:none
 
       - uses: actions/setup-python@v5
         with:
@@ -49,9 +54,25 @@ jobs:
             apt-get "${server[@]}" install -y --no-install-recommends --download-only "${packages[@]}"
           sudo apt-get install -y --no-install-recommends --no-download "${packages[@]}"
 
+      - name: Install Tectonic
+        # It is in no package list. Another version: change the sum too.
+        env:
+          VERSION: 0.17.0
+          SHA256: 1a715688baf591e650c8aeb160ae934e181685eecbb38b317de30b269ac5d606
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL --retry 3 -m 120 -o tectonic.tar.gz \
+            "https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%40$VERSION/tectonic-$VERSION-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$SHA256  tectonic.tar.gz" | sha256sum -c
+          sudo tar xzf tectonic.tar.gz -C /usr/local/bin tectonic
+          tectonic --version
+
       - name: Install the package
-        # PyMuPDF reads the finished PDF in the tests only; the package does not ask for it.
-        run: pip install -e ".[dev]" pypdf pymupdf scitex-live-paper
+        # For the tests only; the package does not ask for them. PyMuPDF reads the
+        # finished PDF, OpenCV is for --crop_tif.
+        run: |
+          pip install -e ".[dev]" pypdf pymupdf scitex-live-paper \
+            opencv-python-headless scitex-container
 
       # A private PostgreSQL for the store-backed tests, as in the pytest matrix (ci.yml)
       - name: Run the tests that typeset
@@ -61,17 +82,21 @@ jobs:
           SCITEX_WRITER_TEST_PG_REQUIRED: "1"
           SCITEX_WRITER_TEST_PG_DSN: postgresql://writer_ci_required@127.0.0.1:1/private_pg_plugin_required
         run: |
-          files=$(git grep -l -E 'pdflatex|latexmk|latexdiff|xelatex|texcount|TEXLIVE_SIF' -- 'tests/**/test_*.py')
+          uses='pdflatex|latexmk|latexdiff|xelatex|texcount|TEXLIVE_SIF|tectonic|NO_TEX'
+          uses+='|importorskip\("cv2|scitex_container|scitex_live_paper|open_builds'
+          # The page tests (*_in_chromium.py) have a check of their own.
+          files=$(git grep -l -E "$uses" -- 'tests/**/test_*.py' ':!tests/**/*_in_chromium.py')
           echo "$files"
           python -m pytest $files -q -rs -p no:cacheprovider 2>&1 | tee "$RUNNER_TEMP/latex-tests.log"
           exit "${PIPESTATUS[0]}"
 
-      # The two tests of the TeX container itself (apptainer and its image) are not for this job
-      - name: None of them was skipped for want of TeX
+      # Only what asks for the TeX container (an image of 2.3 GB) or for live answers of
+      # the citation services may be skipped here. Anything else would run nowhere.
+      - name: None of them was skipped
         if: always()
         run: |
-          if grep -E '^SKIPPED.*(pdflatex|latexmk|latexdiff|xelatex|XeLaTeX|TeX|pdftotext|pypdf|pymupdf|PostgreSQL)' "$RUNNER_TEMP/latex-tests.log" |
-            grep -v 'needs .*apptainer/singularity'; then
+          if grep -E '^SKIPPED' "$RUNNER_TEMP/latex-tests.log" |
+            grep -vE 'needs .*apptainer/singularity|live-network test'; then
             echo "::error::these tests need something that this job does not install"
             exit 1
           fi

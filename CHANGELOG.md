@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The engine `tectonic` makes a PDF again. It was called with an option that Tectonic refuses, so
+  `auto` always fell back to `latexmk`, and with Tectonic alone there was no PDF.
+- Who saved the first words into the legend of a figure's panel while the paper was being
+  compiled could lose them.
+
+### Changed
+
+- The source maps of the editor page are no longer in the repository (51 MB); the build makes them.
+
 ## [2.67.0] - 2027-01-01
 
 ### Added
@@ -2763,7 +2774,7 @@ unchanged and unpublished.
   Required-status contexts are unchanged — `pytest-matrix / pytest-matrix-on-ubuntu-py3.{11,12,13}` on both branches, already compatible, so branch protection was read and not rewritten.
 
 ### Fixed
-- **A release run on the wrong runner pool now says so, instead of dying at `mkdir: cannot create directory '/data': Permission denied`.** `.github/ci/exec-in-sif.sh` is Spartan-only — it binds `/data/gpfs/projects/punim0264` and puts apptainer scratch inside it — but nothing checked that the GPFS root existed before using it. On a runner without it, `mkdir -p` walked up and tried to create `/data` at the filesystem root, producing a permission error at a path nobody had configured, on a run whose actual fault was "wrong pool".
+- **A release run on the wrong runner pool now says so, instead of dying at `mkdir: cannot create directory '/data': Permission denied`.** `.github/ci/exec-in-sif.sh` is Spartan-only — it binds `/data` and puts apptainer scratch inside it — but nothing checked that the GPFS root existed before using it. On a runner without it, `mkdir -p` walked up and tried to create `/data` at the filesystem root, producing a permission error at a path nobody had configured, on a run whose actual fault was "wrong pool".
 
   Measured during the v2.42.0 release: `CI_RUNS_ON` had been repointed from the Spartan pool to `scitex-org-cpu`, whose runners are healthy and carry a valid label but simply do not have that filesystem. It cost two failed releases to read, because the shim guard fired first for the same underlying reason and pointed at a stale path instead.
 

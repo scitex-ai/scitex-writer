@@ -8,12 +8,15 @@ Real image files under ``tmp_path`` throughout -- no mocks, no monkeypatch. Each
 class covers one stage of the shell cascade it replaces.
 """
 
+import os
 import shutil
+import threading
 
 import pytest
 from PIL import Image
 
 from scitex_writer._mcp.handlers import _figures_media
+from scitex_writer._utils._manuscript_lock import manuscript_lock
 from scitex_writer._utils._mermaid_precheck import MermaidDependencyError
 
 _HAS_LIBREOFFICE = bool(shutil.which("libreoffice") or shutil.which("soffice"))
@@ -143,6 +146,90 @@ class TestPanelCaptions:
         _figures_media.cleanup_panel_captions(cam)
         # Assert
         assert legend.is_file()
+
+    def test_legend_saved_while_a_compile_cleans_up_stays(self, tmp_path):
+        # Arrange: a paper, and somebody who is just saving the first words
+        (tmp_path / "00_shared").mkdir()
+        _, cam, _, _ = _dirs(tmp_path / "01_manuscript" / "contents")
+        legend = cam / "01a_panel.tex"
+        legend.write_text("", encoding="utf-8")
+        cleaning = threading.Thread(
+            target=_figures_media.cleanup_panel_captions, args=(cam,)
+        )
+        # Act
+        with manuscript_lock(tmp_path):
+            cleaning.start()
+            cleaning.join(timeout=0.5)
+            waited = legend.is_file()
+            legend.write_text("\\caption{Sleep in mice}", encoding="utf-8")
+        cleaning.join()
+        # Assert
+        assert (waited, legend.is_file()) == (True, True)
+
+    @pytest.fixture
+    def closed_paper(self, tmp_path):
+        """A paper whose folder ``runtime`` this account may not write in."""
+        (tmp_path / "00_shared").mkdir()
+        runtime = tmp_path / "runtime"
+        runtime.mkdir()
+        runtime.chmod(0o555)
+        if os.access(runtime, os.W_OK):
+            pytest.skip("this account may write in every folder (root)")
+        _, cam, _, _ = _dirs(tmp_path / "01_manuscript" / "contents")
+        yield cam
+        runtime.chmod(0o755)
+
+    def test_empty_legend_goes_when_the_runtime_folder_is_closed(self, closed_paper):
+        # Arrange
+        (closed_paper / "01a_panel.tex").write_text("", encoding="utf-8")
+        # Act
+        _figures_media.cleanup_panel_captions(closed_paper)
+        # Assert
+        assert not (closed_paper / "01a_panel.tex").exists()
+
+    def test_empty_legend_goes_when_the_runtime_folder_is_a_link(self, tmp_path):
+        # Arrange
+        (tmp_path / "00_shared").mkdir()
+        (tmp_path / "elsewhere").mkdir()
+        (tmp_path / "runtime").symlink_to(tmp_path / "elsewhere")
+        _, cam, _, _ = _dirs(tmp_path / "01_manuscript" / "contents")
+        (cam / "01a_panel.tex").write_text("", encoding="utf-8")
+        # Act
+        _figures_media.cleanup_panel_captions(cam)
+        # Assert
+        assert not (cam / "01a_panel.tex").exists()
+
+    def test_written_legend_stays_when_the_runtime_folder_is_closed(self, closed_paper):
+        # Arrange
+        legend = closed_paper / "01a_panel.tex"
+        legend.write_text("\\caption{Sleep in mice}", encoding="utf-8")
+        # Act
+        removed = _figures_media.cleanup_panel_captions(closed_paper)
+        # Assert
+        assert (removed, legend.is_file()) == (0, True)
+
+    def test_empty_legend_stays_while_the_paper_is_held_for_long(self, tmp_path):
+        # Arrange: somebody else holds the paper longer than the clean-up waits
+        (tmp_path / "00_shared").mkdir()
+        _, cam, _, _ = _dirs(tmp_path / "01_manuscript" / "contents")
+        legend = cam / "01a_panel.tex"
+        legend.write_text("", encoding="utf-8")
+        said, removed = [], []
+        cleaning = threading.Thread(
+            target=lambda: removed.append(
+                _figures_media.cleanup_panel_captions(cam, said)
+            )
+        )
+        # Act
+        with manuscript_lock(tmp_path):
+            cleaning.start()
+            cleaning.join()
+        # Assert
+        assert (removed, legend.is_file(), "01a_panel.tex" in "".join(said)) == (
+            [0],
+            True,
+            True,
+        )
 
     def test_main_caption_is_kept(self, tmp_path):
         # Arrange

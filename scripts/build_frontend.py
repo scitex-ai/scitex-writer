@@ -53,7 +53,9 @@ def build_files(root: Path, ref: str) -> set[str]:
             f"The build of {ref} cannot be read: fetch it, or change STILL_OPEN"
         )
     there = {line.removeprefix(f"{STATIC}/") for line in listed.decode().splitlines()}
-    return {n for n in _named(json.loads(manifest)) & there if HASHED.search(n)}
+    named = _named(json.loads(manifest)) & there
+    # A page never asks for a source map, and none of them is in git any more.
+    return {n for n in named if HASHED.search(n) and not n.endswith(".map")}
 
 
 def keep_open_builds(root: Path, destination: Path) -> set[str]:
