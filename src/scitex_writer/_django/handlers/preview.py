@@ -59,9 +59,7 @@ def _preamble_fingerprint(project, document="01_manuscript"):
     for relative in relatives:
         digest.update(relative.encode() + b"\0")
         try:
-            digest.update(
-                project.files.read_bytes(relative, project.files.workspace)
-            )
+            digest.update(project.files.read_bytes(relative, project.files.workspace))
         except UNREADABLE:
             pass
         digest.update(b"\0")
@@ -269,7 +267,7 @@ def handle_section_preview(request, project):
                 color,
                 __version__,
                 _preamble_fingerprint(project, document),
-                _picture_fingerprint(project, content),
+                _picture_fingerprint(project, body),
             ],
             ensure_ascii=False,
         ).encode()
