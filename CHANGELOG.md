@@ -15,9 +15,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   be (`save_and_close_rooms` in `scitex_writer._django.live_editing`).
 - Who may only read a paper is told so above the text, and whom to ask, and sees its whole PDF as
   it was made last.
+- The PDF of the whole paper is made by itself when "whole paper" is chosen and the text has
+  changed since the last one. The earlier PDF is shown meanwhile, the button goes first, and it
+  ends when the page is left. Off unless a site sets `SCITEX_WRITER_COMPILE_BY_ITSELF=1`; it needs
+  compile places.
+- The page says in English and Japanese which number of the PDF differs from an older `claims.json`.
 
 ### Fixed
 
+- In an author's own `CJK` block a Japanese full stop is printed as typed, no longer as ".".
 - Who may only read a paper was told "You are signed out" when a PDF was asked for.
 - The page for a paper that does not open speaks the reader's language, and says what somebody
   who was invited can do.
