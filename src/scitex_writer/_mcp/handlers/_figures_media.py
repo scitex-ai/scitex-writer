@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Collection, List, Optional
 
 from scitex_sdk.file_versions import FileBusy
+from scitex_sdk.files_below import AccessError
 
 from ..._compile._unwritten import example_figures
 from ..._utils._figure_image import (
@@ -204,8 +205,9 @@ def _delete_empty_legend(tex_file: Path) -> bool:
     """Delete it if it is still empty once nobody is saving; say whether it went.
 
     A save takes the same lock, so no first words come between the look and the
-    end. Where ``runtime`` is closed to this account there is no lock to wait
-    for, and the compile goes on as it did before there was one.
+    end. Where ``runtime`` is closed to this account, or is a link (nothing can
+    be saved there either), there is no lock to wait for, and the compile goes on
+    as it did before there was one.
     """
     try:
         with WorkspaceFiles(tex_file.parent).draft_lock(tex_file.name):
@@ -213,7 +215,9 @@ def _delete_empty_legend(tex_file: Path) -> bool:
             if empty:
                 tex_file.unlink()
             return empty
-    except RuntimeClosed:
+    except FileBusy:  # also an AccessError: somebody is saving
+        raise
+    except (RuntimeClosed, AccessError):
         tex_file.unlink()
         return True
 

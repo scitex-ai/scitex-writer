@@ -187,6 +187,18 @@ class TestPanelCaptions:
         # Assert
         assert not (closed_paper / "01a_panel.tex").exists()
 
+    def test_empty_legend_goes_when_the_runtime_folder_is_a_link(self, tmp_path):
+        # Arrange
+        (tmp_path / "00_shared").mkdir()
+        (tmp_path / "elsewhere").mkdir()
+        (tmp_path / "runtime").symlink_to(tmp_path / "elsewhere")
+        _, cam, _, _ = _dirs(tmp_path / "01_manuscript" / "contents")
+        (cam / "01a_panel.tex").write_text("", encoding="utf-8")
+        # Act
+        _figures_media.cleanup_panel_captions(cam)
+        # Assert
+        assert not (cam / "01a_panel.tex").exists()
+
     def test_written_legend_stays_when_the_runtime_folder_is_closed(self, closed_paper):
         # Arrange
         legend = closed_paper / "01a_panel.tex"
