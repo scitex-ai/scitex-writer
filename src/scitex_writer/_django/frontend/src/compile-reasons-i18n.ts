@@ -190,8 +190,32 @@ const SUBJECT = [
   /database entry for "([^"]+)"/,
 ];
 
+/** `{x}` is the claim, `{shown}` the number in the PDF, `{before}` the one in the older file. */
+const ABOUT_A_NUMBER = {
+  other: {
+    en: { name: "Check this number", hint: "“{x}” is {shown} in the PDF, and was {before} in the older file claims.json. If {shown} is wrong, register the claim again with the right value" },
+    ja: { name: "数字を確かめてください", hint: "「{x}」は、PDF では {shown}、前のファイル claims.json では {before} です。{shown} が違うときは、正しい値で登録し直してください" },
+  },
+  none: {
+    en: { name: "A number is missing", hint: "The claim “{x}” could not be taken over from claims.json, so its number is not in the PDF. Register it again with its value of now" },
+    ja: { name: "数字が出ていません", hint: "「{x}」は claims.json から取り込めなかったため、PDF に数字が出ていません。今の値で登録し直してください" },
+  },
+};
+
+/** Null for a notice of another form: then the server's own words stand. */
+function aboutNumber(message: string): CauseText | null {
+  const claim = /\bclaim (?:'([^']+)'|(\S+) in )/i.exec(message);
+  const numbers = /The PDF prints (.+), the file said (.+?)(?: \(kept in .+\))?\.$/.exec(message);
+  const none = /was not taken over|but NOT imported/.test(message);
+  if (!claim || !(numbers || none)) return null;
+  const { name, hint } = ABOUT_A_NUMBER[numbers ? "other" : "none"][isJapanese() ? "ja" : "en"];
+  const said: Record<string, string> = { x: claim[1] ?? claim[2]!, shown: numbers?.[1] ?? "", before: numbers?.[2] ?? "" };
+  return { name, hint: hint.replace(/\{(\w+)\}/g, (_, one: string) => said[one] ?? "") };
+}
+
 /** Name and next step of a cause; null when only the server words it. */
 export function causeText(item: { cause: string; message: string }): CauseText | null {
+  if (item.cause === "about-a-number") return aboutNumber(item.message);
   const cause = CAUSES[item.cause];
   if (!cause) return (isJapanese() && FAULTS_JA[item.cause]) || null;
   const subject = SUBJECT.map((pattern) => pattern.exec(item.message)?.[1]).find(Boolean);
