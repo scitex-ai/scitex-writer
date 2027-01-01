@@ -29,6 +29,16 @@ def is_on() -> bool:
     return _on
 
 
+class NoRoomsHere(RuntimeError):
+    """This process does not serve the shared texts, so it cannot say that all are saved."""
+
+    def __init__(self):
+        super().__init__(
+            "This process does not serve the shared texts. Call it in the server process "
+            "that does, and in each of them if there are several."
+        )
+
+
 async def save_and_close_rooms(within: float = 20.0) -> list:
     """For the site, before it stops this process: save every shared text, name the unsaved.
 
@@ -38,10 +48,13 @@ async def save_and_close_rooms(within: float = 20.0) -> list:
     this process and in the open pages. Then ask again before stopping.
 
     From the call on nobody comes in; ``open_rooms_again`` when the stop is called off.
-    It must run in the process that has the rooms. Who may call it is for the site to
+    It must run in the process that has the rooms, and speaks for that one alone; in
+    another one it raises ``NoRoomsHere``. Who may call it is for the site to
     check, and the paths are for the site alone, never for a browser.
     """
-    return [] if _rooms is None else await _rooms.save_and_close(within)
+    if _rooms is None:
+        raise NoRoomsHere
+    return await _rooms.save_and_close(within)
 
 
 def open_rooms_again() -> None:

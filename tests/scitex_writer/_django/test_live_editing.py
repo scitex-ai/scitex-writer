@@ -81,10 +81,11 @@ def test_after_the_signal_a_page_is_told_that_the_server_is_away(site):
     assert codes == [4503]
 
 
-def test_a_site_without_shared_writing_has_nothing_to_save():
+def test_a_process_without_the_rooms_does_not_say_that_all_is_saved():
     # Arrange
     signal = live_editing.save_and_close_rooms
     # Act
-    unsaved = asyncio.run(signal())
+    with pytest.raises(live_editing.NoRoomsHere) as refused:
+        asyncio.run(signal())
     # Assert
-    assert unsaved == []
+    assert "server process" in str(refused.value)
