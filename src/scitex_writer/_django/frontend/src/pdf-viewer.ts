@@ -21,7 +21,7 @@ import {
   type PenInput,
 } from "@scitex/sdk/ui/pdf-viewer";
 
-import { resourceUrl, postAnnotation } from "./api";
+import { apiGet, resourceUrl, postAnnotation } from "./api";
 import {
   ANNOTATION_CATEGORIES,
   type Annotation,
@@ -38,6 +38,7 @@ import { type ContextMenuItem, showContextMenu } from "./context-menu";
 
 import { isMobileViewport } from "./mobile";
 import { shownTextRange } from "./pdf-text-fit";
+import type { SectionPage } from "./same-place";
 import { type ContentFit, createWriterPdfViewer } from "./rich-pdf-adapter";
 
 interface PDFViewerOptions {
@@ -106,6 +107,9 @@ export class PDFViewer {
   private currentEndpoint = "";
   private loadSequence = 0;
   private loading: Promise<boolean> = Promise.resolve(true);
+  /** Where the sections begin, and in which loaded PDF. */
+  private pages: Promise<SectionPage[]> = Promise.resolve([]);
+  private pagesOf = -1;
   private placeholder: HTMLElement | null = null;
   private emptyText = { message: "No PDF available.", hint: "Click Compile to generate." };
   /** The page follows the pane's width until the user picks a zoom. */
@@ -288,6 +292,32 @@ export class PDFViewer {
   /** Scroll a 1-based page into view (the Hints "jump to page" anchor). */
   goToPage(page: number): void {
     this.api.scrollToPage(page);
+  }
+
+  /** The page in the middle of the pane, from 1; 0 when none is shown. */
+  get pageShown(): number {
+    const pane = this.container.getBoundingClientRect();
+    if (!pane.height) return 0;
+    const middle = pane.top + pane.height / 2;
+    const pages = [...this.container.querySelectorAll<HTMLElement>(".stx-pdf-page")];
+    return pages.findIndex((page) => page.getBoundingClientRect().bottom >= middle) + 1;
+  }
+
+  /** Where the sections begin in this PDF; empty for the preview of a section. */
+  async sectionPages(): Promise<SectionPage[]> {
+    await this.loading;
+    if (!this.currentEndpoint.startsWith("api/pdf?")) return [];
+    if (this.pagesOf !== this.loadSequence) {
+      this.pagesOf = this.loadSequence;
+      this.pages = apiGet<{ places: SectionPage[] }>(`${this.currentEndpoint}&places=1`).then(
+        ({ places }) => places,
+        (error) => {
+          console.warn("[pdf-viewer] nobody says where the sections are", error);
+          return [];
+        },
+      );
+    }
+    return this.pages;
   }
 
   get zoomPercent(): number {

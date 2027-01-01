@@ -87,6 +87,13 @@ const LABELS_JA: Record<string, string> = {
   Reject: "却下",
   Close: "閉じる",
   "Read accepted section": "採用した節を読む",
+  Show: "見る",
+  Take: "採る",
+  "Leave as it was": "戻す",
+  Next: "次へ",
+  "Proposed changes in this section": "この章の変更案",
+  "Not shown, because the paragraph has changed": "本文が変わったため出せない案",
+  "The change was not taken. Please look at it again.": "変更は入りませんでした。もう一度確かめてください。",
 };
 
 const isJapanese = (): boolean =>

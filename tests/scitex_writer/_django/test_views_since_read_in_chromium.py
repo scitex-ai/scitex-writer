@@ -215,7 +215,7 @@ def test_on_a_phone_the_pdf_comes_back_with_its_own_button(site):
     # Arrange
     phone = _history_on_a_phone(site)
     # Act
-    phone.locator("#writer-mobile-panes [data-mobile-pane=preview]").click()
+    phone.locator("#writer-pane-switch [data-mobile-pane=preview]").click()
     phone.locator(PANE).wait_for(state="hidden")
     # Assert
     assert phone.locator("#pdf-view").is_visible()

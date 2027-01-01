@@ -60,11 +60,6 @@
              id="writer-mobile-panes"
              aria-label="Writer panes">
             <button type="button" class="writer-mobile-pane-btn" data-mobile-pane="files" data-phone-word="files">Contents</button>
-            <button type="button"
-                    class="writer-mobile-pane-btn is-active"
-                    data-mobile-pane="editor" data-phone-word="editor"
-                    aria-current="true">Text</button>
-            <button type="button" class="writer-mobile-pane-btn" data-mobile-pane="preview" data-phone-word="preview">PDF</button>
             <button type="button" class="writer-mobile-pane-btn" data-mobile-pane="more" data-phone-word="more">More</button>
         </nav>
         <header class="writer-toolbar">
@@ -104,6 +99,12 @@
                 <span class="writer-phone-slot" data-phone-slot=".pdf-menu"></span>
             </div>
             <div class="writer-toolbar-center">
+                {# One button for the same section as PDF or as text to edit, on every screen. #}
+                <div class="writer-pane-switch" id="writer-pane-switch" role="group" aria-label="PDF / Edit">
+                    <button type="button" class="writer-pane-switch-btn" data-mobile-pane="preview" data-phone-word="preview">PDF</button>
+                    <button type="button" class="writer-pane-switch-btn is-active"
+                            data-mobile-pane="editor" data-phone-word="editor" aria-current="true">Edit</button>
+                </div>
                 {# Ctrl and the mouse wheel change the size of the text through this list. #}
                 <select id="font-size-select" hidden aria-hidden="true">
                     <option value="12">12px</option>

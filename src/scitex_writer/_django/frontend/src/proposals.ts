@@ -1,17 +1,6 @@
 import { apiGet, apiPost } from "./api";
 import { labelText as words } from "./comments-i18n";
-
-interface Proposal {
-  id: string;
-  path: string;
-  before: string;
-  after: string;
-  author: string;
-  thread: string;
-  claims: string[];
-  state: "pending" | "accept" | "reject";
-  revision: string;
-}
+import type { Proposal } from "./proposed-places";
 
 interface Review {
   proposals: Proposal[];
@@ -32,6 +21,7 @@ export function proposalButton(label: string, action: () => void): HTMLButtonEle
 export function openProposals(
   section: { path: string; selected: string; base: string } | null,
   thread = "",
+  closed: () => void = () => undefined,
 ): void {
   const dialog = document.createElement("dialog");
   dialog.className = "writer-proposals";
@@ -64,7 +54,10 @@ export function openProposals(
   fields.append(where, original, replacement, send);
   fields.hidden = !section;
   dialog.append(title, close, note, fields, list);
-  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    closed();
+  }, { once: true });
   document.body.append(dialog);
   dialog.showModal();
   void run(refresh);

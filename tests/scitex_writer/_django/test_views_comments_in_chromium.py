@@ -22,7 +22,7 @@ BOX = ".annot-text"
 REPLY = ".annot-reply textarea"
 STATE = ".annot-only-here"
 PHONE = {"width": 390, "height": 844}
-PDF_BUTTON = "#writer-mobile-panes [data-mobile-pane=preview]"
+PDF_BUTTON = "#writer-pane-switch [data-mobile-pane=preview]"
 NEW = PDF_BUTTON + " [data-new-comments]"
 
 
@@ -271,7 +271,7 @@ def test_a_reply_reaches_the_phone_that_posted_without_reloading(paper):
     # Arrange
     ada, bob = _asked(paper)
     ada.set_viewport_size(PHONE)
-    ada.locator('#writer-mobile-panes [data-mobile-pane="editor"]').click()
+    ada.locator('#writer-pane-switch [data-mobile-pane="editor"]').click()
 
     # Act
     _answer(bob, "Seven days are one cycle.")

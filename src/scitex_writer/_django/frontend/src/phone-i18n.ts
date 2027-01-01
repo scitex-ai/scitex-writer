@@ -3,7 +3,7 @@ const WORDS = {
   en: {
     bar: "Parts of the paper",
     files: "Contents",
-    editor: "Text",
+    editor: "Edit",
     preview: "PDF",
     more: "More",
     makePdf: "Make the PDF",
@@ -44,7 +44,7 @@ const WORDS = {
   ja: {
     bar: "論文の表示",
     files: "目次",
-    editor: "原稿",
+    editor: "編集",
     preview: "PDF",
     more: "その他",
     makePdf: "いまの原稿を",
