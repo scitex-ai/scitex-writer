@@ -51,6 +51,7 @@ from ..._utils._figure_made_from import (
     save_marked,
 )
 from ..._utils._unwritten_caption import without_placeholder
+from ..._utils._workspace_files import WorkspaceFiles
 
 CAPTION_SOURCE_SUFFIXES = (
     ".tif",
@@ -207,8 +208,14 @@ def cleanup_panel_captions(
         letter = panel_letter(tex_file.stem)
         if letter is None:
             continue
-        if _is_default_caption(tex_file.read_text(encoding="utf-8", errors="replace")):
-            tex_file.unlink()
+        # A save takes the same lock: no first words come between the look and the end.
+        with WorkspaceFiles(caption_media_dir).draft_lock(tex_file.name):
+            empty = _is_default_caption(
+                tex_file.read_text(encoding="utf-8", errors="replace")
+            )
+            if empty:
+                tex_file.unlink()
+        if empty:
             removed += 1
         elif warnings is not None:
             stem = tex_file.stem

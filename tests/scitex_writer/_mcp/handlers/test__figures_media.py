@@ -9,11 +9,13 @@ class covers one stage of the shell cascade it replaces.
 """
 
 import shutil
+import threading
 
 import pytest
 from PIL import Image
 
 from scitex_writer._mcp.handlers import _figures_media
+from scitex_writer._utils._manuscript_lock import manuscript_lock
 from scitex_writer._utils._mermaid_precheck import MermaidDependencyError
 
 _HAS_LIBREOFFICE = bool(shutil.which("libreoffice") or shutil.which("soffice"))
@@ -143,6 +145,25 @@ class TestPanelCaptions:
         _figures_media.cleanup_panel_captions(cam)
         # Assert
         assert legend.is_file()
+
+    def test_legend_saved_while_a_compile_cleans_up_stays(self, tmp_path):
+        # Arrange: a paper, and somebody who is just saving the first words
+        (tmp_path / "00_shared").mkdir()
+        _, cam, _, _ = _dirs(tmp_path / "01_manuscript" / "contents")
+        legend = cam / "01a_panel.tex"
+        legend.write_text("", encoding="utf-8")
+        cleaning = threading.Thread(
+            target=_figures_media.cleanup_panel_captions, args=(cam,)
+        )
+        # Act
+        with manuscript_lock(tmp_path):
+            cleaning.start()
+            cleaning.join(timeout=0.5)
+            waited = legend.is_file()
+            legend.write_text("\\caption{Sleep in mice}", encoding="utf-8")
+        cleaning.join()
+        # Assert
+        assert (waited, legend.is_file()) == (True, True)
 
     def test_main_caption_is_kept(self, tmp_path):
         # Arrange

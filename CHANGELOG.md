@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Who saved the first words into the legend of a figure's panel while the paper was being
+  compiled could lose them.
+
 ### Changed
 
 - The source maps of the editor page are no longer in the repository (51 MB); the build makes them.
