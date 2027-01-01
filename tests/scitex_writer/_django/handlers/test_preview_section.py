@@ -353,7 +353,9 @@ def _preview_of(root, path, content):
 
 
 @_REQUIRES_XELATEX
-@pytest.mark.parametrize("body", ["粉末を焼結した。", "We sintered it (焼結) at 800 K."])
+@pytest.mark.parametrize(
+    "body", ["粉末を焼結した。", "We sintered it (焼結) at 800 K."]
+)
 def test_a_section_in_japanese_previews(tmp_path, body):
     # Arrange
     path = "01_manuscript/contents/introduction.tex"
@@ -388,3 +390,33 @@ def test_the_title_and_the_authors_preview(tmp_path, path, content):
     response = _preview_of(tmp_path, path, content)
     # Assert
     assert json.loads(response.content)["success"] is True
+
+
+@_REQUIRES_XELATEX
+def test_title_preview_refreshes_when_a_figure_in_the_authors_changes(tmp_path):
+    # Arrange
+    from PIL import Image
+
+    shared = tmp_path / "00_shared"
+    shared.mkdir()
+    title = r"\documentclass{article}\usepackage{graphicx}\begin{document}Example"
+    (shared / "authors.tex").write_text(r"\includegraphics{picture.png}\end{document}")
+    picture = tmp_path / "picture.png"
+    Image.new("RGB", (12, 12), "red").save(picture)
+    first = json.loads(_preview_of(tmp_path, "00_shared/title.tex", title).content)
+
+    # Act
+    Image.new("RGB", (24, 24), "blue").save(picture)
+    updated = json.loads(_preview_of(tmp_path, "00_shared/title.tex", title).content)
+    unchanged = json.loads(_preview_of(tmp_path, "00_shared/title.tex", title).content)
+
+    # Assert
+    assert (
+        first["success"],
+        updated["success"],
+        unchanged["success"],
+        updated["preview_id"] != first["preview_id"],
+        updated["cached"],
+        unchanged["preview_id"] == updated["preview_id"],
+        unchanged["cached"],
+    ) == (True, True, True, True, False, True, True)
