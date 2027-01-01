@@ -42,5 +42,19 @@ def register_tools(mcp: FastMCP) -> None:
             sections.write, address, section, words, after, instead_of
         )
 
+    @mcp.tool()
+    async def writer_sections_propose(
+        address: str, section: str, instead_of: str, words: str
+    ) -> dict:
+        """Propose words in the place of others; a person takes them or not.
+
+        The text stays as it is. Who has the section open sees the change in
+        colour. ``instead_of`` must be in the section exactly once. Propose one
+        sentence or paragraph at a time: each is taken or left by itself.
+        """
+        return await asyncio.to_thread(
+            sections.propose, address, section, instead_of, words
+        )
+
 
 # EOF

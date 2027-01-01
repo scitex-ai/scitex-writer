@@ -13,7 +13,12 @@ from __future__ import annotations
 import asyncio as _asyncio
 import os as _os
 
+from .._utils._site import NotAsked as _NotAsked
+from .._utils._site import ask as _ask
+
 _KEY = "SCITEX_WRITER_KEY"
+_TRIES = 3
+_MOVED = "against the current manuscript"
 
 
 def read(address: str, section: str) -> dict:
@@ -57,6 +62,26 @@ def write(
     return _visit(address, section, work)
 
 
+def propose(address: str, section: str, instead_of: str, words: str) -> dict:
+    """Propose ``words`` in the place of ``instead_of``; a person takes them or not.
+
+    Nothing changes in the text. Who has the section open sees the change in
+    colour where it would be. ``instead_of`` must be there exactly once: one
+    sentence or paragraph for each change, so that each is decided by itself.
+    """
+    key = _os.environ.get(_KEY)
+    change = {"path": section, "before": instead_of, "after": words}
+    for left in reversed(range(_TRIES)):
+        try:
+            base = _ask(address, "proposals", key).get("base")
+            sent = _ask(address, "proposals", key, "POST", {**change, "base": base})
+            return {"success": True, "id": sent.get("id")}
+        except _NotAsked as refusal:
+            # Somebody typed between the two questions.
+            if not left or _MOVED not in str(refusal):
+                return _refused(str(refusal))
+
+
 def _visit(address, section, work) -> dict:
     try:
         from .._together._ai import NotWritten, visit
@@ -77,6 +102,6 @@ def _refused(reason: str) -> dict:
     return {"success": False, "error": reason}
 
 
-__all__ = ["read", "write"]
+__all__ = ["propose", "read", "write"]
 
 # EOF

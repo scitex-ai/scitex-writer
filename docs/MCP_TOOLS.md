@@ -123,12 +123,13 @@ scitex-writer mcp install       # Show Claude Desktop config guide
 | `writer_comments_read` | Read the open comments of a paper on a site, with their answers |
 | `writer_comments_answer` | Answer a comment on a site, and say that it is dealt with |
 
-### sections (2 tools)
+### sections (3 tools)
 
 | Tool | Description |
 |------|-------------|
 | `writer_sections_read` | Read a section on a site as all who write in it have it now |
 | `writer_sections_write` | Type words into a section on a site while people write in it |
+| `writer_sections_propose` | Propose a change that a person sees in colour and takes or not |
 
 ### skills (2 tools)
 | Tool | Description |

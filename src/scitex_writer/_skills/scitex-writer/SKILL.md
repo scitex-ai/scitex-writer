@@ -31,6 +31,8 @@ CSV-to-LaTeX), and verifiable claims linked to session hashes.
 > either side. With live editing on:
 > `scitex-writer sections write ADDRESS SECTION WORDS --after "..." --yes`, or the MCP
 > tool `writer_sections_write`. With it off, write when nobody has the paper open.
+> To change words of a person, propose: `scitex-writer sections propose ADDRESS SECTION
+> OLD NEW --yes` (`writer_sections_propose`). They see it in colour and take it or not.
 
 ## Install & import
 

@@ -80,4 +80,33 @@ def write_section(address, section, words, after, instead_of, stay, dry_run, yes
     _done(result, as_json, lambda _result: said)
 
 
+@sections.command("propose")
+@click.argument("address")
+@click.argument("section")
+@click.argument("instead_of")
+@click.argument("words")
+@click.option("--dry-run", is_flag=True, default=False, help="Say what would be proposed, and send nothing.")
+@click.option("--yes", "-y", is_flag=True, default=False, help="Propose it.")
+@click.option("--json", "as_json", is_flag=True, default=False, help="Emit JSON.")
+def propose_change(address, section, instead_of, words, dry_run, yes, as_json):
+    """Propose WORDS in the place of INSTEAD_OF; a person takes them or not.
+
+    The text stays as it is. Who has the section open sees the change in colour.
+    INSTEAD_OF must be in the section exactly once. Propose one sentence or
+    paragraph at a time: each is taken or left by itself.
+
+    \b
+    Example:
+        $ scitex-writer sections propose "https://site/apps/writer/?project=me/paper" 01_manuscript/contents/methods.tex "We measured mice." "We measured mice at rest." --yes
+    """
+    if dry_run:
+        _done({"success": True, "section": section, "instead_of": instead_of, "words": words}, as_json,
+              lambda _result: f"Would propose, in {section}:\n- {instead_of}\n+ {words}\n")
+    if not yes:
+        click.echo("Nothing proposed. Say --yes, or --dry-run to see what would be.", err=True)
+        sys.exit(2)
+    result = _sections.propose(address, section, instead_of, words)
+    _done(result, as_json, lambda _result: "Proposed. A person decides.\n")
+
+
 # EOF
