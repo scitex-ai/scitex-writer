@@ -19,6 +19,8 @@ from scitex_writer._compile._language import (
     surround,
 )
 
+from ._environment import environment
+
 TEXTS = "01_manuscript/contents"
 
 
@@ -38,6 +40,13 @@ def _files(folder):
         else None
         for p in sorted(folder.rglob("*"))
     }
+
+
+@pytest.fixture(autouse=True)
+def own_machine():
+    """A person's own machine, also when another test has set Django up."""
+    with environment(SCITEX_WRITER_CONFINE_LINKS="allow"):
+        yield
 
 
 @pytest.fixture
@@ -214,6 +223,29 @@ def test_unknown_language_is_refused(paper, name):
         check(paper, name)
 
 
+def _kept_by_agents(paper):
+    _write(paper / "config.yaml", "languages: {original: en, master: ai}\n")
+
+
+def test_the_author_s_version_nobody_began_is_the_original(paper, into):
+    # Arrange
+    _kept_by_agents(paper)
+    # Act
+    copy = language_workspace(paper, "en-x-author", into)
+    # Assert
+    assert (copy / TEXTS / "introduction.tex").read_text() == "An apple."
+
+
+def test_the_author_s_version_is_built_with_the_author_s_words(paper, into):
+    # Arrange
+    _kept_by_agents(paper)
+    _write(paper / "languages/en-x-author" / TEXTS / "introduction.tex", "My apple.")
+    # Act
+    copy = language_workspace(paper, "en-x-author", into)
+    # Assert
+    assert (copy / TEXTS / "introduction.tex").read_text() == "My apple."
+
+
 def test_named_language_without_a_folder_is_refused(paper):
     # Arrange
     check = is_translation
@@ -269,6 +301,7 @@ def test_only_new_files_named_by_the_language_appear(paper):
             "01_manuscript/manuscript.ja.aux",
             "01_manuscript/manuscript.ja.pdf",
             "01_manuscript/manuscript.ja.pdf-anchors.json",
+            "01_manuscript/manuscript.ja.pdf-translation.json",
         ],
     )
 
@@ -291,6 +324,58 @@ def test_answer_names_no_path_of_the_temporary_copy(paper):
             "seen": [str(paper / "00_shared/title.tex")],
         },
     )
+
+
+def _build_names(*said):
+    """A build that failed and says so, as the messages of a compile do."""
+
+    def build(copy):
+        lines = [line.format(copy=copy) for line in said]
+        return {"success": False, "diagnostics": {"items": lines}}
+
+    return build
+
+
+@pytest.mark.parametrize(
+    ("said", "expected"),
+    [
+        (f"{TEXTS}/introduction.tex", f"languages/ja/{TEXTS}/introduction.tex"),
+        (f"no such command at {TEXTS}/introduction.tex:3", None),
+        (f"(./{TEXTS}/introduction.tex", f"(./languages/ja/{TEXTS}/introduction.tex"),
+        (f"{TEXTS}/methods.tex:2", f"{TEXTS}/methods.tex:2"),
+        (f"my/{TEXTS}/introduction.tex", f"my/{TEXTS}/introduction.tex"),
+        (f"{TEXTS}/introduction.tex.bak", f"{TEXTS}/introduction.tex.bak"),
+    ],
+)
+def test_message_names_the_text_that_was_printed(paper, said, expected):
+    # Arrange
+    expected = expected or f"no such command at languages/ja/{TEXTS}/introduction.tex:3"
+    # Act
+    result = compile_language(paper, "manuscript", "ja", _build_names(said))
+    # Assert
+    assert result["diagnostics"]["items"] == [expected]
+
+
+def test_whole_path_in_a_message_leads_to_the_translated_text(paper):
+    # Arrange
+    build = _build_names(f"{{copy}}/{TEXTS}/introduction.tex:3")
+    # Act
+    result = compile_language(paper, "manuscript", "ja", build)
+    # Assert
+    assert result["diagnostics"]["items"] == [
+        f"{paper}/languages/ja/{TEXTS}/introduction.tex:3"
+    ]
+
+
+def test_message_about_a_text_with_only_comments_names_the_original(paper):
+    # Arrange
+    _write(paper / "languages/ja" / TEXTS / "methods.tex", "% not translated yet\n")
+    # Act
+    result = compile_language(
+        paper, "manuscript", "ja", _build_names(f"{TEXTS}/methods.tex:1")
+    )
+    # Assert
+    assert result["diagnostics"]["items"] == [f"{TEXTS}/methods.tex:1"]
 
 
 def test_failed_build_keeps_its_log_and_the_last_pdf(paper):
@@ -409,3 +494,15 @@ def test_error_of_the_build_reaches_the_caller(paper):
     # Assert
     with pytest.raises(RuntimeError, match="stop"):
         compile_language(paper, "manuscript", "ja", build)
+
+
+def test_the_refusal_names_no_folder_of_the_server(paper):
+    # Arrange
+    said = ""
+    # Act
+    try:
+        is_translation(paper, "de")
+    except UnknownLanguageError as error:
+        said = str(error)
+    # Assert
+    assert (bool(said), str(paper) in said) == (True, False)

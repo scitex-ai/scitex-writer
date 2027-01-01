@@ -116,6 +116,32 @@
   font-size: 12px;
   text-align: center;
 }
+.annot-only-here {
+  margin: 0;
+  padding: 4px 6px;
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.annot-not-saved {
+  font-weight: 600;
+}
+.annot-row[data-status="addressed"] {
+  opacity: 0.65;
+}
+.annot-earlier {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.annot-who {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .annot-row {
   padding: 6px;
   background: var(--bg-primary);
@@ -166,7 +192,10 @@
   font-size: 11px;
   color: var(--text-muted);
 }
-.annot-del {
+.annot-row-head > button {
+  flex: none;
+}
+.annot-row-head > :not(button) + button {
   margin-left: auto;
 }
 .annot-row-body {
@@ -186,27 +215,22 @@
   font-family: inherit;
   font-size: 13px;
 }
+.annot-words {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.annot-answer {
+  margin: 6px 0 0 8px;
+  padding-left: 8px;
+  border-left: 2px solid var(--border-color);
+}
 .annot-text:focus {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
-}
-.annot-mic.listening {
-  color: #ef4444;
-  animation: annot-pulse 1s infinite;
-}
-@keyframes annot-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.4;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .annot-mic.listening {
-    animation: none;
-  }
 }
 
 /* Right-click quick menu (context-menu.ts) — shared by the PDF area

@@ -187,14 +187,22 @@
     {\noexpand\v@claim@page}{\noexpand\v@claim@lastx}{\noexpand\v@claim@lasty}%
     {#3}{#4}{#5}{#6}}}%
   \v@claim@savepos\v@claim@rec}
+%% xeCJK notes the kind of the last letter in two kerns that add up to
+%% nothing, and sets the small gap between a Japanese letter and a Latin one by
+%% it. A mark between them hid the note and the gap was lost: it is set again
+%% behind the mark.
+\def\v@claim@letter{\ifhmode\ifdim\lastkern>\z@\ifdim\lastkern<99sp
+  \kern-\the\lastkern\kern\the\lastkern\relax\fi\fi\fi}
 \def\v@claim@mark#1#2{%
+  \edef\v@claim@beside{\v@claim@letter}%
   \ifdefined\v@claim@savepos\if@filesw
     \v@claim@record{#1}{#2}{\the\dimexpr\@totalleftmargin\relax}%
       {\the\linewidth}{\the\ht\strutbox}{\the\dp\strutbox}%
     \ifhmode\ifinner\else
       \vadjust{\v@claim@record{#1}{#2l}{0pt}{0pt}{0pt}{0pt}}%
     \fi\fi
-  \fi\fi}
+  \fi\fi
+  \v@claim@beside}
 
 %% Evidence list: \begin{stxarticleclaims}{根拠一覧} \stxarticleclaim{id}{text} ...
 \newenvironment{stxarticleclaims}[1]{%

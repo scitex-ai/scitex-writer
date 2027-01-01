@@ -27,6 +27,10 @@ const BIB_ENTRIES = {
     { paper_id: "A1B2C3D4", doi: "10.1113/jphysiol.1910.sp001386", title: "The possible effects of the aggregation", authors: ["Archibald V. Hill"], year: 1910, venue: "J Physiol" },
   ],
 };
+BIB_ENTRIES.entries.push({
+  citation_key: "doe_2020", entry_type: "article", bibfile: "bibliography.bib", doi: null, title: "Watering of Basil",
+  authors: ["Jane Doe", "Karl Müller"], year: "2020", venue: "Window Sill Letters",
+});
 const STATUS = { scholar_importable: true, scholar_cli_on_path: true, library_available: true, project_collection: true, hosted: true };
 
 function loadPanel({ lang = "en", mode = "hub" } = {}) {
@@ -106,6 +110,21 @@ test("the panel never tells a hub user to run a command", async (t) => {
   fixture.document.querySelector('.citations-tab[data-tab="library"]').click();
   await settle();
   assert.doesNotMatch(fixture.document.querySelector("#mount").textContent, /scitex scholar|pip install|link-project-tree/);
+});
+
+test("a card says who wrote it, when and where, also without Scholar", async (t) => {
+  const fixture = loadPanel();
+  t.after(() => fixture.dom.window.close());
+  await fixture.panel.render();
+  const said = fixture.document.querySelector('[data-citation-key="doe_2020"] .citation-sub').textContent;
+  assert.equal(said, "Jane Doe, Karl Müller · 2020 · Window Sill Letters");
+});
+
+test("the panel says that it is connected to Scholar", async (t) => {
+  const fixture = loadPanel();
+  t.after(() => fixture.dom.window.close());
+  await fixture.panel.render();
+  assert.equal(fixture.document.querySelector(".citations-scholar.is-connected").textContent, "Connected to Scholar");
 });
 
 /** The panel after a search that nothing matches. */

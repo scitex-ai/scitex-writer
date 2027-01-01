@@ -1,0 +1,10 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>同時編集の試作</title><link rel="stylesheet" href="/page.css">
+<style>*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column;font:15px/1.5 "Noto Sans CJK JP",sans-serif;color:#1c2733;background:#fff}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid #c6d0da}#who{display:flex;gap:6px;flex-wrap:wrap}
+#who b{color:#fff;border-radius:10px;padding:0 9px;font-weight:600;font-size:13px}#agents{white-space:nowrap;font:inherit;font-size:13px;min-height:32px;padding:2px 10px;border:1px solid #8494a4;border-radius:6px;background:#fff;color:inherit}#state{white-space:nowrap;margin-left:auto;font-size:13px;color:#4a5b6c}#text{flex:1;min-height:0}#ended{margin:0;padding:10px 12px;background:#fdf3e7}#unsaved{margin:0;padding:10px 12px;background:#fdf3e7}#aside{padding:10px 12px;background:#fdf3e7}#aside p{margin:0 0 6px}#aside pre{max-height:30vh;overflow:auto;white-space:pre-wrap;background:#fff;padding:8px;margin:0 0 8px}#aside button{font:inherit;padding:8px 12px;margin-right:8px}
+.yRemoteSelectionHead{position:absolute;border-left:2px solid;height:100%}.yRemoteSelectionHead::after{position:absolute;left:-2px;top:-14px;color:#fff;font:11px/15px "Noto Sans CJK JP",sans-serif;padding:0 5px;border-radius:3px;white-space:nowrap}</style>
+<header><div id="who"></div><button id="agents" hidden></button><span id="state">接続中</span></header>
+<p id="ended" hidden></p>
+<p id="unsaved" role="status" hidden>いま保存できません。自動でくり返し試しています。この画面を閉じないでください。</p>
+<section id="aside" hidden><p>部屋が新しくなりました。この画面にあった自分の文章です。どちらを使いますか？</p><pre></pre><button data-choice="theirs">いまの文章を使う</button><button data-choice="mine">自分の文章を使う</button></section><div id="text"></div><script src="/page.js"></script></html>

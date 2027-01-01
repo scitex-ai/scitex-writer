@@ -1,0 +1,97 @@
+/* Who has approved the paper as it is now (frontend/src/approvals.ts). */
+.approvals {
+  padding: 12px 16px 24px;
+  border-top: 1px solid var(--border-color);
+}
+.approvals h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.approvals ul {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.approvals li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-light);
+  font-size: 15px;
+}
+.approvals li strong {
+  overflow-wrap: anywhere;
+}
+.approvals li span,
+.approvals-note {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.approvals li .is-approved,
+.approvals-all {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.approvals .btn {
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+}
+/* The accent is dark on a light page and light on a dark one. */
+.approvals .btn-primary {
+  color: var(--bg-primary);
+}
+.approvals-note {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+
+.writer-proposals {
+  box-sizing: border-box;
+  inline-size: min(42rem, calc(100% - 2rem));
+  max-block-size: calc(100% - 2rem);
+  padding: 1rem;
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-primary);
+  border-radius: 0.5rem;
+  overflow: auto;
+}
+
+.writer-proposals::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+.writer-proposals fieldset,
+.writer-proposals article {
+  margin-block: 1rem;
+  border: 1px solid var(--border-primary);
+  border-radius: 0.35rem;
+  padding: 0.75rem;
+}
+
+.writer-proposals label {
+  display: block;
+  margin-block-end: 0.5rem;
+}
+
+.writer-proposals textarea {
+  box-sizing: border-box;
+  display: block;
+  inline-size: 100%;
+  color: inherit;
+  background: var(--bg-secondary);
+}
+
+.writer-proposals pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--bg-secondary);
+  padding: 0.4rem;
+}
+
+.writer-proposals .btn + .btn {
+  margin-inline-start: 0.5rem;
+}

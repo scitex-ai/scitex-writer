@@ -73,15 +73,25 @@ PREAMBLE = r"""\makeatletter
     {\noexpand\v@claim@page}{\noexpand\v@claim@lastx}{\noexpand\v@claim@lasty}%
     {#3}{#4}{#5}{#6}}}%
   \v@claim@savepos\v@claim@rec}
+%% xeCJK notes the kind of the last letter in two kerns that add up to
+%% nothing, and sets the small gap between a Japanese letter and a Latin one by
+%% it. A mark between them hid the note and the gap was lost: it is set again
+%% behind the mark.
+\def\v@claim@letter{\ifhmode\ifdim\lastkern>\z@\ifdim\lastkern<99sp
+  \kern-\the\lastkern\kern\the\lastkern\relax\fi\fi\fi}
+%% A link target sets a mark of its own: kept before it, set again inside.
+\def\v@claim@keep{\xdef\v@claim@kept{\v@claim@letter}}
 %% \v@claim@mark{id}{<n>s|<n>e}: the claim's start or end mark.
 \def\v@claim@mark#1#2{%
+  \edef\v@claim@beside{\v@claim@letter}%
   \ifdefined\v@claim@savepos\if@filesw
     \v@claim@record{#1}{#2}{\the\dimexpr\@totalleftmargin\relax}%
       {\the\linewidth}{\the\ht\strutbox}{\the\dp\strutbox}%
     \ifhmode\ifinner\else
       \vadjust{\v@claim@record{#1}{#2l}{0pt}{0pt}{0pt}{0pt}}%
     \fi\fi
-  \fi\fi}
+  \fi\fi
+  \v@claim@beside}
 
 %% Claims inside a SCALED box (\resizebox / \scalebox, e.g. a table fitted
 %% to the line width). \pdfsavepos ignores the scaling, so the positions of
@@ -188,7 +198,8 @@ def claim_lines(claim_id: str, claim: Dict) -> List[str]:
         wrapped = (
             f"\\expandafter\\ifx\\csname {flag}\\endcsname\\relax"
             f"\\global\\@namedef{{{flag}}}{{}}"
-            f"\\hypertarget{{vclaim-{safe_id}}}{{{rendered}}}"
+            f"\\v@claim@keep\\hypertarget{{vclaim-{safe_id}}}"
+            f"{{\\v@claim@kept {rendered}}}"
             f"\\else {rendered}\\fi"
         )
         lines.append(f"\\@namedef{{v@claim@{safe_id}@{style}}}{{{wrapped}}}")

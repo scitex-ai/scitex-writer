@@ -162,7 +162,10 @@ def _compile_document(
         compile_language,
         is_translation,
     )
+    from ..._compile._slot_files import SlotUnavailable
+    from ..._compile._slot_words import LINK_OUTSIDE
     from ..._compile._turned_off import compiling_is_off
+    from ..._utils._workspace_files import AccessError
 
     def build(workspace, **changed):
         if refused := missing_parts_answer(workspace, doc_type):
@@ -180,9 +183,14 @@ def _compile_document(
     if not translated or compiling_is_off():
         return build(project_path)
     # The copy has no history, so there is no earlier version to compare with.
-    result = compile_language(
-        project_path, doc_type, language, lambda copy: build(copy, no_diff=True)
-    )
+    try:
+        result = compile_language(
+            project_path, doc_type, language, lambda copy: build(copy, no_diff=True)
+        )
+    except AccessError as exc:
+        return {"success": False, "reason": LINK_OUTSIDE, "error": str(exc)}
+    except SlotUnavailable as exc:
+        return {"success": False, "reason": exc.reason, "error": str(exc)}
     if not options.get("no_diff") and result.get("success"):
         result["stdout"] = f"{result.get('stdout', '')}\n{NO_COMPARISON_NOTE}\n"
     return result

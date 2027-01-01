@@ -1,7 +1,8 @@
 /* Compile diagnostics inside the compilation log panel. */
 
 .writer-app .log-panel {
-  height: calc(min(45vh, 360px) + var(--log-panel-bottom-inset, 0px));
+  height: auto;
+  max-height: calc(min(45vh, 360px) + var(--log-panel-bottom-inset, 0px));
 }
 
 .log-empty-message {
@@ -163,6 +164,14 @@ a.compile-diag-jump {
 
 .compile-diag-hint {
   margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+/* Why a press on a place did not move the page. */
+.jump-not-opened {
+  display: block;
+  flex-basis: 100%;
+  color: var(--text-secondary);
   overflow-wrap: anywhere;
 }
 

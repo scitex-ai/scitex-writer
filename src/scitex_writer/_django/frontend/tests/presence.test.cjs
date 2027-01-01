@@ -62,5 +62,5 @@ test("a heartbeat that succeeds lists who is here", async () => {
 
 test("a refused heartbeat replaces the list and the count", async () => {
   const { panel } = await firstBeat(() => ({ ok: false, status: 403 }));
-  assert.equal(panel.textContent.replace(/\s+/g, " ").trim(), "Here now: Presence unavailable. Retrying.");
+  assert.equal(panel.textContent.replace(/\s+/g, " ").trim(), "Here now: It is not known just now who is here. Trying again.");
 });

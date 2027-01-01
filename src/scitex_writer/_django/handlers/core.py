@@ -32,7 +32,10 @@ def _missing_parts(project_dir) -> list:
 
 def handle_project_info(request, project):
     from scitex_writer._compile._turned_off import compiling_is_off
-    from scitex_writer._utils._paper_languages import paper_languages
+    from scitex_writer._utils._paper_languages import (
+        original_is_kept,
+        paper_languages,
+    )
 
     project_dir = project.project_dir
     doc_types = []
@@ -45,12 +48,15 @@ def handle_project_info(request, project):
             doc_types.append(name)
 
     original, others = paper_languages(project.files)
+    languages = {"original": original, "others": others}
+    if original_is_kept(project.files):
+        languages["original_is_kept"] = True  # only shown, never written on
     return JsonResponse(
         {
             "project_dir": str(project_dir),
             "project_name": _project_name(request, project_dir),
             "doc_types": doc_types,
-            "languages": {"original": original, "others": others},
+            "languages": languages,
             # Made before: the editor opens with the whole paper (compile.ts).
             "whole_pdfs": whole_pdfs(project),
             # True: the editor starts no compile and says so (compile.ts).

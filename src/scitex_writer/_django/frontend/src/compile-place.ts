@@ -28,13 +28,13 @@ const WAITING = {
   en: {
     next: "Waiting to make the PDF: you are next",
     own: "Your other PDF is made first, then this one",
-    back: "Clearing up after the last paper. Yours starts shortly",
+    back: "Getting ready to make your PDF. It starts shortly",
     other: "Waiting to make the PDF: you are number {place} in the queue",
   },
   ja: {
     next: "PDF を作る順番を待っています（次です）",
     own: "先に頼んだ PDF を作っています。次にこの PDF を作ります",
-    back: "前の論文を片付けています。まもなく始まります",
+    back: "PDF を作る準備をしています。まもなく始まります",
     other: "PDF を作る順番を待っています（{place} 番目）",
   },
 } as const;
@@ -47,7 +47,7 @@ export const PLACE_REASONS_JA: Record<string, Wording> = {
   },
   "compile-place-down": {
     title: "いま、PDF を作れません",
-    next_step: "原稿ではなく、こちらのサーバーの問題です。ファイルはそのままです。数分待ってからもう一度お試しください。続くときはお問い合わせください",
+    next_step: "原稿ではなく、こちらのサーバーの問題です。ファイルはそのままです。数分待ってからもう一度お試しください。続くときは「問題を知らせる」からお知らせください",
   },
   "compile-place-lost": {
     title: "PDF の作成が、サーバー側で中断しました",

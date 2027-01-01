@@ -43,7 +43,7 @@ def _print_help_recursive(ctx: click.Context, _param, value):
 
 
 def _emit_json(payload) -> None:
-    click.echo(json.dumps(payload, indent=2, default=str))
+    click.echo(json.dumps(payload, indent=2, default=str, ensure_ascii=False))
 
 
 def _warn_if_yq_missing() -> None:

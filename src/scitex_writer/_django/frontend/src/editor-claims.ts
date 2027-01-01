@@ -5,13 +5,7 @@
  */
 
 import { apiGet, apiPost } from "./api";
-import {
-  claimMarkup,
-  openLinkSourceDialog,
-  wholeNumbers,
-  type AddClaimBody,
-  type AddClaimResult,
-} from "./link-source";
+import type { AddClaimBody, AddClaimResult, wholeNumbers as WholeNumbers } from "./link-source";
 
 export interface LinkToSourceOptions {
   /** Workspace-relative path of the open section (where the number is). */
@@ -53,7 +47,7 @@ export function revealClaim(mEditor: any, claimId: string): void {
 
 /** The selection without a number cut in two (a double-click takes "31" of "31.9"). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function withWholeNumbers(range: any, model: any): any {
+function withWholeNumbers(wholeNumbers: typeof WholeNumbers, range: any, model: any): any {
   const first = wholeNumbers(
     model.getLineContent(range.startLineNumber),
     range.startColumn - 1,
@@ -80,13 +74,14 @@ export function mountLinkToSource(mEditor: any, options: LinkToSourceOptions): v
     label: "Link to source",
     contextMenuGroupId: "1_modification",
     contextMenuOrder: 0,
-    precondition: "editorHasSelection",
+    precondition: "editorHasSelection && !editorReadonly",
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     run: async (editor: any) => {
       const chosen = editor.getSelection();
       const model = editor.getModel();
       if (!chosen || !model || chosen.isEmpty()) return;
-      const selection = withWholeNumbers(chosen, model);
+      const { claimMarkup, openLinkSourceDialog, wholeNumbers } = await import("./link-source");
+      const selection = withWholeNumbers(wholeNumbers, chosen, model);
       editor.setSelection(selection);
       const name = await openLinkSourceDialog(
         document,

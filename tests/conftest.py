@@ -18,6 +18,8 @@ down would leave those siblings unprotected.
 from __future__ import annotations
 
 import getpass
+import asyncio
+import importlib
 import os
 from pathlib import Path
 from typing import Iterator
@@ -86,6 +88,12 @@ PG_DSN_WAS_DECLARED = "SCITEX_WRITER_TEST_PG_DSN" in os.environ
 #: Intended for a release gate: a PR may proceed with store coverage skipped,
 #: a tag must not publish having silently run none of it.
 PG_REQUIRED = os.environ.get("SCITEX_WRITER_TEST_PG_REQUIRED") == "1"
+
+#: Where the tests of writing together must run: the packages they need, as
+#: "pycrdt,daphne". Without them they are skipped, and a round is green all the same.
+for _needed in os.environ.get("SCITEX_WRITER_TEST_TOGETHER_REQUIRED", "").split(","):
+    if _needed:
+        importlib.import_module(_needed)
 
 #: The fleet's replication cluster, which tests must NEVER create schemas in.
 #: Every node reports this identifier, so one comparison recognises the
@@ -330,45 +338,47 @@ def clew_store(pg_schema: str) -> Iterator[str]:
 
 @pytest.fixture()
 def seed_card(pg_schema: str):
-    """Seed one card on the THROWAWAY board; skip if that board has no schema.
+    """Seed one card on a board of its own in the THROWAWAY schema.
 
     Returns ``seed(card_id, title) -> card_id``.
 
-    `scitex_cards` refuses to write into a database that has no `tasks` table
-    and exposes no public in-process provisioning verb (only the
-    `scitex-cards init-store` CLI), so a fresh throwaway schema cannot host
-    the notify rail. SKIPPING is the honest outcome, and it is not a coverage
-    regression: what these tests did before was seed their fixture cards on
-    the LIVE fleet board, which is not coverage anybody asked for.
+    The board is set up by the public command of scitex-cards, ``init-store``,
+    in a process that gets the throwaway schema as its store. It used to be
+    missing, and every test that needs a card skipped, on each machine.
     """
-    pytest.importorskip("scitex_cards")
+    import subprocess
+    import sys
+
+    import psycopg
+
+    if PG_REQUIRED:
+        import scitex_cards  # noqa: F401 -- a missing package is an error here
+    else:
+        pytest.importorskip("scitex_cards")
+    # Never the board of the fleet, whatever another fixture left behind.
+    stores = [os.environ.get(key, "") for key in ("SCITEX_STORE_DSN", _CARDS_DB_KEY)]
+    assert all(store.endswith(pg_schema) for store in stores)
+    command = [sys.executable, "-m", "scitex_cards", "init-store", "--shared"]
+    # A newer release of scitex-cards is no reason for these tests to fail.
+    env = {**os.environ, "SCITEX_DEV_NO_CURRENCY_GATE": "1"}
+    made = subprocess.run(command, env=env, capture_output=True, text=True, timeout=120)
+    assert made.returncode == 0, made.stdout + made.stderr
+    with psycopg.connect(PG_BASE_DSN, connect_timeout=10) as conn:
+        table = conn.execute("SELECT to_regclass(%s)", (f"{pg_schema}.tasks",))
+        assert table.fetchone()[0], "init-store made its board somewhere else"
     from scitex_cards import add_task
 
-    #: Store-shaped refusals, by class name so this file does not import
-    #: scitex-cards internals — writer is a LEAF package and must not couple
-    #: to them. Anything else re-raises: a fixture that swallows every error
-    #: is a fixture that hides the bug it was written to catch.
-    unprovisioned = {"StoreNotProvisionedError", "StoreUnavailableError"}
-
     def _seed(card_id: str, title: str) -> str:
-        try:
-            add_task(
-                None,
-                id=card_id,
-                title=title,
-                assignee="scitex-writer",
-                created_by="scitex-writer",
-            )
-        except Exception as exc:  # noqa: BLE001 — narrowed by name, then re-raised
-            if type(exc).__name__ in unprovisioned:
-                pytest.skip(
-                    f"the cards board in schema {pg_schema} has no tasks table "
-                    f"and scitex-cards has no public provisioning verb: {exc}"
-                )
-            raise
+        add_task(
+            None,
+            id=card_id,
+            title=title,
+            assignee="scitex-writer",
+            created_by="scitex-writer",
+        )
         return card_id
 
-    return _seed
+    yield _seed
 
 
 @pytest.fixture
@@ -393,3 +403,41 @@ def scripted_engine(tmp_path: Path) -> Iterator[Path]:
             os.environ.pop(ENGINE_ROOT_ENV, None)
         else:
             os.environ[ENGINE_ROOT_ENV] = saved
+
+
+@pytest.fixture
+def one_at_a_time() -> Iterator[None]:
+    """A server that lets one person edit a section at a time."""
+    from scitex_writer._utils._in_use import HOLD_ENV
+
+    saved = os.environ.get(HOLD_ENV)
+    os.environ[HOLD_ENV] = "1"
+    try:
+        yield
+    finally:
+        if saved is None:
+            os.environ.pop(HOLD_ENV, None)
+        else:
+            os.environ[HOLD_ENV] = saved
+
+
+@pytest.fixture(params=["never shared", "shared before"])
+def share_before(request):
+    """Each test of a shared text runs twice: with a new text, and with one whose
+    room was open before and is kept. A fault that is only in opening a kept room
+    was seen by no test."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from scitex_writer._together._room import Room
+
+    async def open_and_close(store):
+        Room(store).close()
+
+    def share(store):
+        if request.param == "shared before":
+            # In a thread: the test may have a loop of its own.
+            with ThreadPoolExecutor() as beside:
+                beside.submit(asyncio.run, open_and_close(store)).result()
+
+    yield share
+

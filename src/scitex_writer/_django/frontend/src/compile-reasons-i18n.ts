@@ -17,13 +17,13 @@ const OURS_EN: ReasonText = {
   title: "We could not make the PDF. This is our fault, not yours",
   nextStep:
     "Your text is not the cause, and it is saved. You do not need to change anything. " +
-    "Please try again in a few minutes. If it happens again, send us the details below",
+    "Please try again in a few minutes. If it happens again, tell us with the button below",
 };
 const OURS_JA: ReasonText = {
   title: "PDFを作れませんでした。原因は私たちのサーバーにあります",
   nextStep:
     "文章に問題はなく、保存されています。直す必要はありません。" +
-    "数分後にもう一度お試しください。くり返すときは、下の詳細をお送りください",
+    "数分後にもう一度お試しください。くり返すときは、下の「問題を知らせる」からお知らせください",
 };
 
 const OURS = [
@@ -40,7 +40,15 @@ const REASONS: Record<string, { en?: ReasonText; ja: ReasonText }> = {
       title: "このサーバーには、日本語などの文字を印刷する部品が入っていません",
       nextStep:
         "文章に問題はなく、保存されています。文字の抜けたPDFになるため、作りませんでした。" +
-        "私たちが入れますので、ご連絡ください",
+        "私たちが入れますので、下の「問題を知らせる」からお知らせください",
+    },
+  },
+  "claims-render-failed": {
+    ja: {
+      title: "本文の数値を読み込めませんでした",
+      nextStep:
+        "古い数値を載せないように、PDF の作成を止めました。数分後にもう一度お試しください。" +
+        "続くときは、「詳細」の「問題を知らせる」からお知らせください",
     },
   },
   "letters-not-in-template": {
@@ -120,8 +128,8 @@ const LOST_CHARACTER: { en: CauseText; ja: CauseText } = {
 
 // A letter of a script has no LaTeX command, and it is no mistake of the author.
 const NO_FONT_HERE: { en: CauseText; ja: CauseText } = {
-  en: { name: "A letter is missing", hint: "This server has no font that can show “{x}”. Your paper is not wrong. Please tell us" },
-  ja: { name: "文字が抜けています", hint: "「{x}」を表示できる書体がサーバーにありません。論文の間違いではありません。お知らせください。" },
+  en: { name: "A letter is missing", hint: "This server has no font that can show “{x}”. Your paper is not wrong. Please tell us, under Details" },
+  ja: { name: "文字が抜けています", hint: "「{x}」を表示できる書体がサーバーにありません。論文の間違いではありません。「詳細」の「問題を知らせる」からお知らせください。" },
 };
 const NO_FONT_ON_OWN_COMPUTER: { en: CauseText; ja: CauseText } = {
   en: { name: "A letter is missing", hint: "The fonts in use cannot show “{x}”. Your paper is not wrong. Install a font that has it on this computer{package}, then make the PDF again" },
@@ -154,8 +162,17 @@ const CAUSES: Record<string, { en: CauseText; ja: CauseText }> = {
   },
   "reference-undefined": {
     en: { name: "A number is missing", hint: "No figure, table or section is named “{x}”, so the PDF shows ??. Correct the name" },
-    ja: { name: "番号が出ていません", hint: "「{x}」という名前の図・表・節がないため、PDFでは ?? になっています。名前を直してください" },
+    ja: { name: "番号が出ていません", hint: "「{x}」という名前の図・表・章がないため、PDFでは ?? になっています。名前を直してください" },
   },
+};
+
+/** Japanese only: the server already says these in English. */
+const FAULTS_JA: Record<string, CauseText> = {
+  "undefined-control-sequence": { name: "知らない命令があります", hint: "この行に、LaTeX が知らない命令（\\ で始まる言葉）があります。つづりを確かめてください" },
+  "runaway-argument": { name: "かっこが閉じていません", hint: "この行の近くで、{ に対する } が抜けています。かっこの数を確かめてください" },
+  "missing-file": { name: "ファイルがありません", hint: "この行で使うファイルが見つかりません。名前と置き場所を確かめてください" },
+  "missing-package": { name: "部品がありません", hint: "この行で使う LaTeX の部品（パッケージ）が見つかりません。名前を確かめてください" },
+  "emergency-stop": { name: "途中で止まりました", hint: "この行の近くで LaTeX が先に進めなくなりました。すぐ前に書いた所を確かめてください" },
 };
 
 const SUBJECT = [
@@ -168,7 +185,7 @@ const SUBJECT = [
 /** Name and next step of a cause; null when only the server words it. */
 export function causeText(item: { cause: string; message: string }): CauseText | null {
   const cause = CAUSES[item.cause];
-  if (!cause) return null;
+  if (!cause) return (isJapanese() && FAULTS_JA[item.cause]) || null;
   const subject = SUBJECT.map((pattern) => pattern.exec(item.message)?.[1]).find(Boolean);
   if (!subject) return null;
   const letter = cause === LOST_CHARACTER && isScriptLetter(subject);

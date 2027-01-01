@@ -9,6 +9,7 @@ import re
 from django.http import JsonResponse
 
 from scitex_writer._ports import scholar as _scholar
+from scitex_writer._utils._bib_fields import authors, fields_of, plain
 
 
 #: The project bibliography, relative to the workspace.
@@ -48,8 +49,8 @@ def handle_bib_files(request, project):
 
 
 _ENTRY_HEAD_RE = re.compile(r"@(\w+)\{([^,\s]+)", re.IGNORECASE)
-_DOI_FIELD_RE = re.compile(r"doi\s*=\s*[{\"]([^}\"]+)", re.IGNORECASE)
-_TITLE_FIELD_RE = re.compile(r"title\s*=\s*[{\"]([^}\"]+)", re.IGNORECASE)
+#: Blocks that are no reference.
+_NO_ENTRY = {"string", "comment", "preamble"}
 
 
 def handle_bib_entries(request, project):
@@ -73,17 +74,22 @@ def handle_bib_entries(request, project):
             if not head:
                 continue
             entry_type, citation_key = head.groups()
+            if entry_type.lower() in _NO_ENTRY:
+                continue
             if citation_key in seen:  # the compile merged it from another file
                 continue
             seen.add(citation_key)
-            doi_m = _DOI_FIELD_RE.search(block)
-            title_m = _TITLE_FIELD_RE.search(block)
+            said = fields_of(block)
+            venue = said.get("journal") or said.get("booktitle") or ""
             entry = {
                 "citation_key": citation_key,
                 "entry_type": entry_type,
                 "bibfile": bib_name,
-                "doi": doi_m.group(1) if doi_m else None,
-                "title": title_m.group(1) if title_m else None,
+                "doi": plain(said.get("doi", "")) or None,
+                "title": plain(said.get("title", "")) or None,
+                "authors": authors(said.get("author", "")),
+                "year": plain(said.get("year", "") or said.get("date", "")[:4]),
+                "venue": plain(venue),
             }
             if library_root is not None and entry["doi"]:
                 md = _scholar.metadata_for_doi(library_root, entry["doi"])

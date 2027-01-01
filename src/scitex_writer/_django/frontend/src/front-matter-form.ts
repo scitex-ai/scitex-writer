@@ -55,8 +55,9 @@ export class FrontMatterForm {
     host.before(this.toggle, this.form);
     editor.getEditor()?.onDidChangeModelContent(() => {
       // Somebody else's newer text, or an undo: show it in the fields.
-      if (!this.writing) this.render();
+      if (this.kind && !this.writing) this.render();
     });
+    editor.getEditor()?.onDidChangeConfiguration(() => this.lock());
     this.render();
   }
 
@@ -73,17 +74,27 @@ export class FrontMatterForm {
     const authors = this.kind === "authors" ? readAuthors(value) : null;
     const readable = title !== null || authors !== null;
     const shown = readable && !this.asLatex;
+    const changed = this.toggle.hidden === readable || this.form.hidden === shown;
     this.toggle.hidden = !readable;
     this.toggle.textContent = text(this.asLatex ? "asFields" : "asLatex");
     this.form.hidden = !shown;
     this.host.classList.toggle("u-hidden", shown);
     if (!shown) {
       this.form.replaceChildren();
-      this.editor.getEditor()?.layout();
+      // Measuring the page is slow: only when something came or went.
+      if (changed) this.editor.getEditor()?.layout();
       return;
     }
     if (title !== null) this.showTitle(title);
     else if (authors) this.showAuthors(authors);
+    this.lock();
+  }
+
+  /** While the text cannot be changed, a field would take words and lose them. */
+  private lock(): void {
+    const locked = this.editor.getEditor()?.getRawOptions().readOnly === true;
+    for (const control of this.form.querySelectorAll<HTMLInputElement>("input, textarea, button"))
+      control.disabled = locked;
   }
 
   private write(change: (value: string) => string): void {

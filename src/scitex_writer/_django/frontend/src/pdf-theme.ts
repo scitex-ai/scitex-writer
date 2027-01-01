@@ -5,8 +5,8 @@
  * (e.g. edit in dark mode but check that the final light PDF looks
  * right). This module tracks a three-state preference:
  *
- *   "auto"  — PDF compile dark_mode follows the UI theme (default).
- *   "light" — force light-mode PDF regardless of UI.
+ *   "light" — a white PDF, as on paper, regardless of UI (default).
+ *   "auto"  — PDF compile dark_mode follows the UI theme.
  *   "dark"  — force dark-mode PDF regardless of UI.
  *
  * Persisted in localStorage so the preference survives reloads.
@@ -18,7 +18,7 @@ const STORAGE_KEY = "writer.pdf-theme";
 
 export function getPdfThemeMode(): PdfThemeMode {
   const v = localStorage.getItem(STORAGE_KEY);
-  return v === "light" || v === "dark" || v === "auto" ? v : "auto";
+  return v === "light" || v === "dark" || v === "auto" ? v : "light";
 }
 
 export function setPdfThemeMode(mode: PdfThemeMode): void {

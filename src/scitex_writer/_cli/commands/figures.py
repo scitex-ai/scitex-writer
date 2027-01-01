@@ -82,10 +82,17 @@ def figures_list(project, extensions, as_json):
 @click.option("-l", "--label", default=None, help="LaTeX label (default: fig:<name>).")
 @click.option("-p", "--project", default=".", help="Project path.")
 @click.option("-t", "--doc-type", type=_DOC_TYPE_RW, default="manuscript")
+@click.option(
+    "--version",
+    default=None,
+    help="Replace the figure that has this version (see `figures list --json`).",
+)
 @click.option("--dry-run", is_flag=True, default=False, help="Print, don't write.")
 @click.option("--yes", "-y", is_flag=True, default=False, help="Skip confirmations.")
 @click.option("--json", "as_json", is_flag=True, default=False, help="Emit JSON.")
-def figures_add(name, image, caption, label, project, doc_type, dry_run, yes, as_json):
+def figures_add(
+    name, image, caption, label, project, doc_type, version, dry_run, yes, as_json
+):
     """Add a figure (image file + caption + label) to the project.
 
     \b
@@ -104,7 +111,9 @@ def figures_add(name, image, caption, label, project, doc_type, dry_run, yes, as
         else:
             click.echo(f"Would add figure {name} from {image_path}.")
         return 0
-    result = figures.add(project, name, str(image_path), caption, label, doc_type)
+    result = figures.add(
+        project, name, str(image_path), caption, label, doc_type, version
+    )
     if as_json:
         _emit_json(result)
         return 0 if result.get("success") else 1

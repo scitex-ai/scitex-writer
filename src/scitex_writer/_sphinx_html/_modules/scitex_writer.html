@@ -5,15 +5,16 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer &mdash; SciTeX Writer v2.66.0</title>
+  <title>scitex_writer &mdash; SciTeX Writer v2.67.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+      <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=e44e05e7"></script>
+      <script src="../_static/documentation_options.js?v=959b4fbe"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -88,6 +89,7 @@
 <li class="toctree-l4"><a class="reference internal" href="../api/scitex_writer.html#scitex_writer.compile.ClaimsStore"><code class="docutils literal notranslate"><span class="pre">ClaimsStore</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/scitex_writer.html#scitex_writer.compile.claims_store_scope"><code class="docutils literal notranslate"><span class="pre">claims_store_scope()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/scitex_writer.html#scitex_writer.compile.finished_jobs"><code class="docutils literal notranslate"><span class="pre">finished_jobs()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/scitex_writer.html#scitex_writer.compile.language_versions"><code class="docutils literal notranslate"><span class="pre">language_versions()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/scitex_writer.html#scitex_writer.compile.compiling_for"><code class="docutils literal notranslate"><span class="pre">compiling_for()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/scitex_writer.html#scitex_writer.compile.manuscript"><code class="docutils literal notranslate"><span class="pre">manuscript()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/scitex_writer.html#scitex_writer.compile.supplementary"><code class="docutils literal notranslate"><span class="pre">supplementary()</span></code></a></li>
@@ -207,10 +209,13 @@
 <span class="sd">    - article: Render article bundles to PDF in a configurable layout profile</span>
 <span class="sd">    - migration: Import from / export to external platforms (Overleaf)</span>
 <span class="sd">    - project: Clone, info, get_pdf</span>
+<span class="sd">    - comments: Read, answer (of a paper on a site)</span>
+<span class="sd">    - sections: Read, write (a section on a site, together with people)</span>
 <span class="sd">    - tables: List, add, remove, csv_to_latex</span>
 <span class="sd">    - figures: List, add, remove, convert</span>
 <span class="sd">    - bib: List, add, remove, merge</span>
 <span class="sd">    - guidelines: IMRAD writing tips</span>
+<span class="sd">    - languages: What a language has and the original (SSOT) lacks</span>
 <span class="sd">    - prompts: AI2 Asta integration</span>
 <span class="sd">    - gui: Browser-based editor (Django)</span>
 <span class="sd">"""</span>
@@ -263,9 +268,12 @@
     <span class="s2">"figures"</span><span class="p">:</span> <span class="s2">".figures"</span><span class="p">,</span>
     <span class="s2">"guidelines"</span><span class="p">:</span> <span class="s2">".guidelines"</span><span class="p">,</span>
     <span class="s2">"article"</span><span class="p">:</span> <span class="s2">".article"</span><span class="p">,</span>
+    <span class="s2">"languages"</span><span class="p">:</span> <span class="s2">".languages"</span><span class="p">,</span>
     <span class="s2">"migration"</span><span class="p">:</span> <span class="s2">".migration"</span><span class="p">,</span>
     <span class="s2">"project"</span><span class="p">:</span> <span class="s2">".project"</span><span class="p">,</span>
     <span class="s2">"prompts"</span><span class="p">:</span> <span class="s2">".prompts"</span><span class="p">,</span>
+    <span class="s2">"comments"</span><span class="p">:</span> <span class="s2">".comments"</span><span class="p">,</span>
+    <span class="s2">"sections"</span><span class="p">:</span> <span class="s2">".sections"</span><span class="p">,</span>
     <span class="s2">"tables"</span><span class="p">:</span> <span class="s2">".tables"</span><span class="p">,</span>
     <span class="s2">"update"</span><span class="p">:</span> <span class="s2">".update"</span><span class="p">,</span>
     <span class="s2">"workspace_layout"</span><span class="p">:</span> <span class="s2">".workspace_layout"</span><span class="p">,</span>
@@ -441,15 +449,18 @@
     <span class="s2">"cleanup"</span><span class="p">,</span>
     <span class="s2">"claim"</span><span class="p">,</span>
     <span class="s2">"claims"</span><span class="p">,</span>
+    <span class="s2">"comments"</span><span class="p">,</span>
     <span class="s2">"compile"</span><span class="p">,</span>
     <span class="s2">"count_words"</span><span class="p">,</span>
     <span class="s2">"export"</span><span class="p">,</span>
     <span class="s2">"project"</span><span class="p">,</span>
+    <span class="s2">"sections"</span><span class="p">,</span>
     <span class="s2">"tables"</span><span class="p">,</span>
     <span class="s2">"figures"</span><span class="p">,</span>
     <span class="s2">"bib"</span><span class="p">,</span>
     <span class="s2">"guidelines"</span><span class="p">,</span>
     <span class="s2">"article"</span><span class="p">,</span>
+    <span class="s2">"languages"</span><span class="p">,</span>
     <span class="s2">"prompts"</span><span class="p">,</span>
     <span class="s2">"migration"</span><span class="p">,</span>
     <span class="s2">"update"</span><span class="p">,</span>

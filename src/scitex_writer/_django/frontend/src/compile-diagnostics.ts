@@ -5,6 +5,8 @@
 
 import { diagnosticsTranslate as t } from "./compile-diagnostics-i18n";
 import { causeText, isOurs, losesText } from "./compile-reasons-i18n";
+import { sectionNameInPageLanguage } from "./front-matter-i18n";
+import { reportButton } from "./report-problem";
 
 export type DiagnosticSeverity = "error" | "warning";
 
@@ -35,7 +37,22 @@ export interface CompileDiagnostics {
   log_path: string | null;
 }
 
-export type JumpToLocation = (file: string, line: number) => void;
+/** False when the file is no text that this page opens. */
+export type JumpToLocation = (file: string, line: number) => Promise<boolean>;
+
+/** Go to the place a message names, or say beside it why the page did not move. */
+export async function jumpOrSay(
+  place: HTMLElement,
+  onJump: JumpToLocation,
+  file: string,
+  line: number,
+): Promise<void> {
+  if (await onJump(file, line)) return;
+  if (place.parentElement?.querySelector(".jump-not-opened")) return;
+  const said = element("span", "jump-not-opened", t("notOpenedHere"));
+  said.setAttribute("role", "status");
+  place.after(said);
+}
 
 /** The server's worded reason for a failed compile (see CompileFailure). */
 export interface FailureSummary {
@@ -51,12 +68,14 @@ function renderFailureSummary(failure: FailureSummary): HTMLElement {
   const tone = ours ? "compile-diag-ours" : "compile-diag-error";
   const box = element("div", `compile-diag-summary ${tone} compile-diag-failure`);
   box.dataset.reason = failure.reason;
-  const title = ours ? failure.title : `${t("compileFailed")}: ${failure.title}`;
+  const atPlace = failure.reason.startsWith("compile-place");
+  const title = ours || atPlace ? failure.title : `${t("compileFailed")}: ${failure.title}`;
   box.appendChild(element("div", "compile-diag-failure-title", title));
   const next = element("div", "compile-diag-hint");
   if (!ours) next.appendChild(element("span", "compile-diag-hint-label", `${t("hint")}: `));
   next.appendChild(document.createTextNode(failure.next_step));
   box.appendChild(next);
+  if (ours || atPlace) box.appendChild(reportButton(failure));
   return box;
 }
 
@@ -71,12 +90,24 @@ function element<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** A section by its name; any other file by its path. */
+function placeName(file: string): string {
+  const section = /(?:^|\/)contents\/([^/]+)\.tex$/.exec(file)?.[1];
+  return section ? sectionNameInPageLanguage(section) ?? humanName(section) : file;
+}
+
+function humanName(raw: string): string {
+  const words = raw.replace(/^\d+[_-]?/, "").replace(/[_-]/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 function renderLocation(
   item: DiagnosticItem,
   onJump: JumpToLocation | undefined,
 ): HTMLElement | null {
   if (!item.file) return null;
-  const location = item.line ? `${item.file}:${item.line}` : item.file;
+  const name = placeName(item.file);
+  const location = item.line ? t("lineOf", { place: name, line: item.line }) : name;
   if (!item.line || !onJump) {
     return element("span", "compile-diag-location", location);
   }
@@ -89,7 +120,7 @@ function renderLocation(
   const file = item.file;
   link.addEventListener("click", (event) => {
     event.preventDefault();
-    onJump(file, line);
+    void jumpOrSay(link, onJump, file, line);
   });
   return link;
 }
@@ -112,7 +143,7 @@ function renderItem(
   const location = renderLocation(item, onJump);
   if (location) head.appendChild(location);
   const words = causeText(item);
-  head.appendChild(element("span", "compile-diag-cause", words?.name ?? item.cause));
+  if (words) head.appendChild(element("span", "compile-diag-cause", words.name));
   row.appendChild(head);
 
   if (words) {

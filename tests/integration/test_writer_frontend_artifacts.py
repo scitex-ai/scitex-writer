@@ -11,7 +11,7 @@ STATIC = Path(scitex_writer.__file__).parent / "_django/static/writer"
 
 def entry_graph(manifest):
     """Traverse both required entries and all static/dynamic import edges."""
-    pending = ["src/index.ts", "src/viewer.ts"]
+    pending = ["src/start.ts", "src/viewer.ts"]
     seen = set()
     entries = []
     while pending:
@@ -30,7 +30,7 @@ def source_maps():
     return list((STATIC / "assets").glob("*.js.map"))
 
 
-@pytest.mark.parametrize("entry,expected", [("src/index.ts", "assets/index.js"), ("src/viewer.ts", "assets/viewer.js")])
+@pytest.mark.parametrize("entry,expected", [("src/start.ts", "assets/index.js"), ("src/viewer.ts", "assets/viewer.js")])
 def test_packaged_entry_filename_matches_template_contract(entry, expected):
     # Arrange
     path = STATIC / ".vite/manifest.json"
@@ -38,6 +38,23 @@ def test_packaged_entry_filename_matches_template_contract(entry, expected):
     manifest = json.loads(path.read_text())
     # Assert
     assert manifest[entry]["file"] == expected
+
+
+def test_no_part_imports_an_entry():
+    """A page names an entry with a version, a part would name it without.
+
+    To a browser these are two modules, and the whole editor would start twice.
+    """
+    # Arrange
+    manifest = json.loads((STATIC / ".vite/manifest.json").read_text())
+    entries = {key for key, entry in manifest.items() if entry.get("isEntry")}
+    # Act
+    named = {
+        key: sorted(entries & {*entry.get("imports", []), *entry.get("dynamicImports", [])})
+        for key, entry in manifest.items()
+    }
+    # Assert
+    assert {key: names for key, names in named.items() if names} == {}
 
 
 def test_packaged_styles_use_the_existing_shared_entry():
@@ -158,7 +175,7 @@ def test_editor_static_module_graph_has_no_evaluation_cycle():
         visited.add(key)
 
     # Act
-    for entry in ("src/index.ts", "src/viewer.ts"):
+    for entry in ("src/start.ts", "src/viewer.ts"):
         visit(entry, [])
     # Assert
     assert cycles == []

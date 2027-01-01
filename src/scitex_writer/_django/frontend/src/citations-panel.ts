@@ -24,6 +24,8 @@
  * one file because this panel is the only consumer and splitting adds
  * no value for us.
  */
+import { citationText } from "./citations-i18n";
+import { paperLanguageText } from "./paper-language-i18n";
 import {
   type BibEntry,
   bibEntries,
@@ -64,7 +66,8 @@ interface PanelOptions {
   container: HTMLElement;
   onSelectionChange?: (keys: string[]) => void;
   /** Insert text at the editor cursor (the host owns the editor). */
-  insertAtCursor?: (snippet: string) => void;
+  /** False when the text cannot be changed now. */
+  insertAtCursor?: (snippet: string) => boolean;
 }
 
 export class CitationsPanel {
@@ -76,7 +79,7 @@ export class CitationsPanel {
   private scholarState: ScholarStatus | null = null;
   private selected: Set<string> = new Set();
   private onSelectionChange: ((keys: string[]) => void) | undefined;
-  private insertAtCursor: ((snippet: string) => void) | undefined;
+  private insertAtCursor: ((snippet: string) => boolean) | undefined;
   private searchTerm = "";
 
   constructor(opts: PanelOptions) {
@@ -120,20 +123,21 @@ export class CitationsPanel {
     return `
       <div class="citations-panel">
         <div class="citations-tabs">
-          <button class="citations-tab active" data-tab="manuscript">In this manuscript</button>
-          <button class="citations-tab" data-tab="library">Library</button>
+          <button class="citations-tab active" data-tab="manuscript">${citationText("here")}</button>
+          <button class="citations-tab" data-tab="library">${citationText("library")}</button>
         </div>
+        <p class="citations-scholar" role="status"></p>
         <div class="citations-controls">
           <input class="citations-search" type="search"
-                 placeholder="Filter by title / key / DOI…" />
+                 placeholder="${citationText("filter")}" aria-label="${citationText("filter")}" />
           <button class="btn btn-primary btn-sm citations-enrich"
-                  title="Enrich bibliography with scitex-scholar">
-            <i class="fas fa-magic"></i><span>Enrich</span>
+                  title="${citationText("enrichWhat")}">
+            <i class="fas fa-magic"></i><span>${citationText("enrich")}</span>
           </button>
         </div>
         <div class="citations-enrich-hint u-hidden"></div>
-        <p class="citations-usage-hint" style="margin:0 10px;font-size:11px;opacity:.75">Click a reference to cite it at the cursor.</p>
-        <div class="citations-list"><p class="insert-panel-empty">Loading…</p></div>
+        <p class="citations-usage-hint" style="margin:0 10px;font-size:11px;opacity:.75">${citationText("use")}</p>
+        <div class="citations-list"><p class="insert-panel-empty">${citationText("loading")}</p></div>
       </div>
     `;
   }
@@ -168,17 +172,17 @@ export class CitationsPanel {
       if (!this.scholarState?.scholar_cli_on_path) {
         this.showEnrichHint(
           this.scholarState?.hosted
-            ? "Enrichment is not available on this server."
-            : "scitex-scholar is not installed. Run <code>pip install scitex-scholar</code> (or <code>uv pip install 'scitex-writer[all]'</code>), then click again.",
+            ? citationText("enrichAway")
+            : citationText("install"),
         );
         return;
       }
       btn.disabled = true;
-      btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Enriching…`;
+      btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${citationText("enriching")}`;
       try {
         const res = await scholarEnrich().catch(() => ({
           ok: false,
-          log: "The server could not run enrichment. Try again later.",
+          log: citationText("away"),
         }));
         if (res.ok) {
           // Invalidate caches; re-fetch.
@@ -186,27 +190,27 @@ export class CitationsPanel {
           this.libraryEntries = null;
           invalidateCitationCache();
           await this.renderActiveTab();
-          this.showEnrichHint("Enrichment finished.", "success");
+          this.showEnrichHint(citationText("enriched"), "success");
         } else {
           this.showEnrichHint(
-            `Enrichment failed. <details><summary>Log</summary><pre>${escapeHtml(res.log)}</pre></details>`,
+            `${citationText("enrichFailed")} <details><summary>${citationText("log")}</summary><pre>${escapeHtml(res.log)}</pre></details>`,
             "error",
           );
         }
       } finally {
         btn.disabled = false;
-        btn.innerHTML = `<i class="fas fa-magic"></i> Enrich`;
+        btn.innerHTML = `<i class="fas fa-magic"></i> ${citationText("enrich")}`;
       }
     });
   }
 
   private updateEnrichHint(): void {
     if (!this.scholarState) return;
-    if (!this.scholarState.scholar_cli_on_path && !this.scholarState.hosted) {
-      this.showEnrichHint(
-        "Optional: install <code>scitex-scholar</code> to enrich citations with abstracts, DOIs, impact factors, and OA links.",
-        "info",
-      );
+    const connected = this.scholarState.library_available;
+    const line = this.el.querySelector<HTMLElement>(".citations-scholar");
+    if (line) {
+      line.classList.toggle("is-connected", connected);
+      line.textContent = citationText(connected ? "connected" : "notConnected");
     }
   }
 
@@ -259,12 +263,12 @@ export class CitationsPanel {
         list.innerHTML = `<p class="insert-panel-empty">${
           this.searchTerm
             ? noMatchHtml(this.searchTerm)
-            : "No references yet. Save papers in Scholar with this project selected, and they appear here."
+            : citationText("none")
         }</p>`;
         return;
       }
       const savedHtml = saved.length
-        ? `<div class="citations-group-title" style="margin-top:6px;font-size:11px;font-weight:600;opacity:.75">Saved in Scholar · click to cite</div>` +
+        ? `<div class="citations-group-title" style="margin-top:6px;font-size:11px;font-weight:600;opacity:.75">${citationText("saved")}</div>` +
           saved.map((e) => libraryCardHtml(e, "scholar")).join("")
         : "";
       list.innerHTML =
@@ -276,9 +280,7 @@ export class CitationsPanel {
         list.innerHTML = `<p class="insert-panel-empty">${
           this.searchTerm
             ? noMatchHtml(this.searchTerm)
-            : this.scholarState?.library_available
-              ? "Your Scholar library is empty. Search in Scholar and press Save to add papers."
-              : "No Scholar library yet. Search in Scholar and press Save to start one."
+            : citationText(this.scholarState?.library_available ? "emptyLibrary" : "noLibrary")
         }</p>`;
         return;
       }
@@ -297,6 +299,7 @@ export class CitationsPanel {
       (e) =>
         e.citation_key.toLowerCase().includes(q) ||
         (e.title || "").toLowerCase().includes(q) ||
+        (e.authors ?? []).join(" ").toLowerCase().includes(q) ||
         (e.doi || "").toLowerCase().includes(q) ||
         (e.scholar?.title || "").toLowerCase().includes(q),
     );
@@ -368,15 +371,15 @@ export class CitationsPanel {
   private cite(keys: string[]): void {
     const snippet = `\\cite{${keys.join(",")}}`;
     if (!this.insertAtCursor) {
-      this.showEnrichHint("Drag the reference into the editor to cite it.");
+      this.showEnrichHint(citationText("drag"));
       return;
     }
-    this.insertAtCursor(snippet);
+    if (!this.insertAtCursor(snippet)) {
+      this.showEnrichHint(paperLanguageText("readOnly"));
+      return;
+    }
     this.clearSelection();
-    this.showEnrichHint(
-      `Inserted <code>${escapeHtml(snippet)}</code> at the cursor.`,
-      "success",
-    );
+    this.showEnrichHint(citationText("inserted"), "success");
   }
 
   /** Cite a Scholar paper: add its entry to bibliography.bib, then insert. */
@@ -389,7 +392,7 @@ export class CitationsPanel {
       const res = await scholarAddToManuscript(paperId).catch(() => null);
       if (!res?.ok || !res.citation_key) {
         this.showEnrichHint(
-          "Could not add this paper to the bibliography. Try again.",
+          citationText("notAdded"),
           "error",
         );
         return;
@@ -438,7 +441,7 @@ export class CitationsPanel {
       } else {
         btn.innerHTML = `<i class="fas fa-exclamation-triangle"></i>`;
         this.showEnrichHint(
-          "Could not add this paper to the bibliography. Try again.",
+          citationText("notAdded"),
           "error",
         );
       }

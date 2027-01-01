@@ -340,9 +340,9 @@ def add_project_figure(
     recipe = _recipe_for(image)
     recipe_rel = recipe.relative_to(root.resolve()).as_posix() if recipe else None
 
-    existing = _added_sources(files, media_dir).get(rel)
     place = Path(*files.place(media_dir))
-    with files.open_folder(media_dir) as folder:
+    with files.draft_lock(media_dir, place), files.open_folder(media_dir) as folder:
+        existing = _added_sources(files, media_dir).get(rel)
         if existing:
             name, label = existing
             _clear_stem(folder, name)

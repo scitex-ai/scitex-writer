@@ -7,6 +7,139 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.67.0] - 2027-01-01
+
+### Added
+
+- Somebody proposes another wording of a paragraph, from the text or from a comment, and
+  a person accepts or refuses it. A changed line with a number must name the checked
+  result it comes from. A proposal made on an older text is not accepted, and every
+  accepted text can be read again later.
+- Authors approve one version of the paper on the page. One changed letter makes
+  another version, open again for everybody. While somebody who was asked has not
+  approved, the export for a submission is refused and names who is missing.
+- `scitex-writer comments read|answer` and the MCP tools of the same names: an agent
+  reads the comments of a paper on a site and answers them, over the address people use
+  and with the rights of its account. An answer names the account and that an agent
+  wrote it.
+- Comments beside the PDF stay with the paper. They are there after the window was
+  closed, and everybody who can open the paper sees them with the name of who wrote
+  them. Only who wrote a comment changes or deletes it; everybody who may write says
+  that it is done. A mark made on an earlier PDF is named as that, as its place may
+  have moved. What could not be saved is said, and sent again. The menu of the
+  PDF speaks Japanese on a Japanese page.
+- On a phone the editor has one bar above and one below. Contents, Text, PDF and
+  More are the four places. The sections stand in the order of the paper, the PDF
+  is as wide as the screen, and every other control is under More. The wide page
+  stays as it was. The language of the text is a globe there, and the name of the
+  open section stands in a box, as something to choose.
+- A paper opens at the section where this person was last in this browser.
+- A page that cannot save or open because the person is signed out says so at
+  once, and stays in the section of before, which can be written on. After signing
+  in it opens the same document and section with the text.
+- A text that neither the server nor the browser can keep is not left by a click on
+  another section: the page stays, and says that the text is to be copied.
+- A paper with a Japanese text opens with it on a Japanese page, until the person
+  chooses another language.
+- A paper can say that no person edits its original (`master: ai` below `languages`
+  in `config.yaml`). The page calls it the SSOT and shows it only; people write
+  English, Japanese, or any other language of the paper. Every address refuses a
+  person's save into it, and a program with a key still writes it.
+- `scitex-writer languages list-waiting-papers FOLDER` tells a server which papers have
+  something for an agent to carry into the original, once nobody typed for a while.
+- `scitex-writer languages list-changes` and `mark-in-step`, also as MCP tools, tell
+  an agent what people changed in a language and the original has not got yet.
+- A paper can be shown in another language it is written in (`config.yaml`:
+  `languages: {original: en, others: [ja]}`), section by section, and each
+  language has its own PDF: the page makes and shows the one of the text shown,
+  and so does `scitex-writer compile manuscript --language ja`. It is kept beside
+  the original's as `manuscript.ja.pdf`. Figures, tables, numbers and references
+  are the original's, and so is every text nobody has translated yet. The
+  original stays as it is. "Table", "Figure", "Abstract"
+  and the line of counts are Japanese there, and the counts are of characters.
+- A server can let one person at a time edit a section
+  (`SCITEX_WRITER_HOLD_SECTIONS=1`). Without the setting nobody has to wait: who
+  saves second is told, and both texts are kept. With it, the editor says who is
+  editing a section now, and since when. The section can
+  be read meanwhile, and taken over after one question. The other side is told,
+  its saving stops, and its unsaved text stays on the screen. A hold begins with
+  the first typed character. It ends when the section is left, 90 seconds after
+  the last sign of the page, or after 10 minutes without typing. Two sections do
+  not disturb each other.
+- An agent joins people who write in a section on a site, with its own cursor and
+  under the name of its account: `scitex-writer sections read` and `write`, the
+  same in Python (`scitex_writer.sections`) and as MCP tools. It names the words to
+  write behind or to replace, and ends when the text is in the file. `write` needs
+  `--yes`; with `--dry-run` it only looks whether the words fit there. The key
+  stands in `SCITEX_WRITER_KEY`.
+- When another program removes words that somebody typed, the page says so, and the
+  text of before can be opened there by who may write.
+- Who comes back to a section is told how much others changed since they last read
+  it. The History pane shows the new and the removed words, who changed them and
+  when, and compares with any earlier text by a slider. "Read up to here" is kept
+  for each account. It needs no git, and only who may write sees it, because
+  removed words are in it.
+- Several people, and their agents, can write in one section at the same time and
+  see each other's names and cursors. The cursors of agents can be hidden. Undo
+  takes back the own letters only. A site turns it on by putting
+  `scitex_writer._django.live_editing.with_live_editing` around its live
+  connections, and needs pycrdt (in the extra `all`) and one server process
+  that keeps connections open. Without it nothing changes. The file stays the truth:
+  edits made outside are merged in.
+- For agents and scripts: while somebody has the paper open, save through the Writer
+  (`scitex-writer sections write`), not straight into the section file. A program that
+  writes the file in the same moment as a save can lose a word on either side.
+- `scitex-writer remove-old-rooms FOLDER` removes what co-editing kept of sections
+  nobody opened for 7 days, for a server to do every night.
+- `scitex-writer check-editing FOLDER` says whether files below a folder are being
+  edited now.
+- On a Japanese page the controls, the save state, the rail beside the text, the
+  menu of the PDF and the names of the sections are Japanese.
+- The comment panel beside the PDF says that comments are only in this window, and
+  the page asks before it is closed with comments that were not exported.
+- With that setting programs and agents follow the same rule: a save on a file somebody is editing
+  is refused with `file_in_use` (HTTP 423, or the answer of the tool), with the
+  time when the hold ends, and nothing is written. Only a person can take over.
+
+### Changed
+
+- "Compile" makes what is chosen in the list of sections: the section, or the whole
+  paper. In 2.66.0 it always made the whole paper.
+- The language of the text follows the page at each visit. A choice in the menu holds
+  for this visit; it was kept for the next one before.
+- Figures and tables are cards with a picture, dragged into the text or put in with
+  Enter. A click changes nothing. A figure of the project is added where it is dropped.
+- `tables.add` and `figures.add` (Python, MCP and command line) no longer replace
+  a table or figure when no `version` is sent. They make a new one only, and a
+  taken name is refused (`file_changed`). `figures.list` gives the versions too,
+  and the command line takes `--version`.
+- When a file was changed elsewhere, the comparison opens at the first difference,
+  and "Save my side" keeps the other text as a copy first. Words of an earlier visit
+  are asked about in a line beside the text, which stays as it is now.
+- That comparison takes own deletions as well, keeps what is typed in it while it is
+  open, and always has the words of others in it. What a person takes out of theirs
+  is saved as a copy when nobody can say what the kept text began from.
+- A kept text that only lacks words of the section is told in one line, and can be kept
+  as a copy. Paragraphs stay apart where words between them go, and kept words that
+  arrive during the comparison stand there once.
+- Sections with thousands of words are typed in and compared without a pause.
+- A page that is open while the site gets a newer one says so, and loads it when asked,
+  after the text is saved or kept.
+- `SCITEX_WRITER_PERSON_NAMES` lets a site name its people for the browser, so unsaved
+  words are found again after its key changed.
+- `.envrc` is now a local file that Git ignores; the repository no longer carries one.
+
+### Fixed
+
+- `pip install 'scitex-writer[all]'` brings what `scitex-writer sections` needs. The
+  command asked for this install, and it did not help.
+- A paper in which no `runtime` folder can be made opens and saves. Proposals are not
+  available there.
+- When the account may not write in a paper's `runtime` folder, a save says so and what to
+  do. The text on the server stays as it was.
+- When a file to import is refused, the reason stays on the page. It could vanish when the
+  papers of the project were listed only after it.
+
 ## [2.66.0] - 2026-12-31
 
 The public 2.66.0 release includes the changes listed under 2.64.0 and 2.65.0.
@@ -356,6 +489,18 @@ Tagged, not published on PyPI. Its changes reach PyPI with 2.60.2.
 - Comparisons with the history are git's own, without an external program for them.
 
 ### Fixed
+- When a section stops being shared while somebody types, the cursor and the
+  selection stay at their words, and the keys pressed meanwhile stand where they
+  were typed. Where that place is not sure, the page asks. The cursor also stays at
+  its word when a newer text with other lines above it is shown.
+- Several writers in one text: what another program removes from the file is kept
+  as a copy (the newest 20 of each text), and a file seen half written is no
+  edit. A cursor is passed on only in the form a page draws. A host that does not
+  answer within 5 seconds is a no. A paste above 1 MB is saved in the usual way.
+- The state of a text that several write is not read or written as a file of the
+  paper (`api/file`).
+- A language chosen while a section was still opening led to the first section. Now
+  the chosen section opens in that language.
 - File names with spaces, quotes or other signs reach mermaid, ImageMagick, texcount and the LaTeX programs whole.
 - The engine's Python steps use installed modules, also when a file of the same name lies in the project.
 - Settings load with one start of `yq` instead of 36, and GNU parallel is not needed for it.
@@ -588,8 +733,18 @@ Tagged, not published on PyPI. Its changes reach PyPI with 2.60.2.
   shown by itself, and a line says so. In English and Japanese, also on a phone.
 - Text that could not be saved is kept in the browser and shown again when the
   same account opens the section the next time. Another account on the same
-  browser never sees it. It is removed after 7 days. When a host does not say
-  who is signed in, nothing is kept, and the line above the text says so.
+  browser never sees it. Kept text of another section, or of a file that is gone,
+  is named when the paper is opened, with the day until which it stays: 7 days
+  after that line was seen. A text nobody was told about is not removed. When a
+  host does not say who is signed in, nothing is kept, and the line above the
+  text says so.
+- While somebody types, alone or in a shared text, the text is kept in the browser
+  several times a second until the server has it. When a window ended before that,
+  its words come back the next time, or are asked about; what an open window keeps
+  stays with that window. A browser that cannot keep text is named above the text.
+- A text counts as saved only when no save is without an answer. A word that is
+  still being converted is kept as it stands, and saved once it is finished; no
+  newer text is shown into it.
 - `GET api/file` and the section address give the `version` of the file, and a
   save that sends it back is refused with 409 (`file_changed`) when the file has
   another one now, or with 503 (`file_busy`) when another save does not end. The

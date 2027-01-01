@@ -90,10 +90,9 @@ def register_tools(mcp: FastMCP) -> None:
     ) -> dict:
         """Add a figure (copy image + create caption) to the project.
 
-        version: what the last writer_figures_add of this figure returned:
-        refused if somebody changed its caption or image since. "none" refuses
-        a taken name. Without it a figure of this name is replaced ("replaced"
-        in the answer).
+        version: the figure's version from writer_figures_list, when you
+        replace one: refused if somebody changed its caption or image since.
+        Without it a taken name is refused, and nothing is replaced.
         """
         from scitex_writer.figures import add
 

@@ -29,9 +29,7 @@
  * `@media (max-width: 768px)`, and this module only writes state.
  */
 
-import { controlsTranslate } from "./controls-i18n";
-
-export type MobilePane = "files" | "editor" | "preview" | "details";
+export type MobilePane = "files" | "editor" | "preview" | "more" | "details";
 
 /**
  * ONE breakpoint, mirrored by `@media (max-width: 768px)` in
@@ -42,7 +40,7 @@ export type MobilePane = "files" | "editor" | "preview" | "details";
  */
 export const MOBILE_BREAKPOINT = "(max-width: 768px)";
 
-const PANES: readonly MobilePane[] = ["files", "editor", "preview", "details"];
+const PANES: readonly MobilePane[] = ["files", "editor", "preview", "more", "details"];
 
 /** The editor is what a writer opens the app for. */
 const DEFAULT_PANE: MobilePane = "editor";
@@ -80,14 +78,13 @@ export class MobileLayout {
     // two-finger collapse stays untouched.
     this.wireEdgeSwipe(root);
 
-    const switcher = root.querySelector<HTMLElement>("#writer-mobile-panes");
+    // Four in the bar below, and the panel's own under "More".
     for (const button of Array.from(
-      switcher?.querySelectorAll<HTMLButtonElement>("[data-mobile-pane]") ?? [],
+      root.querySelectorAll<HTMLButtonElement>("[data-mobile-pane]"),
     )) {
       const pane = button.dataset.mobilePane as MobilePane;
       if (!PANES.includes(pane)) continue;
       this.tabs.set(pane, button);
-      if (pane === "details") button.textContent = controlsTranslate("details");
       button.addEventListener("click", () => this.setPane(pane));
     }
 
@@ -101,11 +98,12 @@ export class MobileLayout {
     return this.pane;
   }
 
-  setPane(pane: MobilePane): void {
+  /** ``marked``: the place in the bar this belongs to, when it is not the pane itself. */
+  setPane(pane: MobilePane, marked: MobilePane = pane): void {
     this.pane = pane;
     document.body.dataset.writerMobilePane = pane;
     for (const [name, button] of this.tabs) {
-      const active = name === pane;
+      const active = name === marked;
       button.classList.toggle("is-active", active);
       if (active) button.setAttribute("aria-current", "true");
       else button.removeAttribute("aria-current");

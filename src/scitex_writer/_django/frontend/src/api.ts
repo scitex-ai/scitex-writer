@@ -3,6 +3,9 @@
  * Cloud deployment serves at /writer/; local at /.
  */
 
+import type { KeptComment, KeptComments } from "./comment-keeping";
+import type { Hold, Sign } from "./editing-now";
+
 const root = document.querySelector<HTMLElement>(".writer-app");
 export const API_BASE: string =
   (root?.dataset.apiBase as string | undefined) || "/";
@@ -15,6 +18,30 @@ export const PROJECT_ID: string = root?.dataset.projectId || "";
 
 /** Who is signed in, as an opaque word; empty when the page does not know. */
 export const PERSON: string = root?.dataset.person || "";
+
+/** The build this page was loaded from; empty when the server does not say. */
+export const BUILD: string = root?.dataset.build || "";
+
+/** Names this person had here before. */
+export const EARLIER_NAMES: string[] = namesIn(root?.dataset.personEarlier);
+
+/** False: the site could not say the names just now, so nothing is kept in the browser. */
+export const NAMES_KNOWN = root?.dataset.personSure !== "";
+
+function namesIn(list: string | undefined): string[] {
+  const names = JSON.parse(list || "[]");
+  return Array.isArray(names) ? names.map(String) : [];
+}
+
+let madeUp = "";
+
+/** This page among all open pages; made up anew each time it is loaded. */
+function pageWord(): string {
+  madeUp ||= Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  return madeUp;
+}
 
 /**
  * Resolve an app-relative endpoint ("api/...") against this page's mount and
@@ -46,6 +73,31 @@ export function resourceUrl(endpoint: string): string {
   return explicit.length ? url : `${url}${sep}project=${encodeURIComponent(PROJECT_ID)}`;
 }
 
+/** Where `path` is written by several at the same time; null when this server has no such place. */
+export function liveAddress(path: string): string | null {
+  if (root?.dataset.liveEditing !== "1") return null;
+  const url = new URL(resourceUrl(`api/together?path=${encodeURIComponent(path)}`), window.location.href);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  // The same revision the hosted socket and agent use.
+  url.searchParams.set("writer_wire", "2");
+  return url.href;
+}
+
+/** Where the text is that another program removed, as plain text. */
+export function keptTextAddress(path: string, name: string): string {
+  return resourceUrl(`api/kept-text?path=${encodeURIComponent(path)}&name=${encodeURIComponent(name)}`);
+}
+
+/** That text; null when it cannot be had now. */
+export async function keptText(path: string, name: string): Promise<string | null> {
+  try {
+    const answer = await fetch(keptTextAddress(path, name), { signal: AbortSignal.timeout(5000) });
+    return answer.ok ? await answer.text() : null;
+  } catch {
+    return null;
+  }
+}
+
 export function csrfHeaders(): Record<string, string> {
   // The DOM token also works with CSRF_COOKIE_HTTPONLY / CSRF_USE_SESSIONS.
   const token = document.querySelector<HTMLMetaElement>('meta[name="writer-csrf-token"]')?.content;
@@ -64,9 +116,48 @@ export class HttpError extends Error {
     this.status = status;
     this.body = body;
   }
+  /** The server does not know this person any more. */
+  get signedOut(): boolean {
+    // The Writer gives the reason of its own 403; this one came before it.
+    return this.status === 401 || (this.status === 403 && !("error" in this.body));
+  }
+}
+
+/**
+ * After a sign-in in another tab the token of this page counts no more. Take
+ * the one of a page served now, but only if that page is the same person's:
+ * a text is never saved in the name of somebody else who signed in here.
+ */
+async function renewToken(): Promise<"renewed" | "somebody else" | "no"> {
+  if (!PERSON) return "no";
+  const response = await fetch(window.location.href, { credentials: "same-origin" });
+  if (!response.ok) return "no";
+  const now = new DOMParser().parseFromString(await response.text(), "text/html");
+  const { person, personEarlier } = now.querySelector<HTMLElement>(".writer-app")?.dataset ?? {};
+  if (!person) return "no";
+  // Two people never have a name in common; one person can have another name by now.
+  const names = [person, ...namesIn(personEarlier)];
+  if (![PERSON, ...EARLIER_NAMES].some((name) => names.includes(name))) return "somebody else";
+  const TOKEN = 'meta[name="writer-csrf-token"]';
+  const token = now.querySelector<HTMLMetaElement>(TOKEN)?.content;
+  const mine = document.querySelector<HTMLMetaElement>(TOKEN);
+  if (!token || !mine) return "no";
+  mine.content = token;
+  return "renewed";
+}
+
+/** Refused before the Writer saw it: its own refusals are JSON. */
+function tokenRefused(response: Response): boolean {
+  return response.status === 403 && !(response.headers.get("Content-Type") || "").includes("json");
+}
+
+/** A host may answer a signed-out page with its sign-in page, not with 401. */
+function atSignIn(response: Response): boolean {
+  return response.redirected && !(response.headers.get("Content-Type") || "").includes("json");
 }
 
 async function refused(response: Response): Promise<HttpError> {
+  if (atSignIn(response)) return new HttpError(401, "Signed out");
   let body: unknown;
   try {
     body = await response.json();
@@ -80,7 +171,7 @@ async function refused(response: Response): Promise<HttpError> {
 export async function apiGet<T>(endpoint: string, signal?: AbortSignal): Promise<T> {
   const url = resourceUrl(endpoint);
   const response = await (signal ? fetch(url, { signal }) : fetch(url));
-  if (!response.ok) throw await refused(response);
+  if (!response.ok || atSignIn(response)) throw await refused(response);
   return (await response.json()) as T;
 }
 
@@ -88,16 +179,25 @@ export async function apiPost<T>(
   endpoint: string,
   body: unknown,
   signal?: AbortSignal,
+  options: RequestInit = {},
 ): Promise<T> {
   const url = resourceUrl(endpoint);
-  const response = await fetch(url, {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json", ...csrfHeaders() },
-    body: JSON.stringify(body),
-    signal,
-  });
-  if (!response.ok) throw await refused(response);
+  const send = () =>
+    fetch(url, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", ...csrfHeaders() },
+      body: JSON.stringify(body),
+      signal,
+      ...options,
+    });
+  let response = await send();
+  if (tokenRefused(response)) {
+    const token = await renewToken();
+    if (token === "somebody else") throw new HttpError(401, "Signed out", { code: "somebody_else" });
+    if (token === "renewed") response = await send();
+  }
+  if (!response.ok || atSignIn(response)) throw await refused(response);
   return (await response.json()) as T;
 }
 
@@ -123,10 +223,13 @@ export async function apiDelete<T>(endpoint: string): Promise<T> {
 
 // Endpoint shapes for convenience
 export interface FileContent {
+  proposal_base?: string | null;
   path: string;
   content: string;
   /** Send it back with the save: an outdated one is refused (409). */
   version?: string;
+  /** When it was written last, in seconds since 1970. */
+  changed_at?: number;
   name: string;
   extension: string;
 }
@@ -140,6 +243,14 @@ export interface SectionEntry {
   copy_number?: number;
   /** No text in the chosen language yet: `path` is the original's. */
   untranslated?: boolean;
+  /** The text in the chosen language holds only comments so far. */
+  only_comments?: boolean;
+  /** The own version of the original, without a file yet: it reads as the original. */
+  begins?: boolean;
+  /** How long the text is; missing when it cannot be read. */
+  length?: { words: number; characters: number };
+  /** Who changed it last, for who may write; missing when nobody knows. */
+  last?: { at: number; by: { name: string; me: boolean; agent: boolean }[] };
 }
 
 export interface SectionsResponse {
@@ -160,6 +271,8 @@ export interface MissingPart {
 export interface PaperLanguages {
   original: string;
   others: string[];
+  /** No person edits the original: the page shows it only. */
+  original_is_kept?: boolean;
 }
 
 export interface ProjectInfo {
@@ -172,11 +285,14 @@ export interface ProjectInfo {
   /** An operator turned compiling off on this server. */
   compile_off?: boolean;
   missing_parts?: MissingPart[];
+  /** Only told when there is another one than the original. */
   languages?: PaperLanguages;
 }
 
-export function getFile(path: string, signal?: AbortSignal): Promise<FileContent> {
-  return apiGet<FileContent>(`api/file?path=${encodeURIComponent(path)}`, signal);
+export function getFile(path: string, signal?: AbortSignal, withBase = false): Promise<FileContent> {
+  const query = new URLSearchParams({ path });
+  if (withBase) query.set("proposal_base", "1");
+  return apiGet<FileContent>(`api/file?${query}`, signal);
 }
 
 export function saveFile(
@@ -184,8 +300,23 @@ export function saveFile(
   content: string,
   version?: string,
   signal?: AbortSignal,
+  /** Not the original's: then the server refuses a path of another text. */
+  language?: string,
 ): Promise<{ success: boolean; path: string; version?: string }> {
-  return apiPost("api/file", { path, content, version }, signal);
+  const body = { path, content, version, holder: pageWord(), language };
+  return apiPost("api/file", body, signal);
+}
+
+/** Tell the server that this page edits `path`, or ask who does. */
+export function signHold(
+  path: string,
+  hold: Sign,
+  signal?: AbortSignal,
+): Promise<{ hold: Hold | null; version?: string }> {
+  // Not `path`: a server from before the holds would save an empty text there.
+  const body = { hold, hold_on: path, holder: pageWord() };
+  // The last sign is sent while the page is closed.
+  return apiPost("api/file", body, signal, hold === "end" ? { keepalive: true } : {});
 }
 
 export function listSections(docType: string, language = ""): Promise<SectionsResponse> {
@@ -222,6 +353,10 @@ export interface BibEntry {
   bibfile: string;
   doi: string | null;
   title: string | null;
+  authors?: string[];
+  year?: string;
+  /** The journal, or the book. */
+  venue?: string;
   scholar?: ScholarMeta;
 }
 
@@ -328,6 +463,8 @@ export interface MediaEntry {
   name: string;
   path: string;
   label: string | null;
+  /** Its caption, without LaTeX. */
+  caption?: string;
   insert: string;
   media_path?: string | null;
   media_ext?: string | null;
@@ -427,6 +564,16 @@ export function leftOutSections(
 ): Promise<{ doc_type: string; sections: LeftOutSection[] }> {
   return apiGet(`api/left-out?doc_type=${encodeURIComponent(docType)}`);
 }
+/** A text that is not in step with the original (SSOT), and which side changed. */
+export interface WaitingText {
+  language: string;
+  path: string;
+  side: "language" | "original" | "both" | "unknown";
+  changes: number;
+}
+export function waitingTexts(): Promise<{ waiting: WaitingText[] }> {
+  return apiGet("api/waiting");
+}
 export function manuscriptHints(): Promise<HintsFeed> {
   return apiGet<HintsFeed>("api/hints");
 }
@@ -452,6 +599,18 @@ export interface PostAnnotationResponse {
   notified: boolean;
   notify_error: string | null;
 }
+/** The comments beside the PDF, kept with the paper. */
+export const commentsAddress = {
+  all: () => apiGet<KeptComments>("api/comments"),
+  add: (body: object) => apiPost<KeptComment>("api/comments", body),
+  edit: (body: object) =>
+    apiPost<KeptComment>("api/comments", body, undefined, { method: "PATCH" }),
+  remove: (id: string) =>
+    apiPost<{ id: string }>("api/comments", { id }, undefined, {
+      method: "DELETE",
+    }),
+};
+
 export function postAnnotation(
   body: PostAnnotationRequest,
 ): Promise<PostAnnotationResponse> {

@@ -179,7 +179,7 @@ def run_in_slot(
     def take(source: Path, answer: dict, beat) -> list:
         return left_out + take_back(project, source, answer, before, beat)
 
-    asked = (project, doc_type)
+    asked = queue.asked_for(project, doc_type)
     answer, notes = _run_job(job, fill, take, asked, slots, queue_seconds)
     stdout, stderr = str(answer.get("stdout", "")), str(answer.get("stderr", ""))
     if notes:
@@ -273,7 +273,7 @@ def _run_job(job, fill, take, asked, slots, queue_seconds) -> tuple:
     line = slots[0] / "in" / PRIVATE / QUEUE
     began = time.monotonic()
     try:
-        _private(slots[0])
+        private_folder(slots[0])
         line.mkdir(mode=0o700, exist_ok=True)
         ticket = queue.Ticket(line, asked[0], job["kind"], asked[1])
     except SlotUnavailable as none:
@@ -436,7 +436,7 @@ def _put(job: dict, fill, slot: Path, name: str, beat) -> bool:
         shutil.rmtree(staging, ignore_errors=True)
 
 
-def _private(slot: Path) -> Path:
+def private_folder(slot: Path) -> Path:
     """The host's own folder in *slot*, that no engine can look into."""
     private = slot / "in" / PRIVATE
     try:
@@ -454,7 +454,7 @@ def _staging(slot: Path, name: str) -> Path:
     second still copies. What a process of the host left when it was killed is
     removed here: *name* waits, so every other job of the slot is over.
     """
-    private = _private(slot)
+    private = private_folder(slot)
     for left in (slot / "in").glob("job-*"):
         if left.name != f"job-{name}":
             shutil.rmtree(left, ignore_errors=True)

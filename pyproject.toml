@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scitex-writer"
-version = "2.66.0"
+version = "2.67.0"
 description = "LaTeX manuscript compilation system for scientific documents with MCP server"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -132,6 +132,10 @@ all = [
     "scitex-writer[docs]",
     # Desktop window for `gui open --desktop`.
     "pywebview>=4.0.0",
+    # Several people in one section (`_together`), for a site that turns it on.
+    "pycrdt>=0.14.13",
+    # The line an agent joins them on (`scitex-writer sections`, `_together/_ai.py`).
+    "autobahn>=22.4.2",
     # The shared workspace shell is supplied by the base SDK dependency.
     # >=1.5.0 was a HARD floor, not a preference: before 1.5.0 a metadata-nesting
     # bug in scitex-scholar meant `verify_cites` could never return VERIFIED for

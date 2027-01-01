@@ -296,7 +296,7 @@ flowchart LR
 >
 >AGPL-3.0 — because we believe research infrastructure deserves the same freedoms as the software it runs on.
 
-<sub>The Writer icon in the "Compiled with SciTeX Writer" footer is Font Awesome Free "file-pen" by Fonticons, Inc., CC BY 4.0 (licence: `src/scitex_writer/_assets/FONT_AWESOME_FREE_LICENSE.txt`).</sub>
+<sub>The Writer icon in the "Compiled with SciTeX Writer" footer is Font Awesome Free "file-pen" by Fonticons, Inc., CC BY 4.0. The icons of the phone layout (`phone-icons.ts`) are the SVG files of Font Awesome Free 6.7.2, solid, by Fonticons, Inc., CC BY 4.0 (licence for both: `src/scitex_writer/_assets/FONT_AWESOME_FREE_LICENSE.txt`).</sub>
 
 ---
 

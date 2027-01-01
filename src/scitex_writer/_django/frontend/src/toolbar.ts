@@ -1,12 +1,13 @@
 /**
- * Writer toolbar — doc-type picker, font-size, dark-mode, word count.
+ * Writer toolbar — doc-type picker, font-size, dark-mode, state of the text.
  * Mirrors the look of scitex.ai/apps/writer top bar.
  */
 
-import type { SectionEntry } from "./api";
-import { controlsTranslate } from "./controls-i18n";
+import { changedFileText } from "./changed-file-i18n";
 import type { UiTheme } from "./host-theme-fallback";
-import { sectionLabel } from "./sections";
+import { isMobileViewport } from "./mobile";
+import { phoneText } from "./phone-i18n";
+import { showWithIcon, type IconName } from "./phone-icons";
 import {
   applyUiTheme,
   syncWriterThemeButton,
@@ -17,9 +18,8 @@ type FontSizeHandler = (size: number) => void;
 type ThemeHandler = (mode: UiTheme) => void;
 
 export interface ToolbarHandles {
-  setWordCount: (count: number) => void;
   setSavedStatus: (
-    status: "saved" | "saving" | "error" | "changed" | "unsaved" | "",
+    status: "saved" | "saving" | "error" | "changed" | "",
   ) => void;
 }
 
@@ -56,81 +56,26 @@ export function mountToolbar(
     callbacks.onTheme(next);
   });
 
-  const more = root.querySelector<HTMLDetailsElement>(".writer-toolbar-overflow");
-  if (more) closeLikeAMenu(more);
-
   const saved = root.querySelector<HTMLElement>("#save-status");
-  const wordCount = root.querySelector<HTMLElement>("#word-count");
 
   return {
-    setWordCount(count: number) {
-      if (wordCount) wordCount.textContent = `${count} words`;
-    },
     setSavedStatus(status) {
       if (!saved) return;
-      saved.className = "save-status";
-      if (status === "saved") {
-        saved.textContent = "Saved";
-        saved.classList.add("saved");
-      } else if (status === "saving") {
-        saved.textContent = "Saving…";
-        saved.classList.add("saving");
-      } else if (status === "error") {
-        saved.textContent = "Save failed";
-        saved.classList.add("error");
-      } else if (status === "changed" || status === "unsaved") {
-        saved.textContent = controlsTranslate("notSaved");
-        saved.classList.add("error");
-      } else {
+      const phone = isMobileViewport();
+      const show = (kind: string, name: IconName, word: string): void => {
+        saved.className = `save-status ${kind}`;
+        if (phone) showWithIcon(saved, name, word);
+        else saved.textContent = word;
+      };
+      if (status === "saved") show("saved", "saved", phoneText("saved"));
+      else if (status === "saving") show("saving", "saving", phoneText("saving"));
+      else if (status === "error") show("error", "error", phoneText("error"));
+      else if (status === "changed") show("error", "notSaved", changedFileText("notSaved"));
+      else {
+        saved.className = "save-status";
         saved.textContent = "";
       }
     },
   };
 }
 
-export function countWords(text: string): number {
-  // Strip LaTeX commands + comments before counting
-  const plain = text
-    .replace(/%.*$/gm, "")
-    .replace(/\\[a-zA-Z]+\*?(\[[^\]]*\])?(\{[^}]*\})?/g, " ")
-    .replace(/[{}]/g, " ");
-  const matches = plain.trim().match(/\S+/g);
-  return matches ? matches.length : 0;
-}
-
-/* Operator 2026-10-23: the Draft option names the open section
- * (e.g. "Abstract") and Full names the document (e.g. "Manuscript")
- * instead of the generic static labels. Runs on every section load,
- * so tab switches, hint jumps and doc-type reloads all stay current. */
-export function updateCompileModeLabels(
-root: HTMLElement | null,
-section: SectionEntry,
-): void {
-  const modeSelect = root?.querySelector<HTMLSelectElement>(
-    "#compile-mode-select",
-  );
-  const docLabel =
-    root
-      ?.querySelector<HTMLSelectElement>("#doc-type-select")
-      ?.selectedOptions[0]?.textContent?.trim() || "Manuscript";
-  const preview = modeSelect?.querySelector<HTMLOptionElement>(
-    'option[value="preview"]',
-  );
-  const full = modeSelect?.querySelector<HTMLOptionElement>(
-    'option[value="full"]',
-  );
-  if (preview) preview.textContent = sectionLabel(section);
-  if (full) full.textContent = docLabel;
-}
-
-/** A click outside or Escape closes an open <details>, as for any menu. */
-function closeLikeAMenu(menu: HTMLDetailsElement): void {
-  document.addEventListener("click", (event) => {
-    if (menu.open && !menu.contains(event.target as Node)) menu.open = false;
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !menu.open) return;
-    menu.open = false;
-    menu.querySelector("summary")?.focus();
-  });
-}

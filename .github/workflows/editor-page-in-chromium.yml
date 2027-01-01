@@ -1,0 +1,56 @@
+name: editor-page-in-chromium
+
+# The editor's page in a real browser: typing, saving, two people in one
+# section, proposals, comments, phone size. The pytest matrix has no browser,
+# so these tests skip there; here a skip for a missing part is a failure.
+on:
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - ".github/workflows/editor-page-in-chromium.yml"
+      - "pyproject.toml"
+      - "src/scitex_writer/**"
+      - "tests/scitex_writer/_django/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: editor-page-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the package, Playwright, the live server and a Japanese font
+        run: |
+          pip install -e ".[dev]" playwright daphne "pycrdt>=0.14.13" "autobahn>=22.4.2"
+          playwright install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+
+      - name: Every fourth file of the page tests
+        run: |
+          set -o pipefail
+          ls tests/scitex_writer/_django/*_in_chromium.py | awk "NR % 4 == ${{ matrix.part }}" > files.txt
+          cat files.txt
+          test -s files.txt
+          python -m pytest -q -rs --tb=short $(cat files.txt) | tee page-tests.log
+          if grep -E "^SKIPPED.*(could not import|not installed)" page-tests.log; then
+            echo "A part was missing, so these tests did not run."
+            exit 1
+          fi

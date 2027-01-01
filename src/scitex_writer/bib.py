@@ -236,8 +236,10 @@ def remove(project_dir: str, citation_key: str) -> dict:
         files = _WorkspaceFiles(project_path)
         for bib_file in sorted(bib_dir.glob("*.bib")):
             try:
+                # First without writing: only the file with the entry has to be free.
+                without_entry(files.read_bytes(bib_file))
                 files.change(bib_file, without_entry)
-            except _NotThere:
+            except (_NotThere, FileNotFoundError):
                 continue
             return {
                 "success": True,

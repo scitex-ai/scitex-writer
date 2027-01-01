@@ -22,11 +22,14 @@ def register_all_tools(mcp: FastMCP) -> None:
         compile,
         diff,
         export,
+        comments,
         figures,
         guidelines,
+        languages,
         migration,
         project,
         prompts,
+        sections,
         skills,
         tables,
         update,
@@ -46,6 +49,8 @@ def register_all_tools(mcp: FastMCP) -> None:
     bib.register_tools(mcp)
     guidelines.register_tools(mcp)
     prompts.register_tools(mcp)
+    sections.register_tools(mcp)
+    comments.register_tools(mcp)
     claim.register_tools(mcp)
     citation_style.register_tools(mcp)
     cleanup.register_tools(mcp)
@@ -54,6 +59,7 @@ def register_all_tools(mcp: FastMCP) -> None:
     skills.register_tools(mcp)
     checks.register_tools(mcp)
     wordcount.register_tools(mcp)
+    languages.register_tools(mcp)
 
 
 __all__ = ["register_all_tools"]

@@ -12,10 +12,13 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 from urllib.parse import urlencode
 
 from django.http import FileResponse, Http404, JsonResponse
+from scitex_sdk.file_versions import FileBusy
+from scitex_sdk.host import CapabilityUnavailable
 
 from scitex_writer._compile._unwritten import example_tables
 from scitex_writer._mcp.handlers._figures_media import untouched_examples
@@ -29,6 +32,7 @@ from scitex_writer._ports.thumbnails import (
     ensure_thumbnail,
     find_media_for_stem,
 )
+from scitex_writer._utils._bib_fields import plain, value_at
 from scitex_writer._utils._workspace_files import UNREADABLE, WorkspaceFiles
 
 # App-relative, like every endpoint the client calls: the browser resolves it
@@ -65,7 +69,8 @@ def _list_media(
     entries = []
     for name in files.names(media_dir, "*.tex"):
         tex = media_dir / name
-        label = _extract_label(files, tex.relative_to(project_dir))
+        text = _text_of(files, tex.relative_to(project_dir))
+        label = _extract_label(text)
         media = find_media_for_stem(media_dir, tex.stem)
         thumb_url: str | None = None
         if media is not None:
@@ -83,6 +88,7 @@ def _list_media(
                 "name": tex.stem,
                 "path": str(tex.relative_to(project_dir)),
                 "label": label,
+                "caption": _extract_caption(text),
                 "insert": f"\\ref{{{label}}}" if label else f"\\ref{{{tex.stem}}}",
                 "media_path": str(media.relative_to(project_dir)) if media else None,
                 "media_ext": media.suffix.lower() if media else None,
@@ -93,16 +99,23 @@ def _list_media(
     return entries
 
 
-def _extract_label(files: WorkspaceFiles, tex: Path) -> str | None:
-    """Parse `\\label{...}` out of the workspace's .tex file."""
+def _text_of(files: WorkspaceFiles, tex: Path) -> str:
     try:
-        text = files.read_text(tex, errors="ignore")
+        return files.read_text(tex, errors="ignore")
     except UNREADABLE:
-        return None
-    import re
+        return ""
 
+
+def _extract_label(text: str) -> str | None:
+    r"""What stands in ``\label{...}``."""
     match = re.search(r"\\label\{([^}]+)\}", text)
     return match.group(1) if match else None
+
+
+def _extract_caption(text: str) -> str:
+    r"""What stands in ``\caption{...}``, in words."""
+    match = re.search(r"\\caption\*?\s*(?=\{)", re.sub(r"(?<!\\)%.*", "", text))
+    return plain(value_at(match.string, match.end())[0]) if match else ""
 
 
 def handle_figures(request, project):
@@ -174,6 +187,11 @@ def handle_add_project_figure(request, project):
         )
     except ProjectFigureError as exc:
         return JsonResponse({"error": str(exc)}, status=400)
+    except (FileBusy, CapabilityUnavailable):
+        return JsonResponse(
+            {"error": "Could not lock the manuscript. Try adding the figure again."},
+            status=503,
+        )
     return JsonResponse({"success": True, "doc_type": doc_type, **result})
 
 
