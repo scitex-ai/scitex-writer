@@ -925,6 +925,7 @@ export class FileSaving {
   private lock(locked: boolean): void {
     this.locked = locked;
     const others = this.live ? !this.mayWrite : this.hold.other !== null && !this.queue.unsaved;
+    this.liveLine.onlyReads(this.live !== null && !this.mayWrite);
     const hasText = this.live !== null || this.between !== null || this.queue.isOpen;
     this.editor.setReadOnly(locked || this.stranded || this.reading || others || !hasText);
   }

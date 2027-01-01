@@ -54,6 +54,11 @@ function httpStatus(err: unknown): number | null {
   return null;
 }
 
+/** Signed in, and without the right to write: signing in again would not help. */
+function onlyReads(err: unknown): boolean {
+  return httpStatus(err) === 403 && (err as HttpError).body?.code === "only_reads";
+}
+
 /**
  * The next step for a request that never produced a compile result, worded
  * from what actually went wrong: only a refused identity (401/403) is a
@@ -61,6 +66,7 @@ function httpStatus(err: unknown): number | null {
  */
 export function requestFailureHint(err: unknown): string {
   const status = httpStatus(err);
+  if (onlyReads(err)) return t("onlyReadsHint");
   if (status !== null)
     return t(status === 401 || status === 403 ? "requestSignedOutHint" : "requestFailedHint");
   if (err instanceof TypeError) return t("requestOfflineHint");
@@ -75,7 +81,7 @@ export function requestFailure(err: unknown): {
   const message = String(err);
   const hint = requestFailureHint(err);
   const ours = (httpStatus(err) ?? 0) >= 500;
-  const title = t("requestFailed", { error: message });
+  const title = onlyReads(err) ? t("onlyReadsTitle") : t("requestFailed", { error: message });
   const failure = ours
     ? worded({ reason: "server-error", title, next_step: hint, detail: message })
     : { reason: "request-failed", title, next_step: hint, detail: message };

@@ -16,7 +16,7 @@ const WORDS = {
     detailsPane: "Details",
     shortcuts: "Keyboard shortcuts",
     noPdf: "No PDF available.",
-    noPdfHint: "Compile is under “More”.",
+    noPdfHint: "Open “More” and press “Compile”.",
     turnedOff: "PDF off",
     saved: "Saved",
     saving: "Saving…",

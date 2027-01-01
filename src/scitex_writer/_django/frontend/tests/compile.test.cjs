@@ -256,6 +256,15 @@ test("only a refused identity tells the user they are signed out", async (t) => 
   assert.match(fixture.document.querySelector("#log-diagnostics").textContent, /signed out/);
 });
 
+test("who may only read is not told to sign in again", async (t) => {
+  const refusal = { error: "Write access required", code: "only_reads" };
+  const fixture = loadController(null, { respond: () => answer(403, refusal), section: SECTION });
+  t.after(() => fixture.dom.window.close());
+  await fixture.controller.compile();
+  const text = fixture.document.querySelector("#log-diagnostics").textContent;
+  assert.deepEqual([/signed out/.test(text), /ask the person who invited you/.test(text)], [false, true]);
+});
+
 test("a server error does not blame the session", async (t) => {
   const fixture = loadController(null, { respond: () => answer(500, {}), section: SECTION });
   t.after(() => fixture.dom.window.close());

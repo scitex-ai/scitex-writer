@@ -8,12 +8,34 @@ from django.conf import settings
 from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import resolve_url
 from django.template.loader import render_to_string
+from django.utils.translation import get_language
 from django.views.decorators.csrf import csrf_protect
 from scitex_sdk import host
 
 from scitex_writer._compile._slot_queue import compiling_for
 
 CAPABILITY_UNAVAILABLE = "Project capability is unavailable"
+
+#: What somebody reads whose link does not open: what to do, and whom to ask.
+_REFUSAL_WORDS = {
+    "en": {
+        "title": "Writer cannot open this paper",
+        "invited": "Were you invited to it? Check that you are signed in with the "
+        "account the invitation was sent to. If it still does not open, ask the "
+        "person who invited you.",
+        "ours": "This is not your fault. Please try again in a few minutes.",
+        "again": "Try again",
+        "home": "Home",
+    },
+    "ja": {
+        "title": "この論文を開けません",
+        "invited": "招待された方は、招待が届いたアカウントでサインインしているか確かめてください。"
+        "それでも開けないときは、招待した人に聞いてください。",
+        "ours": "あなたのせいではありません。数分後にもう一度お試しください。",
+        "again": "もう一度開く",
+        "home": "ホーム",
+    },
+}
 
 
 def refusal_page(request, reason: str, status: int) -> HttpResponse:
@@ -24,9 +46,16 @@ def refusal_page(request, reason: str, status: int) -> HttpResponse:
     available"}`` on a project opened while it was still being created).
     API requests keep their JSON refusals.
     """
-    html = render_to_string(
-        "writer/unavailable.html", {"reason": reason, "status": status}, request=request
-    )
+    language = "ja" if (get_language() or "").startswith("ja") else "en"
+    words = _REFUSAL_WORDS[language]
+    context = {
+        "language": language,
+        "words": words,
+        "help": words["ours" if status >= 500 else "invited"],
+        "reason": reason,
+        "status": status,
+    }
+    html = render_to_string("writer/unavailable.html", context, request=request)
     response = HttpResponse(html, status=status)
     response["Cache-Control"] = "no-store"
     return response
@@ -60,9 +89,23 @@ def works_on_it(request) -> bool:
     return standalone() or getattr(access, "can_write", None) is True
 
 
+#: The page words this refusal itself: the person is signed in, and may not write.
+ONLY_READS = "only_reads"
+
+
 def for_who_works_on_it() -> JsonResponse:
-    said = {"error": "Only for who works on this paper", "code": "only_reads"}
+    said = {"error": "Only for who works on this paper", "code": ONLY_READS}
     return JsonResponse(said, status=403)
+
+
+def _project_access(request, *, write: bool, remember: bool):
+    """The host's answer; a refused write names itself, unlike a refused path."""
+    try:
+        return host.project_access(request, write=write, remember=remember)
+    except host.AccessError as exc:
+        if write and exc.status == 403:
+            exc.code = ONLY_READS
+        raise
 
 
 def project_boundary(*, page=False, project_from_url=False, project_selector=None):
@@ -97,7 +140,7 @@ def project_boundary(*, page=False, project_from_url=False, project_selector=Non
                     capability_request = copy(request)
                     capability_request.GET = request.GET.copy()
                     capability_request.GET["project"] = project_id
-                request.writer_project_access = host.project_access(
+                request.writer_project_access = _project_access(
                     capability_request,
                     write=request.method not in {"GET", "HEAD", "OPTIONS", "TRACE"},
                     remember=page,
@@ -130,7 +173,10 @@ def project_boundary(*, page=False, project_from_url=False, project_selector=Non
                     )
                 if page and wants_page(request):
                     return refusal_page(request, str(exc), exc.status)
-                return JsonResponse({"error": str(exc)}, status=exc.status)
+                said = {"error": str(exc)}
+                if getattr(exc, "code", None) == ONLY_READS:
+                    said["code"] = ONLY_READS
+                return JsonResponse(said, status=exc.status)
             except host.CapabilityUnavailable:
                 if page and wants_page(request):
                     return refusal_page(request, CAPABILITY_UNAVAILABLE, 503)

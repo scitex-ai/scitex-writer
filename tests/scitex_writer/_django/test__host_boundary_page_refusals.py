@@ -12,6 +12,7 @@ import json
 
 import pytest
 from django.test import Client, override_settings
+from django.utils import translation
 
 from scitex_writer._django import services
 
@@ -133,3 +134,21 @@ def test_page_on_a_ready_project_still_opens_the_editor(tmp_path, client_for):
         200,
         False,
     )
+
+
+@pytest.mark.parametrize(
+    "language, said",
+    [("en", "ask the person who invited you"), ("ja", "招待した人に聞いてください")],
+)
+def test_who_was_invited_reads_what_to_do_in_their_language(
+    tmp_path, client_for, language, said
+):
+    # Arrange
+    root = tmp_path / "owned"
+    root.mkdir()
+    with client_for(root), translation.override(language):
+        # Act
+        response = _get("/plugin/writer/?project=owned")
+    words = " ".join(response.content.decode().split())
+    # Assert
+    assert (f'<html lang="{language}">' in words, said in words) == (True, True)

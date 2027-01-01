@@ -13,9 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   answer within seconds, and the PDF button says how many are new.
 - Before a site stops its server it can have every shared text saved, and hears which could not
   be (`save_and_close_rooms` in `scitex_writer._django.live_editing`).
+- Who may only read a paper is told so above the text, and whom to ask.
 
 ### Fixed
 
+- Who may only read a paper was told "You are signed out" when a PDF was asked for.
+- The page for a paper that does not open speaks the reader's language, and says what somebody
+  who was invited can do.
 - The engine `tectonic` makes a PDF again. It was called with an option that Tectonic refuses, so
   `auto` always fell back to `latexmk`, and with Tectonic alone there was no PDF.
 - Who saved the first words into the legend of a figure's panel while the paper was being

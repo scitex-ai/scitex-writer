@@ -1,6 +1,8 @@
 /** Words for a text that several write at the same time. English and Japanese. */
 const WORDS = {
   en: {
+    alsoHere: "Also here:",
+    onlyReads: "You can read this paper, but not change it. To write in it, ask the person who invited you.",
     somebody: "Somebody",
     agent: "AI",
     agentOf: "AI of {name}",
@@ -14,6 +16,8 @@ const WORDS = {
     ended: "This text is not saved, and can only be copied from here.",
   },
   ja: {
+    alsoHere: "ほかに開いている人：",
+    onlyReads: "この論文は読めますが、書きかえはできません。書くには、招待した人に頼んでください。",
     somebody: "ほかの人",
     agent: "AI",
     agentOf: "{name} の AI",
