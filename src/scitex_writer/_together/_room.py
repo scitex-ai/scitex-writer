@@ -109,6 +109,8 @@ class Room:
         self._typed = True
         #: Whether the file has all; and whether at least the state has.
         self.saved = self.kept = True
+        #: Changes of the text so far, and how many of them the kept state has.
+        self._changes = self._kept_changes = 0
         self.version = ""
         #: The newest text that was put aside, for the pages to show.
         self.copy = store.newest_copy()
@@ -177,6 +179,15 @@ class Room:
                 self._saving.cancel()
             self._lock.close()
 
+    @property
+    def all_in_file(self) -> bool:
+        return self.saved and not self._busy and str(self.text) == self.on_disk
+
+    @property
+    def all_kept(self) -> bool:
+        """Whether the state beside the file has every letter, if the file has not."""
+        return self.kept and self._kept_changes == self._changes
+
     def _refuse_when_closed(self) -> None:
         if self.closed:
             raise RoomClosed("this room is closed")
@@ -231,6 +242,7 @@ class Room:
 
     def _changed(self, event) -> None:
         self.size += len(event.update)
+        self._changes += 1
         self._tell(create_update_message(event.update))
         now = time.monotonic()
         self._waits_since = self._waits_since or now
@@ -389,7 +401,7 @@ class Room:
         # is lost, and a page that brings its letters again does not double them.
         self._even()
         self.kept = False
-        yield self._keep()
+        yield from self._keep_all()
         self.kept = True
         now = yield self.store.read
         if not sure and not self._steady(now):
@@ -405,7 +417,7 @@ class Room:
             yield from self._merge(other.decode())
         else:
             self._in_file = self.doc.get_state()
-        yield self._keep()
+        yield from self._keep_all()
         while self._lines:
             line = self._lines[0]
             yield lambda: self.store.note(line)
@@ -465,6 +477,11 @@ class Room:
                 continue
             if now != self.on_disk.encode() or self._lines:
                 self._begin_save()
+
+    def _keep_all(self) -> Steps:
+        changes = self._changes
+        yield self._keep()
+        self._kept_changes = changes
 
     def _keep(self) -> Step:
         """What writes the state as it is now."""

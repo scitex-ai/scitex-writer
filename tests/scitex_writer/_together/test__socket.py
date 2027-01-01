@@ -454,6 +454,175 @@ def test_a_room_that_closes_during_a_slow_save_doubles_nothing(paper, comes_back
     assert seen == (START + "More." + ("And Bob." if comes_back_after else ""), 0)
 
 
+# ---- the server is about to stop
+
+
+def server(paper, **asked):
+    """A server process that starts anew on the same paper."""
+    paper.rooms = _socket.Rooms(**asked)
+    paper.serve = _socket.serve(paper.ask, paper.rooms)
+
+
+def test_a_stop_in_the_middle_of_writing_loses_and_doubles_nothing(paper):
+    # Arrange
+    words = [f"w{n} " for n in range(60)]
+
+    async def scene():
+        ada = Browser(paper.serve)
+        await until(lambda: str(ada.text) == START)
+        for n, word in enumerate(words):
+            ada.type(word)
+            if n == 20:
+                stop = asyncio.ensure_future(paper.rooms.save_and_close())
+            await asyncio.sleep(0.005)
+        unsaved = await stop
+        before = paper.file.read_text()
+        server(paper)
+        back = Browser(paper.serve)
+        back.doc, back.text = ada.doc, ada.text  # the page has kept its letters
+        await until(lambda: paper.file.read_text() == str(ada.text))
+        return unsaved, ada.code, "w19 " in before, paper.file.read_text()
+
+    # Act
+    seen = asyncio.run(scene())
+    # Assert
+    assert seen == ([], _door.HOST_AWAY, True, START + "".join(words))
+
+
+def test_a_stop_waits_for_the_save_that_is_under_way(paper):
+    # Arrange
+    paper.store = Slow
+
+    async def scene():
+        ada = Browser(paper.serve)
+        await until(lambda: str(ada.text) == START)
+        ada.type("More.")
+        await asyncio.sleep(0.6)  # the save has begun, and is not over
+        ada.type("And more.")
+        await asyncio.sleep(0.05)
+        unsaved = await paper.rooms.save_and_close()
+        return unsaved, paper.file.read_text(), len(paper.rooms.open)
+
+    # Act
+    seen = asyncio.run(scene())
+    # Assert
+    assert seen == ([], START + "More.And more.", 0)
+
+
+class Refused(PathStore):
+    def change(self, change):
+        raise PermissionError("this file may not be written")
+
+
+def test_a_stop_names_the_room_that_could_not_be_saved_and_saves_the_others(paper):
+    # Arrange
+    other = paper.file.with_name("results.tex")
+    other.write_text(START, encoding="utf-8")
+
+    async def ask(scope):
+        if scope.get("other"):
+            return Place(PathStore(other, other.with_name("results.room")), paper.answer)
+        return Place(Refused(paper.file, paper.keep), paper.answer)
+
+    serve = _socket.serve(ask, paper.rooms)
+
+    async def scene():
+        ada, bob = Browser(serve), Browser(serve, {"other": True})
+        await until(lambda: str(ada.text) == str(bob.text) == START)
+        ada.type("Ada.")
+        bob.type("Bob.")
+        await asyncio.sleep(0.05)
+        unsaved = await paper.rooms.save_and_close(within=0.5)
+        return unsaved, other.read_text(), list(paper.rooms.open)
+
+    # Act
+    seen = asyncio.run(scene())
+    # Assert
+    assert seen == ([(paper.file, True)], START + "Bob.", [paper.file])
+
+
+class Hangs(PathStore):
+    hangs = False
+
+    def keep(self, state):
+        if self.hangs:
+            time.sleep(1)
+        super().keep(state)
+
+
+def test_a_stop_ends_in_time_and_says_when_letters_are_kept_nowhere(paper, request):
+    # Arrange
+    paper.store = Hangs
+    request.addfinalizer(lambda: setattr(Hangs, "hangs", False))
+
+    async def scene():
+        ada = Browser(paper.serve)
+        await until(lambda: str(ada.text) == START)
+        Hangs.hangs = True
+        ada.type("More.")
+        await asyncio.sleep(0.05)
+        began = time.monotonic()
+        unsaved = await paper.rooms.save_and_close(within=0.3)
+        return unsaved, time.monotonic() - began < 0.9
+
+    # Act
+    seen = asyncio.run(scene())
+    # Assert
+    assert seen == ([(paper.file, False)], True)
+
+
+def test_nobody_comes_in_between_the_signal_and_the_stop(paper):
+    # Arrange
+    async def scene():
+        await paper.rooms.save_and_close()
+        early = Browser(paper.serve)
+        await until(lambda: early.code)
+        paper.rooms.open_again()  # the stop was called off
+        late = Browser(paper.serve)
+        await until(lambda: str(late.text) == START)
+        return early.code, str(late.text)
+
+    # Act
+    seen = asyncio.run(scene())
+    # Assert
+    assert seen == (_door.HOST_AWAY, START)
+
+
+def test_a_room_that_could_not_be_saved_is_saved_by_the_next_signal(paper):
+    # Arrange
+    async def scene():
+        ada = Browser(paper.serve)
+        await until(lambda: str(ada.text) == START)
+        [room] = paper.rooms.open.values()
+        room.store = Refused(paper.file, paper.keep)
+        ada.type("More.")
+        await asyncio.sleep(0.05)
+        first = await paper.rooms.save_and_close(within=0.3)
+        room.store = PathStore(paper.file, paper.keep)
+        return len(first), await paper.rooms.save_and_close(), paper.file.read_text()
+
+    # Act
+    seen = asyncio.run(scene())
+    # Assert
+    assert seen == (1, [], START + "More.")
+
+
+def test_the_signal_may_come_from_another_thread(paper):
+    # Arrange
+    async def scene():
+        ada = Browser(paper.serve)
+        await until(lambda: str(ada.text) == START)
+        ada.type("More.")
+        await asyncio.sleep(0.05)
+        signal = lambda: asyncio.run(paper.rooms.save_and_close())  # noqa: E731
+        return await asyncio.to_thread(signal), paper.file.read_text()
+
+    # Act
+    seen = asyncio.run(scene())
+    # Assert
+    assert seen == ([], START + "More.")
+
+
 # ---- a host that does not answer
 
 

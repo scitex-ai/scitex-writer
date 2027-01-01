@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Before a site stops its server it can have every shared text saved, and hears which could not
+  be (`save_and_close_rooms` in `scitex_writer._django.live_editing`).
+
 ### Fixed
 
 - The engine `tectonic` makes a PDF again. It was called with an option that Tectonic refuses, so

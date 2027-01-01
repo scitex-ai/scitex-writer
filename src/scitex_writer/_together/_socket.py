@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import time
 from pathlib import Path
-from typing import Awaitable, Callable, Optional
+from typing import Awaitable, Callable, NamedTuple, Optional
 
 import scitex_logging as slogging
 
@@ -50,6 +50,11 @@ ABOUT_ONE_TEXT = 10
 #: the door can push them out.
 UNANSWERED_INSIDE = 200
 
+#: So long all rooms together may take for their last save before the server stops.
+LAST_SAVE_S = 20.0
+#: And the pages to hear that it stops. One that takes nothing any more is not waited for.
+LAST_WORD_S = 1.0
+
 Ask = Callable[[dict], Awaitable[Optional[Place]]]
 #: The same question; ``True`` for a connection that is in a text already.
 Asked = Callable[[dict, bool], Awaitable[Optional[Place]]]
@@ -57,6 +62,18 @@ Asked = Callable[[dict, bool], Awaitable[Optional[Place]]]
 
 class OtherLineEnds(ValueError):
     """The pages would count other places in this text than the server."""
+
+
+class ServerStops(RuntimeError):
+    """Nobody comes in any more. The page keeps its letters and comes back later."""
+
+
+class NotSaved(NamedTuple):
+    """A text that is not wholly in its file."""
+
+    file: Path
+    #: Every letter is in the state beside the file, and the next room has them all.
+    kept: bool
 
 
 class Rooms:
@@ -75,8 +92,13 @@ class Rooms:
         self._looking: dict[Path, asyncio.Task] = {}
         #: A clock that runs, or the closing itself; both can be called off.
         self._closing: dict[Path, asyncio.TimerHandle | asyncio.Task] = {}
+        self.stopping = False
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
 
     def of(self, place: Place) -> Room:
+        if self.stopping:
+            raise ServerStops
+        self._loop = asyncio.get_running_loop()
         file = place.store.key
         if file in self._closing:
             self._closing.pop(file).cancel()
@@ -101,6 +123,8 @@ class Rooms:
         return sum(bool(account) and one.account == account for one in self.connections)
 
     def left(self, file: Path) -> None:
+        if self.stopping:
+            return
         room = self.open.get(file)
         if room and not room.writers and file not in self._closing:
             later = asyncio.get_running_loop().call_later
@@ -129,6 +153,67 @@ class Rooms:
         except Exception as error:
             log.warning("a room could not be saved: %s", type(error).__name__)
 
+    async def save_and_close(self, within: float = LAST_SAVE_S) -> list[NotSaved]:
+        """Before the server stops: save every room, and name those that could not be saved.
+
+        From now on nobody comes in, and every page is told that the server is away: it
+        keeps its letters and comes back. A room whose text is in the file is closed, so
+        that the next process can have it. One that is named stays open and goes on
+        trying: ask again, or stop all the same. If the stop is called off: ``open_again``.
+        May be asked from any thread.
+        """
+        here = asyncio.get_running_loop()
+        if self._loop not in (None, here):
+            there = self.save_and_close(within)
+            return await asyncio.wrap_future(asyncio.run_coroutine_threadsafe(there, self._loop))
+        self.stopping = True
+        end = here.time() + within
+        doors = [asyncio.ensure_future(one.door.leave(HOST_AWAY)) for one in self.connections]
+        if doors:
+            await asyncio.wait(doors, timeout=min(LAST_WORD_S, within))
+        for later in self._closing.values():
+            later.cancel()
+        self._closing.clear()
+        rooms = dict(self.open)
+        saves = [asyncio.ensure_future(self._last_save(*one, end)) for one in rooms.items()]
+        if saves:
+            # Not broken off when the time is over: a save must know its own end.
+            await asyncio.wait(saves, timeout=max(0.0, end - here.time()))
+        unsaved = [
+            NotSaved(file, room.all_kept)
+            for (file, room), save in zip(rooms.items(), saves)
+            if not (save.done() and save.result())
+        ]
+        if unsaved:
+            log.warning("%d of %d texts could not be saved", len(unsaved), len(rooms))
+        return unsaved
+
+    async def _last_save(self, file: Path, room: Room, end: float) -> bool:
+        """Whether the file has the whole text, and the room is closed."""
+        try:
+            await room.save_beside()
+            while not room.all_in_file:
+                if asyncio.get_running_loop().time() >= end:
+                    return False
+                await asyncio.sleep(0.1)
+                await room.save_beside()
+            if not self.stopping:  # called off meanwhile: the room is in use again
+                return True
+            del self.open[file]
+            self._looking.pop(file).cancel()
+            room.close()
+        except Exception as error:
+            log.warning("a room could not be saved: %s", type(error).__name__)
+            return False
+        return True
+
+    def open_again(self) -> None:
+        """The server does not stop after all."""
+        self.stopping = False
+        for file in self.open:
+            self._watch(file)
+            self.left(file)
+
     async def _look(self, file: Path) -> None:
         """See what others write into the file. Without the file there is no room."""
         room = self.open[file]
@@ -138,6 +223,8 @@ class Rooms:
             log.warning("a room lost its file: %s", type(error).__name__)
             for door in list(room.writers):
                 await door.leave(HOST_AWAY)
+            if self.stopping:
+                return  # the last save says what became of it
             if file in self._closing:
                 self._closing.pop(file).cancel()
             self._begin_close(file)
@@ -185,10 +272,9 @@ class _Connection:
         if self.rooms.of_person(self.account) >= self.rooms.of_one_person:
             self.rooms.left(self.file)
             return await self._refuse(FULL)
+        self.door = door = Door(room, self.tell, self.close, self._rights, time.monotonic)
         self.rooms.connections.add(self)
         await self.send({"type": "websocket.accept"})
-        door = Door(room, self.tell, self.close, self._rights, time.monotonic)
-        self.door = door
         beside = [asyncio.ensure_future(self._send_all()), asyncio.ensure_future(self._look())]
         try:
             await door.come()
@@ -224,6 +310,8 @@ class _Connection:
 
     async def _rights(self):
         place = await self.ask(self.scope, True)
+        if self.rooms.stopping:
+            raise ServerStops
         same = place is not None and place.store.key == self.file
         return place.rights if same else None
 
