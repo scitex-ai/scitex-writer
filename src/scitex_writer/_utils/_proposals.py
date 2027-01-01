@@ -72,7 +72,8 @@ class ProposalBook:
     """One ledger commit publishes the decision and its full manuscript snapshot.
 
     Accepted revisions are immutable. The open editor remains a working draft;
-    publishing a revision never replaces a collaborator's open buffer.
+    publishing a revision never replaces a collaborator's open buffer. A proposal
+    that is taken makes no revision: its words go into the draft itself.
     """
 
     def __init__(self, files: WorkspaceFiles):
@@ -149,11 +150,15 @@ class ProposalBook:
     ) -> dict:
         if agent:
             raise OnlyPeople(reviewer)
-        if decision not in ("accept", "reject"):
-            raise ValueError("Choose accept or reject")
+        if decision not in ("accept", "take", "reopen", "reject"):
+            raise ValueError("Choose accept, take, reopen or reject")
 
         def review(state):
             proposal = state["proposals"][proposal_id]
+            if decision == "take":
+                return self._take(proposal, reviewer, verify)
+            if decision == "reopen":
+                return self._reopen(proposal, reviewer)
             if proposal["state"] == decision:
                 return proposal
             if proposal["state"] != "pending":
@@ -173,6 +178,30 @@ class ProposalBook:
         if not path.endswith(".tex"):
             raise LookupError(path)
         return self._text(path, files[path], False)
+
+    def _take(self, proposal, reviewer, verify) -> dict:
+        """Say yes to one paragraph of the text as it is now, whatever changed elsewhere.
+
+        The page of who said yes writes the words, as an edit of that person, so
+        nobody's open text is written over. Only one person gets this yes: two
+        would put the words in twice.
+        """
+        if proposal["state"] != "pending":
+            raise StaleBase("This proposal already has a decision")
+        text = self.files.read_bytes(proposal["path"], inside=self._paper).decode()
+        if text.count(proposal["before"]) != 1:
+            raise StaleBase("This paragraph changed after the proposal")
+        patched = _replacement(text, proposal["before"], proposal["after"])
+        _with_sources(text, patched, verify)
+        proposal.update(state="accept", reviewer=reviewer, revision="", taken=True)
+        return proposal
+
+    def _reopen(self, proposal, reviewer) -> dict:
+        """The words could not be written after all: the question stands again."""
+        if not proposal.get("taken") or proposal["reviewer"] != reviewer:
+            raise StaleBase("Only who took a proposal can open it again")
+        proposal.update(state="pending", reviewer="", taken=False)
+        return proposal
 
     def _accept(self, state, proposal, verify) -> str:
         draft, files = self._source(state, proposal["base"])

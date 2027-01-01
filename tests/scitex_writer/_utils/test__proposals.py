@@ -9,7 +9,7 @@ from scitex_sdk.host import AccessError
 
 from scitex_writer import figures, tables
 from scitex_writer._ports.project_figures import add_project_figure
-from scitex_writer._utils._approvals import Unreadable
+from scitex_writer._utils._approvals import OnlyPeople, Unreadable
 from scitex_writer._utils._proposals import MissingSource, ProposalBook, StaleBase
 from scitex_writer._utils._workspace_files import WorkspaceFiles
 
@@ -76,6 +76,106 @@ def test_an_unsourced_number_stays_in_the_proposal(book):
     refusal = _refusal(book, proposal)
     # Assert
     assert (refusal, book.status()["revisions"]) == (MissingSource, [])
+
+
+def _pending(book, after=AFTER):
+    return book.propose(book.status()["base"], RESULTS, BEFORE, after, "ada")["id"]
+
+
+def test_a_proposal_is_taken_although_another_section_changed(book):
+    # Arrange
+    number = _pending(book)
+    book.files.write_text(METHODS, "We changed the method.\n")
+    # Act
+    taken = book.decide(number, "take", "bob")
+    # Assert
+    assert (taken["state"], taken["reviewer"]) == ("accept", "bob")
+
+
+def test_the_second_of_two_proposals_can_be_taken_too(book):
+    # Arrange
+    first = _pending(book)
+    base = book.status()["base"]
+    second = book.propose(base, METHODS, "We measured sleep.", "We measured rest.", "ada")
+    book.decide(first, "take", "bob")
+    book.files.write_text(RESULTS, AFTER + "\n")
+    # Act
+    taken = book.decide(second["id"], "take", "bob")
+    # Assert
+    assert taken["state"] == "accept"
+
+
+def test_a_taken_proposal_writes_nothing_itself(book):
+    # Arrange
+    number = _pending(book)
+    # Act
+    book.decide(number, "take", "bob")
+    # Assert
+    assert book.files.read_bytes(RESULTS).decode() == BEFORE + "\n"
+
+
+def test_only_one_of_two_people_takes_a_proposal(book):
+    # Arrange
+    number = _pending(book)
+    book.decide(number, "take", "bob")
+    # Act
+    with pytest.raises(StaleBase) as refusal:
+        book.decide(number, "take", "rita")
+    # Assert
+    refusal.match("already has a decision")
+
+
+def test_a_paragraph_that_changed_meanwhile_is_not_taken(book):
+    # Arrange
+    number = _pending(book)
+    book.files.write_text(RESULTS, "The mice slept.\n")
+    # Act
+    with pytest.raises(StaleBase) as refusal:
+        book.decide(number, "take", "bob")
+    # Assert
+    refusal.match("paragraph changed")
+
+
+def test_an_unsourced_number_is_not_taken(book):
+    # Arrange
+    number = _pending(book, "The mice rested for 12 seconds.")
+    # Act
+    with pytest.raises(MissingSource) as refusal:
+        book.decide(number, "take", "bob")
+    # Assert
+    refusal.match("clewval")
+
+
+def test_a_program_takes_no_proposal(book):
+    # Arrange
+    number = _pending(book)
+    # Act
+    with pytest.raises(OnlyPeople) as refusal:
+        book.decide(number, "take", "an agent", agent=True)
+    # Assert
+    refusal.match("an agent")
+
+
+def test_a_proposal_whose_words_could_not_be_written_is_open_again(book):
+    # Arrange
+    number = _pending(book)
+    book.decide(number, "take", "bob")
+    # Act
+    opened = book.decide(number, "reopen", "bob")
+    # Assert
+    assert opened["state"] == "pending"
+
+
+@pytest.mark.parametrize("decision, person", [("accept", "bob"), ("take", "rita")])
+def test_nobody_else_opens_a_decision_again(book, decision, person):
+    # Arrange
+    number = _pending(book)
+    book.decide(number, decision, "bob")
+    # Act
+    with pytest.raises(StaleBase) as refusal:
+        book.decide(number, "reopen", person)
+    # Assert
+    refusal.match("Only who took")
 
 
 def test_a_rejected_proposal_does_not_make_a_revision(book):
