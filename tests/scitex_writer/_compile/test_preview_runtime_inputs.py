@@ -8,7 +8,9 @@ from pathlib import Path
 
 import pytest
 
+from scitex_writer._compile._preview_snapshot import fingerprint_preamble
 from scitex_writer._compile._turned_off import COMPILE_SLOTS_ENV
+from scitex_writer._compile.content import compile_content
 from scitex_writer._django.handlers.preview import handle_section_preview
 from scitex_writer._django.services import ProjectState
 
@@ -92,3 +94,57 @@ def test_preview_renders_a_deferred_preamble_input_and_refreshes_on_edit(
         "BeforeValue" in rendered[0],
         "AfterValue" in rendered[1],
     ) == (True, True, True, True, True)
+
+
+@pytest.mark.skipif(
+    not all(shutil.which(tool) for tool in ("latexmk", "pdftotext")),
+    reason="latexmk and pdftotext are needed",
+)
+def test_preview_compiles_settings_captured_after_lookup_even_if_reverted(
+    preview_workspace,
+):
+    # Arrange
+    paper = preview_workspace
+    document = paper / "01_manuscript"
+    document.mkdir()
+    (document / "base.tex").write_text(
+        "\\documentclass{article}\n"
+        "\\input{./settings.tex}\n"
+        "\\begin{document}\n\\end{document}\n"
+    )
+    body = r"Recorded setting: \stxTestFrozenSetting{}."
+    settings = paper / "settings.tex"
+    before = r"\newcommand{\stxTestFrozenSetting}{OriginalSetting}"
+    after = r"\newcommand{\stxTestFrozenSetting}{CapturedSetting}"
+    in_slot = bool(os.environ.get(COMPILE_SLOTS_ENV))
+    request = (paper, document.name, body, "light", in_slot)
+    settings.write_text(before)
+    initial_key = fingerprint_preamble(*request)
+    settings.write_text(after)
+    snapshot = paper.parent / "snapshot"
+    frozen_key = fingerprint_preamble(*request, target=snapshot)
+    settings.write_text(before)
+
+    # Act
+    result = compile_content(
+        body,
+        project_dir=str(paper),
+        color_mode="light",
+        name=f"section-{frozen_key}",
+        timeout=60,
+        document=document.name,
+        preamble_dir=str(snapshot),
+    )
+    rendered = result.message
+    if result.success:
+        rendered = subprocess.check_output(
+            ["pdftotext", str(result.output_pdf), "-"], text=True, timeout=10
+        )
+
+    # Assert
+    assert (
+        result.success,
+        initial_key != frozen_key,
+        fingerprint_preamble(*request) == initial_key,
+        "CapturedSetting" in rendered and "OriginalSetting" not in rendered,
+    ) == (True, True, True, True)

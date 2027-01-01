@@ -25,6 +25,7 @@ from .._dataclasses import CompilationResult
 from .._utils._workspace_files import UNREADABLE, WorkspaceFiles
 from ._confine import InputPathRefused, refuse_escaping_paths, tex_env
 from ._missing_parts import missing_parts_result
+from ._preview_snapshot import PROJECT_PREAMBLE_FILES
 from ._project_images import pictures, project_of, spellings
 from ._turned_off import (
     compile_places,
@@ -36,11 +37,6 @@ from ._turned_off import (
 
 #: Exit code reported when a source names a path outside its directory.
 EXIT_INPUT_REFUSED = 77
-
-#: Project files holding generated macro definitions a section may use
-#: (``\\vclaim``). Copied into the private compile directory, never read in
-#: place, so the confined compile still names nothing outside it.
-PROJECT_PREAMBLE_FILES = ("00_shared/claims_rendered.tex",)
 
 #: Documents of a writer project; a section previews in its document's preamble.
 DOCUMENT_DIRS = ("01_manuscript", "02_supplementary", "03_revision")

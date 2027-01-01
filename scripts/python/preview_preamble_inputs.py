@@ -12,10 +12,12 @@ from _symbol_text import prepare_symbols
 from selected_preview_inputs import Inputs
 from tex_snippet2full import document_text, wrap_body_content, wrap_in_project_preamble
 
-from scitex_writer._compile._preview_snapshot import snapshot_location
+from scitex_writer._compile._preview_snapshot import (
+    PROJECT_PREAMBLE_FILES,
+    snapshot_location,
+)
 from scitex_writer._compile._preview_transfer_key import lookup, materialized
 from scitex_writer._compile._slot_files import LEFT_OUT, PREAMBLE_SUFFIXES, copy_in
-from scitex_writer._compile.content import PROJECT_PREAMBLE_FILES
 
 
 class NeedsLegacyTransfer(Exception):

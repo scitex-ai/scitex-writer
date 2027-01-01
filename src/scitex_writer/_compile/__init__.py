@@ -16,13 +16,32 @@ Provides organized compilation functionality:
 
 from __future__ import annotations
 
-from .._dataclasses import CompilationResult
-from ._compile_unified import compile
-from ._runner import run_compile
-from .content import compile_content
-from .manuscript import compile_manuscript
-from .revision import compile_revision
-from .supplementary import compile_supplementary
+from importlib import import_module
+
+# The preview reader imports the slot file rules in a short-lived process.
+# Loading those rules does not require the compilation API or its dependencies.
+_EXPORTS = {
+    "CompilationResult": ".._dataclasses",
+    "compile": "._compile_unified",
+    "run_compile": "._runner",
+    "compile_content": ".content",
+    "compile_manuscript": ".manuscript",
+    "compile_revision": ".revision",
+    "compile_supplementary": ".supplementary",
+}
+
+
+def __getattr__(name):
+    if name not in _EXPORTS:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    value = getattr(import_module(_EXPORTS[name], __name__), name)
+    globals()[name] = value
+    return value
+
+
+def __dir__():
+    return sorted(globals().keys() | _EXPORTS.keys())
+
 
 __all__ = [
     "compile",

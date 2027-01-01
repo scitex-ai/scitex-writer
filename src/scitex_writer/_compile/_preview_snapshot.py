@@ -5,7 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from ..workspace_layout import package_scripts_dir
+# Project files holding generated macros that a section may use.
+PROJECT_PREAMBLE_FILES = ("00_shared/claims_rendered.tex",)
 
 
 def snapshot_location(workspace: Path, in_slot: bool) -> Path:
@@ -16,6 +17,8 @@ def snapshot_location(workspace: Path, in_slot: bool) -> Path:
 
 def fingerprint_preamble(workspace, document, body, color, in_slot, target=None):
     """Return the input key and optionally stage the captured bytes for replay."""
+    from ..workspace_layout import package_scripts_dir
+
     scripts = package_scripts_dir()
     if scripts is None:
         raise FileNotFoundError("Cannot find Writer's preview input reader")
