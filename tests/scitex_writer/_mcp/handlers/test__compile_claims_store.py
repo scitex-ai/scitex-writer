@@ -155,6 +155,59 @@ class TestExplicitStore:
         assert (env, "0.77" in (project / RENDERED).read_text()) == ({}, True)
 
 
+class TestOldFileOnAHost:
+    """A person in the browser cannot run ``claims migrate``: the host's store
+    takes an old ``claims.json`` in, and the original stays beside it."""
+
+    OLD = json.dumps(
+        {"version": "1.0", "claims": {"acc": {"type": "value", "value": {"value": 0.83}}}}
+    )
+
+    def _old_paper(self, tmp_path: Path) -> Path:
+        project = _project(tmp_path, "paper")
+        (project / "00_shared" / "claims.json").write_text(self.OLD)
+        return project
+
+    def test_its_values_are_printed(self, tmp_path, host_stores):
+        # Arrange
+        project = self._old_paper(tmp_path)
+        # Act
+        _auto_render_claims(project, host_stores[0])
+        # Assert
+        assert "0.83" in (project / RENDERED).read_text(encoding="utf-8")
+
+    def test_the_original_is_kept(self, tmp_path, host_stores):
+        # Arrange
+        project = self._old_paper(tmp_path)
+        # Act
+        _auto_render_claims(project, host_stores[0])
+        # Assert
+        assert (project / "00_shared/claims.json.pre-clew").read_text() == self.OLD
+
+    def test_an_earlier_original_is_kept_too(self, tmp_path, host_stores):
+        # Arrange
+        project = self._old_paper(tmp_path)
+        earlier = project / "00_shared/claims.json.pre-clew"
+        earlier.write_text("an earlier one")
+        # Act
+        _auto_render_claims(project, host_stores[0])
+        # Assert
+        assert (earlier.read_text(), earlier.with_suffix(".pre-clew.2").read_text()) == (
+            "an earlier one",
+            self.OLD,
+        )
+
+    def test_a_note_in_a_file_without_claims_is_kept(self, tmp_path, host_stores):
+        # Arrange
+        project = _with_claim(_project(tmp_path, "paper"), host_stores[0], 0.91)
+        note = '{"claims": {}, "author_notes": "Keep this note."}'
+        (project / "00_shared/claims.json").write_text(note)
+        # Act
+        _auto_render_claims(project, host_stores[0])
+        # Assert
+        assert (project / "00_shared/claims.json.pre-clew").read_text() == note
+
+
 class TestNoStore:
     def _registered(self, tmp_path: Path) -> Path:
         project = _project(tmp_path, "paper")

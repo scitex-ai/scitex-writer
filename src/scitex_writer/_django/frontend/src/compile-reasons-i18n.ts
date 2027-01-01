@@ -51,6 +51,14 @@ const REASONS: Record<string, { en?: ReasonText; ja: ReasonText }> = {
         "続くときは、「詳細」の「問題を知らせる」からお知らせください",
     },
   },
+  "claims-in-old-file": {
+    ja: {
+      title: "この論文の数値の記録が、古い形のファイルに入っています",
+      nextStep:
+        "待っても直りません。端末で「scitex-writer claims migrate -p 論文のフォルダー」を 1 回実行してから、" +
+        "もう一度PDFを作ってください。文章は変わらず、古いファイルも横に残ります",
+    },
+  },
   "letters-not-in-template": {
     ja: {
       title: "このテンプレートでは、日本語・中国語・韓国語の文字を印刷できません",

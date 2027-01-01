@@ -23,13 +23,23 @@ from click.testing import CliRunner
 from scitex_sdk.file_versions import NO_FILE, FileChanged, file_version
 
 from scitex_writer._cli.commands.claims import claims_group
+from scitex_writer._compile._diagnostics import REFUSAL_REASON_ATTR
 from scitex_writer._mcp.handlers._claim import render_claims
+from scitex_writer._mcp.handlers._claim_clew import ClaimsStore, claims_store_engine_env
 from scitex_writer._mcp.handlers._claim_store import (
+    LegacyClaimsError,
     claims_store_description,
     write_export,
 )
+from scitex_writer._mcp.handlers._compile import _prepare
 
-_ISOLATED = ("SCITEX_STORE_DSN", "HOME", "SCITEX_DIR")
+_ISOLATED = (
+    "SCITEX_STORE_DSN",
+    "HOME",
+    "SCITEX_DIR",
+    "SCITEX_CLEW_PROJECT",
+    "SCITEX_WRITER_CLAIMS_STORE",
+)
 
 
 @pytest.fixture
@@ -66,20 +76,96 @@ def test_an_explicit_dsn_is_the_named_target(fresh_machine):
     assert "db.example" in described
 
 
+LEGACY = {"claims": {"example": {"type": "value", "value": {"value": 1}}}}
+#: Nothing listens there, so every try to open this store fails at once.
+NO_SERVER = "postgresql://nobody@127.0.0.1:1/none?connect_timeout=2"
+
+
+@pytest.fixture
+def host_store_down(fresh_machine) -> None:
+    """What the engine process gets for a host's store, which does not answer."""
+    store = ClaimsStore(dsn=NO_SERVER, project_scope="paper")
+    os.environ.update(claims_store_engine_env(store))
+
+
+def _paper(tmp_path, claims_file):
+    """A paper with this ``claims.json``; the file."""
+    (tmp_path / "00_shared").mkdir()
+    (tmp_path / "01_manuscript").mkdir()
+    source = tmp_path / "00_shared" / "claims.json"
+    source.write_text(json.dumps(claims_file), encoding="utf-8")
+    return source
+
+
 @pytest.mark.parametrize(
-    "legacy",
+    "without_claims",
     [
-        {"claims": {"example": {"type": "value", "value": {"value": 1}}}},
+        {},
+        {"version": "1.0"},
+        {"version": "1.0", "claims": {}},
+        {"version": "1.1", "claims": {}},
         {"version": "1.0", "claims": {}, "author_notes": "Keep this note."},
     ],
 )
-def test_compile_render_refuses_legacy_claims_before_opening_store(tmp_path, legacy):
+def test_a_file_without_claims_is_no_old_one(tmp_path, without_claims, host_store_down):
+    # Arrange
+    _paper(tmp_path, without_claims)
+    # Act: it goes on to the store, and only that one cannot be reached.
+    result = render_claims(str(tmp_path))
+    # Assert
+    assert result["error_kind"] == "clew_unavailable"
+
+
+def test_a_store_from_the_host_takes_old_claims_in_by_itself(tmp_path, host_store_down):
+    # Arrange
+    _paper(tmp_path, LEGACY)
+    # Act
+    result = render_claims(str(tmp_path))
+    # Assert
+    assert result["error_kind"] == "clew_unavailable"
+
+
+def test_an_old_file_stays_as_it_was_when_the_store_of_the_host_fails(tmp_path, host_store_down):
+    # Arrange
+    source = _paper(tmp_path, LEGACY)
+    # Act
+    render_claims(str(tmp_path))
+    # Assert
+    assert (json.loads(source.read_text()), os.listdir(source.parent)) == (
+        LEGACY,
+        ["claims.json"],
+    )
+
+
+@pytest.mark.parametrize("unusable", [[1], {"claims": [1]}])
+def test_a_file_that_is_no_claims_file_is_named(tmp_path, unusable):
+    # Arrange
+    _paper(tmp_path, unusable)
+    # Act
+    result = render_claims(str(tmp_path))
+    # Assert
+    assert "claims.json" in result["error"]
+
+
+def test_compile_refusal_says_the_claims_are_in_an_old_file(tmp_path):
+    # Arrange
+    _paper(tmp_path, LEGACY)
+    # Act
+    try:
+        reason = _prepare(tmp_path, "manuscript")
+    except LegacyClaimsError as refusal:
+        reason = getattr(refusal, REFUSAL_REASON_ATTR)
+    # Assert
+    assert reason == "claims-in-old-file"
+
+
+def test_compile_render_refuses_legacy_claims_before_opening_store(tmp_path):
     # Arrange
     shared = tmp_path / "00_shared"
     shared.mkdir()
     (tmp_path / "01_manuscript").mkdir()
     source = shared / "claims.json"
-    original = json.dumps(legacy)
+    original = json.dumps(LEGACY)
     source.write_text(original, encoding="utf-8")
     # The test's default DSN cannot be reached.
 

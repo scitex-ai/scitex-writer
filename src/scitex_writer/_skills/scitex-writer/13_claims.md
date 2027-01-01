@@ -33,8 +33,8 @@ input -> executable -> output that produced it.
   edit it; edits are overwritten (the store wins, with a warning).
 - A **legacy** `claims.json` stops the compile until you run `scitex-writer
   claims migrate -p ./my-paper` once; it names the store and keeps the original
-  as `00_shared/claims.json.pre-clew`. Without a claim store the file stays and
-  the PDF prints placeholders.
+  as `00_shared/claims.json.pre-clew`. A site that gives the paper its store does
+  this by itself. Without a claim store the PDF prints placeholders.
 - No scitex-clew, or store unreachable (`SCITEX_STORE_DSN`): every claim call
   returns `success: False, error_kind: "clew_unavailable"`, and the compile's
   Claims Render step aborts. There is **no** local-JSON fallback.

@@ -29,6 +29,8 @@ ENGINE_NOT_FOUND = "engine-not-found"
 #: found a violation; the compile never reached LaTeX.
 PROVENANCE_CHECK_FAILED = "provenance-check-failed"
 CLAIMS_RENDER_FAILED = "claims-render-failed"
+#: An older claims.json, and nobody has run `claims migrate` yet.
+CLAIMS_IN_OLD_FILE = "claims-in-old-file"
 VERSION_STAMP_FAILED = "version-stamp-failed"
 #: The engine around LaTeX failed: the server's fault (_server_side.py).
 ENGINE_FAILED = "engine-failed"
@@ -61,6 +63,7 @@ CAUSE_CLASSES = (
     ENGINE_NOT_FOUND,
     PROVENANCE_CHECK_FAILED,
     CLAIMS_RENDER_FAILED,
+    CLAIMS_IN_OLD_FILE,
     VERSION_STAMP_FAILED,
     ENGINE_FAILED,
     DISK_FULL,

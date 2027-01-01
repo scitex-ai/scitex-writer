@@ -85,9 +85,13 @@ REASON_EXPLANATIONS: Mapping[str, tuple[str, str]] = {
         "compile stopped instead of printing stale numbers. If the detail "
         "says the claim store is unreachable, the problem is on the server: "
         "try again in a few minutes and contact support if it persists. "
-        "If it names `claims migrate`, the claims are in an older file: run that "
-        "command once (it keeps the original), or ask whoever runs the server. "
         "Otherwise fix 00_shared/claims.json",
+    ),
+    "claims-in-old-file": (
+        "The numbers of this paper are kept in an older file",
+        "Waiting does not help. Run `scitex-writer claims migrate -p <your paper>` "
+        "once in a terminal, then make the PDF again. Your text is not changed, and "
+        "the older file is kept beside the new one",
     ),
     "version-stamp-failed": (
         _OUR_FAULT,
