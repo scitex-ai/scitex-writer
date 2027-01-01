@@ -19,6 +19,7 @@ import {
   type CompileFailure,
   genericFailure,
   incompleteOutcome,
+  onlyReads,
   requestFailure,
   worded,
 } from "./compile-outcome";
@@ -423,8 +424,20 @@ export class CompileController {
       const incomplete = this.showSuccess(result.diagnostics);
       this.setLogOpen(incomplete && !automatic);
     } catch (err) {
-      if (sequence === this.previewSequence) this.showRequestFailure(err);
+      if (sequence !== this.previewSequence) return;
+      if (onlyReads(err)) await this.showWholeToReader();
+      if (sequence !== this.previewSequence) return;
+      // The line above the text says it already; only who asked is answered.
+      if (!onlyReads(err) || !automatic) this.showRequestFailure(err);
     }
+  }
+
+  /** Who may only read has no PDF made, and sees the whole paper as it was made last. */
+  private async showWholeToReader(): Promise<void> {
+    this.opts.pdf.setEmptyText(t("noPdf"), t("onlyReadsHint"));
+    this.mode = "full";
+    this.updateLamp("idle");
+    await this.loadPaper(this.paperName);
   }
 
   /** The section compiled and failed: say why, from its own log. */

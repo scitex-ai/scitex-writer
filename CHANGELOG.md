@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   answer within seconds, and the PDF button says how many are new.
 - Before a site stops its server it can have every shared text saved, and hears which could not
   be (`save_and_close_rooms` in `scitex_writer._django.live_editing`).
-- Who may only read a paper is told so above the text, and whom to ask.
+- Who may only read a paper is told so above the text, and whom to ask, and sees its whole PDF as
+  it was made last.
 
 ### Fixed
 

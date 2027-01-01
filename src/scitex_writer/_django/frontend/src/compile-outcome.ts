@@ -55,7 +55,7 @@ function httpStatus(err: unknown): number | null {
 }
 
 /** Signed in, and without the right to write: signing in again would not help. */
-function onlyReads(err: unknown): boolean {
+export function onlyReads(err: unknown): boolean {
   return httpStatus(err) === 403 && (err as HttpError).body?.code === "only_reads";
 }
 

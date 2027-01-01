@@ -265,6 +265,29 @@ test("who may only read is not told to sign in again", async (t) => {
   assert.deepEqual([/signed out/.test(text), /ask the person who invited you/.test(text)], [false, true]);
 });
 
+const ONLY_READS = () => answer(403, { error: "Write access required", code: "only_reads" });
+
+for (const [what, pdfs, shown, said] of [
+  ["sees the whole paper as it was made last", ["manuscript"], "manuscript", "No PDF available."],
+  ["without a PDF reads whom to ask", [], null, "No PDF available."],
+])
+  test(`who may only read and opens a section ${what}`, async (t) => {
+    const fixture = loadController(null, { respond: ONLY_READS, section: SECTION, pdfs });
+    t.after(() => fixture.dom.window.close());
+    await fixture.controller.sectionChanged();
+    const closed = fixture.document.querySelector("#log-panel").classList.contains("u-hidden");
+    const asks = /ask the person who invited you/.test(fixture.pane.empty[1]);
+    assert.deepEqual([fixture.pane.shown, fixture.pane.empty[0], asks, closed], [shown, said, true, true]);
+  });
+
+test("who may only read and asks for a PDF keeps the whole paper and is answered", async (t) => {
+  const fixture = loadController(null, { respond: ONLY_READS, section: SECTION, pdfs: ["manuscript"] });
+  t.after(() => fixture.dom.window.close());
+  await fixture.controller.compile();
+  const said = fixture.document.querySelector("#compile-status-text").textContent;
+  assert.deepEqual([fixture.pane.shown, said], ["manuscript", "You can read this paper, but not make its PDF"]);
+});
+
 test("a server error does not blame the session", async (t) => {
   const fixture = loadController(null, { respond: () => answer(500, {}), section: SECTION });
   t.after(() => fixture.dom.window.close());
