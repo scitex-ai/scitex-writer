@@ -45,7 +45,15 @@ function scene() {
         kept.set(one.id, one);
         return one;
       }),
-    edit: ({ id, ...change }) => ask(() => Object.assign(kept.get(id), change)),
+    edit: ({ id, answer, mark, ...change }) =>
+      ask(() => {
+        const one = Object.assign(kept.get(id), change);
+        one.answers ??= [];
+        if (answer && !one.answers.some((said) => said.mark === mark))
+          one.answers.push({ text: answer, mark, name: "Ada", agent: false });
+        if (server.loses) throw Object.assign(new Error("the reply was lost"), { status: 502 });
+        return one;
+      }),
     remove: (id) =>
       ask(() => {
         if (!kept.delete(id)) throw Object.assign(new Error("gone"), { status: 404 });
@@ -247,4 +255,38 @@ test("an answer from before the new PDF does not name it", async () => {
   keeping.add("manuscript", drawn());
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal([...kept.values()][0].build, "two");
+});
+
+const answersOf = (kept) => [...kept.values()].flatMap((one) => (one.answers ?? []).map(({ text }) => text));
+
+test("answers reach the paper in their order", async () => {
+  const { keeping, kept, settle } = scene();
+  keeping.add("manuscript", drawn());
+  keeping.answer("ann:1", "One cycle.");
+  keeping.answer("ann:1", "Or two.");
+  await settle();
+  assert.deepEqual(answersOf(kept), ["One cycle.", "Or two."]);
+});
+
+test("an answer that was not saved is sent again, and stands there once", async () => {
+  const { keeping, kept, server, tick, settle } = scene();
+  keeping.add("manuscript", drawn());
+  await settle();
+  server.loses = true;
+  keeping.answer("ann:1", "One cycle.");
+  await settle();
+  server.loses = false;
+  await tick();
+  assert.deepEqual([answersOf(kept), keeping.unsaved], [["One cycle."], false]);
+});
+
+test("an answer on its way is shown, and only once when the paper has it", async () => {
+  const { keeping, server, settle } = scene();
+  keeping.add("manuscript", drawn());
+  await settle();
+  server.loses = true;
+  keeping.answer("ann:1", "One cycle.");
+  await settle();
+  const [comment] = await keeping.read("manuscript", () => []);
+  assert.deepEqual(Array.from(comment.answers, ({ text }) => text), ["One cycle."]);
 });

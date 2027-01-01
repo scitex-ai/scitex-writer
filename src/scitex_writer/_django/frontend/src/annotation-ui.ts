@@ -39,6 +39,8 @@ export interface AnnotationController {
   setAnnotationStatus?(id: string, status: Annotation["status"]): void;
   /** Whether what is written here is kept with the paper. */
   readonly keepsComments?: boolean;
+  goToPage?(page: number): void;
+  answerAnnotation?(id: string, text: string): void;
   removeAnnotation(id: string): void;
   exportMarkdown(title?: string): string;
 }
@@ -87,7 +89,7 @@ const PEN_TOOLS: readonly ToolSpec[] = [
 ];
 
 function nameOf(name: string, agent = false): string {
-  return agent ? `${name} (${commentText("agent")})` : name;
+  return agent ? `${name} (${commentText("agent")})` : name || commentText("you");
 }
 
 function answerRow({ name, agent, text }: Answer): HTMLElement {
@@ -120,10 +122,13 @@ export function mountAnnotationUI(opts: AnnotationUIOptions): AnnotationUIHandle
   const line = document.createElement("p");
   line.className = "annot-only-here";
   line.setAttribute("role", "status");
+  /** Answers somebody has begun: comment, and the words so far. */
+  const answering = new Map<string, string>();
   window.addEventListener("beforeunload", (event) => {
     const onlyHere = !controller.keepsComments && !exported;
     const waiting = keeping !== "saved";
-    if ((onlyHere && controller.annotations().length > 0) || waiting) event.preventDefault();
+    const begun = [...answering.values()].some((words) => words.trim());
+    if ((onlyHere && controller.annotations().length > 0) || waiting || begun) event.preventDefault();
   });
 
   // --- toolbar: one hamburger, menu holds modes / categories / tools.
@@ -375,9 +380,77 @@ export function mountAnnotationUI(opts: AnnotationUIOptions): AnnotationUIHandle
     }
   }
 
+  /**
+   * Nobody loses the place in a box because somebody else wrote something, and
+   * nobody waits for an answer because the cursor still stands in the question.
+   */
+  function renderAround(inUse: HTMLElement): void {
+    const items = controller.annotations();
+    const at = items.findIndex(({ id }) => id === inUse.dataset.id);
+    if (at < 0) return; // deleted by somebody else: the words stay until the box is left
+    for (const row of panel.querySelectorAll(".annot-row")) if (row !== inUse) row.remove();
+    inUse.before(...items.slice(0, at).map((one) => renderRow(one, false)));
+    inUse.after(...items.slice(at + 1).map((one) => renderRow(one, false)));
+    inUse.dataset.status = items[at].status;
+    for (const answer of inUse.querySelectorAll(".annot-answer")) answer.remove();
+    inUse.querySelector(".annot-row-body")?.after(...(items[at].answers ?? []).map(answerRow));
+    sayWhereKept();
+  }
+
+  /** A button; then a box that stays, with its words, however often the list is drawn. */
+  function replyBox(id: string): HTMLElement {
+    const box = document.createElement("div");
+    box.className = "annot-reply";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn btn-sm";
+    if (!answering.has(id)) {
+      button.classList.add("annot-answer-it");
+      button.textContent = commentText("answer");
+      button.addEventListener("click", () => {
+        answering.set(id, "");
+        const open = replyBox(id);
+        box.replaceWith(open);
+        open.querySelector("textarea")?.focus();
+      });
+      box.append(button);
+      return box;
+    }
+    const words = document.createElement("textarea");
+    words.rows = 2;
+    words.placeholder = commentText("answerHere");
+    words.setAttribute("aria-label", commentText("answer"));
+    words.value = answering.get(id) ?? "";
+    button.textContent = commentText("send");
+    const look = (): void => {
+      answering.set(id, words.value);
+      button.disabled = !words.value.trim();
+    };
+    const send = (): void => {
+      if (button.disabled) return;
+      answering.delete(id);
+      controller.answerAnnotation?.(id, words.value);
+      renderPanel();
+    };
+    look();
+    words.addEventListener("input", look);
+    words.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.isComposing) send();
+      // Opened by mistake: nothing in it, nothing lost.
+      if (event.key === "Escape" && !words.value.trim()) {
+        answering.delete(id);
+        renderPanel();
+      }
+    });
+    button.addEventListener("click", send);
+    box.append(words, button);
+    return box;
+  }
+
   function renderRow(annotation: Annotation, focus: boolean): HTMLElement {
     const row = document.createElement("div");
     row.className = "annot-row";
+    row.dataset.id = annotation.id;
     row.dataset.category = annotation.category;
     row.dataset.status = annotation.status;
     const own = isOwn(annotation);
@@ -418,9 +491,12 @@ export function mountAnnotationUI(opts: AnnotationUIOptions): AnnotationUIHandle
     badge.innerHTML = `<i class="fas ${CATEGORY_ICONS[annotation.category]}"></i> ${
       labelText(CATEGORY_LABELS[annotation.category])
     }`;
-    const page = document.createElement("span");
+    const page = document.createElement("button");
+    page.type = "button";
     page.className = "annot-page";
     page.textContent = `p.${annotation.page}`;
+    page.title = commentText("toPage");
+    page.addEventListener("click", () => controller.goToPage?.(annotation.page));
     const del = iconButton("fa-trash", labelText("Delete comment"));
     del.classList.add("annot-del");
     del.addEventListener("click", () => {
@@ -456,6 +532,7 @@ export function mountAnnotationUI(opts: AnnotationUIOptions): AnnotationUIHandle
       row.append(note);
     }
     row.append(body, ...(annotation.answers ?? []).map(answerRow));
+    if (controller.keepsComments && controller.answerAnnotation) row.append(replyBox(annotation.id));
     if (controller.keepsComments && opts.onPropose) {
       const propose = document.createElement("button");
       propose.type = "button";
@@ -504,9 +581,11 @@ export function mountAnnotationUI(opts: AnnotationUIOptions): AnnotationUIHandle
       renderPanel(annotation.id);
     },
     refresh() {
-      // Nobody loses the place in a box because somebody else wrote something.
-      if (panel.contains(document.activeElement)) return;
-      renderPanel();
+      const inUse = panel.contains(document.activeElement)
+        ? document.activeElement?.closest<HTMLElement>(".annot-row")
+        : null;
+      if (inUse) renderAround(inUse);
+      else renderPanel();
     },
     setKeeping(state) {
       keeping = state;

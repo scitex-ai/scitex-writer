@@ -198,6 +198,17 @@
 .annot-row-head > :not(button) + button {
   margin-left: auto;
 }
+.annot-row-head > .annot-page {
+  margin-left: 0;
+  padding: 8px 6px;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.annot-row-head > .annot-page + button {
+  margin-left: auto;
+}
 .annot-row-body {
   display: flex;
   align-items: flex-start;
@@ -228,6 +239,30 @@
   padding-left: 8px;
   border-left: 2px solid var(--border-color);
 }
+.annot-reply {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  margin: 6px 0 0 8px;
+}
+.annot-reply textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  resize: vertical;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 13px;
+}
+.annot-reply button {
+  flex: none;
+  min-height: 36px;
+  padding: 0 12px;
+}
+.annot-reply textarea:focus,
 .annot-text:focus {
   outline: 2px solid var(--accent);
   outline-offset: -1px;

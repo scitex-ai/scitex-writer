@@ -11,7 +11,9 @@ import {
 } from "@scitex/sdk/ui/monaco-editor";
 
 import {
+  PERSON,
   PROJECT_DIR,
+  PROJECT_ID,
   commentsAddress,
   listFigures,
   listTables,
@@ -49,6 +51,7 @@ import { PhoneBars } from "./phone-bars";
 import { PDFViewer } from "./pdf-viewer";
 import { type AnnotationUIHandle, mountAnnotationUI } from "./annotation-ui";
 import { CommentKeeping } from "./comment-keeping";
+import { NewComments, SeenComments } from "./new-comments";
 import { CompileController } from "./compile";
 import { InsertPanel, type InsertPaneId } from "./insert-panel";
 import { DetailsPanel } from "./details-panel";
@@ -178,6 +181,7 @@ async function bootstrap(): Promise<void> {
   // forwarded through a mutable handle so the two can be wired in either order.
   const pdfContainer = root.querySelector<HTMLElement>("#pdf-container");
   let annotationUI: AnnotationUIHandle | null = null;
+  let newComments: NewComments | null = null;
   const commentKeeping = new CommentKeeping(commentsAddress, (state) =>
     annotationUI?.setKeeping(state),
   );
@@ -186,7 +190,10 @@ async function bootstrap(): Promise<void> {
         container: pdfContainer,
         onAnnotate: (annotation) => annotationUI?.onAnnotate(annotation),
         keeping: commentKeeping,
-        onComments: () => annotationUI?.refresh(),
+        onComments: () => {
+          annotationUI?.refresh();
+          newComments?.set(pdf?.annotations() ?? []);
+        },
       })
     : null;
   pdf?.renderPlaceholder();
@@ -212,10 +219,15 @@ async function bootstrap(): Promise<void> {
   }
 
   // What the others write beside the PDF, while somebody looks at this window.
-  const newerComments = () => {
-    if (document.visibilityState === "visible") void pdf?.refreshComments();
+  // One question at a time: a slow site is not asked again before it has answered.
+  let askedAt = 0;
+  const newerComments = async () => {
+    if (document.visibilityState !== "visible" || Date.now() - askedAt < 20_000) return;
+    askedAt = Date.now();
+    await pdf?.refreshComments();
+    askedAt = 0;
   };
-  window.setInterval(newerComments, 20_000);
+  window.setInterval(newerComments, 3_000);
   document.addEventListener("visibilitychange", newerComments);
 
   // Details right panel (Hints / Compilation / Overleaf / Prism / Project /
@@ -299,6 +311,16 @@ async function bootstrap(): Promise<void> {
   // what they own. No bottom action bar: Save/Log/Compile live in the
   // toolbar row on every viewport, so there is nothing to forward here.
   const phoneBars = new PhoneBars(root, () => sections?.arrange());
+  // After the bars: they write the words of their buttons anew.
+  if (annotPanel) {
+    newComments = new NewComments(
+      new SeenComments(`writer-seen-comments:${PERSON}:${PROJECT_ID || PROJECT_DIR}`),
+      root.querySelectorAll<HTMLElement>(
+        '#writer-mobile-panes [data-mobile-pane="preview"], #insert-bar [data-pane="pdf"]',
+      ),
+      annotPanel,
+    );
+  }
   const mobile = new MobileLayout(root, {
     onPaneChange: (pane) => {
       phoneBars.paneChanged(pane);

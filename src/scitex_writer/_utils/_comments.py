@@ -135,6 +135,12 @@ def _answer(value) -> str:
     return value
 
 
+def _mark(value) -> str:
+    if not isinstance(value, str) or len(value) > 64:
+        raise ValueError("no such answer")
+    return value
+
+
 #: What can be changed later, and how it is checked.
 _CHANGES: dict[str, Callable] = {
     "text": _text,
@@ -181,11 +187,15 @@ class Comments:
         return new
 
     def edit(self, number: str, asked: dict, by: str, agent: bool = False) -> dict:
-        """An ``answer`` comes to those there are. Raises ``LookupError`` when somebody has deleted it meanwhile."""
+        """An ``answer`` comes to those there are, once for each ``mark`` of who sent it.
+
+        Raises ``LookupError`` when somebody has deleted the comment meanwhile.
+        """
         new = {name: _CHANGES[name](asked[name]) for name in _CHANGES if name in asked}
         if not new:
             raise ValueError("nothing to change")
         words, changed = new.pop("answer", None), {}
+        mark = _mark(asked.get("mark", ""))
 
         def change(comments: list[dict]) -> None:
             comment = _find(comments, number)
@@ -195,11 +205,17 @@ class Comments:
             if words is not None:
                 answers = comment.setdefault("answers", [])
                 # The site took it and its reply was lost: the same comes again.
-                last = answers[-1] if answers else {}
-                if (last.get("by"), last.get("text")) != (by, words):
+                # Without a mark only the last one can tell.
+                last = {name: answers[-1][name] for name in ("by", "text")} if answers else {}
+                if mark:
+                    again = any((one["by"], one.get("mark")) == (by, mark) for one in answers)
+                else:
+                    again = last == {"by": by, "text": words}
+                if not again:
                     if len(answers) >= ANSWERS:
                         raise TooMany(f"a comment has at most {ANSWERS} answers")
-                    answers.append({"by": by, "agent": agent, "at": now, "text": words})
+                    said = {"by": by, "agent": agent, "at": now, "text": words}
+                    answers.append({**said, "mark": mark} if mark else said)
             comment.update(new, changed_at=now)
             changed.update(comment)
 

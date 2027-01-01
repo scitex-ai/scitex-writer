@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Under each comment beside the PDF there is a box to answer. An open page shows what others
+  answer within seconds, and the PDF button says how many are new.
 - Before a site stops its server it can have every shared text saved, and hears which could not
   be (`save_and_close_rooms` in `scitex_writer._django.live_editing`).
 

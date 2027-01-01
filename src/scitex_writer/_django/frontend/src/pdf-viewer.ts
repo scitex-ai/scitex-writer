@@ -97,6 +97,8 @@ export class PDFViewer {
   private readonly onComments?: () => void;
   /** The PDF whose comments are kept; empty for the preview of a section. */
   private keptPaper = "";
+  /** Of which PDF the comments on the screen are. */
+  private commentsOf = "";
   private activeCategory: AnnotationCategory = "highlight";
   private activeTool: AnnotationTool = "highlight";
   private currentMode: EditorMode = "read";
@@ -161,6 +163,7 @@ export class PDFViewer {
   async load(paper: string): Promise<boolean> {
     this.currentDocType = paper;
     this.keptPaper = this.keeping ? paper : "";
+    this.commentsOf = "";
     const [docType, language] = paper.split(".");
     const chosen = language ? `&language=${encodeURIComponent(language)}` : "";
     return this.loadResource(`api/pdf?doc_type=${encodeURIComponent(docType)}${chosen}`);
@@ -168,7 +171,7 @@ export class PDFViewer {
 
   async loadPreview(previewId: string): Promise<boolean> {
     this.currentDocType = `section-${previewId}`;
-    this.keptPaper = "";
+    this.keptPaper = this.commentsOf = "";
     return this.loadResource(`api/preview/pdf?preview_id=${encodeURIComponent(previewId)}`);
   }
 
@@ -332,6 +335,9 @@ export class PDFViewer {
     try {
       const newer = await this.keeping.read(paper, () => this.store.list());
       if (!newer || paper !== this.keptPaper) return;
+      // Nothing new: who marks words in the list to copy them keeps the marking.
+      if (this.commentsOf === paper && this.store.isSame(newer)) return;
+      this.commentsOf = paper;
       this.store.replaceAll(newer);
       this.echoMarks();
       this.onComments?.();
@@ -363,6 +369,12 @@ export class PDFViewer {
     this.store.update(id, { status });
     if (this.keptPaper) this.keeping?.change(id, { status });
     this.echoMarks();
+  }
+
+  answerAnnotation(id: string, text: string): void {
+    const said = this.keptPaper ? this.keeping?.answer(id, text) : undefined;
+    const answers = this.store.list().find((one) => one.id === id)?.answers ?? [];
+    if (said) this.store.update(id, { answers: [...answers, said] });
   }
 
   removeAnnotation(id: string): void {

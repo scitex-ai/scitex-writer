@@ -103,6 +103,29 @@ def test_a_comment_only_its_writer_answered_is_gone(comments):
     assert comments.all() == []
 
 
+def test_an_answer_sent_again_after_another_one_stands_there_once(comments):
+    # Arrange: its reply was lost, and Ada was faster than the second try
+    number = comments.add(MARK, "ada")["id"]
+    said = {"answer": "Agreed.", "mark": "m1"}
+    comments.edit(number, said, "bob")
+    comments.edit(number, {"answer": "Thank you.", "mark": "m2"}, "ada")
+    # Act
+    comments.edit(number, said, "bob")
+    # Assert
+    texts = [one["text"] for one in comments.all()[0]["answers"]]
+    assert texts == ["Agreed.", "Thank you."]
+
+
+def test_the_same_words_said_twice_are_two_answers(comments):
+    # Arrange
+    number = comments.add(MARK, "ada")["id"]
+    comments.edit(number, {"answer": "Yes.", "mark": "m1"}, "bob")
+    # Act
+    comments.edit(number, {"answer": "Yes.", "mark": "m2"}, "bob")
+    # Assert
+    assert len(comments.all()[0]["answers"]) == 2
+
+
 @pytest.mark.parametrize(
     "said, kept",
     [
