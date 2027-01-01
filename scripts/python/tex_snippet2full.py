@@ -166,7 +166,13 @@ def in_frontmatter(body_content: str) -> str:
 
 
 def wrap_in_project_preamble(
-    body_content: str, color_mode: str, project_root: str, document: str, *, inputs=None, observe=None
+    body_content: str,
+    color_mode: str,
+    project_root: str,
+    document: str,
+    *,
+    inputs=None,
+    observe=None,
 ) -> str:
     """Wrap body content in the preamble the project's full compile uses.
 
@@ -234,7 +240,11 @@ def document_text(root: Path, document: str, *, inputs=None) -> str:
     """The title and the sections of ``document``, as far as they can be read."""
     contents = root / document / "contents"
     sources = [root / "00_shared" / "title.tex"]
-    sources += inputs.sections(contents) if inputs is not None else sorted(contents.glob("*.tex"))
+    sources += (
+        inputs.sections(contents)
+        if inputs is not None
+        else sorted(contents.glob("*.tex"))
+    )
     parts = []
     for source in sources:
         try:
@@ -285,6 +295,9 @@ def main():
         "--document",
         default="01_manuscript",
         help="Document directory whose base.tex preamble is used (default: 01_manuscript)",
+    )
+    parser.add_argument(
+        "--stage-preview-inputs", action="store_true", help=argparse.SUPPRESS
     )
     args = parser.parse_args()
 
@@ -337,6 +350,10 @@ def main():
     # Write output
     output_path = Path(args.output)
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    if args.stage_preview_inputs and args.project_root:
+        from _preview_runtime import stage_deferred_inputs
+
+        stage_deferred_inputs(result, root, output_path)
     output_path.write_text(result, encoding="utf-8")
 
     print(f"Document written: {args.output}")

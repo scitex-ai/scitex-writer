@@ -350,6 +350,7 @@ def compile_content(
                         str(Path(preamble_dir).resolve()),
                         "--document",
                         document or DOCUMENT_DIRS[0],
+                        "--stage-preview-inputs",
                     ]
                 )
 

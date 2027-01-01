@@ -6,6 +6,7 @@ from pathlib import Path
 
 from _cjk_text import CjkNotPossible, prepare_cjk
 from _engine_macros import inject_engine_macros
+from _preview_runtime import MAX_BYTES, MAX_INPUTS, deferred_inputs
 from _project_preamble import PreambleUnavailable
 from _symbol_text import prepare_symbols
 from selected_preview_inputs import Inputs
@@ -55,7 +56,7 @@ def capture_preamble(workspace, document, body, color, in_slot):
             return super().read(path, errors=errors)
 
     inputs = (WorkerInputs if in_slot else Inputs)(
-        capture_root, max_bytes=8 * 1024**2, max_entries=20_000
+        capture_root, max_bytes=MAX_BYTES, max_entries=MAX_INPUTS
     )
 
     def observe(path, present):
@@ -78,6 +79,10 @@ def capture_preamble(workspace, document, body, color, in_slot):
             except FileNotFoundError:
                 continue
         prepared = wrap_body_content(body, color, "\n".join(fallback))
+    for _ in deferred_inputs(
+        prepared, lambda name: inputs.read(workspace / name, errors="replace")
+    ):
+        pass
     beside = document_text(workspace, document, inputs=inputs)
     try:
         prepared = prepare_cjk(
