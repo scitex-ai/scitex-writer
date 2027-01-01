@@ -133,6 +133,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Who compared two texts and saved the own one, while somebody else wrote just then, got
+  the words taken over from the other person twice.
 - `pip install 'scitex-writer[all]'` brings what `scitex-writer sections` needs. The
   command asked for this install, and it did not help.
 - A paper in which no `runtime` folder can be made opens and saves. Proposals are not

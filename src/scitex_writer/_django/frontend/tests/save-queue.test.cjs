@@ -901,6 +901,54 @@ test("what met a newer file can still be handed over", async () => {
   assert.deepEqual([taken, queue.inConflict], [true, false]);
 });
 
+test("words of theirs in a text that could not be saved do not count as own", async () => {
+  // Arrange: changed once more between the comparison and the save
+  const server = new Server();
+  const { queue, theirs } = await compared(server);
+  server.write(FILE, "theirs, once more");
+  // Act
+  await queue.saveOn(theirs, "theirs and mine");
+  // Assert
+  assert.deepEqual([queue.stored, queue.inConflict], ["theirs", true]);
+});
+
+test("a text put together in the comparison is handed over by nobody but the person", async () => {
+  // Arrange
+  const { queue, theirs } = await compared(new Server());
+  queue.typedInComparison("theirs and mine", theirs.content);
+  // Act
+  const taken = await queue.handOver(() => true);
+  // Assert
+  assert.deepEqual([taken, queue.inConflict, queue.stored], [false, true, "theirs"]);
+});
+
+test("who goes back without a change has the own text as before the comparison", async () => {
+  // Arrange
+  const { queue, theirs } = await compared(new Server());
+  const { stored, compared: before } = queue;
+  queue.typedInComparison("theirs and mine", theirs.content);
+  // Act
+  queue.typedInComparison("mine", stored, before);
+  const given = [];
+  const taken = await queue.handOver((began, typed) => given.push(began, typed) > 0);
+  // Assert
+  assert.deepEqual([taken, given], [true, ["base", "mine"]]);
+});
+
+test("a page loaded anew asks about a text from the comparison, with theirs as its beginning", async () => {
+  // Arrange
+  const server = new Server();
+  const { queue, storage } = await page(server);
+  queue.typed("mine");
+  server.write(FILE, "theirs");
+  await queue.flush();
+  queue.typedInComparison("theirs and mine", "theirs");
+  // Act
+  const again = await page(server, storage);
+  // Assert
+  assert.deepEqual([server.text(), again.opened.restored, again.asked()], ["theirs", false, ["theirs and mine"]]);
+});
+
 test("text that may have arrived already is not handed over", async () => {
   // Arrange
   const server = new Server();

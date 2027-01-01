@@ -1110,6 +1110,45 @@ def test_who_compares_two_texts_does_not_lay_an_older_one_over_the_shared_one(si
     assert "Newer." in site.section.read_text()
 
 
+def _saves_what_is_asked_about(page):
+    """Where the page still asks, the person compares once more and saves."""
+    if page.locator('.changed-file-line [data-choice="compare"]').is_visible():
+        choose(page, "compare")
+        page.locator('.compare-texts [data-choice="saveThis"]').click()
+
+
+@pytest.mark.parametrize("choice", ["saveThis", "back"])
+def test_words_taken_over_in_the_comparison_do_not_come_twice(site, choice):
+    """The own side has the words of the other, and the file changes once more just then."""
+    # Arrange
+    ada = site.open("1")
+    late = site.open("2", script=HELD_BACK, joined=False)
+    with _saves_after(late):
+        write(late, "Late.")
+        write(ada, "Early.")
+        wait_saved(ada)
+    wait_line(late, "compare")
+    choose(late, "compare")
+    late.locator(".compare-texts .modified .view-line").first.wait_for()
+    late.locator(".compare-texts .modified textarea").first.focus()
+    late.keyboard.press("Control+End")
+    late.keyboard.insert_text("Checked.")
+    write(ada, "Newer.")
+    wait_saved(ada)
+    # Act
+    late.locator(f'.compare-texts [data-choice="{choice}"]').click()
+    late.evaluate("window.letGo()")
+    late.wait_for_timeout(3000)
+    _saves_what_is_asked_about(late)
+    late.wait_for_function(LIVE)
+    wait_saved(late)
+    wait_saved(ada)
+    # Assert
+    written = site.section.read_text()
+    words = ("Early.", "Newer.", "Late.", "Checked.")
+    assert [written.count(word) for word in words] == [1, 1, 1, 1], written
+
+
 @pytest.mark.parametrize("choice", [["keepCopy"], ["takeTheirs", "sureYes"]])
 def test_after_the_choice_the_page_comes_into_the_text(site, choice):
     # Arrange: both changed the same word, so the page asks and joins nothing

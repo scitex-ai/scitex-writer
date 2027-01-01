@@ -36,7 +36,7 @@ jobs:
           packages=(
             texlive-latex-extra texlive-fonts-recommended texlive-fonts-extra
             texlive-science texlive-publishers texlive-bibtex-extra
-            texlive-xetex texlive-lang-japanese texlive-extra-utils
+            texlive-xetex texlive-lang-japanese texlive-lang-chinese texlive-extra-utils
             latexmk latexdiff cm-super fonts-noto-cjk
             latex-cjk-common latex-cjk-japanese latex-cjk-japanese-wadalab
             poppler-utils ghostscript imagemagick parallel postgresql

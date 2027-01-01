@@ -46,7 +46,9 @@ dependencies = [
     # through LivePaper's public provider.
     "scitex-sdk>=0.5.40",
     "click>=8.0",
-    "fastmcp>=2.0.0",
+    # FLOOR IS 3.4: where another package forbids fastmcp 4, pip went back as far as
+    # 2.10, which fails on import with pydantic 2.14.
+    "fastmcp>=3.4",
     # FLOOR IS 0.67.0: an unset SCITEX_STORE_DSN resolves to the per-user
     # local store, not a fleet host (scitex-writer#516 / scitex-dev#1111);
     # below it a compile wrote claims to `scitex-primary` without being told.

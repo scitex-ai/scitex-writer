@@ -954,6 +954,7 @@ export class FileSaving {
     const { compareTexts } = await import("./compare-texts");
     const { withMissing } = await import("./missing-words");
     if (opening !== this.opening || this.live) return;
+    const { stored: began, compared } = this.queue;
     // My side has their words too: what goes away there, the person takes away.
     const both = withMissing(theirs.content, this.editor.getValue(), this.queue.stored).text;
     const { mine, choice } = await compareTexts(
@@ -961,13 +962,13 @@ export class FileSaving {
       theirs.content,
       both,
       { theirs: theirs.changedAt, mine: this.queue.typedAt },
-      (typed) => this.queue.typed(typed),
+      (typed) => this.queue.typedInComparison(typed, theirs.content),
     );
     if (opening !== this.opening || this.live) return;
     if (choice === "save" || mine !== both) {
       if (mine !== this.editor.getValue()) this.show(mine, true);
-      this.queue.typed(mine);
-    } else this.queue.typed(this.editor.getValue());
+      this.queue.typedInComparison(mine, theirs.content);
+    } else this.queue.typedInComparison(this.editor.getValue(), began, compared);
     if (choice === "save") {
       const { missing } = withMissing(mine, theirs.content);
       await this.saveOn(theirs, mine, missing);

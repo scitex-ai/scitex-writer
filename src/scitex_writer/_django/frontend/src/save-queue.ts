@@ -120,6 +120,8 @@ export interface Conflict {
   missed?: boolean;
   /** The kept text only lacks words that stand here, and nobody knows why. */
   shorter?: boolean;
+  /** The own text was put together in the comparison; what it leaves out waits for the person. */
+  compared?: boolean;
 }
 
 export interface SaveQueueEvents {
@@ -349,6 +351,23 @@ export class SaveQueue {
     }
   }
 
+  /**
+   * The own text as the comparison has it. Their words are in it, so it goes on from
+   * `began`, their text: from the older one those words would count as own, and come twice.
+   */
+  typedInComparison(text: string, began: string, compared = true): void {
+    if (this.file && this.conflict) {
+      this.file.saved = began;
+      this.conflict = { ...this.conflict, compared };
+    }
+    this.typed(text);
+  }
+
+  /** Whether the own text was put together in the comparison, and is not saved. */
+  get compared(): boolean {
+    return this.conflict?.compared === true;
+  }
+
   /** Counted from the first key that is not kept, not from the last one. */
   private async keepSoon(): Promise<void> {
     if (this.keeping) return;
@@ -395,12 +414,13 @@ export class SaveQueue {
   /**
    * Give what is typed and not saved to `take`, with the text it began from.
    * Nothing is open here when it was taken. Not while a save is on its way, or
-   * may have arrived: then the same letters could come twice.
+   * may have arrived: then the same letters could come twice. Nor what the
+   * person put together in the comparison: what it takes away is not decided.
    */
   handOver(take: (began: string, typed: string) => boolean): Promise<boolean> {
     return this.serial(() => {
       const file = this.file;
-      if (!file || file.sent.length > 0 || this.conflict?.gone) return false;
+      if (!file || file.sent.length > 0 || this.conflict?.gone || this.compared) return false;
       if (!take(file.saved, file.text)) return false;
       this.drafts.drop(file.path);
       if (this.file === file) this.close();
@@ -484,7 +504,9 @@ export class SaveQueue {
         const now = await this.read(file.path);
         if (now?.content !== theirs.content) {
           // Changed once more, or gone: the person has not seen that yet.
+          file.text = text;
           this.stop({}, !now);
+          this.typedInComparison(text, theirs.content);
           return "";
         }
         if (keepTheirs) copy = await this.saveCopy(file.path, theirs.content);
