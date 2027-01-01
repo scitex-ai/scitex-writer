@@ -30,6 +30,8 @@ import subprocess
 from pathlib import Path
 from typing import Collection, List, Optional
 
+from scitex_sdk.file_versions import FileBusy
+
 from ..._compile._unwritten import example_figures
 from ..._utils._figure_image import (
     is_placeholder_jpg,
@@ -50,6 +52,7 @@ from ..._utils._figure_made_from import (
     read_mark,
     save_marked,
 )
+from ..._utils._manuscript_lock import RuntimeClosed
 from ..._utils._unwritten_caption import without_placeholder
 from ..._utils._workspace_files import WorkspaceFiles
 
@@ -193,6 +196,28 @@ def _is_default_caption(text: str) -> bool:
     return without_placeholder("\n".join(code)).strip() in ("", r"\caption{}")
 
 
+def _is_empty_legend(tex_file: Path) -> bool:
+    return _is_default_caption(tex_file.read_text(encoding="utf-8", errors="replace"))
+
+
+def _delete_empty_legend(tex_file: Path) -> bool:
+    """Delete it if it is still empty once nobody is saving; say whether it went.
+
+    A save takes the same lock, so no first words come between the look and the
+    end. Where ``runtime`` is closed to this account there is no lock to wait
+    for, and the compile goes on as it did before there was one.
+    """
+    try:
+        with WorkspaceFiles(tex_file.parent).draft_lock(tex_file.name):
+            empty = _is_empty_legend(tex_file)
+            if empty:
+                tex_file.unlink()
+            return empty
+    except RuntimeClosed:
+        tex_file.unlink()
+        return True
+
+
 def cleanup_panel_captions(
     caption_media_dir: Path, warnings: Optional[List[str]] = None
 ) -> int:
@@ -208,15 +233,16 @@ def cleanup_panel_captions(
         letter = panel_letter(tex_file.stem)
         if letter is None:
             continue
-        # A save takes the same lock: no first words come between the look and the end.
-        with WorkspaceFiles(caption_media_dir).draft_lock(tex_file.name):
-            empty = _is_default_caption(
-                tex_file.read_text(encoding="utf-8", errors="replace")
-            )
-            if empty:
-                tex_file.unlink()
-        if empty:
-            removed += 1
+        if _is_empty_legend(tex_file):
+            try:
+                removed += _delete_empty_legend(tex_file)
+            except FileBusy:
+                if warnings is not None:
+                    warnings.append(
+                        f"The empty legend {tex_file.name} was left in place: the "
+                        f"paper was being saved just then. The next compile "
+                        f"deletes it."
+                    )
         elif warnings is not None:
             stem = tex_file.stem
             number = stem[: stem.index(letter)]
