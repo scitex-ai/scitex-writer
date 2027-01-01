@@ -75,7 +75,8 @@ def with_live_editing(application, ask=None):
     from .._together._socket import Rooms, serve
 
     global _on, _rooms
-    _on, _rooms = True, Rooms()
+    # One for the process: the rooms of an earlier call are not to be forgotten.
+    _on, _rooms = True, _rooms or Rooms()
     together = serve(partial(ask_host, ask or application), _rooms)
 
     async def both(scope, receive, send):

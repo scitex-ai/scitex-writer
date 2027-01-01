@@ -623,6 +623,70 @@ def test_the_signal_may_come_from_another_thread(paper):
     assert seen == ([], START + "More.")
 
 
+def test_a_stop_names_the_room_that_was_closed_before_it_could_be_saved(paper):
+    # Arrange
+    async def scene():
+        ada = Browser(paper.serve)
+        await until(lambda: str(ada.text) == START)
+        [room] = paper.rooms.open.values()
+        room.store = Refused(paper.file, paper.keep)
+        ada.type("More.")
+        await asyncio.sleep(0.05)
+        await ada.go()
+        closed = await until(lambda: not paper.rooms.open)
+        return closed, await paper.rooms.save_and_close()
+
+    # Act
+    seen = asyncio.run(scene())
+    # Assert
+    assert seen == (True, [(paper.file, True)])
+
+
+def test_a_stop_waits_for_a_program_that_is_writing_the_file(paper):
+    # Arrange
+    async def scene():
+        ada = Browser(paper.serve)
+        await until(lambda: str(ada.text) == START)
+        ada.type("More.")
+        await until(lambda: paper.file.read_text() == START + "More.")
+        await asyncio.sleep(0.1)
+        paper.file.write_text("")
+        later = asyncio.get_running_loop().call_later
+        later(0.3, paper.file.write_text, START + "More. Theirs.")
+        return await paper.rooms.save_and_close(), paper.file.read_text()
+
+    # Act
+    seen = asyncio.run(scene())
+    # Assert
+    assert seen == ([], START + "More. Theirs.")
+
+
+class FullAtTheEnd(PathStore):
+    def change(self, change):
+        raise OSError(28, "No space left on device")
+
+    set_aside = change
+
+
+def test_a_last_save_that_fails_in_the_closing_is_named(paper):
+    # Arrange: another program changed the file, and now the disk is full
+    async def scene():
+        ada = Browser(paper.serve)
+        await until(lambda: str(ada.text) == START)
+        ada.type("More.")
+        await until(lambda: paper.file.read_text() == START + "More.")
+        await asyncio.sleep(0.1)
+        [room] = paper.rooms.open.values()
+        room.store = FullAtTheEnd(paper.file, paper.keep)
+        paper.file.write_text("Theirs. " + START)
+        return await paper.rooms.save_and_close(within=0.5)
+
+    # Act
+    seen = asyncio.run(scene())
+    # Assert
+    assert seen == [(paper.file, True)]
+
+
 # ---- a host that does not answer
 
 

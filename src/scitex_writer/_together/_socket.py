@@ -92,6 +92,8 @@ class Rooms:
         self._looking: dict[Path, asyncio.Task] = {}
         #: A clock that runs, or the closing itself; both can be called off.
         self._closing: dict[Path, asyncio.TimerHandle | asyncio.Task] = {}
+        #: Closed while their file had not all; and whether the state beside it has.
+        self._left_unsaved: dict[Path, bool] = {}
         self.stopping = False
         self._loop: Optional[asyncio.AbstractEventLoop] = None
 
@@ -106,6 +108,7 @@ class Rooms:
             if b"\r" in place.store.read():
                 raise OtherLineEnds
             self.open[file] = Room(place.store)
+            self._left_unsaved.pop(file, None)
             try:
                 place.store.forget_old(FORGET_AFTER_S, all_in_the_file)
             except Exception as error:  # no reason to keep anybody out
@@ -148,10 +151,19 @@ class Rooms:
             return self.left(file)
         del self.open[file]
         self._looking.pop(file).cancel()
+        self._close_room(file, room)
+
+    def _close_room(self, file: Path, room: Room) -> bool:
+        """Close it; whether its file has all. If not, the next stop names it."""
         try:
-            room.close()
+            room.close()  # a save that fails in here is only logged there
         except Exception as error:
             log.warning("a room could not be saved: %s", type(error).__name__)
+            self._left_unsaved[file] = room.all_kept
+            return False
+        if not room.all_in_file:
+            self._left_unsaved[file] = room.all_kept
+        return room.all_in_file
 
     async def save_and_close(self, within: float = LAST_SAVE_S) -> list[NotSaved]:
         """Before the server stops: save every room, and name those that could not be saved.
@@ -184,8 +196,9 @@ class Rooms:
             for (file, room), save in zip(rooms.items(), saves)
             if not (save.done() and save.result())
         ]
+        unsaved += [NotSaved(*one) for one in self._left_unsaved.items() if one[0] not in rooms]
         if unsaved:
-            log.warning("%d of %d texts could not be saved", len(unsaved), len(rooms))
+            log.warning("%d texts could not be saved", len(unsaved))
         return unsaved
 
     async def _last_save(self, file: Path, room: Room, end: float) -> bool:
@@ -201,11 +214,10 @@ class Rooms:
                 return True
             del self.open[file]
             self._looking.pop(file).cancel()
-            room.close()
+            return self._close_room(file, room)
         except Exception as error:
             log.warning("a room could not be saved: %s", type(error).__name__)
             return False
-        return True
 
     def open_again(self) -> None:
         """The server does not stop after all."""

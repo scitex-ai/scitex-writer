@@ -181,7 +181,9 @@ class Room:
 
     @property
     def all_in_file(self) -> bool:
-        return self.saved and not self._busy and str(self.text) == self.on_disk
+        # ``_seen``: the file had something else at the last look, perhaps half written.
+        steady = self._seen is None
+        return self.saved and steady and not self._busy and str(self.text) == self.on_disk
 
     @property
     def all_kept(self) -> bool:

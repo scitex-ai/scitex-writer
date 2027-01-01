@@ -81,6 +81,15 @@ def test_after_the_signal_a_page_is_told_that_the_server_is_away(site):
     assert codes == [4503]
 
 
+def test_a_second_application_forgets_no_room_of_the_first(site):
+    # Arrange
+    first = live_editing._rooms
+    # Act
+    live_editing.with_live_editing(site)
+    # Assert
+    assert live_editing._rooms is first
+
+
 def test_a_process_without_the_rooms_does_not_say_that_all_is_saved():
     # Arrange
     signal = live_editing.save_and_close_rooms
