@@ -2,20 +2,13 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import pytest
 
 from scitex_writer._utils._csv_table import render_csv_table
 
-pytestmark = [
-    pytest.mark.e2e,
-    pytest.mark.skipif(
-        os.environ.get("RUN_E2E") != "1",
-        reason="e2e needs RUN_E2E=1 (real subsystems, slower than unit)",
-    ),
-]
+pytestmark = pytest.mark.e2e
 
 
 def test_csv_renders_a_complete_latex_table_float(tmp_path: Path) -> None:
