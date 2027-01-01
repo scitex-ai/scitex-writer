@@ -3,7 +3,7 @@
  * Status lamp (green/yellow/red), log drawer, preview-full toggle.
  */
 
-import { apiPost, apiGet } from "./api";
+import { HttpError, apiPost, apiGet } from "./api";
 import {
   type CompileDiagnostics,
   type JumpToLocation,
@@ -103,6 +103,9 @@ interface CompileOptions {
   onStatusChange?: (mode: CompileMode, status: LampStatus) => void;
 }
 
+/** The server itself waits some seconds each time before it says that one is still ending. */
+const ASKS_AGAIN = 20;
+const ASK_AGAIN_MS = 500;
 /** What a file of 00_shared goes into. */
 const DOCUMENTS = ["manuscript", "supplementary", "revision"];
 
@@ -297,13 +300,26 @@ export class CompileController {
       // What is saved from here on is not in the PDF.
       this.beingRenewed = this.olderPapers.delete(paper) ? paper : "";
       const { effectivePdfDarkMode } = await import("./pdf-theme");
-      const { status } = await apiPost<{ status: string }>("api/compile", {
+      const asked = {
         doc_type: docType,
         ...(language ? { language } : {}),
         draft: false,
         dark_mode: effectivePdfDarkMode(),
         ...(quiet ? { by_itself: true } : {}),
-      });
+      };
+      let status = "";
+      for (let left = ASKS_AGAIN; ; left -= 1) {
+        try {
+          ({ status } = await apiPost<{ status: string }>("api/compile", asked));
+          break;
+        } catch (err) {
+          // One made by itself was called off and has not ended yet.
+          const ending = err instanceof HttpError && err.body.code === "making_way";
+          if (!ending || !left) throw err;
+          await new Promise((resolve) => window.setTimeout(resolve, ASK_AGAIN_MS));
+          if (turn !== this.turn) return;
+        }
+      }
       if (turn !== this.turn) return; // the button was pressed meanwhile
       // Kept, or begun by somebody else: it may be without the last change.
       if (status === "kept" || status === "running" || status === "off") this.putBack();
@@ -579,6 +595,7 @@ export class CompileController {
           }
         }
       } catch (err) {
+        if (turn !== this.turn) return; // the button was pressed meanwhile
         this.makesWhole = false;
         this.putBack();
         if (this.mode === "full" && !this.quiet) this.showRequestFailure(err);

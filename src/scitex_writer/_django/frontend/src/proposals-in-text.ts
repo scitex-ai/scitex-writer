@@ -78,6 +78,12 @@ export class ProposalsInText {
     void this.look();
   }
 
+  /** From the list of proposals: to the first one in this section. */
+  async showFirst(): Promise<void> {
+    await this.look();
+    this.show(0);
+  }
+
   async look(): Promise<void> {
     if (!this.path || this.busy) return;
     const asked = ++this.asked;

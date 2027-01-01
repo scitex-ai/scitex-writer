@@ -612,7 +612,9 @@ async function bootstrap(): Promise<void> {
     const selected = model && selection ? model.getValueInRange(selection) : "";
     const base = currentPath ? saving.proposalBase(currentPath) : undefined;
     const section = currentPath && base ? { path: currentPath, selected, base } : null;
-    openProposals(section, thread, () => void inText.look());
+    openProposals(section, thread, () => void inText.look(), (path) => {
+      void openFile(path).then(() => inText.showFirst());
+    });
   }
   const asHistory = (pane: HTMLElement): HTMLElement => {
     const changes = document.createElement("div");

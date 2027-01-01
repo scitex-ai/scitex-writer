@@ -26,13 +26,11 @@ CSV-to-LaTeX), and verifiable claims linked to session hashes.
 > [09_length-limits.md](09_length-limits.md). House default: main text 3,500 words, abstract
 > 300, supplement only what a reviewer needs.
 
-> **While somebody has the paper open, save through the Writer, not into the
-> section file.** Writing the file while it is being saved can lose a word on
-> either side. With live editing on:
-> `scitex-writer sections write ADDRESS SECTION WORDS --after "..." --yes`, or the MCP
-> tool `writer_sections_write`. With it off, write when nobody has the paper open.
-> To change words of a person, propose: `scitex-writer sections propose ADDRESS SECTION
-> OLD NEW --yes` (`writer_sections_propose`). They see it in colour and take it or not.
+> **While somebody has the paper open, save through the Writer, not into the section
+> file:** it can lose words. With live editing:
+> `scitex-writer sections write ADDRESS SECTION WORDS --after "..." --yes` (MCP
+> `writer_sections_write`). With it off, write when nobody has the paper open.
+> To change a person's words: `sections propose`. They take it or not.
 
 ## Install & import
 

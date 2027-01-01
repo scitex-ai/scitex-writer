@@ -953,3 +953,45 @@ test("the button takes the place of a PDF made by itself, and a failure leaves i
   await new Promise((resolve) => setTimeout(resolve, 700));
   assert.equal(fixture.pane.older, true);
 });
+
+test("an old question that fails after the button was pressed leaves the button's run alone", async (t) => {
+  let fail, questions = 0, posts = 0;
+  const fixture = loadController(null, { section: SECTION, pdfs: ["manuscript"], respond: (path) => {
+    if (!path.endsWith("status")) { posts += 1; return answer(200, { status: "started" }); }
+    questions += 1;
+    if (questions === 1) return new Promise((_, no) => { fail = () => no(new TypeError("network")); });
+    return answer(200, questions < 4 ? { compiling: true, log: "" } : DONE);
+  }});
+  t.after(() => fixture.dom.window.close());
+  const c = fixture.controller; c.byItself = true; c.textSaved(); c.chooseWhole(true);
+  await new Promise((r) => setTimeout(r, 550));
+  await c.compile(); fail();
+  await new Promise((r) => setTimeout(r, 50));
+  const lamp = fixture.document.querySelector("#compile-lamp").className;
+  await new Promise((r) => setTimeout(r, 2600));
+  assert.deepEqual({ posts, lamp, older: fixture.pane.older }, { posts: 2, lamp: "writer-lamp lamp-compiling", older: false });
+});
+
+const pressedWhile = async (t, code, times) => {
+  let posts = 0;
+  const fixture = loadController(null, { section: SECTION, pdfs: ["manuscript"], respond: (path) => {
+    if (path.endsWith("status")) return answer(200, DONE);
+    posts += 1;
+    return posts <= times ? answer(409, { error: "Compilation already in progress", code }) : answer(200, { status: "started" });
+  }});
+  t.after(() => fixture.dom.window.close());
+  const select = fixture.root.querySelector("#compile-mode-select");
+  select.value = "full";
+  select.dispatchEvent(new fixture.dom.window.Event("change"));
+  await fixture.controller.compile();
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  return { posts, lamp: fixture.document.querySelector("#compile-lamp").className };
+};
+
+test("the button asks again while a PDF made by itself is still ending", async (t) => {
+  assert.deepEqual(await pressedWhile(t, "making_way", 2), { posts: 3, lamp: "writer-lamp lamp-ok" });
+});
+
+test("a PDF somebody else is making is said at once", async (t) => {
+  assert.deepEqual(await pressedWhile(t, undefined, 9), { posts: 1, lamp: "writer-lamp lamp-error" });
+});

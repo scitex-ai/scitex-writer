@@ -248,7 +248,12 @@ def handle_compile(request, project):
         return JsonResponse({"status": "running"})
     if project._compiling and not _makes_way(project):
         _refuse(project, "busy", None, "Compilation already in progress")
-        return JsonResponse({"error": "Compilation already in progress"}, status=409)
+        busy = {"error": "Compilation already in progress"}
+        job = project._job
+        if job is not None and job.by_itself:
+            # Called off, and not at a place yet where it can stop: ask again.
+            busy["code"] = "making_way"
+        return JsonResponse(busy, status=409)
 
     doc_type = data.get("doc_type", "manuscript")
     draft = bool(data.get("draft", False))

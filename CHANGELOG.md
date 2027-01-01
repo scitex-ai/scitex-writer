@@ -22,7 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The page says in English and Japanese which number of the PDF differs from an older `claims.json`.
 - A proposed change is shown in its place in the text: words that go out in red, new ones in green,
   with buttons to take it or to leave the text as it was. Taken words go into the text itself. Each
-  change is decided by itself, also after somebody typed elsewhere.
+  change is decided by itself, also after somebody typed elsewhere. The list of proposals leads
+  to that place instead of taking them itself.
 - One switch at the top, "PDF | Edit", on the phone and on a wide screen: the other side opens at
   the section that was read or edited, also in the PDF of the whole paper. On the phone it takes the
   place of two buttons of the bar below. On a wide screen "Edit" keeps the PDF beside the text.
@@ -30,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The button for the PDF is no longer refused while a PDF made by itself is still ending: the page
+  asks again. An older question that fails meanwhile does not mark the new PDF as old.
 - In an author's own `CJK` block a Japanese full stop is printed as typed, no longer as ".".
 - Who may only read a paper was told "You are signed out" when a PDF was asked for.
 - The page for a paper that does not open speaks the reader's language, and says what somebody

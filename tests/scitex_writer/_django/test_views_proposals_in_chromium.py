@@ -1,4 +1,4 @@
-"""Two co-authors can propose and review a change without replacing the draft."""
+"""Two co-authors propose a change, and take it in the text."""
 
 import os
 
@@ -10,7 +10,7 @@ pytest.importorskip("playwright.sync_api")
 from .test_views_comments_in_chromium import _comment, _wait_kept, paper  # noqa: E402, F401
 from .test_views_in_use_in_chromium import shared  # noqa: E402, F401
 from .test_views_since_read_in_chromium import browser, site  # noqa: E402, F401
-from .test_views_two_editors_in_chromium import TEXT  # noqa: E402
+from .test_views_two_editors_in_chromium import TEXT, wait_saved  # noqa: E402
 
 BEFORE = "We measured sleep in mice."
 AFTER = "We observed sleep in mice during the day."
@@ -37,17 +37,14 @@ def test_two_coauthors_review_a_paragraph_on_a_phone(site):  # noqa: F811
     ada.get_by_text("Proposal saved for review").wait_for()
     # Act
     bob = _proposals(site, "2")
-    bob.get_by_role("button", name="Accept", exact=True).click()
-    bob.get_by_role("button", name="Read accepted section").click()
-    saved = bob.locator(".writer-proposals article pre").last
-    saved.wait_for()
+    bob.get_by_role("button", name="Show in the text").click()
+    bob.locator(".proposed-take").click()
+    bob.locator(".proposed-row").wait_for(state="detached")
+    wait_saved(bob)
     if pictures := os.environ.get("SCITEX_WRITER_TEST_PICTURES"):
         bob.screenshot(path=f"{pictures}/review-proposal-390.png")
     # Assert
-    assert (saved.inner_text().strip(), site.section.read_text()) == (
-        TEXT.replace(BEFORE, AFTER).strip(),
-        TEXT,
-    )
+    assert site.section.read_text() == TEXT.replace(BEFORE, AFTER)
 
 
 def test_a_conversation_uses_the_same_review_as_other_proposals(paper):  # noqa: F811
