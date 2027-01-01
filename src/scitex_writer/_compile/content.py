@@ -168,6 +168,7 @@ def compile_content(
     *,
     figures: Mapping[str, bytes] | None = None,
     expected_project_pictures: Mapping[str, str] | None = None,
+    preamble_dir: str | None = None,
 ) -> CompilationResult:
     """Compile raw LaTeX content to PDF.
 
@@ -319,6 +320,7 @@ def compile_content(
                 latex_program=latex_program,
                 staged_pictures=staged,
                 explicit_figures=tuple(figures or ()),
+                preamble_dir=preamble_dir,
             )
         require_engine_allowed()
         confined_env = tex_env(temp_dir)
@@ -338,13 +340,14 @@ def compile_content(
         if is_complete:
             build_cmd.append("--complete-document")
         else:
-            for preamble in _stage_project_preamble(project_dir, temp_dir):
+            preamble_dir = preamble_dir or project_dir
+            for preamble in _stage_project_preamble(preamble_dir, temp_dir):
                 build_cmd.extend(["--preamble-file", str(preamble)])
-            if project_dir:
+            if preamble_dir:
                 build_cmd.extend(
                     [
                         "--project-root",
-                        str(Path(project_dir).resolve()),
+                        str(Path(preamble_dir).resolve()),
                         "--document",
                         document or DOCUMENT_DIRS[0],
                     ]

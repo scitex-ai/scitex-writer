@@ -31,6 +31,7 @@ from _cjk_text import (
     _UNPRINTED,
     _entries,
     _fields,
+    _project_text,
     visible,
 )
 
@@ -102,7 +103,7 @@ _DECLARED = re.compile(
 )
 
 
-def _cited_text(content: str, root: Path) -> str:
+def _cited_text(content: str, root: Path, *, read_text=None) -> str:
     """What the reference list of ``content`` prints from its .bib files."""
     match = _BIBLIOGRAPHY.search(content)
     if not match:
@@ -112,7 +113,7 @@ def _cited_text(content: str, root: Path) -> str:
     for name in (n.strip() for n in match.group(2).split(",")):
         path = root / (name if name.endswith(".bib") else f"{name}.bib")
         try:
-            bib = path.read_text(encoding="utf-8", errors="replace")
+            bib = _project_text(path, read_text)
         except OSError:
             continue
         for key, start, end in _entries(bib):
@@ -164,7 +165,7 @@ def _blanked(content: str) -> str:
     return re.sub(r"(?<!\\)%.*", lambda m: " " * len(m.group(0)), content)
 
 
-def prepare_symbols(content: str, root: Path = Path(".")) -> str:
+def prepare_symbols(content: str, root: Path = Path("."), *, read_text=None) -> str:
     r"""``content`` ready to print the :data:`SYMBOLS` typed in it as text.
 
     ``root`` is the folder ``\bibliography`` names are relative to.
@@ -178,7 +179,7 @@ def prepare_symbols(content: str, root: Path = Path(".")) -> str:
         m["char"] or chr(int(m["code"], 16)) for m in _DECLARED.finditer(preamble)
     }
     found = set(_SYMBOL.findall(text)) | set(
-        _SYMBOL.findall(_cited_text(content, Path(root)))
+        _SYMBOL.findall(_cited_text(content, Path(root), read_text=read_text))
     )
     used = "".join(sorted(found - declared))
     if not used:

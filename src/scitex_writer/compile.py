@@ -230,6 +230,7 @@ def content(
     *,
     figures: _Mapping[str, bytes] | None = None,
     expected_project_pictures: _Mapping[str, str] | None = None,
+    _preamble_dir: str | None = None,
 ) -> CompilationResult:
     """Compile raw LaTeX content to PDF.
 
@@ -291,6 +292,7 @@ def content(
         latex_program=latex_program,
         figures=figures,
         expected_project_pictures=expected_project_pictures,
+        preamble_dir=_preamble_dir,
     )
 
 

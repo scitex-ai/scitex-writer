@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import subprocess
 
 import pytest
 from django.test import RequestFactory
@@ -328,6 +329,38 @@ def test_a_section_previewed_before_its_values_existed_is_recompiled_after(tmp_p
         again["cached"],
         again["preview_id"] == second["preview_id"],
     ) == (True, False, True, True, True)
+
+
+@_REQUIRES_LATEXMK
+@pytest.mark.skipif(shutil.which("pdftotext") is None, reason="pdftotext is needed")
+def test_editing_a_nested_preamble_input_refreshes_the_preview(tmp_path):
+    # Arrange
+    section, _ = _new_project(tmp_path)
+    body = r"Recorded value: \stxTestRecordedValue{}."
+    section.write_text(body)
+    (section.parents[1] / "base.tex").write_text(
+        "\\documentclass{article}\n"
+        "\\input{./00_shared/group/preview.tex}\n"
+        "\\begin{document}\n\\end{document}\n"
+    )
+    settings = tmp_path / "00_shared/group/preview.tex"
+    settings.parent.mkdir(parents=True)
+    settings.write_text(r"\newcommand{\stxTestRecordedValue}{BeforeValue}")
+    first = _preview(tmp_path, body)
+    settings.write_text(r"\newcommand{\stxTestRecordedValue}{AfterValue}")
+
+    # Act
+    second = _preview(tmp_path, body)
+
+    # Assert
+    pdf = tmp_path / ".preview" / f"section-{second['preview_id']}.pdf"
+    printed = subprocess.check_output(
+        ["pdftotext", str(pdf), "-"], text=True, timeout=10
+    )
+    assert (second["preview_id"] != first["preview_id"], "AfterValue" in printed) == (
+        True,
+        True,
+    )
 
 
 # --- Japanese, and the title and the authors ----------------------------------

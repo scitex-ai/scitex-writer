@@ -35,7 +35,7 @@ class PreambleUnavailable(RuntimeError):
     """The project's preamble cannot be built (no base.tex, missing style)."""
 
 
-def project_preamble(project_root: Path, document: str = "01_manuscript") -> str:
+def project_preamble(project_root: Path, document: str = "01_manuscript", consider=None, read_text=None) -> str:
     r"""Return ``<document>/base.tex`` before ``\begin{document}``, inlined.
 
     Raises :class:`PreambleUnavailable` when the document has no base.tex,
@@ -51,7 +51,7 @@ def project_preamble(project_root: Path, document: str = "01_manuscript") -> str
     # ./-prefixed inputs are relative to the project root, as in a compile.
     os.chdir(root)
     try:
-        flattened = expand_inputs(base)
+        flattened = expand_inputs(base, consider=consider, read_text=read_text)
     finally:
         os.chdir(previous)
     match = _BEGIN_DOCUMENT.search(flattened)
@@ -63,7 +63,7 @@ def project_preamble(project_root: Path, document: str = "01_manuscript") -> str
         raise PreambleUnavailable("; ".join(errors))
     if match is None:
         raise PreambleUnavailable(f"{document}/base.tex has no \\begin{{document}}")
-    return preamble + user_preamble(root)
+    return preamble + user_preamble(root, read_text=read_text)
 
 
 __all__ = ["DOCUMENT_DIRS", "PreambleUnavailable", "project_preamble"]
