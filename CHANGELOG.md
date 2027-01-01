@@ -128,6 +128,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `SCITEX_WRITER_PERSON_NAMES` lets a site name its people for the browser, so unsaved
   words are found again after its key changed.
 - `.envrc` is now a local file that Git ignores; the repository no longer carries one.
+- `pip install "scitex-writer[all]"` also brings `channels` and `daphne`, which the local
+  trial server for writing together needs, and `scitex-cards`.
 
 ### Fixed
 

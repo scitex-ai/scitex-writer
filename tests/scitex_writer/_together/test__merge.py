@@ -1,7 +1,6 @@
 """An edit from outside, as single edits, and in a time that does not stop the server."""
 
 import random
-import time
 
 import pytest
 
@@ -33,14 +32,14 @@ HARD = {
 
 
 @pytest.mark.parametrize("name", HARD)
-def test_no_text_holds_the_server_for_long(name):
+def test_no_text_holds_the_server_for_long(name, times_as_long):
+    """1.9 times at most when measured, and 16 times or more without the limits of ``Compare``."""
     # Arrange
     old, new = HARD[name]
-    begun = time.monotonic()
     # Act
-    edits(old, new)
+    took = times_as_long(lambda: edits(old, new))
     # Assert
-    assert time.monotonic() - begun < 2
+    assert took < 5
 
 
 @pytest.mark.parametrize("name", HARD)

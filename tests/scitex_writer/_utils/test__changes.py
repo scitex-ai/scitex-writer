@@ -1,7 +1,5 @@
 """What is new since a text, and which step brought it."""
 
-import time
-
 import pytest
 
 from scitex_writer._utils._changes import Piece, trace
@@ -59,15 +57,14 @@ def test_the_pieces_give_both_texts_back():
     assert (before, now) == (texts[0], texts[-1])
 
 
-def test_a_long_history_of_a_long_section_does_not_make_the_page_wait():
+def test_a_long_history_of_a_long_section_does_not_make_the_page_wait(times_as_long):
     # Arrange
     lines = [f"Sentence {n} says the same as the others.\n" for n in range(2000)]
     texts = ["".join(lines[: 1800 + n]).replace(f" {n} ", " new ") for n in range(200)]
-    began = time.process_time()  # its own work, not that of its neighbours
-    # Act
-    trace(texts[0], texts[1:])
+    # Act: 0.8 to 1.1 times when measured, and 4.4 to 5.3 with the section as one piece.
+    took = times_as_long(lambda: trace(texts[0], texts[1:]))
     # Assert
-    assert time.process_time() - began < 3
+    assert took < 2.5
 
 
 def test_a_long_japanese_paragraph_shows_only_the_words_that_are_new():

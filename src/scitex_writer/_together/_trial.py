@@ -14,12 +14,16 @@ from urllib.parse import parse_qs
 import django
 from django.conf import settings
 
+try:
+    from channels.routing import ProtocolTypeRouter, URLRouter
+    from daphne.server import Server
+except ImportError as missing:
+    sys.exit(f'The trial server needs {missing.name}: pip install "scitex-writer[all]"')
+
 PORT, FILE, PAGE = int(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
 settings.configure(ALLOWED_HOSTS=["127.0.0.1"], ROOT_URLCONF=__name__, INSTALLED_APPS=["channels"], SECRET_KEY="trial")
 django.setup()
 
-from channels.routing import ProtocolTypeRouter, URLRouter  # noqa: E402
-from daphne.server import Server  # noqa: E402
 from django.core.asgi import get_asgi_application  # noqa: E402
 from django.http import FileResponse, HttpResponse  # noqa: E402
 from django.urls import path  # noqa: E402

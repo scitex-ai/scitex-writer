@@ -129,6 +129,28 @@ os.environ["SCITEX_STORE_DSN"] = _UNREACHABLE_DSN
 os.environ[_CARDS_DB_KEY] = _UNREACHABLE_DSN
 
 
+@pytest.fixture
+def times_as_long():
+    """``times_as_long(work)``: how many times as long as Python's own comparison
+    (``difflib``) of two texts of 5000 lines, just before, in the same process.
+
+    A limit in seconds says how busy or slow a machine is. Only the time of this
+    process counts, so that its neighbours do not.
+    """
+    import time
+    from difflib import SequenceMatcher
+
+    def seconds(work) -> float:
+        began = time.process_time()
+        work()
+        return time.process_time() - began
+
+    old = [f"{n}\n" for n in range(5000)]
+    new = [line if n % 2 else f"new {line}" for n, line in enumerate(old)]
+    measure = seconds(SequenceMatcher(None, old, new, False).get_opcodes)
+    return lambda work: seconds(work) / measure
+
+
 @pytest.fixture(autouse=True)
 def _no_accidental_fleet_store_writes() -> Iterator[None]:
     """Point every test at stores that cannot exist, unless it asks otherwise.

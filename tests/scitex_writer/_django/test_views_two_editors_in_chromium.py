@@ -200,13 +200,27 @@ def open_editor(browser, address, **options):
 
 
 def shown(page) -> str:
-    """The text on the screen, line by line."""
-    lines = page.evaluate(
-        """() => [...document.querySelectorAll('.editor-container .view-line')]
-          .sort((a, b) => parseFloat(a.style.top) - parseFloat(b.style.top))
-          .map((line) => line.textContent)"""
+    """The text on the screen, line by line, however wide the screen and its font.
+
+    Monaco draws a line that is too long in several rows. Only a row at the
+    place where a line of the text begins is a new line here.
+    """
+    text = page.evaluate(
+        """() => {
+          const editor = window.monaco?.editor.getEditors()
+            .find((one) => one.getDomNode()?.closest('.editor-container'));
+          const begins = new Set();
+          for (let n = 1; n <= (editor?.getModel()?.getLineCount() ?? 0); n++)
+            begins.add(editor.getTopForLineNumber(n));
+          return [...document.querySelectorAll('.editor-container .view-line')]
+            .map((row) => [parseFloat(row.style.top), row.textContent])
+            .sort(([a], [b]) => a - b)
+            .map(([top, text], n) =>
+              (n && (!begins.size || begins.has(top)) ? '\\n' : '') + text)
+            .join('');
+        }"""
     )
-    return "\n".join(lines).replace("\xa0", " ")
+    return text.replace("\xa0", " ")
 
 
 def wait_shown(page, text):
@@ -546,7 +560,8 @@ def test_a_phone_shows_both_texts_in_the_comparison(two_editors, browser):
     choose(page, "compare")
     page.locator(".compare-texts .view-zones .view-line").first.wait_for()
     # Assert
-    both = page.locator(".compare-texts").inner_text().replace("\xa0", " ")
+    # A narrow screen breaks the lines anywhere between two words.
+    both = " ".join(page.locator(".compare-texts").inner_text().split())
     assert "Written by a program." in both and "On the phone." in both
 
 

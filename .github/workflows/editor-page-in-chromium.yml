@@ -56,12 +56,15 @@ jobs:
             apt-get "${server[@]}" install -y --no-install-recommends --download-only "${packages[@]}"
           sudo apt-get install -y --no-install-recommends --no-download "${packages[@]}"
 
-      - name: Install the package, Playwright, a PDF reader and the live server
+      - name: Install the package with all its features, Playwright and a PDF reader
         run: |
-          pip install -e ".[dev]" playwright daphne pymupdf "pycrdt>=0.14.13" "autobahn>=22.4.2"
+          # All of the package's own list. The browser and the PDF reader are for the tests only.
+          pip install -e ".[all]" playwright pymupdf
           playwright install --with-deps chromium
 
       - name: Every fourth file of the page tests
+        env:
+          SCITEX_WRITER_TEST_TOGETHER_REQUIRED: pycrdt,channels,daphne,autobahn
         run: |
           set -o pipefail
           ls tests/scitex_writer/_django/*_in_chromium.py | awk "NR % 4 == ${{ matrix.part }}" > files.txt
