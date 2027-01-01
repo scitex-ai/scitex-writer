@@ -339,7 +339,7 @@ include = [
     "/01_manuscript",
     "/02_supplementary",
     "/03_revision",
-    "README.md",
+    "/README.md",
     "CHANGELOG.md",
     "LICENSE",
     "pyproject.toml",

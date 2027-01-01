@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -112,16 +113,109 @@ def test_the_files_are_those_of_the_repository(project):
     assert set(different) <= own
 
 
-def test_the_wheel_and_the_source_archive_hold_no_settings_of_a_shell(project):
-    # Arrange
-    dist = project.parent / "dist"
+#: What a source archive may hold at its top, and where the wheel puts the same.
+OWN = {
+    *("00_shared", "01_manuscript", "02_supplementary", "03_revision", "config"),
+    *("scripts", "src", "compile.sh", "README.md", "CHANGELOG.md", "LICENSE"),
+    *("pyproject.toml", ".gitignore"),
+}
+ENGINE = ("scripts/", "compile.sh", "config/load_config.sh")
+MAIL = re.compile(rb"[\w.+%-]{2,}@((?:[\w-]+\.)+[a-z]{2,6})\b")
+MAIL_OF_NOBODY = {b"example.com", b"example.org", b"institution.edu", b"scitex.ai"}
+HOME = re.compile(rb"/(?:home|Users)/([A-Za-z][\w.-]*)")
+#: The account of a container image, and the one inside PDF.js.
+HOME_OF_NOBODY = {b"mermaidcli", b"web_user"}
+
+
+def _in_the_repository(name: str) -> str:
+    """Where a file of the wheel lies in the repository."""
+    inside = name.removeprefix("scitex_writer/")
+    if inside.startswith("_template/"):
+        return inside.removeprefix("_template/")
+    return inside if inside.startswith(ENGINE) else f"src/{name}"
+
+
+def _published_files(dist: Path) -> dict:
+    """(archive, path in the repository) -> bytes, of the wheel and the source archive."""
     (wheel,), (source,) = dist.glob("*.whl"), dist.glob("*.tar.gz")
+    files = {}
+    with zipfile.ZipFile(wheel) as inside:
+        for name in inside.namelist():
+            if ".dist-info/" not in name:
+                files["wheel", _in_the_repository(name)] = inside.read(name)
+    with tarfile.open(source) as archive:
+        for member in filter(tarfile.TarInfo.isfile, archive):
+            name = member.name.split("/", 1)[1]
+            if name != "PKG-INFO":
+                files["source", name] = archive.extractfile(member).read()
+    assert len(files) > 2000, "the archives were not read"
+    return files
+
+
+@pytest.fixture(scope="module")
+def published(project) -> dict:
+    return _published_files(project.parent / "dist")
+
+
+def test_the_published_files_are_all_tracked(published):
+    # Arrange: a draft, a log or settings beside the code are not.
+    command = ["git", "-C", str(ROOT), "ls-files", "-z"]
+    listed = subprocess.run(command, capture_output=True, text=True, check=True)
+    tracked = set(listed.stdout.split("\0"))
     # Act
-    with zipfile.ZipFile(wheel) as inside, tarfile.open(source) as archive:
-        names = [*inside.namelist(), *archive.getnames()]
-    settings = [name for name in names if Path(name).name.startswith(".env")]
+    others = [(kind, name) for kind, name in published if name not in tracked]
     # Assert
-    assert (len(names) > 100, settings) == (True, [])
+    assert others == []
+
+
+def test_the_published_files_are_of_the_package(published):
+    # Arrange
+    tops = {name.split("/")[0] for _, name in published}
+    # Act
+    others = tops - OWN
+    # Assert
+    assert others == set()
+
+
+def test_the_published_files_hold_no_settings_of_a_machine_or_an_agent(published):
+    # Arrange
+    settings = re.compile(
+        r"(^|/)(\.env[^/]*|\.mcp\.json|\.(claude|codex|cursor|agents|scitex|worktrees)"
+        r"|CLAUDE[^/]*|AGENTS?\.md|GITIGNORED|HANDOFF[^/]*|[^/]+\.(pid|log|bak|swp))(/|$)",
+        re.IGNORECASE,
+    )
+    # Act
+    found = [(kind, name) for kind, name in published if settings.search(name)]
+    # Assert
+    assert found == []
+
+
+def test_the_published_files_name_no_mail_address_of_a_person(published):
+    # Arrange
+    texts = published.items()
+    # Act: where, and never the address itself.
+    found = {
+        place
+        for place, data in texts
+        for domain in MAIL.findall(data)
+        if domain not in MAIL_OF_NOBODY
+    }
+    # Assert
+    assert found == set()
+
+
+def test_the_published_files_name_no_home_folder_of_a_person(published):
+    # Arrange
+    texts = published.items()
+    # Act
+    found = {
+        place
+        for place, data in texts
+        for account in HOME.findall(data)
+        if account not in HOME_OF_NOBODY
+    }
+    # Assert
+    assert found == set()
 
 
 def test_the_project_holds_no_settings_of_a_shell(project):
