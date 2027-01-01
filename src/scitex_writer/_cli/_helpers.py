@@ -79,6 +79,10 @@ def _print_compile_result(result, as_json) -> int:
     if result.get("success"):
         path = result.get("pdf_path") or result.get("output_pdf")
         click.echo(f"PDF: {path}")
+        for warning in result.get("warnings") or []:
+            marker = "Word count warning:"
+            if marker in warning:
+                click.echo(f"Warning: {warning.split(marker, 1)[1].strip()}", err=True)
         return 0
     click.echo(f"Error: {result.get('error', 'Unknown error')}", err=True)
     for line in result.get("errors") or []:

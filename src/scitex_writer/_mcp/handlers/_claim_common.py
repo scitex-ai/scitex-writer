@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Dict
 
 from ._claim_format import _render_claim
-from ._claim_store import ClewUnavailableError, sync
+from ._claim_store import ClewUnavailableError, LegacyClaimsError, sync
 
 
 def _display(entry: Dict[str, Any]) -> str:
@@ -17,7 +17,7 @@ def _display(entry: Dict[str, Any]) -> str:
 
 
 def _load_claims(project_path: Path) -> Dict:
-    """All claims of the project, FROM THE CLEW STORE (migrating claims.json).
+    """All claims of the project, read from the Clew store.
 
     Raises ClewUnavailableError when clew or its store is unavailable — there
     is deliberately no fallback to reading the JSON file directly.
@@ -28,6 +28,8 @@ def _load_claims(project_path: Path) -> Dict:
 
 def _failure(exc: Exception) -> Dict:
     kind = "clew_unavailable" if isinstance(exc, ClewUnavailableError) else None
+    if isinstance(exc, LegacyClaimsError):
+        kind = "legacy_claims"
     out = {"success": False, "error": str(exc)}
     if kind:
         out["error_kind"] = kind

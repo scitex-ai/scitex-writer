@@ -89,6 +89,7 @@ REFUSAL_REASONS = frozenset(
         "unknown-doc-type",  # runner asked for a doc_type it has no script for
         "workspace-missing",  # no compile script where the workspace should be
         "validation",  # project structure failed the pre-compile validator
+        "claims-in-old-file",  # its author must run `claims migrate` once
         "claims-render-failed",  # claims.json present but could not be rendered
         "version-stamp-failed",  # could not write the provenance stamp
         # A server that compiles in separate containers (_slots, _slot_words):

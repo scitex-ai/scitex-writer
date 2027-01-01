@@ -68,7 +68,9 @@ def test_the_copy_of_the_bibliography_is_named_in_the_text(tmp_path, project):
     copy = project / "00_shared/made_by_compile/01_manuscript/contents/refs.bib"
     copy.parent.mkdir(parents=True)
     copy.write_text("% a copy\n")
-    named = "\\bibliography{00_shared/made_by_compile/01_manuscript/contents/refs,other}"
+    named = (
+        "\\bibliography{00_shared/made_by_compile/01_manuscript/contents/refs,other}"
+    )
     # Act
     _, _, folder = _fill(tmp_path)
     # Assert
@@ -161,6 +163,33 @@ def test_a_bibliography_is_found_by_any_name(name, tmp_path, project):
     # Assert
     made = asked.replace("01_", "00_shared/made_by_compile/01_")
     assert (folder / "m.tex").read_text() == made
+
+
+def test_a_crash_of_the_program_is_passed_on_in_its_own_words(tmp_path, project):
+    # Arrange: 0.16.9 ended like this on a new paper; no "error", no "warning"
+    programs, logs = tmp_path / "programs", project / "01_manuscript" / "logs"
+    programs.mkdir()
+    logs.mkdir()
+    program = programs / "tectonic"
+    program.write_text(
+        '#!/bin/bash\n[ "$1" = --version ] && exit 0\n'
+        "echo 'free(): invalid pointer'\nkill -ABRT $$\n"
+    )
+    program.chmod(0o755)
+    script = (
+        f"source '{_ENGINE}'; LOG_DIR=./01_manuscript/logs;"
+        "compile_with_tectonic ./01_manuscript/m.tex"
+    )
+    # Act
+    done = subprocess.run(
+        ["bash", "-c", script], cwd=project, capture_output=True, text=True,
+        env={**os.environ, "PATH": f"{programs}:{os.environ['PATH']}",
+             "SCITEX_WRITER_ENGINE_ROOT": str(_REPO),
+             "SCITEX_WRITER_PROJECT_ROOT": str(project),
+             "SCITEX_WRITER_DOC_TYPE": "manuscript"},
+    )  # fmt: skip
+    # Assert
+    assert (done.returncode, "free(): invalid pointer" in done.stdout) == (1, True)
 
 
 # EOF

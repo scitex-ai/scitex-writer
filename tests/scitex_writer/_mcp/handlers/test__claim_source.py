@@ -344,7 +344,12 @@ class TestPreCompileScript:
         # Arrange: claims exist (export present) but NO store is reachable
         project = _project(tmp_path)
         (project / "00_shared" / "claims.json").write_text(
-            json.dumps({"claims": {"n": {"type": "value", "value": {"value": 1}}}})
+            json.dumps(
+                {
+                    "_derived_from": "scitex-clew",
+                    "claims": {"n": {"type": "value", "value": {"value": 1}}},
+                }
+            )
         )
 
         # Act

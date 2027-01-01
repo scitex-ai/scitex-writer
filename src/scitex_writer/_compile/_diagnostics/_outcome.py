@@ -87,6 +87,12 @@ REASON_EXPLANATIONS: Mapping[str, tuple[str, str]] = {
         "try again in a few minutes and contact support if it persists. "
         "Otherwise fix 00_shared/claims.json",
     ),
+    "claims-in-old-file": (
+        "The numbers of this paper are kept in an older file",
+        "Waiting does not help. Run `scitex-writer claims migrate -p <your paper>` "
+        "once in a terminal, then make the PDF again. Your text is not changed, and "
+        "the older file is kept beside the new one",
+    ),
     "version-stamp-failed": (
         _OUR_FAULT,
         _SERVER_SIDE,

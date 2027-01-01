@@ -153,6 +153,18 @@ def claims_store_configured() -> bool:
     return bool(os.environ.get("SCITEX_STORE_DSN", "").strip())
 
 
+def host_gave_store() -> bool:
+    """True when a HOST handed over this project's store (its web editor).
+
+    In-process through :func:`claims_store_scope`, or in an engine subprocess
+    through ``SCITEX_WRITER_CLAIMS_STORE=host`` (:func:`claims_store_engine_env`).
+    """
+    active = _ACTIVE.get()
+    if active is not None:
+        return active.available
+    return os.environ.get(CLAIMS_STORE_STATE_ENV, "").strip().lower() == "host"
+
+
 @contextmanager
 def claims_store_scope(claims_store: Optional[ClaimsStore]) -> Iterator[None]:
     """Run every writer claim operation in the block against a host's store.
@@ -298,6 +310,7 @@ __all__ = [
     "host_declared_no_store",
     "claims_store_engine_env",
     "claims_store_scope",
+    "host_gave_store",
 ]
 
 # EOF

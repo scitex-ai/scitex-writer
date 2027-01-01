@@ -70,7 +70,7 @@ def _runtime_claims_tex(tmp_path: Path, claims=None) -> str:
     (shared / "claims.json").write_text(
         json.dumps(
             {
-                "version": "1.0",
+                "_derived_from": "scitex-clew",
                 "claims": claims
                 or {"foo": {"type": "value", "value": {"value": 42, "unit": "ms"}}},
             }

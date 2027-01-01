@@ -122,8 +122,7 @@ def add_claim(
             }
 
         project_path = resolve_project_path(project_dir).resolve()
-        # Migrate any legacy claims.json BEFORE writing, so a migration can
-        # never overwrite the claim being added now.
+        # Reconcile the derived export or refuse an unmigrated legacy file.
         _, notices = sync(project_path, _display)
 
         entry: Dict[str, Any] = {

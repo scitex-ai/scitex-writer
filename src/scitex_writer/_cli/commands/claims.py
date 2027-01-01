@@ -29,6 +29,7 @@ def claims_group(ctx):
             '{"text": "Hence the effect is robust."}' \\
             --supports auc --supports cite:Smith2020
         $ scitex-writer claims list
+        $ scitex-writer claims migrate --dry-run
     """
     if ctx.invoked_subcommand is None:
         click.echo(ctx.get_help())
@@ -161,6 +162,45 @@ def claims_list(project, as_json):
     for row in result["claims"]:
         click.echo(f"- {row['claim_id']} [{row['type']}] {row.get('status') or ''}")
     return 0
+
+
+@claims_group.command("migrate")
+@click.option("-p", "--project", default=".", help="Project path.")
+@click.option(
+    "--dry-run", is_flag=True, help="Print the action without opening a store."
+)
+@click.option("--json", "as_json", is_flag=True, help="Emit JSON.")
+def claims_migrate(project, dry_run, as_json):
+    """Import legacy claims into Clew and keep the original file as a backup.
+
+    \b
+    Example:
+        $ scitex-writer claims migrate -p ./my-paper
+    """
+    from ..._mcp.handlers._claim_common import _display
+    from ..._mcp.handlers._claim_store import CLAIMS_FILE, sync
+    from ..._mcp.utils import resolve_project_path
+
+    try:
+        workspace = resolve_project_path(project).resolve()
+        if dry_run:
+            notices = [
+                f"Would migrate any legacy claims from {workspace / CLAIMS_FILE}."
+            ]
+        else:
+            _, notices = sync(workspace, _display, migrate_legacy=True)
+        result = {"success": True, "dry_run": dry_run, "notices": notices}
+    except Exception as exc:
+        result = {"success": False, "error": str(exc)}
+
+    if as_json:
+        _emit_json(result)
+    elif not result["success"]:
+        click.echo(f"Error: {result['error']}", err=True)
+    else:
+        for notice in result["notices"]:
+            click.echo(notice)
+    return 0 if result["success"] else 1
 
 
 # EOF

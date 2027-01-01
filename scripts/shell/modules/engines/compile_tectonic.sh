@@ -169,7 +169,9 @@ compile_with_tectonic() {
 
         # Show errors if verbose or on failure
         if [ "$SCITEX_WRITER_VERBOSE_TECTONIC" = "true" ] || [ $exit_code -ne 0 ]; then
-            echo "$output" | grep -i "error\|warning" | head -10
+            # A crash of Tectonic itself has neither word: then its last lines.
+            echo "$output" | grep -i "error\|warning" | head -10 | grep . ||
+                echo "$output" | tail -3
         fi
 
         # If in auto mode, signal to try fallback

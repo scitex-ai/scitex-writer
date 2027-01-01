@@ -15,9 +15,11 @@ clew DAG at all. Now:
 * ``00_shared/claims.json`` is a DERIVED EXPORT regenerated from the store
   after every mutation (marked ``"_derived_from": "scitex-clew"``) so the
   compile scripts and fresh clones can still read it;
-* a LEGACY (writer-authored) ``claims.json`` is migrated into the store on
-  first read — loudly — and replaced by the derived export (the original is
-  kept as ``claims.json.pre-clew``);
+* ``scitex-writer claims migrate`` imports a writer-authored legacy
+  ``claims.json`` into the store and keeps the original as
+  ``claims.json.pre-clew``. Where a HOST hands over the project's store, the
+  import happens on first read: a person in the browser cannot run a command,
+  and one on their own computer would not reach that store;
 * clew not importable / store unreachable -> :class:`ClewUnavailableError`.
   There is NO fallback to the local JSON: a fallback is exactly the second
   store this module exists to remove.
@@ -45,6 +47,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from scitex_logging import getLogger
+from scitex_sdk.file_versions import NO_FILE, FileChanged, file_version
 
 from ..._utils._workspace_files import WorkspaceFiles
 from ._claim_clew import (  # noqa: F401  (ClewUnavailableError re-exported)
@@ -52,6 +55,7 @@ from ._claim_clew import (  # noqa: F401  (ClewUnavailableError re-exported)
     _clew_root,
     _clew_store,
     claims_store_description,
+    host_gave_store,
 )
 from ._claim_fields import (
     ENVELOPE_SCHEMA,
@@ -311,7 +315,12 @@ def _comparable(entry: Dict[str, Any]) -> Dict[str, Any]:
     return {k: (entry.get(k) or None) for k in _COMPARED}
 
 
-def write_export(project_path: Path, claims: Dict[str, Dict[str, Any]]) -> Path:
+def write_export(
+    project_path: Path,
+    claims: Dict[str, Dict[str, Any]],
+    *,
+    expected: Optional[str] = None,
+) -> Path:
     """Regenerate the derived ``00_shared/claims.json`` (only if it changed)."""
     path = project_path / CLAIMS_FILE
     body = {
@@ -332,14 +341,41 @@ def write_export(project_path: Path, claims: Dict[str, Dict[str, Any]]) -> Path:
     except FileNotFoundError:
         written = None
     if written != text:
-        files.write_text(CLAIMS_FILE, text)
+        if expected is None:
+            files.write_text(CLAIMS_FILE, text)
+        else:
+            files.save(CLAIMS_FILE, text.encode("utf-8"), expected=expected)
     return path
 
 
+class LegacyClaimsError(ValueError):
+    """``claims.json`` is an old one with claims; only its author moves it."""
+
+
+def _keep_original(files: WorkspaceFiles, original: bytes) -> str:
+    """Put the original beside ``claims.json``, replacing nothing; its name.
+
+    Where a different original lies under the name, the next free one is taken.
+    """
+    name, number = LEGACY_BACKUP, 1
+    while True:
+        try:
+            files.save(name, original, expected=NO_FILE)
+            return name
+        except FileChanged:
+            if files.read_bytes(name) == original:
+                return name
+        number += 1
+        name = f"{LEGACY_BACKUP}.{number}"
+
+
 def sync(
-    project_path: Path, render: Any
+    project_path: Path, render: Any, *, migrate_legacy: bool = False
 ) -> Tuple[Dict[str, Dict[str, Any]], List[str]]:
-    """Load claims from clew, migrating/importing any claims.json content first.
+    """Load claims from Clew and reconcile its derived export.
+
+    Set ``migrate_legacy`` only from the explicit legacy migration command; a
+    host's store (:func:`host_gave_store`) takes legacy claims in by itself.
 
     ``render`` renders a claim entry to its display string (the envelope's
     ``display``) — passed in to keep this module free of the format layer.
@@ -348,44 +384,69 @@ def sync(
     a migration that only shows up in a return value nobody prints is silent.
     """
     project_path = project_path.resolve()
-    # The scope's rows are read ONCE and shared by every step below; they are
-    # read again only after this sync itself changed the store.
+    files = WorkspaceFiles(project_path)
+    try:
+        written = files.read_bytes(CLAIMS_FILE)
+    except FileNotFoundError:
+        written = None
+    data = {}
+    if written is not None:
+        try:
+            data = json.loads(written)
+        except ValueError as exc:
+            raise ValueError(
+                f"{project_path / CLAIMS_FILE} is not valid JSON: {exc}"
+            ) from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"{project_path / CLAIMS_FILE} holds no claims file")
+    derived = data.get("_derived_from") == DERIVED_MARKER
+    file_claims = data.get("claims", {}) or {}
+    if not isinstance(file_claims, dict):
+        raise ValueError(f"The claims in {project_path / CLAIMS_FILE} have no names")
+    empty_template = data in ({}, {"claims": {}}, {"version": "1.0", "claims": {}})
+    legacy = bool(file_claims) and not derived
+    by_host = host_gave_store()
+    if legacy and not (migrate_legacy or by_host):
+        raise LegacyClaimsError(
+            f"{CLAIMS_FILE} contains legacy claims. Run "
+            f'scitex-writer claims migrate -p "{project_path}" to import them into Clew.'
+        )
+    if migrate_legacy and not legacy:
+        return {}, ["No legacy claims to migrate."]
+
+    if legacy and not by_host and files.exists(LEGACY_BACKUP):
+        # Somebody at a terminal can sort this out; nobody in a browser can.
+        if files.read_bytes(LEGACY_BACKUP) != written:
+            raise ValueError(
+                f"{LEGACY_BACKUP} contains a different original. Keep it under a "
+                "different name before migrating this version."
+            )
+    target = claims_store_description()
+    if legacy:
+        logger.warning(
+            "scitex-writer claims: migrating %s into %s", CLAIMS_FILE, target
+        )
+
+    # Re-read the scope only when a reconciliation step changes it.
     scope = _scope_rows(project_path)
     notices: List[str] = adopt_moved_checkouts(project_path, scope)
     if notices:
         scope = _scope_rows(project_path)
     store = load_store_claims(project_path, scope)
-    path = project_path / CLAIMS_FILE
-    target = claims_store_description()
-
-    files = WorkspaceFiles(project_path)
-    try:
-        written = files.read_text(CLAIMS_FILE)
-    except FileNotFoundError:
-        written = None
     if written is not None:
-        try:
-            data = json.loads(written)
-        except ValueError as exc:
-            raise ValueError(f"{path} is not valid JSON: {exc}") from exc
-        derived = data.get("_derived_from") == DERIVED_MARKER
-        file_claims = data.get("claims", {}) or {}
         missing, held = importable(file_claims, store, scope[1])
         notices.extend(held)
         if derived:
             missing, skipped = split_rederived(missing, file_claims, target)
             notices.extend(skipped)
 
-        # A legacy file with no claims (the project template ships one) has
-        # nothing to migrate: it just becomes the derived export, silently.
-        if not derived and file_claims:
-            if not files.exists(LEGACY_BACKUP):
-                files.write_text(LEGACY_BACKUP, written)
+        if legacy:
+            kept = _keep_original(files, written)
             notices.append(
                 f"MIGRATING legacy writer-owned {CLAIMS_FILE} into the "
                 f"scitex-clew store {target} ({len(missing)} of {len(file_claims)} "
                 f"claim(s) newly registered: {', '.join(missing) or '-'}). The "
-                f"original is kept at {LEGACY_BACKUP}; {CLAIMS_FILE} becomes a "
+                f"original is kept at {kept}; {CLAIMS_FILE} becomes a "
                 "derived export of the store."
             )
         if missing:
@@ -438,8 +499,12 @@ def sync(
                     "Edit claims through writer_claim_add, not the file."
                 )
 
-    if store or written is not None:
-        write_export(project_path, store)
+    if store or derived or legacy:
+        if written is not None and not (derived or legacy or empty_template):
+            # No claims in it, but something else somebody wrote there.
+            _keep_original(files, written)
+        expected = NO_FILE if written is None else file_version(written)
+        write_export(project_path, store, expected=expected)
     for notice in notices:
         logger.warning("scitex-writer claims: %s", notice)
     return store, notices
@@ -449,6 +514,7 @@ __all__ = [
     "CLAIMS_FILE",
     "ClewUnavailableError",
     "ENVELOPE_SCHEMA",
+    "LegacyClaimsError",
     "METADATA_SCHEMA",
     "clew_fields",
     "decode_envelope",

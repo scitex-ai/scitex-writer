@@ -207,6 +207,35 @@ main() {
     # otherwise mis-report the login-node guard's [BLOCKED] as "pdflatex broken".
     bash "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/check_spartan_login.sh" || exit 1
 
+    # Resolve the engine before checking its dependencies.
+    log_stage_start "Engine Selection"
+    source "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/select_compilation_engine.sh"
+
+    # Invocation overrides the project's engine selection.
+    SELECTED_ENGINE="${SCITEX_WRITER_ENGINE:-}"
+    if [ -z "$SELECTED_ENGINE" ]; then
+        if ! SELECTED_ENGINE=$(yq -r '.compilation.engine // "auto"' "$CONFIG_FILE"); then
+            log_error "Could not read compilation.engine from $CONFIG_FILE"
+            exit 1
+        fi
+    fi
+
+    if [ "$SELECTED_ENGINE" = "auto" ]; then
+        SELECTED_ENGINE=$(auto_detect_engine)
+        echo_info "Auto-detected engine: $SELECTED_ENGINE"
+    elif ! verify_engine "$SELECTED_ENGINE" >/dev/null 2>&1; then
+        echo_warning "Requested engine '$SELECTED_ENGINE' not available"
+        echo_info "Falling back to auto-detection..."
+        SELECTED_ENGINE=$(auto_detect_engine)
+        echo_info "Selected engine: $SELECTED_ENGINE"
+    else
+        echo_info "Using requested engine: $SELECTED_ENGINE"
+    fi
+
+    export SCITEX_WRITER_SELECTED_ENGINE="$SELECTED_ENGINE"
+    echo_info "$(get_engine_info "$SELECTED_ENGINE")"
+    log_stage_end "Engine Selection"
+
     # Check dependencies
     log_stage_start "Dependency Check"
     bash "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/check_dependancy_commands.sh"
@@ -295,7 +324,8 @@ main() {
     wait $fig_pid $tbl_pid
 
     # Run word count after figures/tables are ready (needs compiled files)
-    bash "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/count_words.sh" >"$wrd_log" 2>&1 &&
+    SCITEX_WRITER_WORDCOUNT_STATUS_FILE="$temp_dir/word-count-unavailable" \
+        bash "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/count_words.sh" >"$wrd_log" 2>&1 &&
         echo 0 >"$temp_dir/wrd_exit" || echo $? >"$temp_dir/wrd_exit"
 
     # Display outputs only in verbose mode
@@ -322,7 +352,7 @@ main() {
     if [ "${SCITEX_LOG_LEVEL:-1}" -lt 2 ]; then
         # Show only key results (remove file paths from grep output)
         # "Compiled N figures/tables" is the Python engine's summary wording.
-        grep -hE "(figures? compiled|tables? compiled|Compiled [0-9]+ (figures?|tables?)|Word counts updated|(WARN|ERRO): Word count: |^Warning: )" "$fig_log" "$tbl_log" "$wrd_log" 2>/dev/null | sed 's/^/  /' || true
+        grep -hE "(figures? compiled|tables? compiled|Compiled [0-9]+ (figures?|tables?)|Word counts updated|(WARN|ERRO): Word count( warning)?: |^Warning: )" "$fig_log" "$tbl_log" "$wrd_log" 2>/dev/null | sed 's/^/  /' || true
     fi
 
     # A failed job says why, also when the log is not verbose
@@ -332,6 +362,10 @@ main() {
         [ "$wrd_exit" -eq 0 ] || sed 's/^/    /' "$wrd_log"
     fi
 
+    local omit_word_count=false
+    if [ -f "$temp_dir/word-count-unavailable" ]; then
+        omit_word_count=true
+    fi
     rm -rf "$temp_dir"
 
     # Fail if any job failed
@@ -344,42 +378,13 @@ main() {
 
     # Compile documents
     log_stage_start "TeX Compilation (Structure)"
-    bash "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/compilation_structure_tex_to_compiled_tex.sh"
+    SCITEX_WRITER_OMIT_WORD_COUNT="$omit_word_count" \
+        bash "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/compilation_structure_tex_to_compiled_tex.sh"
+    if [ "$omit_word_count" = true ]; then
+        SCITEX_WRITER_ASSET_COUNTS_ONLY=true \
+            bash "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/count_words.sh"
+    fi
     log_stage_end "TeX Compilation (Structure)"
-
-    # Engine Selection
-    log_stage_start "Engine Selection"
-    source "$SCITEX_WRITER_ENGINE_ROOT/scripts/shell/modules/select_compilation_engine.sh"
-
-    # Invocation overrides the project's engine selection.
-    SELECTED_ENGINE="${SCITEX_WRITER_ENGINE:-}"
-    if [ -z "$SELECTED_ENGINE" ]; then
-        if ! SELECTED_ENGINE=$(yq -r '.compilation.engine // "auto"' "$CONFIG_FILE"); then
-            log_error "Could not read compilation.engine from $CONFIG_FILE"
-            exit 1
-        fi
-    fi
-
-    if [ "$SELECTED_ENGINE" = "auto" ]; then
-        # Auto-detection: try engines in order
-        SELECTED_ENGINE=$(auto_detect_engine)
-        echo_info "Auto-detected engine: $SELECTED_ENGINE"
-    else
-        # Explicit selection: verify availability
-        if ! verify_engine "$SELECTED_ENGINE" >/dev/null 2>&1; then
-            echo_warning "Requested engine '$SELECTED_ENGINE' not available"
-            echo_info "Falling back to auto-detection..."
-            SELECTED_ENGINE=$(auto_detect_engine)
-            echo_info "Selected engine: $SELECTED_ENGINE"
-        else
-            echo_info "Using requested engine: $SELECTED_ENGINE"
-        fi
-    fi
-
-    # Export for downstream modules
-    export SCITEX_WRITER_SELECTED_ENGINE="$SELECTED_ENGINE"
-    echo_info "$(get_engine_info "$SELECTED_ENGINE")"
-    log_stage_end "Engine Selection"
 
     # TeX to PDF. Three outcomes, three behaviours:
     #   0 -> clean.

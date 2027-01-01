@@ -143,6 +143,14 @@ test("a refused compile heads the log panel with the reason and the next step", 
   assert.match(diagnostics.textContent, /Next step: Try again in a few minutes/);
 });
 
+test("numbers in an older file: the Japanese page says that waiting does not help, and what does", async (t) => {
+  const failure = { reason: "claims-in-old-file", title: "The numbers of this paper are kept in an older file", next_step: "Waiting does not help" };
+  const fixture = await fullCompile({ ...REFUSED_STATUS, failure }, { lang: "ja" });
+  t.after(() => fixture.dom.window.close());
+  const said = fixture.document.querySelector("#log-diagnostics").textContent;
+  assert.match(said, /待っても直りません.*scitex-writer claims migrate -p/);
+});
+
 test("the log carries the refusal detail", async (t) => {
   const fixture = await refusedFullCompile();
   t.after(() => fixture.dom.window.close());

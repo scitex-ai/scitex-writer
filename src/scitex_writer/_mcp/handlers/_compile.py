@@ -45,15 +45,19 @@ def _prepare(project_path, doc_type: str, claims_store=None) -> dict:
     try:
         engine_env = _auto_render_claims(project_path, claims_store)
     except Exception as exc:
+        from ._claim_store import LegacyClaimsError
+
+        old_file = isinstance(exc, LegacyClaimsError)
+        reason = "claims-in-old-file" if old_file else "claims-render-failed"
         record_event(
             project_path,
             EVENT_REFUSAL,
-            reason="claims-render-failed",
+            reason=reason,
             doc_type=doc_type,
             entry_point="mcp",
             detail=f"{type(exc).__name__}: {exc}",
         )
-        setattr(exc, REFUSAL_REASON_ATTR, "claims-render-failed")
+        setattr(exc, REFUSAL_REASON_ATTR, reason)
         raise
     try:
         _inject_version_stamp(project_path)
@@ -113,6 +117,10 @@ def _auto_render_claims(project_path, claims_store=None) -> dict:
     # render_claims handles it, so the PDF is still built.
     with claims_store_scope(claims_store):
         result = render_claims(str(project_path))
+    if result.get("error_kind") == "legacy_claims":
+        from ._claim_store import LegacyClaimsError
+
+        raise LegacyClaimsError(result["error"])
     if not result.get("success"):
         raise RuntimeError(
             f"Failed to render claims_rendered.tex from {claims_json}: "
