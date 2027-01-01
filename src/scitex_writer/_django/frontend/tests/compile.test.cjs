@@ -40,15 +40,17 @@ const REFUSED_STATUS = {
   log: CLAIMS_DETAIL,
 };
 
-function loadController(statusPayload, { respond = null, section = null, lang = "en", mode = "hub", pdfs = [], docType = "manuscript", language = "" } = {}) {
+function loadController(statusPayload, { respond = null, section = null, lang = "en", mode = "hub", pdfs = [], docType = "manuscript" } = {}) {
   const dom = new JSDOM(EDITOR_DOM.replace('lang="en"', `lang="${lang}"`).replace('data-app-mode="hub"', `data-app-mode="${mode}"`), { url: "http://testserver/apps/writer/" });
   const { document } = dom.window;
   const requests = [];
+  const bodies = [];
   const globals = {
     document, window: dom.window, location: dom.window.location, localStorage: dom.window.localStorage,
     URLSearchParams, URL, setTimeout, clearTimeout, console, TypeError,
     async fetch(url, options) {
       requests.push(options?.body ? `${url} ${options.body}` : url);
+      if (options?.body) bodies.push(JSON.parse(options.body));
       const pathname = new URL(url, "http://testserver").pathname;
       if (respond) return respond(pathname, options);
       const body = pathname.endsWith("api/compile/status") ? statusPayload : { status: "started" };
@@ -57,6 +59,7 @@ function loadController(statusPayload, { respond = null, section = null, lang = 
   };
   globals.window.setTimeout = setTimeout;
   globals.window.clearTimeout = clearTimeout;
+  globals.window.matchMedia = () => ({ matches: false });
   const modules = new Map();
   function load(name) {
     if (!/^\.\/[\w-]+$/.test(name)) throw new Error(`Unexpected module: ${name}`);
@@ -98,10 +101,9 @@ function loadController(statusPayload, { respond = null, section = null, lang = 
     onOlder: (older) => { pane.older = older; },
     getSection: () => section,
     getDocType: () => docType,
-    getLanguage: () => language,
     getLanguages: () => ["ja"],
   });
-  return { dom, document, root, controller, requests, pane };
+  return { dom, document, root, controller, requests, bodies, pane };
 }
 
 async function refusedFullCompile(statusPayload = REFUSED_STATUS) {
@@ -110,6 +112,7 @@ async function refusedFullCompile(statusPayload = REFUSED_STATUS) {
 
 async function fullCompile(statusPayload, options = {}) {
   const fixture = loadController(statusPayload, options);
+  if (options.language) fixture.controller.showLanguage(options.language);
   const select = fixture.root.querySelector("#compile-mode-select");
   select.value = "full";
   select.dispatchEvent(new fixture.dom.window.Event("change"));
@@ -196,7 +199,9 @@ const PREVIEW_LATEX_FAILURE = {
 };
 
 function answer(status, body) {
-  return { ok: status < 400, status, statusText: status === 403 ? "Forbidden" : "Error", async json() { return body; } };
+  const headers = new Headers({ "Content-Type": "application/json" });
+  const statusText = status === 403 ? "Forbidden" : "Error";
+  return { ok: status < 400, status, statusText, headers, async json() { return body; } };
 }
 
 async function automaticPreview(respond) {
@@ -323,7 +328,7 @@ test("a lost letter is named with its place", async (t) => {
   t.after(() => fixture.dom.window.close());
   assert.match(
     fixture.document.querySelector("#log-diagnostics").textContent,
-    /abstract\.tex:3.*“焼”/s,
+    /Abstract, line 3.*“焼”/s,
   );
 });
 
@@ -346,7 +351,7 @@ test("a compile that took too long says in Japanese what to look for", async (t)
 for (const [mode, lang, words] of [
   ["standalone", "en", /Install the packages fonts-noto-cjk, texlive-xetex/],
   ["standalone", "ja", /パッケージ fonts-noto-cjk、texlive-xetex/],
-  ["hub", "ja", /私たちが入れますので、ご連絡ください/],
+  ["hub", "ja", /私たちが入れますので、下の「問題を知らせる」/],
 ]) {
   test(`a machine without the letters says what to do (${mode}, ${lang})`, async (t) => {
     const reason = "letters-not-installed";
@@ -363,7 +368,7 @@ for (const [mode, lang, words] of [
 
 const NO_FONT = [
   ["hub", "en", "脳", /This server has no font that can show “脳”\. Your paper is not wrong\. Please tell us/],
-  ["hub", "ja", "脳", /「脳」を表示できる書体がサーバーにありません。論文の間違いではありません。お知らせください。/],
+  ["hub", "ja", "脳", /「脳」を表示できる書体がサーバーにありません。論文の間違いではありません。「詳細」の「問題を知らせる」からお知らせください。/],
   ["standalone", "en", "脳", /not wrong\. Install a font that has it on this computer \(package fonts-noto-cjk\)/],
   ["standalone", "ja", "脳", /間違いではありません。この文字のある書体（パッケージ fonts-noto-cjk）をこのパソコンに入れて/],
   ["standalone", "en", "ก", /Install a font that has it on this computer, then/],
@@ -522,8 +527,8 @@ async function openedSection(respond, options = {}) {
 }
 
 for (const [lang, place, text, behind_own = false, coming_back = false] of [
-  ["en", 1, "Clearing up after the last paper. Yours starts shortly", false, true],
-  ["ja", 1, "前の論文を片付けています。まもなく始まります", false, true],
+  ["en", 1, "Getting ready to make your PDF. It starts shortly", false, true],
+  ["ja", 1, "PDF を作る準備をしています。まもなく始まります", false, true],
   ["ja", 2, "PDF を作る順番を待っています（2 番目）", false, true],
   ["en", 2, "Your other PDF is made first, then this one", true],
   ["ja", 2, "先に頼んだ PDF を作っています。次にこの PDF を作ります", true],
@@ -649,10 +654,67 @@ for (const [name, whole, options, shown] of [
   });
 }
 
-test("opening Writer again with the whole paper says Full", async (t) => {
+test("opening Writer again with the whole paper leaves the section chosen", async (t) => {
   const fixture = await openedAgain(true);
   t.after(() => fixture.dom.window.close());
-  assert.equal(fixture.root.querySelector("#compile-mode-select").value, "full");
+  assert.equal(fixture.root.querySelector("#compile-mode-select").value, "preview");
+});
+
+// ------------------------------------------------ a translation is not compiled
+
+const TRANSLATED = { path: "languages/ja/01_manuscript/contents/introduction.tex", content: "\u5ddd" };
+
+const JAPANESE = "manuscript.ja";
+
+function whileTranslated(options = {}) {
+  const fixture = loadController({}, { section: TRANSLATED, pdfs: ["manuscript", JAPANESE], ...options });
+  fixture.controller.showLanguage("ja");
+  return fixture;
+}
+
+test("the whole paper is made in the language of the text shown", async () => {
+  const { controller, bodies } = whileTranslated();
+  controller.chooseWhole(true);
+  await controller.compile();
+  assert.deepEqual([bodies[0].doc_type, bodies[0].language], ["manuscript", "ja"]);
+});
+
+test("the original is made without a language", async () => {
+  const { controller, bodies } = loadController({}, { section: TRANSLATED });
+  controller.chooseWhole(true);
+  await controller.compile();
+  assert.equal("language" in bodies[0], false);
+});
+
+test("a translated section has its own preview", async () => {
+  const { controller, bodies } = whileTranslated();
+  await controller.sectionChanged();
+  assert.equal(bodies[0].section_path, TRANSLATED.path);
+});
+
+test("the pane shows the paper in the language of the text", async () => {
+  const { controller, pane } = whileTranslated();
+  controller.chooseWhole(true);
+  await controller.sectionChanged();
+  assert.equal(pane.shown, JAPANESE);
+});
+
+test("back in the original the pane shows the original", async () => {
+  const { controller, pane } = whileTranslated();
+  controller.chooseWhole(true);
+  controller.showLanguage("");
+  await controller.sectionChanged();
+  assert.equal(pane.shown, "manuscript");
+});
+
+test("the answer to the reviewers has one language", () => {
+  const { controller } = whileTranslated({ docType: "revision" });
+  assert.equal(controller.paperName, "revision");
+});
+
+test("Compile stays on while a translation is shown", () => {
+  const { root } = whileTranslated();
+  assert.equal(root.querySelector("#btn-compile").disabled, false);
 });
 
 // --- Compile makes the whole paper ------------------------------------------
@@ -662,7 +724,7 @@ const WHOLE_PAPER = {
   result: { success: true, diagnostics: { ...PREVIEW_LATEX_FAILURE.diagnostics, items: [] } },
 };
 
-/** A section is shown, then the person presses Compile. */
+/** A section is shown, then the person chooses the whole paper and presses Compile. */
 async function compiledFromASection(status, pdfs, lang = "en") {
   const fixture = loadController(null, {
     respond: (pathname) => answer(200, pathname.endsWith("api/preview")
@@ -671,6 +733,7 @@ async function compiledFromASection(status, pdfs, lang = "en") {
     section: SECTION, lang, pdfs: ["section", ...pdfs],
   });
   await fixture.controller.sectionChanged();
+  fixture.controller.chooseWhole(true);
   await fixture.controller.compile();
   await new Promise((resolve) => setTimeout(resolve, 700));
   return fixture;
@@ -755,6 +818,7 @@ test("a text saved while the PDF is made is not in it", async (t) => {
     respond: () => answer(200, WHOLE_PAPER), section: SECTION, pdfs: ["manuscript"],
   });
   t.after(() => fixture.dom.window.close());
+  fixture.controller.chooseWhole(true);
   await fixture.controller.compile();
   fixture.controller.textSaved();
   await new Promise((resolve) => setTimeout(resolve, 700));

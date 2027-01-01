@@ -9,6 +9,27 @@ import subprocess
 from ..utils import resolve_project_path
 
 
+def _not_approved(paper) -> dict | None:
+    """The refusal, when somebody must still approve this version of the paper."""
+    from ..._utils._approvals import Approvals, Broken, Unreadable
+    from ..._utils._workspace_files import WorkspaceFiles
+
+    try:
+        waits_for = Approvals(WorkspaceFiles(paper)).waits_for()
+    except (Broken, Unreadable, OSError) as exc:
+        error = f"Nobody can tell who approved this paper: {exc}"
+        return {"success": False, "code": "approvals_unknown", "error": error}
+    if not waits_for:
+        return None
+    error = "This version still waits for the approval of " + ", ".join(waits_for)
+    return {
+        "success": False,
+        "code": "not_approved",
+        "waits_for": waits_for,
+        "error": error,
+    }
+
+
 def export_manuscript(
     project_dir: str,
     output_dir: str | None = None,
@@ -29,6 +50,9 @@ def export_manuscript(
     if compile_places():
         return not_in_a_place("the package for arXiv")
     project_path = resolve_project_path(project_dir)
+    refused = _not_approved(project_path)
+    if refused:
+        return refused
     try:
         export_script = engine_root() / "scripts" / "shell" / "export_arxiv.sh"
     except EngineNotFoundError as exc:

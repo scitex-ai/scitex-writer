@@ -19,10 +19,13 @@ Modules:
     - article: Render article bundles to PDF in a configurable layout profile
     - migration: Import from / export to external platforms (Overleaf)
     - project: Clone, info, get_pdf
+    - comments: Read, answer (of a paper on a site)
+    - sections: Read, write (a section on a site, together with people)
     - tables: List, add, remove, csv_to_latex
     - figures: List, add, remove, convert
     - bib: List, add, remove, merge
     - guidelines: IMRAD writing tips
+    - languages: What a language has and the original (SSOT) lacks
     - prompts: AI2 Asta integration
     - gui: Browser-based editor (Django)
 """
@@ -75,9 +78,12 @@ _LAZY_SUBMODULES = {
     "figures": ".figures",
     "guidelines": ".guidelines",
     "article": ".article",
+    "languages": ".languages",
     "migration": ".migration",
     "project": ".project",
     "prompts": ".prompts",
+    "comments": ".comments",
+    "sections": ".sections",
     "tables": ".tables",
     "update": ".update",
     "workspace_layout": ".workspace_layout",
@@ -250,15 +256,18 @@ __all__ = [
     "cleanup",
     "claim",
     "claims",
+    "comments",
     "compile",
     "count_words",
     "export",
     "project",
+    "sections",
     "tables",
     "figures",
     "bib",
     "guidelines",
     "article",
+    "languages",
     "prompts",
     "migration",
     "update",

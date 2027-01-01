@@ -20,6 +20,7 @@ from django.urls import (
     set_urlconf,
 )
 from django.utils.module_loading import import_string
+from scitex_sdk.file_versions import file_version
 from scitex_sdk import host
 from scitex_sdk.app.plugins import leaf_declarations
 from scitex_sdk.app.project_context import ActiveProject
@@ -182,6 +183,7 @@ def save(mounted, **headers):
         {
             "path": "01_manuscript/contents/text.tex",
             "content": "Edited Alpha",
+            "version": file_version(manuscript(mounted)),
             "working_dir": str(mounted.roots["21"]),
         },
         content_type="application/json",

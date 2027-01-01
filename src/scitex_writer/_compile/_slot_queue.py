@@ -41,6 +41,7 @@ PREVIEW = "content"
 _LOCK = ".lock"
 
 _PERSON: ContextVar[Optional[str]] = ContextVar("writer_compile_person", default=None)
+_PAPER: ContextVar[Optional[tuple]] = ContextVar("writer_compile_paper", default=None)
 
 
 def person_name(person) -> Optional[str]:
@@ -66,6 +67,24 @@ def compiling_for(person) -> Iterator[None]:
         _PERSON.reset(token)
 
 
+@contextmanager
+def standing_for(project, name: str) -> Iterator[None]:
+    """Compiles in this block run on a copy of *project*, for its document *name*.
+
+    The queue then sees the paper, not a new folder each time.
+    """
+    token = _PAPER.set((Path(project).resolve(), name))
+    try:
+        yield
+    finally:
+        _PAPER.reset(token)
+
+
+def asked_for(project, name: str) -> tuple:
+    """``(project, name)`` a compile stands under in the queue."""
+    return _PAPER.get() or (project, name)
+
+
 def current_person() -> Optional[str]:
     """The person of this block, to hand on to a thread."""
     return _PERSON.get()
@@ -75,7 +94,7 @@ def _digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8", "surrogateescape")).hexdigest()
 
 
-def _whose(project) -> str:
+def person_digest(project) -> str:
     """The person of a compile, as a digest: no name and no path."""
     person = _PERSON.get()
     if person is None:
@@ -90,7 +109,7 @@ class Ticket:
         self.folder = Path(folder)
         self.data = {
             "id": secrets.token_hex(16),
-            "person": _whose(project),
+            "person": person_digest(project),
             "project": _digest(str(project)),
             "kind": kind,
             "what": _digest(f"{project}\0{kind}\0{name}"),

@@ -1,0 +1,77 @@
+name: editor-page-in-chromium
+
+# The editor's page in a real browser: typing, saving, two people in one
+# section, proposals, comments, phone size. The pytest matrix has no browser,
+# so these tests skip there; here a skip for a missing part is a failure.
+on:
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - ".github/workflows/editor-page-in-chromium.yml"
+      - "pyproject.toml"
+      - "src/scitex_writer/**"
+      - "tests/scitex_writer/_django/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: editor-page-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install TeX, for the tests that make a PDF from the page
+        timeout-minutes: 15
+        run: |
+          packages=(
+            texlive-latex-extra texlive-fonts-recommended texlive-fonts-extra
+            texlive-science texlive-publishers texlive-bibtex-extra
+            texlive-xetex texlive-lang-japanese texlive-extra-utils
+            latexmk latexdiff cm-super fonts-noto-cjk
+            latex-cjk-common latex-cjk-japanese latex-cjk-japanese-wadalab
+            poppler-utils ghostscript imagemagick parallel
+          )
+          # The download (1.35 GB) takes 80 s. A slow server ends this step after
+          # ten minutes at the latest, with a message.
+          server=(-o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
+          sudo .github/ci/in_time.sh 45 3 apt-get "${server[@]}" update
+          sudo .github/ci/in_time.sh 150 3 \
+            apt-get "${server[@]}" install -y --no-install-recommends --download-only "${packages[@]}"
+          sudo apt-get install -y --no-install-recommends --no-download "${packages[@]}"
+
+      - name: Install the package with all its features, Playwright and a PDF reader
+        run: |
+          # All of the package's own list. The browser and the PDF reader are for the tests only.
+          pip install -e ".[all]" playwright pymupdf
+          playwright install --with-deps chromium
+
+      - name: Every fourth file of the page tests
+        env:
+          SCITEX_WRITER_TEST_TOGETHER_REQUIRED: pycrdt,channels,daphne,autobahn
+        run: |
+          set -o pipefail
+          ls tests/scitex_writer/_django/*_in_chromium.py | awk "NR % 4 == ${{ matrix.part }}" > files.txt
+          cat files.txt
+          test -s files.txt
+          python -m pytest -q -rs --tb=short $(cat files.txt) | tee page-tests.log
+          if grep -E "^SKIPPED.*(could not import|not installed|pdflatex|latexmk|TeX|pdftotext)" page-tests.log; then
+            echo "A part was missing, so these tests did not run."
+            exit 1
+          fi

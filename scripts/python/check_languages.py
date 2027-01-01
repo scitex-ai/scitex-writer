@@ -41,7 +41,7 @@ COMMAND = re.compile(
 )
 FILE_ARGUMENT = re.compile(r"\{\.{1,2}/[^{}\s]*\}")
 # ja, pt-BR, zh-Hans, es-419: it becomes a folder name, so nothing else is taken.
-CODE = re.compile(r"[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?")
+CODE = re.compile(r"[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-x-author)?")
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 
 

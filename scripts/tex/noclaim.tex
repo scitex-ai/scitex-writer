@@ -51,15 +51,23 @@
     {#2}{#3}{#4}{#5}}}%
   \v@noclaim@savepos\v@noclaim@rec}
 
+%% xeCJK notes the kind of the last letter in two kerns that add up to
+%% nothing, and sets the small gap between a Japanese letter and a Latin one by
+%% it. A mark between them hid the note and the gap was lost: it is set again
+%% behind the mark.
+\def\v@noclaim@letter{\ifhmode\ifdim\lastkern>\z@\ifdim\lastkern<99sp
+  \kern-\the\lastkern\kern\the\lastkern\relax\fi\fi\fi}
 %% \v@noclaim@mark{<n>s|<n>e}: start or end of inline \noclaim text.
 \def\v@noclaim@mark#1{%
+  \edef\v@noclaim@beside{\v@noclaim@letter}%
   \ifdefined\v@noclaim@savepos\if@filesw
     \v@noclaim@record{#1}{\the\dimexpr\@totalleftmargin\relax}%
       {\the\linewidth}{\the\ht\strutbox}{\the\dp\strutbox}%
     \ifhmode\ifinner\else
       \vadjust{\v@noclaim@record{#1l}{0pt}{0pt}{0pt}{0pt}}%
     \fi\fi
-  \fi\fi}
+  \fi\fi
+  \v@noclaim@beside}
 
 %% \v@noclaim@blockmark{<n>bs|<n>be}: top or bottom of a noclaimblock.
 \def\v@noclaim@blockmark#1{%

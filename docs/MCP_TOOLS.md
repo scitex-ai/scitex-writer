@@ -91,6 +91,13 @@ scitex-writer mcp install       # Show Claude Desktop config guide
 | `writer_guidelines_get` | Get IMRAD writing guideline for a manuscript section |
 | `writer_guidelines_list_sections` | List available IMRAD writing guideline sections |
 
+### languages (2 tools)
+
+| Tool | Description |
+|------|-------------|
+| `writer_languages_list_changes` | List what people changed in a language and the original (SSOT) lacks |
+| `writer_languages_mark_in_step` | Say that a text of a language and the original mean the same now |
+
 ### migration (2 tools)
 | Tool | Description |
 |------|-------------|
@@ -109,6 +116,19 @@ scitex-writer mcp install       # Show Claude Desktop config guide
 | Tool | Description |
 |------|-------------|
 | `writer_prompts_generate_asta` | Generate AI2 Asta prompt for finding related papers or collaborators |
+
+### comments (2 tools)
+| Tool | Description |
+|------|-------------|
+| `writer_comments_read` | Read the open comments of a paper on a site, with their answers |
+| `writer_comments_answer` | Answer a comment on a site, and say that it is dealt with |
+
+### sections (2 tools)
+
+| Tool | Description |
+|------|-------------|
+| `writer_sections_read` | Read a section on a site as all who write in it have it now |
+| `writer_sections_write` | Type words into a section on a site while people write in it |
 
 ### skills (2 tools)
 | Tool | Description |

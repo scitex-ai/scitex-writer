@@ -16,6 +16,8 @@ import os
 import shutil
 import subprocess
 import sys
+import tarfile
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -108,6 +110,27 @@ def test_the_files_are_those_of_the_repository(project):
     ]
     # Assert
     assert set(different) <= own
+
+
+def test_the_wheel_and_the_source_archive_hold_no_settings_of_a_shell(project):
+    # Arrange
+    dist = project.parent / "dist"
+    (wheel,), (source,) = dist.glob("*.whl"), dist.glob("*.tar.gz")
+    # Act
+    with zipfile.ZipFile(wheel) as inside, tarfile.open(source) as archive:
+        names = [*inside.namelist(), *archive.getnames()]
+    settings = [name for name in names if Path(name).name.startswith(".env")]
+    # Assert
+    assert (len(names) > 100, settings) == (True, [])
+
+
+def test_the_project_holds_no_settings_of_a_shell(project):
+    # Arrange
+    own = "/.git/"
+    # Act
+    settings = [str(p) for p in project.rglob(".env*") if own not in str(p)]
+    # Assert
+    assert settings == []
 
 
 # EOF

@@ -22,8 +22,12 @@ from scitex_writer.workspace_layout import (
     workspace_dir,
 )
 
+from .._utils._in_use import InUse
+from .._utils._manuscript_lock import RuntimeClosed
+from .._utils._paper_languages import OriginalIsKept, refuse_a_person
 from .._utils._workspace_files import WorkspaceFiles
 from ._host_boundary import project_boundary, standalone
+from ._editing_now import is_program
 from ._saving import InvalidVersion, refused_save, sent_version
 
 logger = getLogger(__name__)
@@ -180,6 +184,8 @@ def section_content(request, project_id, section_name):
                 else files.read_versioned(relative, inside=workspace)
             )
         else:
+            if not is_program(request):
+                refuse_a_person(files, relative)
             version = files.save(
                 relative, content.encode("utf-8"), expected=expected, inside=workspace
             )
@@ -196,8 +202,8 @@ def section_content(request, project_id, section_name):
                 file_path=None if missing else target,
             )
         )
-    except (FileChanged, FileBusy) as refusal:
-        return refused_save(refusal)
+    except (FileChanged, FileBusy, InUse, OriginalIsKept, RuntimeClosed) as refusal:
+        return refused_save(refusal, request)
     except (OSError, UnicodeError):
         logger.exception("Writer section operation failed")
         return JsonResponse(

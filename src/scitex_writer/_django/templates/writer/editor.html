@@ -15,8 +15,12 @@
     <link rel="stylesheet" href="{% static 'writer/css/left-out-line.css' %}">
     <link rel="stylesheet" href="{% static 'writer/css/compile-diagnostics.css' %}">
     <link rel="stylesheet" href="{% static 'writer/css/link-source.css' %}">
+    <link rel="stylesheet" href="{% static 'writer/css/changed-file.css' %}">
     <link rel="stylesheet" href="{% static 'writer/css/import-paper.css' %}">
     <link rel="stylesheet" href="{% static 'writer/css/front-matter.css' %}">
+    <link rel="stylesheet" href="{% static 'writer/css/since-read.css' %}">
+    <link rel="stylesheet" href="{% static 'writer/css/approvals.css' %}">
+    <link rel="stylesheet" href="{% static 'writer/css/details.css' %}">
     {% comment %}
        Generic version metadata: the leaf states which package and version is
        serving this page, so a host can read it without knowing writer's slug or
@@ -33,6 +37,10 @@
          data-api-base="{{ api_base|default:'/' }}"
          data-project-id="{{ project_id|default:'' }}"
          data-person="{{ person|default:'' }}"
+         data-person-earlier="{{ person_earlier|default:'[]' }}"
+         data-build="{{ page_build|default:'' }}"
+         data-person-sure="{{ person_sure|yesno:'1,' }}"
+         data-live-editing="{{ live_editing|yesno:'1,' }}"
          data-project-dir="{{ project_dir|default:'' }}">
         {% if not app_header_rendered %}
             {% comment %}
@@ -51,89 +59,70 @@
         <nav class="writer-mobile-panes"
              id="writer-mobile-panes"
              aria-label="Writer panes">
-            <button type="button" class="writer-mobile-pane-btn" data-mobile-pane="files">Files</button>
+            <button type="button" class="writer-mobile-pane-btn" data-mobile-pane="files" data-phone-word="files">Contents</button>
             <button type="button"
                     class="writer-mobile-pane-btn is-active"
-                    data-mobile-pane="editor"
-                    aria-current="true">Editor</button>
-            <button type="button" class="writer-mobile-pane-btn" data-mobile-pane="preview">PDF</button>
-            <button type="button" class="writer-mobile-pane-btn" data-mobile-pane="details">Panel</button>
+                    data-mobile-pane="editor" data-phone-word="editor"
+                    aria-current="true">Text</button>
+            <button type="button" class="writer-mobile-pane-btn" data-mobile-pane="preview" data-phone-word="preview">PDF</button>
+            <button type="button" class="writer-mobile-pane-btn" data-mobile-pane="more" data-phone-word="more">More</button>
         </nav>
         <header class="writer-toolbar">
             <div class="writer-toolbar-left">
                 <select id="doc-type-select" class="writer-select" title="Document type">
-                    <option value="manuscript">Manuscript</option>
-                    <option value="supplementary">Supplementary</option>
-                    <option value="revision">Revision</option>
+                    <option value="manuscript" data-phone-word="manuscript">Manuscript</option>
+                    <option value="supplementary" data-phone-word="supplementary">Supplementary</option>
+                    <option value="revision" data-phone-word="revision">Reply to reviewers</option>
                 </select>
                 <div id="section-tabs" class="writer-section-tabs"></div>
                 <button id="btn-import-paper" class="btn btn-secondary" type="button">
                     <i class="fas fa-file-import"></i> <span>Import paper</span>
                 </button>
             </div>
-            <div class="writer-toolbar-center">
-                <span id="word-count" class="word-count">0 words</span>
-                <details class="writer-toolbar-overflow">
-                    <summary class="btn btn-icon"
-                             title="More display controls"
-                             aria-label="More display controls">
-                        <i class="fas fa-bars"></i>
-                    </summary>
-                    <div class="writer-toolbar-overflow-body">
-                        <label class="writer-toolbar-overflow-row">
-                            <span>Font size</span>
-                            <select id="font-size-select"
-                                    class="writer-select writer-select-sm"
-                                    title="Font size">
-                                <option value="12">12px</option>
-                                <option value="13">13px</option>
-                                <option value="14" selected>14px</option>
-                                <option value="15">15px</option>
-                                <option value="16">16px</option>
-                                <option value="18">18px</option>
-                                <option value="20">20px</option>
-                            </select>
-                        </label>
-                        <button id="btn-toggle-theme"
-                                class="btn btn-icon"
-                                title="Toggle dark/light mode">
-                            <i class="fas fa-moon"></i>
-                        </button>
-                        <button id="btn-toggle-panel"
-                                class="btn btn-icon"
-                                title="Toggle side panel (hints, compilation, import/export, project info)">
-                            <i class="fas fa-table-columns"></i>
-                        </button>
-                        <button id="btn-show-shortcuts"
-                                class="btn btn-icon"
-                                title="Keyboard shortcuts">
-                            <i class="fas fa-keyboard"></i>
-                        </button>
-                    </div>
-                </details>
-                <span id="current-file" class="current-file"></span>
-                <span id="save-status" class="save-status"></span>
-            </div>
+            <!-- Making the PDF stands in the middle, the state and the menu at the end. -->
             <div class="writer-toolbar-right">
                 <span id="compile-lamp" class="writer-lamp lamp-idle" title="Idle"></span>
+                {# What the PDF is made of is chosen in the list of sections. #}
                 <div class="writer-compile-modes">
                     <select id="compile-mode-select"
                             class="writer-select writer-select-sm"
                             aria-label="Compile mode">
-                        <option value="preview" selected>Draft (current section)</option>
-                        <option value="full">Full (whole manuscript)</option>
+                        <option value="preview" selected>This section only</option>
+                        <option value="full">The whole paper</option>
                     </select>
                 </div>
                 <button id="btn-compile"
                         class="btn btn-primary"
                         title="Compile (Ctrl+Shift+B)">
-                    <i class="fas fa-hammer"></i> Compile
+                    <i class="fas fa-hammer"></i> <span data-phone-word="compile">Compile</span>
                 </button>
                 <button id="btn-toggle-log"
                         class="btn btn-secondary"
                         title="Toggle compilation log">
-                    <i class="fas fa-terminal"></i> Log
+                    <i class="fas fa-terminal"></i> <span data-phone-word="openLog">Log</span>
                 </button>
+                <span class="writer-phone-slot" data-phone-slot=".pdf-menu"></span>
+            </div>
+            <div class="writer-toolbar-center">
+                {# Ctrl and the mouse wheel change the size of the text through this list. #}
+                <select id="font-size-select" hidden aria-hidden="true">
+                    <option value="12">12px</option>
+                    <option value="13">13px</option>
+                    <option value="14" selected>14px</option>
+                    <option value="15">15px</option>
+                    <option value="16">16px</option>
+                    <option value="18">18px</option>
+                    <option value="20">20px</option>
+                </select>
+                <button id="btn-show-shortcuts" class="btn btn-icon" type="button">
+                    <i class="fas fa-keyboard"></i> <span data-phone-word="shortcuts">Keyboard shortcuts</span>
+                </button>
+                <button id="btn-toggle-theme"
+                        class="btn btn-icon writer-own-theme"
+                        title="Toggle dark/light mode">
+                    <i class="fas fa-moon"></i>
+                </button>
+                <span id="save-status" class="save-status"></span>
             </div>
         </header>
         <div class="writer-split">
@@ -141,6 +130,36 @@
                 <div class="writer-mobile-files-list"
                      id="writer-mobile-section-list"
                      aria-label="Sections"></div>
+            </div>
+            {% comment %}
+               The phone's "More": a place for every control of the toolbar
+               that has none in the bar. phone-bars.ts moves the control here
+               on a phone and back on a wide screen; there is one of each.
+            {% endcomment %}
+            <div class="writer-mobile-more" id="writer-mobile-more">
+                <div class="writer-more-row">
+                    <span data-phone-word="makePdf">Make the PDF</span>
+                    <span class="writer-phone-slot" data-phone-slot="#btn-compile"></span>
+                </div>
+                <div class="writer-more-row">
+                    <span data-phone-word="document">Document</span>
+                    <span class="writer-phone-slot" data-phone-slot="#doc-type-select"></span>
+                </div>
+                <div class="writer-more-row">
+                    <span data-phone-word="textLanguage">Language of the text</span>
+                    <span class="writer-phone-slot" data-phone-slot="#paper-language-select"></span>
+                </div>
+                <div class="writer-more-row writer-own-theme">
+                    <span data-phone-word="theme">Light or dark</span>
+                    <span class="writer-phone-slot" data-phone-slot="#btn-toggle-theme"></span>
+                </div>
+                <button type="button" class="writer-more-row writer-more-wide"
+                        id="btn-what-changed" data-phone-word="changed">Changes</button>
+                <button type="button" class="writer-more-row writer-more-wide"
+                        id="btn-approve" data-phone-word="approve">Authors and approval</button>
+                <button type="button" class="writer-more-row writer-more-wide"
+                        data-mobile-pane="details"><span data-phone-word="details">Hints and this paper</span>
+                    <span class="rail-count" data-hints-count hidden></span></button>
             </div>
             <div class="writer-editor-pane" id="editor-panel">
                 <div class="editor-container" id="editor-container">
@@ -155,19 +174,23 @@
                     <i class="fas fa-file-pdf"></i><span>PDF</span>
                 </button>
                 <button class="insert-bar-btn" data-pane="cite" title="Citations">
-                    <i class="fas fa-quote-left"></i><span>Cite</span>
+                    <i class="fas fa-quote-left"></i><span data-phone-word="cite">Cite</span>
                 </button>
                 <button class="insert-bar-btn" data-pane="fig" title="Figures">
-                    <i class="fas fa-image"></i><span>Fig</span>
+                    <i class="fas fa-image"></i><span data-phone-word="fig">Fig</span>
                 </button>
                 <button class="insert-bar-btn" data-pane="table" title="Tables">
-                    <i class="fas fa-table"></i><span>Table</span>
+                    <i class="fas fa-table"></i><span data-phone-word="table">Table</span>
                 </button>
                 <button class="insert-bar-btn" data-pane="collab" title="Collaboration">
-                    <i class="fas fa-users"></i><span>Collab</span>
+                    <i class="fas fa-users"></i><span data-phone-word="collab">Authors</span>
                 </button>
                 <button class="insert-bar-btn" data-pane="history" title="Version history">
-                    <i class="fas fa-history"></i><span>History</span>
+                    <i class="fas fa-history"></i><span data-phone-word="history">Changes</span>
+                </button>
+                <button class="insert-bar-btn" data-pane="details" title="Hints, record of compiling, this paper">
+                    <i class="fas fa-circle-info"></i><span data-phone-word="detailsPane">Details</span>
+                    <span class="rail-count" data-hints-count hidden></span>
                 </button>
             </nav>
             <div class="writer-preview-pane" id="preview-panel">
@@ -182,27 +205,29 @@
                                 <i class="fas fa-bars"></i>
                             </button>
                             <div class="pdf-menu-list u-hidden" id="pdf-menu-list" role="menu">
+                                <p class="pdf-menu-group" role="presentation" data-phone-word="pdfView">View</p>
+                                <button id="btn-pdf-zoom-in" class="btn btn-sm pdf-menu-item" role="menuitem" title="Zoom in (Ctrl+=)">
+                                    <i class="fas fa-search-plus"></i><span data-phone-word="zoomIn">Zoom in</span><kbd>Ctrl+=</kbd>
+                                </button>
                                 <button id="btn-pdf-zoom-out" class="btn btn-sm pdf-menu-item" role="menuitem" title="Zoom out (Ctrl+-)">
-                                    <i class="fas fa-search-minus"></i><span>Zoom out</span><kbd>Ctrl+-</kbd>
+                                    <i class="fas fa-search-minus"></i><span data-phone-word="zoomOut">Zoom out</span><kbd>Ctrl+-</kbd>
                                 </button>
                                 <button id="btn-pdf-fit" class="btn btn-sm pdf-menu-item" role="menuitem" title="Fit width (Ctrl+0)">
-                                    <i class="fas fa-arrows-alt-h"></i><span>Fit width</span><kbd>Ctrl+0</kbd>
-                                </button>
-                                <button id="btn-pdf-zoom-in" class="btn btn-sm pdf-menu-item" role="menuitem" title="Zoom in (Ctrl+=)">
-                                    <i class="fas fa-search-plus"></i><span>Zoom in</span><kbd>Ctrl+=</kbd>
-                                </button>
-                                <button id="btn-refresh-pdf" class="btn btn-sm pdf-menu-item" role="menuitem" title="Refresh PDF (Ctrl+Shift+R)">
-                                    <i class="fas fa-sync"></i><span>Refresh</span><kbd>Ctrl+Shift+R</kbd>
+                                    <i class="fas fa-arrows-alt-h"></i><span data-phone-word="fitWidth">Fit width</span><kbd>Ctrl+0</kbd>
                                 </button>
                                 <button id="btn-pdf-theme"
                                         class="btn btn-sm pdf-menu-item" role="menuitem"
                                         title="PDF theme (Alt+T)">
-                                    <i class="fas fa-circle-half-stroke"></i><span>PDF theme</span><kbd>Alt+T</kbd>
+                                    <i class="fas fa-circle-half-stroke"></i><span data-phone-word="pdfTheme">PDF theme</span><kbd>Alt+T</kbd>
+                                </button>
+                                <p class="pdf-menu-group" role="presentation" data-phone-word="pdfFile">File</p>
+                                <button id="btn-refresh-pdf" class="btn btn-sm pdf-menu-item" role="menuitem" title="Refresh PDF (Ctrl+Shift+R)">
+                                    <i class="fas fa-sync"></i><span data-phone-word="refresh">Refresh</span><kbd>Ctrl+Shift+R</kbd>
                                 </button>
                                 <button id="btn-pdf-download"
                                         class="btn btn-sm pdf-menu-item" role="menuitem"
                                         title="Download PDF (Alt+D)">
-                                    <i class="fas fa-download"></i><span>Download</span><kbd>Alt+D</kbd>
+                                    <i class="fas fa-download"></i><span data-phone-word="download">Download</span><kbd>Alt+D</kbd>
                                 </button>
                             </div>
                         </div>
@@ -232,7 +257,12 @@
                     </div>
                 </div>
             </div>
-            <aside class="details-pane writer-panel-hidden" id="details-panel" aria-label="Side panel">
+            <aside class="details-pane" id="details-panel" aria-label="Details">
+                <div id="details-content"></div>
+                <section class="details-card details-language">
+                    <h3 class="details-title" data-phone-word="textLanguage">Language of the text</h3>
+                    <select id="paper-language-select" class="writer-select" hidden></select>
+                </section>
             </aside>
         </div>
         <div class="log-panel u-hidden" id="log-panel">
@@ -270,6 +300,10 @@
        parsing; the module script does not. Desktop ignores the attribute --
        every rule that reads it is inside @media (max-width: 768px). */
     document.body.dataset.writerMobilePane = "editor";
+    /* The whole screen for the paper, before the host's bars are painted; from
+       then on phone-bars.ts sets and clears it. */
+    if (window.matchMedia("(max-width: 768px)").matches)
+      document.documentElement.setAttribute("data-stx-immersive", "phone");
     </script>
     <script type="module" src="{% app_static 'writer/assets/index.js' %}"></script>
 {% endblock %}

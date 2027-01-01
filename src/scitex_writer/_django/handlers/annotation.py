@@ -23,6 +23,9 @@ from ..._annotations import (
     list_annotations,
 )
 
+from .._editing_now import name_of_sender
+from .._host_boundary import for_who_works_on_it, standalone, works_on_it
+
 logger = getLogger(__name__)
 
 #: Machine reason in every "store unavailable" answer, for clients to branch on.
@@ -48,8 +51,15 @@ def handle_add_annotation(request, project):
     except json.JSONDecodeError:
         return JsonResponse({"error": "Invalid JSON"}, status=400)
 
+    if isinstance(body, dict) and not standalone():
+        # A shared paper: whose comment it is, the server says, not the request.
+        body["author"] = name_of_sender(request)
     try:
-        result = add_annotation(body, project=_scope_for(project))
+        # The name of a card holds only the folder of the paper, and on a shared
+        # server two people may call theirs the same.
+        result = add_annotation(
+            body, project=_scope_for(project), on_board=standalone()
+        )
     except ValueError as exc:
         return JsonResponse({"ok": False, "error": str(exc)}, status=400)
     except AnnotationStoreUnavailable as exc:
@@ -74,7 +84,10 @@ def handle_list_annotations(request, project):
     Every editor load asks for the current PDF's annotations, including before
     any PDF or annotation exists, so an unavailable store answers 200 with an
     empty list and ``available: false`` rather than failing the page load.
+    Who only reads the paper is not shown them.
     """
+    if not works_on_it(request):
+        return for_who_works_on_it()
     try:
         annotations = list_annotations(
             project=_scope_for(project),

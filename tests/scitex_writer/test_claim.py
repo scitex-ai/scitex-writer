@@ -568,7 +568,7 @@ class TestClaimPublicApi:
                 "RevisionTree",
                 "SupplementaryTree",
             ]
-        ), f"{name} should be hidden from __all__"
+        ), "a result class should be hidden from __all__"
 
     def test_claim_in_top_level_all(self):
         """claim module should be in scitex_writer.__all__."""

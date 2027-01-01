@@ -10,6 +10,7 @@ to the HANDLERS registry (with a few parameterized fallbacks for
 
 from __future__ import annotations
 
+import json
 import os
 
 from django.http import HttpResponse, JsonResponse
@@ -19,7 +20,10 @@ from scitex_logging import getLogger
 from scitex_sdk import host
 
 from ..workspace_layout import NotAWriterWorkspaceError
+from . import live_editing
 from ._host_boundary import project_boundary, standalone
+from ._page_build import name_of_build
+from ._person_names import names_of
 from .handlers import (
     HANDLERS,
     handle_add_annotation,
@@ -225,6 +229,17 @@ def _v2_api_base(request, view_path):
     return mount.mount_prefix(request, view_path=view_path) + "/v2/"
 
 
+def _known_to_the_page(request) -> dict:
+    """Whose unsaved text it may keep and show again, and from which build it is."""
+    names = names_of(request)
+    return {
+        "person": names.now,
+        "person_earlier": json.dumps(names.earlier),
+        "person_sure": names.sure,
+        "page_build": name_of_build(),
+    }
+
+
 def _editor_context(request, project):
     """Editor fields shared by full pages and the hosted content fragment."""
     return {
@@ -233,7 +248,7 @@ def _editor_context(request, project):
         "project_id": getattr(
             getattr(request, "writer_project_access", None), "id", ""
         ),
-        "person": host.person_word(getattr(request, "user", None)),
+        **_known_to_the_page(request),
         "dark_mode": project.dark_mode if project else False,
         **_leaf_identity(),
         "project_picker_available": _project_picker_available(),
@@ -255,7 +270,8 @@ def editor_page(request, *, view_path="", api_base=None):
             "project_id": getattr(
                 getattr(request, "writer_project_access", None), "id", ""
             ),
-            "person": host.person_word(getattr(request, "user", None)),
+            **_known_to_the_page(request),
+            "live_editing": live_editing.is_on(),
             "dark_mode": project.dark_mode if project else False,
             # The leaf header: our title + OUR version, and the picker slot only
             # when the host registered its tag library.

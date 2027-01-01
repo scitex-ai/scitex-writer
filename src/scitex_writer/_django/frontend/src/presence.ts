@@ -12,6 +12,7 @@
  */
 
 import { csrfHeaders } from "./api";
+import { peopleText as words } from "./people-i18n";
 
 const HEARTBEAT_MS = 25000;
 const HEARTBEAT_PATH = "/apps/writer/collaboration/presence/heartbeat/";
@@ -52,7 +53,7 @@ function renderUsers(panel: HTMLElement, users: ActiveUser[]): void {
   if (list) {
     list.innerHTML =
       names ||
-      `<li class="insert-panel-empty">Only you here right now.</li>`;
+      `<li class="insert-panel-empty">${words("onlyYou")}</li>`;
   }
   const count = panel.querySelector<HTMLElement>("[data-presence-count]");
   if (count) count.textContent = users.length ? ` (${users.length})` : "";
@@ -97,7 +98,7 @@ export function startPresence(
       if (my !== epoch) return;
       const list = panel.querySelector<HTMLElement>("[data-presence-list]");
       if (list) {
-        list.innerHTML = `<li class="insert-panel-empty">Presence unavailable. Retrying.</li>`;
+        list.innerHTML = `<li class="insert-panel-empty">${words("unknown")}</li>`;
       }
       const count = panel.querySelector<HTMLElement>("[data-presence-count]");
       if (count) count.textContent = "";

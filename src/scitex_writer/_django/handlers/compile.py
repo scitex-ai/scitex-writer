@@ -283,14 +283,18 @@ def translated_pdf(project, doc_type, language) -> str | None:
     return WHOLE_PDFS[doc_type].replace(".pdf", f".{language}.pdf")
 
 
-def whole_pdfs(project) -> list[str]:
-    """What was made before: ``manuscript``, ``manuscript.ja``, ..."""
+def pdfs_made(project) -> dict[str, str]:
+    """What was made before, and where: ``manuscript``, ``manuscript.ja``, ..."""
     made = dict(WHOLE_PDFS)
     for language in paper_languages(project.files)[1]:
         for doc_type in WHOLE_PDFS:
             if pdf := translated_pdf(project, doc_type, language):
                 made[f"{doc_type}.{language}"] = pdf
-    return [name for name, pdf in made.items() if project.files.is_file(pdf)]
+    return {name: pdf for name, pdf in made.items() if project.files.is_file(pdf)}
+
+
+def whole_pdfs(project) -> list[str]:
+    return list(pdfs_made(project))
 
 
 def handle_pdf(request, project):

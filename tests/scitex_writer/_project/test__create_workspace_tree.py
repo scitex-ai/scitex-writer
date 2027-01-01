@@ -79,6 +79,8 @@ def template(tmp_path) -> Path:
         "docs/index.rst",
         "README.md",
         ".github/workflows/ci.yml",
+        ".envrc",
+        ".env.example",
         "LICENSE",
         "Makefile",
     ):
@@ -131,6 +133,14 @@ class TestWorkspaceTree:
         }
         # Assert
         assert present == set()
+
+    def test_settings_of_a_shell_are_not_copied(self, template, tmp_path):
+        # Arrange
+        project = _create(template, tmp_path)
+        # Act
+        settings = [path.name for path in project.rglob(".env*")]
+        # Assert
+        assert settings == []
 
     def test_the_manuscript_tree_and_config_are_copied(self, template, tmp_path):
         # Arrange

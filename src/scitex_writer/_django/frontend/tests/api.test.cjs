@@ -14,11 +14,14 @@ function client(mode, token = "rendered-session-token", projectId = "alice/alpha
   const requests = [];
   const context = {
     exports: {},
+    URL,
     URLSearchParams,
+    crypto,
+    window: { location: { href: "https://writer.example/plugin/writer/" } },
     document: {
       querySelector(selector) {
         if (selector === ".writer-app") return { dataset: {
-          appMode: mode, apiBase, projectDir: "/local/manuscript", projectId,
+          appMode: mode, apiBase, projectDir: "/local/manuscript", projectId, liveEditing: "1",
         } };
         if (selector === 'meta[name="writer-csrf-token"]' && token) return { content: token };
         return null;
@@ -32,6 +35,15 @@ function client(mode, token = "rendered-session-token", projectId = "alice/alpha
   vm.runInNewContext(compiled, context);
   return { api: context.exports, requests };
 }
+
+test("live connections identify their wire revision without changing the paper selector", () => {
+  const { api } = client("hub");
+  const url = new URL(api.liveAddress("sections/日本語.tex"));
+  assert.deepEqual(
+    [url.protocol, url.searchParams.get("writer_wire"), url.searchParams.get("project"), url.searchParams.get("path")],
+    ["wss:", "2", "alice/alpha", "sections/日本語.tex"],
+  );
+});
 
 test("plugin writes send session CSRF and use the declared mount without working_dir", async () => {
   const { api, requests } = client("hub");
@@ -52,6 +64,13 @@ test("standalone retains local directory selection and sends CSRF", async () => 
   assert.equal(new URL(requests[0].url, "http://localhost").searchParams.get("working_dir"), "/local/manuscript");
   assert.equal(new URL(requests[1].url, "http://localhost").searchParams.get("working_dir"), "/local/manuscript");
   assert.equal(requests[1].options.headers["X-CSRFToken"], "rendered-session-token");
+});
+
+test("a sign names no file to save, so a server from before the signs writes nothing", async () => {
+  const { api, requests } = client("hub");
+  await api.signHold("synthetic.tex", "look");
+  const { hold, hold_on, ...rest } = JSON.parse(requests[0].options.body);
+  assert.deepEqual([hold, hold_on, Object.keys(rest)], ["look", "synthetic.tex", ["holder"]]);
 });
 
 test("a missing page token refuses a write before fetch", async () => {
@@ -125,6 +144,9 @@ test("a site-absolute path is refused instead of being stacked onto the mount", 
 // media contract without a fake InsertPanel, presence client or HTML parser.
 const { JSDOM } = require("jsdom");
 
+const enter = (fixture, place) =>
+  place.dispatchEvent(new fixture.dom.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+
 function insertClient(mode, kind, scenario = {}) {
   const apiBase = "/science/custom/writer/v2/";
   const alphaDirectory = "/local/alpha manuscript & inputs";
@@ -182,7 +204,7 @@ function insertClient(mode, kind, scenario = {}) {
   const { InsertPanel } = load("./insert-panel");
   const controller = new InsertPanel({
     bar: document.querySelector("nav"), panel, getDocType: () => "manuscript",
-    insertAtCursor(snippet) { insertions.push(snippet); },
+    insertAtCursor(snippet) { insertions.push(snippet); return true; },
   });
   return { root, requests, projectRequests, insertions, panel, controller, entry, dom,
     apiBase, alphaDirectory, betaDirectory, mediaPath, encodedPath };
@@ -209,7 +231,7 @@ for (const mode of ["hub", "standalone"]) {
       const item = fixture.panel.querySelector(".insert-item");
       item.click();
       assert.deepEqual(fixture.insertions, [], "row clicks must preserve editor text");
-      item.querySelector(".insert-item-action").click();
+      enter(fixture, item);
       // Assert: rendered URL, list identity and actual registered insertion callback are observed together.
       assert.deepEqual({
         listUrls: fixture.requests.map(request => request.url),
@@ -232,10 +254,8 @@ for (const mode of ["hub", "standalone"]) {
       t.after(() => fixture.dom.window.close());
       fixture.controller.open(kind === "figures" ? "fig" : "table");
       await new Promise(resolve => setImmediate(resolve));
-      assert.match(fixture.panel.textContent, new RegExp(`No ${kind} found for this document`));
-      assert.match(fixture.panel.textContent, /project|document/i);
-      assert.match(fixture.panel.textContent, /caption_and_media/);
-      assert.equal(fixture.panel.querySelectorAll(".insert-item-action").length, 0);
+      assert.match(fixture.panel.textContent, new RegExp(`No ${kind} in this document yet`));
+      assert.equal(fixture.panel.querySelectorAll("button").length, 0);
       assert.deepEqual(fixture.insertions, []);
     });
   }
@@ -246,11 +266,10 @@ test("a figure caption without an image explains the missing preview and retains
   t.after(() => fixture.dom.window.close());
   fixture.controller.open("fig");
   await new Promise(resolve => setImmediate(resolve));
-  assert.match(fixture.panel.textContent, /No matching figure image found/);
-  assert.match(fixture.panel.textContent, /same name.*caption/i);
+  assert.match(fixture.panel.textContent, /picture is missing.*same name/i);
   fixture.panel.querySelector(".insert-item").click();
   assert.deepEqual(fixture.insertions, []);
-  fixture.panel.querySelector(".insert-item-action").click();
+  enter(fixture, fixture.panel.querySelector(".insert-item"));
   assert.deepEqual(fixture.insertions, [fixture.entry.insert]);
 });
 
@@ -259,8 +278,8 @@ test("an existing image without a thumbnail is not described as a missing image"
   t.after(() => fixture.dom.window.close());
   fixture.controller.open("fig");
   await new Promise(resolve => setImmediate(resolve));
-  assert.match(fixture.panel.textContent, /Preview unavailable/);
-  assert.doesNotMatch(fixture.panel.textContent, /No matching figure image found/);
+  assert.match(fixture.panel.textContent, /cannot be shown small/);
+  assert.doesNotMatch(fixture.panel.textContent, /picture is missing/);
 });
 
 
@@ -270,11 +289,11 @@ test("a failed thumbnail explains the unavailable preview without inserting text
   fixture.controller.open("fig");
   await new Promise(resolve => setImmediate(resolve));
   fixture.panel.querySelector("img").dispatchEvent(new fixture.dom.window.Event("error"));
-  assert.match(fixture.panel.textContent, /Preview unavailable.*source file/i);
+  assert.match(fixture.panel.textContent, /cannot be opened/i);
   assert.equal(fixture.panel.querySelectorAll("img").length, 0);
   assert.equal(fixture.panel.querySelectorAll(".insert-item-thumb--empty").length, 1);
   assert.deepEqual(fixture.insertions, []);
-  fixture.panel.querySelector(".insert-item-action").click();
+  enter(fixture, fixture.panel.querySelector(".insert-item"));
   assert.deepEqual(fixture.insertions, [fixture.entry.insert]);
 });
 
@@ -285,7 +304,7 @@ const projectFigure = {
   thumbnail_url: "api/thumbnail?kind=figures&scope=project&path=new_figure_001.png",
 };
 
-test("a project figure is inserted with one click: copied server-side, reference at the cursor", async (t) => {
+test("a project figure is inserted with one key: copied server-side, reference at the cursor", async (t) => {
   const fixture = insertClient("hub", "figures", {
     projectFigures: [projectFigure],
     addResult: { success: true, name: "03_new_figure_001", label: "fig:03_new_figure_001",
@@ -296,11 +315,11 @@ test("a project figure is inserted with one click: copied server-side, reference
   await new Promise(resolve => setTimeout(resolve, 0));
   const section = fixture.panel.querySelector("[data-project-figures]");
   if (!section) throw new Error(`No project-figures section: ${fixture.panel.innerHTML}`);
-  section.querySelector("[data-project-insert]").click();
+  enter(fixture, section.querySelector("[data-path]"));
   await new Promise(resolve => setTimeout(resolve, 0));
   const add = fixture.projectRequests.find(r => new URL(r.url, "http://testserver").pathname.endsWith("/project-figures/add"));
   assert.deepEqual({
-    sectionText: /new_figure_001\.png/.test(section.textContent),
+    sectionText: /new_figure_001/.test(section.textContent),
     addMethod: add && add.options.method,
     addCsrf: add && add.options.headers["X-CSRFToken"],
     addBody: add && JSON.parse(add.options.body),
@@ -318,6 +337,66 @@ test("with no project figures the panel says where they come from", async (t) =>
   t.after(() => fixture.dom.window.close());
   fixture.controller.open("fig");
   await new Promise(resolve => setTimeout(resolve, 0));
-  const section = fixture.panel.querySelector("[data-project-figures]");
-  assert.match(section ? section.textContent : "", /Save a figure in FigRecipe/);
+  assert.match(fixture.panel.textContent, /Save a figure in FigRecipe/);
+});
+
+test("the figures of the paper stand above those of the project", async (t) => {
+  const fixture = insertClient("hub", "figures", { projectFigures: [projectFigure], entry: { caption: "Leaves of basil." } });
+  t.after(() => fixture.dom.window.close());
+  fixture.controller.open("fig");
+  await new Promise(resolve => setTimeout(resolve, 0));
+  const names = [...fixture.panel.querySelectorAll(".insert-item-label")].map((one) => one.textContent);
+  assert.deepEqual(names, ["Leaves of basil.", "new_figure_001"]);
+});
+
+test("a figure that is in the paper already is not offered again", async (t) => {
+  const fixture = insertClient("hub", "figures", { projectFigures: [{ ...projectFigure, label: "fig:new" }] });
+  t.after(() => fixture.dom.window.close());
+  fixture.controller.open("fig");
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(fixture.panel.querySelectorAll("[data-path]").length, 0);
+});
+
+test("the panel says that FigRecipe is connected", async (t) => {
+  const fixture = insertClient("hub", "figures", { projectFigures: [projectFigure] });
+  t.after(() => fixture.dom.window.close());
+  fixture.controller.open("fig");
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(fixture.panel.querySelector(".is-connected").textContent, "Connected to FigRecipe");
+});
+
+/** The page's own way to the server, with real modules and an answer of the server's middleware. */
+function holdServerBehind(answer) {
+  const context = {
+    exports: {}, URLSearchParams, crypto, AbortSignal,
+    document: { querySelector: (selector) => (selector === ".writer-app"
+      ? { dataset: { appMode: "hub", apiBase: "/plugin/writer/", projectId: "alice/alpha" } }
+      : { content: "rendered-session-token" }) },
+    fetch: async () => answer,
+  };
+  vm.runInNewContext(compiled, context);
+  const file = ts.transpileModule(fs.readFileSync(path.join(__dirname, "../src/file-server.ts"), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const modules = { "./api": context.exports, "./save-queue": {} };
+  const page = { exports: {}, require: (name) => modules[name], AbortSignal, Map };
+  vm.runInNewContext(file, page);
+  return page.exports.holdServer;
+}
+
+function refusal(type, body) {
+  return {
+    ok: false, status: 403, statusText: "Forbidden", redirected: false,
+    headers: new Headers({ "Content-Type": type }), json: async () => JSON.parse(body),
+  };
+}
+
+test("a token that counts no more is no missing right: the sign is not taken as answered", async () => {
+  const server = holdServerBehind(refusal("text/html", "<h1>403</h1>"));
+  await assert.rejects(server.sign("synthetic.tex", "look"), { status: 403 });
+});
+
+test("no right to write is an answer: this page asks for no hold", async () => {
+  const server = holdServerBehind(refusal("application/json", '{"error": "Write access required"}'));
+  assert.equal(await server.sign("synthetic.tex", "look"), null);
 });

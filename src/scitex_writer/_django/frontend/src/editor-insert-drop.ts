@@ -3,55 +3,60 @@
  */
 
 import type { MonacoEditor } from "@scitex/sdk/ui/monaco-editor";
+import { CITE_MIME, FIGURE_MIME, INSERT_MIME } from "./insert-panel";
 
-export function wireInsertDrop(host: HTMLElement, editor: MonacoEditor): void {
-  // Insert drop: drag a card/item into the Monaco host → insert at drop
-  // position. Only accept our own custom MIME type so arbitrary text
-  // drops (e.g. a paragraph from another tab) don't go through this path.
-  // Cite cards carry \cite{...}; figure/table items carry \ref{...}.
-  const INSERT_MIME = "application/x-scitex-insert";
-  const CITE_MIME = "application/x-scitex-cite"; // legacy, kept reading
-  host.addEventListener("dragover", (e) => {
-    if (
-      e.dataTransfer?.types.includes(INSERT_MIME) ||
-      e.dataTransfer?.types.includes(CITE_MIME)
-    ) {
-      e.preventDefault();
-      e.dataTransfer.dropEffect = "copy";
-    }
+interface FigureDrop {
+  /** Puts a figure of the project into the paper; its reference, or null. */
+  add(path: string): Promise<string | null>;
+  onReadOnly(): void;
+}
+
+/** Only our own kinds are taken, so any other text dropped here goes its usual way. */
+export function wireInsertDrop(
+  host: HTMLElement,
+  editor: MonacoEditor,
+  figure: FigureDrop,
+): void {
+  const kindOf = (event: DragEvent): string | undefined =>
+    [INSERT_MIME, CITE_MIME, FIGURE_MIME].find((mime) => event.dataTransfer?.types.includes(mime));
+
+  host.addEventListener("dragover", (event) => {
+    if (!kindOf(event)) return;
+    event.preventDefault();
+    event.dataTransfer!.dropEffect = "copy";
   });
-  host.addEventListener("drop", (e) => {
-    const types = e.dataTransfer?.types ?? [];
-    const mime = types.includes(INSERT_MIME)
-      ? INSERT_MIME
-      : types.includes(CITE_MIME)
-        ? CITE_MIME
-        : null;
-    if (!mime) return;
-    const payload = e.dataTransfer!.getData(mime);
-    if (
-      !payload ||
-      !(payload.startsWith("\\cite") || payload.startsWith("\\ref"))
-    )
-      return;
-    e.preventDefault();
+  host.addEventListener("drop", (event) => {
+    const kind = kindOf(event);
+    const payload = kind && event.dataTransfer!.getData(kind);
+    if (!payload) return;
+    const isFigure = kind === FIGURE_MIME;
+    if (!isFigure && !(payload.startsWith("\\cite") || payload.startsWith("\\ref"))) return;
+    event.preventDefault();
     const mEditor = editor.getEditor();
     if (!mEditor) return;
-    const target = mEditor.getTargetAtClientPoint?.(e.clientX, e.clientY);
+    const target = mEditor.getTargetAtClientPoint?.(event.clientX, event.clientY);
     const position = target?.position || mEditor.getPosition();
     if (!position) return;
-    mEditor.executeEdits("cite-drop", [
-      {
-        range: {
-          startLineNumber: position.lineNumber,
-          endLineNumber: position.lineNumber,
-          startColumn: position.column,
-          endColumn: position.column,
-        },
-        text: payload,
-        forceMoveMarkers: true,
-      },
-    ]);
-    mEditor.focus();
+    const put = (text: string): boolean => {
+      const { lineNumber, column } = position;
+      const range = {
+        startLineNumber: lineNumber,
+        endLineNumber: lineNumber,
+        startColumn: column,
+        endColumn: column,
+      };
+      const done = mEditor.executeEdits("cite-drop", [{ range, text, forceMoveMarkers: true }]);
+      mEditor.focus();
+      return done !== false;
+    };
+    if (!isFigure) {
+      put(payload);
+      return;
+    }
+    const model = mEditor.getModel();
+    void figure.add(payload).then((reference) => {
+      // Another section may be open by now: its text is not the one dropped on.
+      if (reference && (mEditor.getModel() !== model || !put(reference))) figure.onReadOnly();
+    });
   });
 }

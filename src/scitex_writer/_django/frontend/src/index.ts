@@ -1,26 +1,54 @@
 /**
- * SciTeX Writer entry point — Monaco LaTeX editor with section navigation.
- * Bundled by Vite; output lands at `static/writer/assets/index.js` and is
- * loaded by `editor.html` as a module script.
+ * SciTeX Writer — Monaco LaTeX editor with section navigation. Bundled by
+ * Vite and loaded by `start.ts`, which is the script of `editor.html`.
  */
 
+import { WholePaper } from "./whole-paper";
 import {
   MonacoEditor,
   registerLatexLanguage,
   waitForMonaco,
 } from "@scitex/sdk/ui/monaco-editor";
 
-import { PERSON, PROJECT_DIR, PROJECT_ID, projectInfo } from "./api";
+import {
+  PROJECT_DIR,
+  commentsAddress,
+  listFigures,
+  listTables,
+  liveAddress,
+  projectInfo,
+  waitingTexts,
+} from "./api";
 import type { SectionEntry } from "./api";
-import { PaperLanguage, languageOfPath } from "./paper-language";
+import {
+  PaperLanguage,
+  askedByAddress,
+  withPlace,
+  languageOfPath,
+  originalPath,
+} from "./paper-language";
+import {
+  authorsOf,
+  bothLanguages,
+  languageInWords,
+  paperLanguageText,
+} from "./paper-language-i18n";
+import { PaperLine, makeTranslation } from "./untranslated";
+import { beginsWith, languageOfText } from "./file-server";
 import { SectionTabs } from "./sections";
-import { countWords, mountToolbar, updateCompileModeLabels } from "./toolbar";
+import { Approvals } from "./approvals";
+import { openProposals } from "./proposals";
+import { SinceRead } from "./since-read";
+import { renderPeople } from "./people";
+import { mountToolbar } from "./toolbar";
 import { wireHostThemeToggle } from "./host-theme-fallback";
 import { LeftOutLine } from "./left-out-line";
 import { OlderTextLine } from "./earlier-text-line";
 import { MobileLayout, compactPhoneEditor, isMobileViewport } from "./mobile";
+import { PhoneBars } from "./phone-bars";
 import { PDFViewer } from "./pdf-viewer";
 import { type AnnotationUIHandle, mountAnnotationUI } from "./annotation-ui";
+import { CommentKeeping } from "./comment-keeping";
 import { CompileController } from "./compile";
 import { InsertPanel, type InsertPaneId } from "./insert-panel";
 import { DetailsPanel } from "./details-panel";
@@ -34,12 +62,12 @@ import { wireFontZoom } from "./editor-font-zoom";
 import { wireInsertDrop } from "./editor-insert-drop";
 import { mountLinkToSource, revealClaim } from "./editor-claims";
 import { wirePdfControls } from "./pdf-controls";
-import { FileSaving } from "@scitex/sdk/ui/file-saving";
-import "@scitex/sdk/ui/css/app/file-saving.css";
-import { fileServer } from "./file-server";
+import { FileSaving } from "./file-saving";
 import { ImportPaper, importPaperEntry, offerPapersThere } from "./import-paper";
 import { importExportEntries } from "./import-export";
 import { importPaperText } from "./import-paper-i18n";
+import { isAway, pauseOrOnline, untilBack } from "./server-back";
+import { keepPlace, lastPlace } from "./last-place";
 import { showMissingParts } from "./missing-parts-banner";
 import { FrontMatterForm } from "./front-matter-form";
 import { PlainSection } from "./plain-section";
@@ -117,6 +145,7 @@ async function bootstrap(): Promise<void> {
   const mobileListEl = root.querySelector<HTMLElement>(
     "#writer-mobile-section-list",
   );
+  const wholePaper = new WholePaper(editorContainer);
   const sections = tabsEl
     ? new SectionTabs(
         tabsEl,
@@ -126,7 +155,20 @@ async function bootstrap(): Promise<void> {
           // wanted is the editor, not the list they picked from.
           if (isMobileViewport()) mobile.setPane("editor");
         },
-        { listContainer: mobileListEl ?? undefined },
+        {
+          listContainer: mobileListEl ?? undefined,
+          onWhole: (whole, chosenNow) => {
+            if (whole) wholePaper.show(whole.title, whole.rows);
+            else wholePaper.hide();
+            if (!chosenNow) return;
+            compile?.chooseWhole(whole !== null);
+            if (whole && isMobileViewport()) mobile.setPane("preview");
+          },
+          onFailed: (error) => {
+            saving.refused(error);
+            void openWhenBack(error);
+          },
+        },
       )
     : null;
 
@@ -136,10 +178,15 @@ async function bootstrap(): Promise<void> {
   // forwarded through a mutable handle so the two can be wired in either order.
   const pdfContainer = root.querySelector<HTMLElement>("#pdf-container");
   let annotationUI: AnnotationUIHandle | null = null;
+  const commentKeeping = new CommentKeeping(commentsAddress, (state) =>
+    annotationUI?.setKeeping(state),
+  );
   const pdf = pdfContainer
     ? new PDFViewer({
         container: pdfContainer,
         onAnnotate: (annotation) => annotationUI?.onAnnotate(annotation),
+        keeping: commentKeeping,
+        onComments: () => annotationUI?.refresh(),
       })
     : null;
   pdf?.renderPlaceholder();
@@ -151,6 +198,12 @@ async function bootstrap(): Promise<void> {
       toolbar: annotToolbar,
       panel: annotPanel,
       controller: pdf,
+      onPropose: (id) => {
+        const thread = commentKeeping.keptThread(id);
+        if (!thread) return false;
+        showProposals(thread);
+        return true;
+      },
       menu: {
         button: root.querySelector<HTMLButtonElement>("#btn-pdf-menu")!,
         list: root.querySelector<HTMLElement>("#pdf-menu-list")!,
@@ -158,19 +211,38 @@ async function bootstrap(): Promise<void> {
     });
   }
 
+  // What the others write beside the PDF, while somebody looks at this window.
+  const newerComments = () => {
+    if (document.visibilityState === "visible") void pdf?.refreshComments();
+  };
+  window.setInterval(newerComments, 20_000);
+  document.addEventListener("visibilitychange", newerComments);
+
   // Details right panel (Hints / Compilation / Overleaf / Prism / Project /
   // Shortcuts). Hint rows with a source location become click-to-jump anchors:
   // file+line reveals the line in Monaco (switching sections if needed); page
   // scrolls the PDF viewer.
-  const detailsEl = root.querySelector<HTMLElement>("#details-panel");
+  const detailsEl = root.querySelector<HTMLElement>("#details-content");
   importExportEntries.push(importPaperEntry());
   const details = detailsEl
     ? new DetailsPanel(detailsEl, {
-        onJumpToLocation: (file, line) => {
-          void jumpToSourceLocation(file, line);
-        },
+        onJumpToLocation: jumpToSourceLocation,
         onJumpToPage: (page) => {
           pdf?.goToPage(page);
+        },
+        onOpenRecord: () => root.querySelector<HTMLElement>("#btn-toggle-log")?.click(),
+        paperFacts: async () => {
+          const [info, figures, tables] = await Promise.all([
+            projectInfo(),
+            listFigures(currentDocType),
+            listTables(currentDocType),
+          ]);
+          return {
+            name: info.project_name,
+            ...(sections?.together() ?? { sections: 0, length: "" }),
+            figures: figures.figures.length,
+            tables: tables.tables.length,
+          };
         },
         onImportPaper: () => importPaper.open(),
       })
@@ -187,9 +259,7 @@ async function bootstrap(): Promise<void> {
         logTitle: root.querySelector<HTMLElement>("#log-title"),
         diagnosticsContent: root.querySelector<HTMLElement>("#log-diagnostics"),
         fullLogToggleBtn: root.querySelector<HTMLElement>("#btn-toggle-full-log"),
-        onJumpToLocation: (file, line) => {
-          void jumpToSourceLocation(file, line);
-        },
+        onJumpToLocation: jumpToSourceLocation,
         toggleLogBtn: root.querySelector<HTMLElement>("#btn-toggle-log"),
         closeLogBtn: root.querySelector<HTMLElement>("#btn-close-log"),
         compileBtn: root.querySelector<HTMLElement>("#btn-compile"),
@@ -201,7 +271,6 @@ async function bootstrap(): Promise<void> {
         getDocType: () =>
           root.querySelector<HTMLSelectElement>("#doc-type-select")?.value ||
           "manuscript",
-        getLanguage: () => sections?.language ?? "",
         getLanguages: () => otherLanguages,
         beforeCompile: () => saving.settled(),
         showPdf: () => showPreviewView("pdf"),
@@ -212,41 +281,43 @@ async function bootstrap(): Promise<void> {
       })
     : null;
 
-  // Keyboard shortcut icon → reveal the panel, expand the Shortcuts section
-  root
-    .querySelector<HTMLElement>("#btn-show-shortcuts")
-    ?.addEventListener("click", () => {
-      detailsEl?.classList.remove("writer-panel-hidden");
-      details?.openSection("shortcuts");
-    });
-
-  // Side panel toggle (manuscript/abstract toolbar row): the pane is dropped
-  // by default — this button brings it back. Revealing also refreshes the
-  // hints feed so a reopened panel never shows stale quiet.
-  root
-    .querySelector<HTMLElement>("#btn-toggle-panel")
-    ?.addEventListener("click", () => {
-      const hidden = detailsEl?.classList.toggle("writer-panel-hidden") ?? true;
-      if (!hidden) void details?.refreshHints();
-    });
+  // Keyboard shortcuts: beside the title of the app where there is one.
+  const shortcuts = root.querySelector<HTMLElement>("#btn-show-shortcuts");
+  shortcuts?.addEventListener("click", () => {
+    showPreviewView("details");
+    details?.openSection("shortcuts");
+  });
+  const besideTitle = () => {
+    const place = document.querySelector(".stx-app-header__actions");
+    if (place && shortcuts) place.append(shortcuts);
+  };
+  if (document.readyState === "complete") besideTitle();
+  else window.addEventListener("load", besideTitle);
 
   // Phone layout (<=768px): Files / Editor / PDF, one at a time. Built after
   // the viewer and the compile controller so a pane change can re-lay out
   // what they own. No bottom action bar: Save/Log/Compile live in the
   // toolbar row on every viewport, so there is nothing to forward here.
+  const phoneBars = new PhoneBars(root, () => sections?.arrange());
   const mobile = new MobileLayout(root, {
     onPaneChange: (pane) => {
+      phoneBars.paneChanged(pane);
       if (!isMobileViewport()) return;
       if (pane === "editor") {
         compactPhoneEditor(editor.getEditor());
         editor.getEditor()?.layout();
       }
       if (pane === "preview") pdf?.setFitWidth();
+      if (pane === "details") void details?.shown();
     },
   });
 
   // On a phone the editor and the PDF are separate panes: pressing Compile
   // shows the PDF pane, where the result appears when the compile finishes.
+  // The log stands over the text's own pane, not over the list it was asked in.
+  root.querySelector<HTMLElement>("#btn-toggle-log")?.addEventListener("click", () => {
+    if (isMobileViewport()) mobile.setPane("preview");
+  });
   root.querySelector<HTMLElement>("#btn-compile")?.addEventListener("click", () => {
     if (isMobileViewport()) mobile.setPane("preview");
   });
@@ -257,14 +328,27 @@ async function bootstrap(): Promise<void> {
     getCurrentPath: () => currentPath,
   });
 
+  root
+    .querySelector("#writer-mobile-panes [data-mobile-pane=files]")
+    ?.addEventListener("click", () => void sections?.renew());
+
   const toolbar = mountToolbar(root, {
     onDocType: async (docType) => {
       if (!(await saving.leave())) {
         if (documentType) documentType.value = currentDocType;
         return;
       }
+      if (sections && !(await sections.refresh(docType))) {
+        if (documentType) documentType.value = currentDocType;
+        saving.notOpened();
+        await backToOpen();
+        return;
+      }
       currentDocType = docType;
-      if (!(await sections?.load(docType))) saving.stay();
+      if (!sections?.openFirst() && !saving.stay()) {
+        await backToOpen();
+        return;
+      }
       insert?.invalidate(docType);
       void leftOut?.refresh(docType);
     },
@@ -302,6 +386,7 @@ async function bootstrap(): Promise<void> {
     table: "insert-view",
     collab: "insert-view",
     history: "insert-view",
+    details: "details-panel",
   };
   // Claims lazy-load state, assigned next to the ClaimsTab construction
   // below (single `let` pair — showPreviewView only *runs* on user clicks,
@@ -321,7 +406,9 @@ async function bootstrap(): Promise<void> {
     // from every rail button, so running it after the toggles below wiped
     // the PDF highlight (pdf/claims never looked selected). Closing before
     // the toggles lets the .active assignment stick.
-    if (view === "pdf" || view === "claims") insert?.close();
+    if (view === "pdf" || view === "claims" || view === "details") insert?.close();
+    root?.querySelector(".writer-split")?.classList.toggle("shows-details", view === "details");
+    if (view === "details") void details?.shown();
     root
       ?.querySelectorAll<HTMLElement>(".preview-view")
       .forEach((v) =>
@@ -351,11 +438,11 @@ async function bootstrap(): Promise<void> {
             "manuscript",
           insertAtCursor: (snippet) => {
             const mEditor = editor.getEditor();
-            if (!mEditor) return;
+            if (!mEditor) return false;
             const selection = mEditor.getSelection();
             const line = selection && mEditor.getModel()?.getLineContent(selection.startLineNumber);
             const before = line ? line.slice(0, selection.startColumn - 1) : "";
-            mEditor.executeEdits("insert-panel", [
+            const inserted = mEditor.executeEdits("insert-panel", [
               {
                 range: selection,
                 text: withoutTypedWord(before, snippet),
@@ -363,11 +450,20 @@ async function bootstrap(): Promise<void> {
               },
             ]);
             mEditor.focus();
+            return inserted;
           },
+          renderHistory: (pane) => sinceRead.render(asHistory(pane), true),
+          renderPeople: (pane) =>
+            renderPeople(pane, {
+              getDocType: () => currentDocType,
+              renderApprovals: (box) => approvals.render(box),
+            }),
           onSelect: (pane) => {
             if (previewView === pane) {
               insert?.close();
               showPreviewView("pdf");
+            } else if (pane === "details") {
+              showPreviewView("details");
             } else {
               insert?.open(pane);
               showPreviewView(pane);
@@ -376,6 +472,10 @@ async function bootstrap(): Promise<void> {
         });
     insert = panel;
     showPreviewView("pdf");
+    // The history opens in the place of the PDF: this is the way back on a phone.
+    root
+      .querySelector("#writer-mobile-panes [data-mobile-pane=preview]")
+      ?.addEventListener("click", () => showPreviewView("pdf"));
   }
   root
     ?.querySelectorAll<HTMLElement>('.preview-tab[data-view="claims"]')
@@ -383,15 +483,94 @@ async function bootstrap(): Promise<void> {
       t.addEventListener("click", () => showPreviewView("claims")),
     );
 
-  wireInsertDrop(host, editor);
+  wireInsertDrop(host, editor, {
+    add: async (path) => (await insert?.addToPaper(path)) ?? null,
+    onReadOnly: () => insert?.sayReadOnly(),
+  });
 
   // Declare state BEFORE any loadSection trigger (TDZ guard).
   let currentPath: string | null = null;
   let currentSection: SectionEntry | null = null;
+  /** The section somebody chose last, open or not. */
+  let tried = "";
+  let waitsForServer = false;
+  let openFirst: () => Promise<void> = async () => {};
+  /** The document `currentSection` is in. */
+  let openDocType = "";
   let paperLanguage: PaperLanguage | null = null;
+  let originalLanguage = "";
+  /** Nobody edits the original here: it is shown only. */
+  let originalIsKept = false;
+  const showHistory = () => {
+    insert?.open("history");
+    showPreviewView("history");
+    if (isMobileViewport()) mobile.setPane("preview", "more");
+  };
+  /** From the line above the text: straight to what is new. */
+  const showNews = () => {
+    showHistory();
+    sinceRead.showNews();
+  };
+  const sinceRead = new SinceRead(editorContainer, showNews, {
+    text: () => {
+      const monaco = editor.getEditor();
+      return !monaco || monaco.getRawOptions().readOnly ? null : editor.getValue();
+    },
+    replace: (text) => {
+      const monaco = editor.getEditor();
+      const model = monaco?.getModel();
+      if (!monaco || !model) return false;
+      // Only what differs: the cursors of others stay where they are.
+      const now = editor.getValue();
+      const shorter = Math.min(now.length, text.length);
+      let start = 0;
+      while (start < shorter && now[start] === text[start]) start += 1;
+      let end = 0;
+      while (end < shorter - start && now[now.length - 1 - end] === text[text.length - 1 - end]) end += 1;
+      const from = model.getPositionAt(start);
+      const to = model.getPositionAt(now.length - end);
+      const range = {
+        startLineNumber: from.lineNumber,
+        startColumn: from.column,
+        endLineNumber: to.lineNumber,
+        endColumn: to.column,
+      };
+      monaco.pushUndoStop();
+      const done = monaco.executeEdits("go-back", [{ range, text: text.slice(start, text.length - end) }]);
+      monaco.pushUndoStop();
+      return done;
+    },
+  });
+  root.querySelector("#btn-what-changed")?.addEventListener("click", showHistory);
+  const approvals = new Approvals(() => showProposals());
+
+  function showProposals(thread = ""): void {
+    const monaco = editor.getEditor();
+    const model = monaco?.getModel();
+    const selection = monaco?.getSelection();
+    const selected = model && selection ? model.getValueInRange(selection) : "";
+    const base = currentPath ? saving.proposalBase(currentPath) : undefined;
+    const section = currentPath && base ? { path: currentPath, selected, base } : null;
+    openProposals(section, thread);
+  }
+  const asHistory = (pane: HTMLElement): HTMLElement => {
+    const changes = document.createElement("div");
+    changes.className = "since-read-pane";
+    pane.replaceChildren(changes);
+    return changes;
+  };
+  root.querySelector("#btn-approve")?.addEventListener("click", () => {
+    insert?.open("collab");
+    showPreviewView("collab");
+    if (isMobileViewport()) mobile.setPane("preview", "more");
+  });
+  const untranslated = new PaperLine("paper-language-line", editorContainer);
+  const addressLine = new PaperLine("paper-address-line", editorContainer);
   let otherLanguages: string[] = [];
   let currentDocType = documentType?.value || "manuscript";
   let sectionLoadSequence = 0;
+  /** Chosen, and not on the screen yet. */
+  let openingPath: string | null = null;
   const frontMatter = new FrontMatterForm(editor, host);
   plain = new PlainSection(editor, host);
   /** Sections somebody has changed since the page was opened. */
@@ -400,29 +579,32 @@ async function bootstrap(): Promise<void> {
   const saving = new FileSaving({
     editor,
     before: editorContainer,
-    server: fileServer,
-    drafts: {
-      // Browsers keep texts under this name: a new one would lose them.
-      name: "writer-unsaved",
-      person: PERSON,
-      project: PROJECT_ID || PROJECT_DIR,
-    },
-    container: root,
     onState: (state) => {
       toolbar.setSavedStatus(state);
-      if (state === "saved" && lastState === "saving") {
-        if (currentPath) written.add(currentPath);
-        compile?.textSaved();
-      }
+      const wasSaving = lastState === "saving";
       lastState = state;
+      if (state !== "saved") return;
+      sections?.renewSoon();
+      sinceRead.saved();
+      if (!wasSaving) return;
+      if (currentPath) written.add(currentPath);
+      compile?.textSaved();
     },
+    liveAddress,
     onCopied: async (path, open) => {
       await sections?.refresh(currentDocType);
-      const copy = open && sections?.findByFile(path);
+      const copy = open && sections?.at(path);
       if (copy && (await loadSection(copy))) sections?.markActive(copy);
     },
     onGone: async () => {
       await sections?.load(currentDocType);
+    },
+    address: () => {
+      const { href } = window.location;
+      if (!currentSection) return href;
+      const language = paperLanguage ? sections?.language || originalLanguage : "";
+      const place = { section: currentSection.name, document: currentDocType, language };
+      return withPlace(href, place);
     },
   });
 
@@ -448,11 +630,7 @@ async function bootstrap(): Promise<void> {
       compile?.textSaved();
     },
     makePdf: () => {
-      const mode = root.querySelector<HTMLSelectElement>("#compile-mode-select");
-      if (mode) {
-        mode.value = "full";
-        mode.dispatchEvent(new Event("change", { bubbles: true }));
-      }
+      sections?.chooseWhole();
       root.querySelector<HTMLElement>("#btn-compile")?.click();
     },
   });
@@ -515,44 +693,158 @@ async function bootstrap(): Promise<void> {
   } else {
     let info: Awaited<ReturnType<typeof projectInfo>>;
     try {
-      info = await projectInfo();
+      info = await untilBack(projectInfo, () => saving.serverAway(true));
+      saving.serverAway(false);
     } catch (err) {
       console.error("[writer] projectInfo failed", err);
       return;
     }
   if (info.compile_off) compile?.turnOff();
   showMissingParts(editorContainer, info.missing_parts);
-  const initialDocType = info.doc_types[0] || "manuscript";
+  const last = lastPlace();
+  const initialDocType = info.doc_types.includes(last.docType)
+    ? last.docType
+    : info.doc_types[0] || "manuscript";
   const docSelect = root.querySelector<HTMLSelectElement>("#doc-type-select");
   if (docSelect) docSelect.value = initialDocType;
   currentDocType = initialDocType;
-  void leftOut?.refresh(initialDocType).then(tellSample);
-  if (tabsEl && sections && info.languages?.others.length) {
-    const key = `writer-paper-language:${PROJECT_ID || PROJECT_DIR}`;
-    paperLanguage = new PaperLanguage(tabsEl, info.languages, key, showLanguage);
-    sections.language = paperLanguage.current;
+  if (sections) sections.original = info.languages?.original ?? "";
+  const languageChoice = root.querySelector<HTMLSelectElement>("#paper-language-select");
+  if (languageChoice && sections && info.languages?.others.length) {
+    originalLanguage = info.languages.original;
     otherLanguages = info.languages.others;
+    originalIsKept = info.languages.original_is_kept === true;
+    paperLanguage = new PaperLanguage(languageChoice, info.languages, showLanguage);
   }
+  const asked = askedByAddress(window.location.search);
+  const notThere: string[] = [];
+  if (asked.language) {
+    const others = info.languages?.others ?? [];
+    const original = info.languages?.original ?? "en";
+    if (others.includes(asked.language)) paperLanguage?.show(asked.language);
+    else if (asked.language === original) paperLanguage?.show("");
+    else notThere.push(paperLanguageText("noLanguage", { name: asked.language }));
+  }
+  if (sections && paperLanguage) sections.language = paperLanguage.current;
+  openFirst = async () => {
+  const missing = [...notThere];
+  // Somebody may have chosen another one while the server was away.
+  if (sections && asked.section && !tried) {
+    const named = info.doc_types.filter((docType) => docType === asked.document);
+    const docType = await docTypeOf(asked.section, [...named, ...info.doc_types]);
+    if (docType) currentDocType = docType;
+    else missing.push(paperLanguageText("noSection", { name: asked.section }));
+    if (docSelect) docSelect.value = currentDocType;
+  }
+  void leftOut?.refresh(currentDocType).then(tellSample);
+  if (paperLanguage) compile?.showLanguage(sections?.language ?? "");
   if (compile && info.whole_pdfs?.includes(compile.paperName)) compile.openWithWholePaper();
-  await sections?.load(initialDocType);
+  await sections?.load(currentDocType, tried || asked.section || last.section);
+  if (missing.length)
+    addressLine.show(missing.join(" "), "close", () => addressLine.hide());
+  };
+  await openFirst();
   // loadSection shows the whole paper, or a preview of the section when no
   // whole paper was made yet.
   }
 
+  /** The server was away when the page opened. As soon as it answers, the text is there. */
+  async function openWhenBack(error: unknown): Promise<void> {
+    if (currentSection || waitsForServer || !isAway(error)) return;
+    waitsForServer = true;
+    saving.serverAway(true);
+    await pauseOrOnline();
+    try {
+      await untilBack(projectInfo);
+    } catch {
+      return; // refused, and no longer away: the line says what is to be done
+    } finally {
+      waitsForServer = false;
+    }
+    if (currentSection) return;
+    saving.serverAway(false);
+    await openFirst();
+  }
+
+  /** The document that has the section an address names. */
+  async function docTypeOf(section: string, docTypes: string[]): Promise<string | null> {
+    for (const docType of docTypes) {
+      await sections?.refresh(docType);
+      if (sections?.named(section)) return docType;
+    }
+    return null;
+  }
+
+  /** A section without a text in the chosen language, and the way to one. */
+  function offerTranslation(section: SectionEntry, language: string): void {
+    const names = bothLanguages(language, originalLanguage);
+    const make = async () => {
+      const own = await makeTranslation(section.path, language, originalLanguage);
+      if (sections?.language !== language || currentPath !== section.path) return;
+      await sections.refresh(currentDocType);
+      const made = sections.findByFile(own);
+      if (made && (await loadSection(made))) sections.markActive(made);
+    };
+    untranslated.show(paperLanguageText("noText", names), "makeText", make, names);
+  }
+
+  /** The original that nobody edits by hand, and the way to the own text. */
+  function sayOnlyShown(path: string): void {
+    const own = authorsOf(originalLanguage);
+    const show = (more: string) =>
+      untranslated.show(
+        paperLanguageText("onlyShown") + more,
+        "toOwn",
+        async () => void (await paperLanguage?.choose(own)),
+        { language: languageInWords(own) },
+      );
+    show("");
+    const sequence = sectionLoadSequence;
+    void notInTheOriginal(path).then((more) => {
+      if (more && sequence === sectionLoadSequence) show(more);
+    });
+  }
+
+  /** Which languages were changed since the original was last brought in step. */
+  async function notInTheOriginal(path: string): Promise<string> {
+    try {
+      const changed = (await waitingTexts()).waiting.filter(
+        (one) => one.path === path && (one.side === "language" || one.side === "both"),
+      );
+      if (!changed.length) return "";
+      const names = changed.map((one) => languageInWords(one.language));
+      return paperLanguageText("notInYet", { languages: names.join(paperLanguageText("and")) });
+    } catch (error) {
+      console.error("[writer] what the original has not got", error);
+      return "";
+    }
+  }
+
   /** The open section in another language. False when the page stays. */
   async function showLanguage(language: string): Promise<boolean> {
+    // Before the wait: leaving calls off a section that is on its way.
+    const open = openingPath ?? currentPath;
     if (!sections || !(await saving.leave())) return false;
     const earlier = sections.language;
-    const open = currentPath;
     sections.language = language;
-    await sections.refresh(currentDocType);
+    if (!(await sections.refresh(currentDocType))) {
+      sections.language = earlier;
+      saving.notOpened();
+      await backToOpen();
+      return false;
+    }
     const same = open ? sections.sameSection(open) : null;
     if (!same) {
-      if (!(await sections.load(currentDocType))) saving.stay();
+      if (!(await sections.load(currentDocType)) && !saving.stay()) {
+        sections.language = earlier;
+        await sections.refresh(currentDocType);
+        await backToOpen();
+        return false;
+      }
       return true;
     }
     if (await loadSection(same)) {
-      sections.markActive(same);
+      sections.markActive(same, true);
       return true;
     }
     sections.language = earlier;
@@ -570,6 +862,18 @@ async function bootstrap(): Promise<void> {
 
   /** True when the section is open now. */
   async function loadSection(section: SectionEntry): Promise<boolean> {
+    openingPath = section.path;
+    tried = section.name;
+    const opening = openSection(section);
+    const mine = sectionLoadSequence;
+    try {
+      return await opening;
+    } finally {
+      if (mine === sectionLoadSequence) openingPath = null;
+    }
+  }
+
+  async function openSection(section: SectionEntry): Promise<boolean> {
     const sequence = ++sectionLoadSequence;
     const left = await saving.leave();
     if (sequence !== sectionLoadSequence) return false;
@@ -579,26 +883,65 @@ async function bootstrap(): Promise<void> {
       return false;
     }
     currentPath = null;
-    compile?.sectionPending();
-    updateCompileModeLabels(root, section);
+    const language = sections?.language ?? "";
+    const before = languageOfText.get(section.path) ?? "";
+    let shown = false;
     try {
-      await saving.open(section.path);
+      setLanguageOf(section.path, language);
+      if (section.begins) beginsWith.set(section.path, originalPath(section.path));
+      const onlyShown = section.untranslated || (originalIsKept && !language);
+      if (onlyShown) shown = await saving.showOnly(section.path);
+      else shown = await saving.open(section.path);
       if (sequence !== sectionLoadSequence) return false;
+      if (!shown) {
+        setLanguageOf(section.path, before);
+        await backToOpen();
+        return false;
+      }
+      compile?.sectionPending();
+      untranslated.hide();
+      if (paperLanguage) compile?.showLanguage(language);
+      if (section.untranslated) offerTranslation(section, language);
+      else if (onlyShown) sayOnlyShown(section.path);
       currentPath = section.path;
       currentSection = section;
+      openDocType = currentDocType;
+      keepPlace({ docType: currentDocType, section: section.name });
       frontMatter.opened(section.path);
+      void sinceRead.opened(section.path);
+      sections?.typed(editor.getValue());
       plain?.opened();
       tellSample();
-      updateWordCount();
-      const currentFileEl = root?.querySelector<HTMLElement>("#current-file");
-      if (currentFileEl) currentFileEl.textContent = section.filename;
       void compile?.sectionChanged();
       return true;
     } catch (err) {
       console.error("[writer] loadSection failed", err);
-      toolbar.setSavedStatus("error");
+      if (!shown) setLanguageOf(section.path, before);
+      if (sequence === sectionLoadSequence) await backToOpen();
+      void openWhenBack(err);
       return false;
     }
+  }
+
+  /** The original is also the text shown where a language has none. */
+  function setLanguageOf(path: string, language: string): void {
+    if (language) languageOfText.set(path, language);
+    else languageOfText.delete(path);
+  }
+
+  /** Nothing else was opened: the names are again those of the text on the screen. */
+  async function backToOpen(): Promise<void> {
+    if (!currentSection) {
+      toolbar.setSavedStatus("error");
+      return;
+    }
+    currentPath = currentSection.path;
+    if (openDocType !== currentDocType) {
+      currentDocType = openDocType;
+      if (documentType) documentType.value = openDocType;
+      await sections?.refresh(openDocType);
+    }
+    sections?.markActive(currentSection);
   }
 
   /** Says that the open text is only a sample, until somebody changes it. */
@@ -612,21 +955,26 @@ async function bootstrap(): Promise<void> {
   // Reveal a hint's source location: switch to the section that owns the file
   // (if it differs from the open one and can be resolved), then reveal the
   // line in Monaco. Reuses the same reveal path as the Claims-tab jump.
+  // False when the file is no section: a line of it is no line of the open text.
   async function jumpToSourceLocation(
     file: string,
     line: number,
-  ): Promise<void> {
-    const mEditor = editor.getEditor();
-    if (!mEditor) return;
+  ): Promise<boolean> {
     const match = await sectionOfFile(file);
-    if (match && match.path !== currentPath) {
-      if (!(await loadSection(match))) return;
+    if (!match) return false;
+    const mEditor = editor.getEditor();
+    if (!mEditor) return true;
+    if (match.path !== currentPath) {
+      // Refused: the page already says why, beside the text.
+      if (!(await loadSection(match))) return true;
       sections?.markActive(match);
     }
+    if (isMobileViewport()) mobile.setPane("editor");
     plain?.reveal(line);
     mEditor.revealLineInCenter(line);
     mEditor.setPosition({ lineNumber: line, column: 1 });
     mEditor.focus();
+    return true;
   }
 
   async function openFile(file: string): Promise<void> {
@@ -639,12 +987,15 @@ async function bootstrap(): Promise<void> {
     editor.getEditor()?.focus();
   }
 
-  function updateWordCount(): void {
-    toolbar.setWordCount(countWords(editor.getValue()));
-  }
-
   const mEditor = editor.getEditor();
-  mEditor?.onDidChangeModelContent(updateWordCount);
+  // Counting reads the whole text: once for many letters, not once for each.
+  let counting = 0;
+  mEditor?.onDidChangeModelContent(() => {
+    counting ||= window.setTimeout(() => {
+      counting = 0;
+      sections?.typed(editor.getValue());
+    }, 200);
+  });
 
   window.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key === "s") {

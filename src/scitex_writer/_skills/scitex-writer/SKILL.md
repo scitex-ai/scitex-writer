@@ -26,6 +26,12 @@ CSV-to-LaTeX), and verifiable claims linked to session hashes.
 > [09_length-limits.md](09_length-limits.md). House default: main text 3,500 words, abstract
 > 300, supplement only what a reviewer needs.
 
+> **While somebody has the paper open, save through the Writer, not into the
+> section file.** Writing the file while it is being saved can lose a word on
+> either side. With live editing on:
+> `scitex-writer sections write ADDRESS SECTION WORDS --after "..." --yes`, or the MCP
+> tool `writer_sections_write`. With it off, write when nobody has the paper open.
+
 ## Install & import
 
 `pip install scitex-writer` gives `import scitex_writer as sw`. Also
@@ -56,6 +62,7 @@ CSV-to-LaTeX), and verifiable claims linked to session hashes.
 - [15_audit-paper.md](15_audit-paper.md) — pre-submission audit: cross-refs + tables
 - [16_audit-paper-figures-data.md](16_audit-paper-figures-data.md) — audit: figures, variables, data
 - [17_audit-paper-methods-output.md](17_audit-paper-methods-output.md) — audit: methods, structure, cross-doc, pitfalls
+- [38_languages-and-ssot.md](38_languages-and-ssot.md) — carry edits from the languages into the original (SSOT) and back
 - [18_mounted-editor.md](18_mounted-editor.md) — mounted GUI project context, presence, preview rail, and interaction checks
 - [19_provenance-marks.md](19_provenance-marks.md) — Clew "Provenance marks" box, badge and underlines: turn on/off, what each colour means
 - [27_sentence-claims.md](27_sentence-claims.md) — `\sclaim{id}{supports}{sentence}`: a sentence verified through the claims, citations and files it rests on (`SUPPORT_FAILED`)

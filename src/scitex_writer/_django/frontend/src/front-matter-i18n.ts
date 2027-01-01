@@ -48,7 +48,7 @@ const SECTIONS_JA: Record<string, string> = {
   title: "タイトル", authors: "著者", abstract: "要旨", introduction: "はじめに",
   methods: "方法", results: "結果", discussion: "考察", conclusion: "結論",
   highlights: "ハイライト", graphical_abstract: "図による要旨", wordcount: "語数",
-  data_availability: "データの公開", additional_info: "その他の情報",
+  data_availability: "データの公開", additional_info: "倫理・貢献・謝辞",
 };
 
 const japanese = () => document.documentElement.lang.toLowerCase().startsWith("ja");

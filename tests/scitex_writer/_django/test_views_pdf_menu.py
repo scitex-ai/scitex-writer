@@ -145,7 +145,7 @@ def test_viewer_entry_mounts_pdf_menu():
 @pytest.mark.parametrize("hint", ["PDF zoom in", "PDF fit width", "Refresh PDF", "Cycle PDF theme", "Download PDF"])
 def test_details_shortcuts_list_pdf_shortcut(hint):
     # Arrange
-    details = (_FRONTEND_SRC / "details-panel.ts").read_text(encoding="utf-8")
+    details = (_FRONTEND_SRC / "details-i18n.ts").read_text(encoding="utf-8")
     # Act
     # Assert
     assert hint in details

@@ -91,6 +91,13 @@ export interface PdfRegion {
   y1: number;
 }
 
+/** What somebody said to a comment. */
+export interface Answer {
+  text: string;
+  name: string;
+  agent: boolean;
+}
+
 /** One coordinate-tied annotation. */
 export interface Annotation {
   id: string;
@@ -112,6 +119,18 @@ export interface Annotation {
   source: string;
   /** ISO-8601 creation time. */
   ts: string;
+  /** Who wrote it, once it is kept with the paper. */
+  name?: string;
+  /** False: somebody else's words, which only they change. */
+  me?: boolean;
+  /** Written by an agent. */
+  agent?: boolean;
+  /** The oldest first. */
+  answers?: Answer[];
+  /** The PDF it was drawn on, as the server names it. */
+  build?: string;
+  /** That is not the PDF on the screen: its place may have moved. */
+  earlier?: boolean;
 }
 
 /** The on-disk feed shape (`.scitex/writer/comments.json`). */
@@ -221,6 +240,9 @@ export class AnnotationStore {
       const body = a.text.trim() ? ` — ${a.text.trim()}` : "";
       const tgt = a.target ? ` [figure: ${a.target}]` : "";
       lines.push(`- **${label}** ${at}${tgt}${body}`);
+      for (const { name, text } of a.answers ?? []) {
+        lines.push(`  - ${name}: ${text.trim()}`);
+      }
     }
     lines.push("");
     return lines.join("\n");

@@ -22,6 +22,7 @@ import fnmatch
 import os
 import uuid
 from collections.abc import Callable, Iterator
+from contextlib import nullcontext
 from pathlib import Path
 from typing import BinaryIO, Optional, Union
 
@@ -43,9 +44,14 @@ from scitex_sdk.files_below import (
 )
 from scitex_sdk.host import AccessError, CapabilityUnavailable
 
+from ._in_use import InUse, holding, look
+from ._manuscript_lock import has_no_place_for_revisions, manuscript_lock
+
 logger = getLogger(__name__)
 
 PathLike = Union[str, Path]
+#: Told the bytes before (None: no file) and after a save that succeeded.
+Written = Callable[[Optional[bytes], bytes], None]
 
 __all__ = ["AccessError", "UNREADABLE", "WorkspaceFiles"]
 
@@ -84,6 +90,28 @@ class WorkspaceFiles:
             return real.parent, real.name
         return top, real.relative_to(top).as_posix()
 
+    def place_of_hold(self, name: PathLike) -> Optional[tuple[Path, str]]:
+        """``(paper, name in it)``, where a hold on ``name`` is kept.
+
+        The workspace may be a folder of a paper, for example the one of its
+        tables: the paper is then the nearest folder above with ``00_shared``.
+        None for a file outside the paper: that is never held.
+        """
+        real = (self.workspace / name).resolve()
+        above = (self.workspace, *self.workspace.parents)
+        papers = (folder for folder in above if (folder / "00_shared").is_dir())
+        folder = next(papers, self.workspace)
+        if not real.is_relative_to(folder) or real == folder:
+            return None
+        return folder, real.relative_to(folder).as_posix()
+
+    def refuse_if_held(self, name: PathLike, holder: Optional[str] = None) -> None:
+        """``InUse`` when somebody other than ``holder`` is editing ``name``."""
+        place = self.place_of_hold(name) if holding() else None
+        hold = look(*place) if place else None
+        if hold is not None and not hold.is_of(holder):
+            raise InUse(str(name), hold)
+
     def is_file(self, name: PathLike, inside: Optional[Path] = None) -> bool:
         """Whether ``name`` is a regular file of the project."""
         try:
@@ -120,7 +148,8 @@ class WorkspaceFiles:
         folder, below = self.place(name, inside)
         if self.root is None and inside is None:
             folder.mkdir(parents=True, exist_ok=True)
-        write_below(folder, below, data, parents=True)
+        with self.draft_lock(name, folder / below):
+            write_below(folder, below, data, parents=True)
 
     def replace_entry(self, name: str, data: bytes) -> None:
         """Put ``data`` at ``name`` itself: a link there gives way to the new
@@ -138,7 +167,8 @@ class WorkspaceFiles:
         unfinished = target.with_name(f".writing-{uuid.uuid4().hex}")
         try:
             make(unfinished)
-            os.replace(unfinished, target)
+            with self.draft_lock(name, target):
+                os.replace(unfinished, target)
         finally:
             unfinished.unlink(missing_ok=True)
 
@@ -166,6 +196,9 @@ class WorkspaceFiles:
         *,
         expected: Optional[str] = None,
         inside: Optional[Path] = None,
+        holder: Optional[str] = None,
+        unlinked: bool = False,
+        written: Optional[Written] = None,
     ) -> str:
         """Put ``data`` at ``name`` and return the new version.
 
@@ -173,9 +206,16 @@ class WorkspaceFiles:
         file). ``FileChanged`` says that the file has another one now, and
         ``FileBusy`` that another save did not end in time; nothing is written
         then. Without ``expected`` the file is replaced whatever it holds.
+
+        ``InUse`` says that somebody is editing the file now. ``holder`` is the
+        word of the page that saves: its own hold does not stop it.
+
+        ``unlinked`` refuses (``AccessError``) a name with a link on its way.
         """
+        if unlinked and expected is None:
+            raise ValueError("unlinked needs the version the data is based on")
         if expected is None:
-            return self.change(name, lambda _old: data, inside)
+            return self.change(name, lambda _old: data, inside, holder, written)
 
         def checked(old: Optional[bytes]) -> bytes:
             current = NO_FILE if old is None else file_version(old)
@@ -184,35 +224,87 @@ class WorkspaceFiles:
             return data
 
         folder, below = self._place_to_write(name, inside)
+        if unlinked and folder / below != self.workspace / name:
+            raise AccessError("A link leads to another file", 403)
+        self.refuse_if_held(name, holder)
+        # Its version says what it holds: after the save this is what was there.
+        before = _bytes_now(folder / below) if written else None
         try:
-            return save_below(folder, below, data, expected=expected, parents=True)
+            with self.draft_lock(name, folder / below):
+                version = save_below(
+                    folder, below, data, expected=expected, parents=True
+                )
         except FileChanged as changed:
             changed.path = str(name)  # as the caller named it
             raise
         except CapabilityUnavailable:
             if self.root is not None:
                 raise
-            return self._change_without_lock(name, checked, inside)
+            version = self._change_without_lock(name, checked, inside)
+        if written:
+            written(before, data)
+        return version
 
     def change(
         self,
         name: PathLike,
         change: Callable[[Optional[bytes]], bytes],
         inside: Optional[Path] = None,
+        holder: Optional[str] = None,
+        written: Optional[Written] = None,
     ) -> str:
         """Write ``change(bytes now, or None)`` at ``name``; the new version.
 
+        ``written`` is told the bytes before and after, once they are written.
+
         Nobody else who saves through here can write in the same folder
         meanwhile, so an addition to a list never drops another one. When
-        ``change`` raises, nothing is written.
+        ``change`` raises, nothing is written. ``InUse`` as in :meth:`save`.
         """
         folder, below = self._place_to_write(name, inside)
+        self.refuse_if_held(name, holder)
+        seen: list = []
+
+        def seeing(old: Optional[bytes]) -> bytes:
+            seen[:] = [old, change(old)]
+            return seen[1]
+
         try:
-            return update_below(folder, below, change, parents=True)
+            with self.draft_lock(name, folder / below):
+                version = update_below(folder, below, seeing, parents=True)
         except CapabilityUnavailable:
             if self.root is not None:
                 raise
-            return self._change_without_lock(name, change, inside)
+            version = self._change_without_lock(name, seeing, inside)
+        if written:
+            written(*seen)
+        return version
+
+    def draft_lock(self, name: PathLike, target: Optional[Path] = None):
+        """Keep a Writer draft change in order with proposal publication."""
+        if target is None:
+            target = Path(*self.place(name))
+        paper = next(
+            (
+                path
+                for path in (self.workspace, *self.workspace.parents)
+                if (path / "00_shared").is_dir()
+            ),
+            self.workspace,
+        )
+        if has_no_place_for_revisions(paper):
+            return nullcontext()
+        if target.is_relative_to(paper) and (paper / "00_shared").is_dir():
+            if target.relative_to(paper).parts[:1] != ("runtime",):
+                return manuscript_lock(paper, required=self.root is not None)
+        filed_as = Path(os.path.normpath(self.workspace / name))
+        if filed_as.is_relative_to(paper) and filed_as.relative_to(paper).parts[:1] in (
+            ("00_shared",),
+            ("01_manuscript",),
+            ("02_supplementary",),
+        ):
+            return manuscript_lock(paper, required=self.root is not None)
+        return nullcontext()
 
     def _place_to_write(self, name, inside) -> tuple[Path, str]:
         folder, below = self.place(name, inside)
@@ -292,6 +384,13 @@ class WorkspaceFiles:
                 except FileExistsError:
                     pass
         return open_folder_below(folder, below)
+
+
+def _bytes_now(path: Path) -> Optional[bytes]:
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
 
 
 # EOF

@@ -37,7 +37,7 @@ def test_figtable_items_are_draggable():
     source = _INSERT_TS.read_text(encoding="utf-8")
     # Act
     # Assert
-    assert 'draggable="true"' in source
+    assert "made.draggable = true" in source
 
 
 def test_figtable_drag_carries_the_shared_insert_mime():
@@ -45,25 +45,16 @@ def test_figtable_drag_carries_the_shared_insert_mime():
     source = _INSERT_TS.read_text(encoding="utf-8")
     # Act
     # Assert
-    assert "setData(INSERT_MIME, snippet)" in source
-
-
-def test_figtable_insertion_requires_the_explicit_action():
-    # Arrange
-    source = _INSERT_TS.read_text(encoding="utf-8")
-    # Act
-    listed = source[source.index("private renderList(") :]
-    # Assert
-    assert 'action?.addEventListener("click"' in listed
+    assert "draggable(one, INSERT_MIME, snippet" in source
 
 
 def test_figtable_row_click_does_not_insert_into_the_editor():
     # Arrange
     source = _INSERT_TS.read_text(encoding="utf-8")
     # Act
-    listed = source[source.index("private renderList(") :]
+    cards = source[source.index("function card(") :]
     # Assert
-    assert 'el.addEventListener("click"' not in listed
+    assert '"click"' not in cards
 
 
 def test_monaco_accepts_ref_payloads_on_drop():

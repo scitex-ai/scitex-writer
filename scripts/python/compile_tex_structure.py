@@ -32,6 +32,7 @@ from _expand_inputs import (  # noqa: E402,F401  (re-exported)
     runtime_text,
 )
 from _figure_anchors import inject_recorder as inject_figure_recorder  # noqa: E402
+from _label_words import count_line, label_words  # noqa: E402
 from _rounded_numbers import notice  # noqa: E402
 from _printed_claims import count_printed_claims  # noqa: E402
 from _project_pictures import link_project_pictures  # noqa: E402
@@ -115,6 +116,7 @@ def compile_tex_structure(
     # Expand all inputs recursively. A missing \input is FATAL (the PDF would
     # silently lack its text); collect every one and abort below.
     errors: list = []
+    count_line(base_tex.parent.parent)
     expanded_content = expand_inputs(base_tex, errors=errors)
     if errors:
         print("ERROR: no PDF was made, because it would lack text:", file=sys.stderr)
@@ -309,6 +311,8 @@ def compile_tex_structure(
             expanded_content,
             count=1,
         )
+
+    expanded_content = label_words(expanded_content, base_tex.parent.parent)
 
     # Japanese, Chinese or Korean letters: XeLaTeX and a font for them, or one
     # sentence now instead of a PDF without them.

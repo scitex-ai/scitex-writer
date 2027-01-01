@@ -32,15 +32,22 @@ import {
   CATEGORY_LABELS,
   type EditorMode,
 } from "./annotations";
+import type { CommentKeeping } from "./comment-keeping";
+import { labelText } from "./comments-i18n";
 import { type ContextMenuItem, showContextMenu } from "./context-menu";
 
 import { isMobileViewport } from "./mobile";
+import { shownTextRange } from "./pdf-text-fit";
 import { type ContentFit, createWriterPdfViewer } from "./rich-pdf-adapter";
 
 interface PDFViewerOptions {
   container: HTMLElement;
   /** Called when a new annotation is created (for the comment/details panel). */
   onAnnotate?: (annotation: Annotation) => void;
+  /** Keeps the comments with the paper; without it they live in this window. */
+  keeping?: CommentKeeping;
+  /** Called when the comments of another PDF, or newer ones, are there. */
+  onComments?: () => void;
 }
 
 /** L1 pen tool → annotation tool (L1 has no underline/box: rect ↦ box). */
@@ -63,6 +70,8 @@ const TOOL_ANN_TO_L1: Partial<Record<AnnotationTool, PdfTool>> = {
 
 const MIN_SCALE = 0.4;
 const MAX_SCALE = 3;
+/** Between the text of a PDF and the edge of a phone, in CSS px. */
+const TEXT_GUTTER = 8;
 /**
  * Which fit the PDF pane gets. On a phone layout a whole sheet's text is too
  * small to read (a 390px phone showed the abstract a third of the screen high,
@@ -84,6 +93,10 @@ export class PDFViewer {
   private readonly api: PdfViewerApi;
   private readonly store = new AnnotationStore();
   private readonly onAnnotate?: (annotation: Annotation) => void;
+  private readonly keeping?: CommentKeeping;
+  private readonly onComments?: () => void;
+  /** The PDF whose comments are kept; empty for the preview of a section. */
+  private keptPaper = "";
   private activeCategory: AnnotationCategory = "highlight";
   private activeTool: AnnotationTool = "highlight";
   private currentMode: EditorMode = "read";
@@ -102,6 +115,8 @@ export class PDFViewer {
     this.container = options.container;
     this.container.classList.add("pdf-viewer-host");
     this.onAnnotate = options.onAnnotate;
+    this.keeping = options.keeping;
+    this.onComments = options.onComments;
     this.api = createWriterPdfViewer({
       container: this.container,
       hooks: {
@@ -145,6 +160,7 @@ export class PDFViewer {
   /** `paper` is "manuscript", or "manuscript.ja" for a translation's own PDF. */
   async load(paper: string): Promise<boolean> {
     this.currentDocType = paper;
+    this.keptPaper = this.keeping ? paper : "";
     const [docType, language] = paper.split(".");
     const chosen = language ? `&language=${encodeURIComponent(language)}` : "";
     return this.loadResource(`api/pdf?doc_type=${encodeURIComponent(docType)}${chosen}`);
@@ -152,6 +168,7 @@ export class PDFViewer {
 
   async loadPreview(previewId: string): Promise<boolean> {
     this.currentDocType = `section-${previewId}`;
+    this.keptPaper = "";
     return this.loadResource(`api/preview/pdf?preview_id=${encodeURIComponent(previewId)}`);
   }
 
@@ -161,7 +178,10 @@ export class PDFViewer {
 
   private loadResource(endpoint: string): Promise<boolean> {
     const sequence = ++this.loadSequence;
-    if (endpoint !== this.currentEndpoint) this.store.replaceAll([]);
+    if (endpoint !== this.currentEndpoint) {
+      this.store.replaceAll([]);
+      this.onComments?.();
+    }
     this.currentEndpoint = endpoint;
     this.container.style.visibility = "hidden";
     const load = async (): Promise<boolean> => {
@@ -175,12 +195,15 @@ export class PDFViewer {
         if (sequence !== this.loadSequence) return false;
         this.container.style.visibility = "";
         this.echoMarks();
+        this.keeping?.shows();
+        void this.refreshComments();
         return true;
       } catch (err) {
         if (sequence === this.loadSequence) {
           console.warn("[pdf-viewer] load failed:", err);
           this.container.style.visibility = "";
           this.currentEndpoint = ""; // nothing to download or to re-fit
+          this.container.replaceChildren(); // no page of the PDF before
           this.renderPlaceholder();
         }
         return false;
@@ -241,12 +264,22 @@ export class PDFViewer {
   }
 
   /** Fit the sheet to the pane, or in the phone layout its text block. */
-  private fit(): Promise<void> {
+  private async fit(): Promise<void> {
     const fitContent = (this.api as ContentFit).fitContentWidth;
     const mode = fitModeFor(isMobileViewport(), this.container.clientWidth);
-    return mode === "content" && fitContent
-      ? fitContent.call(this.api)
-      : this.api.fitWidth();
+    if (mode !== "content" || !fitContent) return this.api.fitWidth();
+    await fitContent.call(this.api);
+    await this.fitWithoutMargin();
+  }
+
+  /** Once more without a mark in the margin, so that the lines fill the pane. */
+  private async fitWithoutMargin(): Promise<void> {
+    const [left, right] = shownTextRange(this.container);
+    const room = this.container.clientWidth - 2 * TEXT_GUTTER;
+    const wider = room / (right - left);
+    if (!(right > left) || !(wider > 1.02)) return;
+    await this.api.setScale(this.api.getScale() * wider);
+    this.container.scrollLeft = Math.max(0, left * wider - TEXT_GUTTER);
   }
 
   /** Scroll a 1-based page into view (the Hints "jump to page" anchor). */
@@ -287,6 +320,26 @@ export class PDFViewer {
     ).setInteractive?.(interactive);
   }
 
+  /** False: what is written beside this PDF is gone with the window. */
+  get keepsComments(): boolean {
+    return this.keptPaper !== "";
+  }
+
+  /** What others wrote meanwhile. Marks and words of this page stay. */
+  async refreshComments(): Promise<void> {
+    const paper = this.keptPaper;
+    if (!paper || !this.keeping || !this.currentEndpoint) return;
+    try {
+      const newer = await this.keeping.read(paper, () => this.store.list());
+      if (!newer || paper !== this.keptPaper) return;
+      this.store.replaceAll(newer);
+      this.echoMarks();
+      this.onComments?.();
+    } catch (error) {
+      console.warn("[pdf-viewer] the comments could not be read", error);
+    }
+  }
+
   annotations(): Annotation[] {
     return this.store.list();
   }
@@ -294,17 +347,27 @@ export class PDFViewer {
   /** Update an annotation's note text (from the comment box / voice input). */
   setAnnotationText(id: string, text: string): void {
     this.store.update(id, { text });
+    if (this.keptPaper) this.keeping?.change(id, { text });
     this.echoMarks();
   }
 
   /** Re-categorize an existing annotation (the row right-click menu). */
   setAnnotationCategory(id: string, category: AnnotationCategory): void {
     this.store.update(id, { category });
+    if (this.keptPaper) this.keeping?.change(id, { category });
+    this.echoMarks();
+  }
+
+  /** Done, or open again. */
+  setAnnotationStatus(id: string, status: Annotation["status"]): void {
+    this.store.update(id, { status });
+    if (this.keptPaper) this.keeping?.change(id, { status });
     this.echoMarks();
   }
 
   removeAnnotation(id: string): void {
     this.store.remove(id);
+    if (this.keptPaper) this.keeping?.remove(id);
     this.echoMarks();
   }
 
@@ -330,9 +393,7 @@ export class PDFViewer {
       },
       new Date().toISOString(),
     );
-    this.echoMarks();
-    this.onAnnotate?.(ann);
-    this.postToBackend(ann);
+    this.drawn(ann);
   }
 
   private handleRegion(region: PdfRect): void {
@@ -357,9 +418,7 @@ export class PDFViewer {
       },
       new Date().toISOString(),
     );
-    this.echoMarks();
-    this.onAnnotate?.(ann);
-    this.postToBackend(ann);
+    this.drawn(ann);
   }
 
   /**
@@ -374,7 +433,7 @@ export class PDFViewer {
     if (!coords) return;
     event.preventDefault();
     const items: ContextMenuItem[] = ANNOTATION_CATEGORIES.map((category) => ({
-      label: CATEGORY_LABELS[category],
+      label: labelText(CATEGORY_LABELS[category]),
       icon: CATEGORY_ICONS[category],
       onSelect: () => this.addQuickMark(coords, category),
     }));
@@ -405,7 +464,12 @@ export class PDFViewer {
       },
       new Date().toISOString(),
     );
+    this.drawn(ann);
+  }
+
+  private drawn(ann: Annotation): void {
     this.echoMarks();
+    if (this.keptPaper) this.keeping?.add(this.keptPaper, ann);
     this.onAnnotate?.(ann);
     this.postToBackend(ann);
   }

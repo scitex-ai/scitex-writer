@@ -13,7 +13,6 @@ function panel(entries, lang = "en") {
     url: "http://localhost/",
   });
   const { document, localStorage } = dom.window;
-  localStorage.setItem("writer-details-open", '["import-export"]');
   const loaded = new Map();
   const load = (name) => {
     if (!loaded.has(name)) {
@@ -55,5 +54,5 @@ test("the first working entry brings the section", () => {
 });
 
 test("the other sections stay", () => {
-  assert.match(panel([]), /Shortcuts/);
+  assert.match(panel([]), /Keyboard shortcuts/);
 });
