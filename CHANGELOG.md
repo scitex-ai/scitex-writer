@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The source maps of the editor page are no longer in the repository (51 MB); the build makes them.
+
 ## [2.67.0] - 2027-01-01
 
 ### Added

@@ -747,3 +747,6 @@ Python-*.tgz
 # Article example bundles ship with the package (sw.article examples); their
 # data and figures must not fall to the **/*.csv / **/*.png patterns above.
 !/src/scitex_writer/article/examples/**
+
+# Made by scripts/build_frontend.py, to trace a fault in the page; never published
+src/scitex_writer/_django/static/writer/assets/*.js.map

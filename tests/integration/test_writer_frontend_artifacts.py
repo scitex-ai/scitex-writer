@@ -1,6 +1,7 @@
-"""Real packaged frontend graph, templates and source-map regressions."""
+"""Real packaged frontend graph and templates."""
 
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -24,10 +25,6 @@ def entry_graph(manifest):
         pending.extend(entry.get("imports", []))
         pending.extend(entry.get("dynamicImports", []))
     return entries
-
-
-def source_maps():
-    return list((STATIC / "assets").glob("*.js.map"))
 
 
 @pytest.mark.parametrize("entry,expected", [("src/start.ts", "assets/index.js"), ("src/viewer.ts", "assets/viewer.js")])
@@ -88,74 +85,15 @@ def test_packaged_entry_graph_contains_all_declared_assets():
     assert missing == []
 
 
-def test_packaged_entry_graph_contains_all_javascript_source_maps():
+def test_no_source_map_is_tracked():
+    """50 MB at each build, for ever in the history. ``scripts/build_frontend.py`` makes them."""
     # Arrange
-    manifest = json.loads((STATIC / ".vite/manifest.json").read_text())
+    root = Path(__file__).resolve().parents[2]
+    command = ["git", "-C", str(root), "ls-files", "*.js.map"]
     # Act
-    missing = [entry["file"] for entry in entry_graph(manifest)
-               if entry["file"].endswith(".js")
-               and not (STATIC / (entry["file"] + ".map")).is_file()]
+    tracked = subprocess.run(command, capture_output=True, text=True, check=True).stdout
     # Assert
-    assert missing == []
-
-
-def test_packaged_javascript_source_maps_are_present():
-    # Arrange
-    directory = STATIC / "assets"
-    # Act
-    maps = list(directory.glob("*.js.map"))
-    # Assert
-    assert maps
-
-
-def test_packaged_source_maps_remain_below_the_size_bound():
-    # Arrange
-    maps = source_maps()
-    # Act
-    oversized = [path.name for path in maps if path.stat().st_size > 10_000_000]
-    # Assert
-    assert oversized == []
-
-
-def test_packaged_source_maps_use_version_three():
-    # Arrange
-    maps = source_maps()
-    # Act
-    invalid = [path.name for path in maps if json.loads(path.read_text())["version"] != 3]
-    # Assert
-    assert invalid == []
-
-
-def test_packaged_source_maps_preserve_each_source_content():
-    # Arrange
-    maps = source_maps()
-    # Act
-    invalid = []
-    for path in maps:
-        mapping = json.loads(path.read_text())
-        if len(mapping["sources"]) != len(mapping["sourcesContent"]):
-            invalid.append(path.name)
-    # Assert
-    assert invalid == []
-
-
-def test_packaged_source_map_contents_are_actual_strings():
-    # Arrange
-    maps = source_maps()
-    # Act
-    invalid = [path.name for path in maps
-               if not all(isinstance(content, str) for content in json.loads(path.read_text())["sourcesContent"])]
-    # Assert
-    assert invalid == []
-
-
-def test_packaged_source_maps_include_monaco_editor_sources():
-    # Arrange
-    maps = source_maps()
-    # Act
-    names = {name for path in maps for name in json.loads(path.read_text())["sources"]}
-    # Assert
-    assert any("monaco-editor/esm/vs/editor/common/config/editorOptions.js" in name for name in names)
+    assert tracked == ""
 
 
 def test_editor_static_module_graph_has_no_evaluation_cycle():
