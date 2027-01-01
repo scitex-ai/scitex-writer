@@ -110,6 +110,26 @@ def test_project_preamble_inlines_every_input(engine_path, project):
     assert "\\input{./" not in preamble
 
 
+def test_project_preamble_reads_without_changing_working_directory(
+    engine_path, project
+):
+    # Arrange
+    from _project_preamble import project_preamble
+
+    original = Path.cwd()
+    observed = set()
+
+    def read_text(path, *, errors="strict"):
+        observed.add(Path.cwd())
+        return path.read_text(encoding="utf-8", errors=errors)
+
+    # Act
+    project_preamble(project, read_text=read_text)
+
+    # Assert
+    assert observed == {original}
+
+
 def test_a_document_without_base_tex_is_unavailable(engine_path, tmp_path):
     # Arrange
     from _project_preamble import PreambleUnavailable, project_preamble

@@ -18,7 +18,6 @@ uses, so every ``\input`` is inlined from the project and the preview's TeX
 run, confined to its private directory, reads nothing outside it.
 """
 
-import os
 import re
 from pathlib import Path
 
@@ -35,7 +34,9 @@ class PreambleUnavailable(RuntimeError):
     """The project's preamble cannot be built (no base.tex, missing style)."""
 
 
-def project_preamble(project_root: Path, document: str = "01_manuscript", consider=None, read_text=None) -> str:
+def project_preamble(
+    project_root: Path, document: str = "01_manuscript", consider=None, read_text=None
+) -> str:
     r"""Return ``<document>/base.tex`` before ``\begin{document}``, inlined.
 
     Raises :class:`PreambleUnavailable` when the document has no base.tex,
@@ -47,13 +48,9 @@ def project_preamble(project_root: Path, document: str = "01_manuscript", consid
     base = root / document / "base.tex"
     if not base.is_file():
         raise PreambleUnavailable(f"no {document}/base.tex in {root}")
-    previous = Path.cwd()
-    # ./-prefixed inputs are relative to the project root, as in a compile.
-    os.chdir(root)
-    try:
-        flattened = expand_inputs(base, consider=consider, read_text=read_text)
-    finally:
-        os.chdir(previous)
+    flattened = expand_inputs(
+        base, consider=consider, read_text=read_text, compile_dir=root
+    )
     match = _BEGIN_DOCUMENT.search(flattened)
     preamble = flattened[: match.start()] if match else flattened
     # Only what this preamble lacks: a mistyped \input in Methods must not stop
