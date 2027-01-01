@@ -12,13 +12,14 @@ Compiles raw LaTeX content to PDF using the shell scripts layer:
 
 from __future__ import annotations
 
+import hashlib
 import re
 import shutil
 import subprocess
 import tempfile
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Literal, Optional
+from typing import BinaryIO, Literal, Optional
 
 from .._dataclasses import CompilationResult
 from .._utils._workspace_files import UNREADABLE, WorkspaceFiles
@@ -107,15 +108,37 @@ def project_pictures(text: str, project_dir: str) -> dict[str, str]:
     return found
 
 
-def _stage_project_pictures(text: str, project_dir: str, temp_dir: Path) -> None:
+def _picture_digest(source: BinaryIO) -> str:
+    digest = hashlib.sha256()
+    for chunk in iter(lambda: source.read(1024 * 1024), b""):
+        digest.update(chunk)
+    return digest.hexdigest()
+
+
+def project_picture_digests(text: str, project_dir: str) -> dict[str, str]:
+    """Hash the workspace pictures referenced by a section preview."""
+    files = WorkspaceFiles(project_dir)
+    digests = {}
+    for name, place in project_pictures(text, project_dir).items():
+        with files.open(place) as source:
+            digests[name] = _picture_digest(source)
+    return digests
+
+
+def _stage_project_pictures(
+    text: str, project_dir: str, temp_dir: Path
+) -> dict[str, Path]:
     """Copy the pictures ``text`` includes to the paths it names them by."""
     files = WorkspaceFiles(project_dir)
+    staged = {}
     for name, place in project_pictures(text, project_dir).items():
         target = temp_dir / name
         if not target.exists():
             target.parent.mkdir(parents=True, exist_ok=True)
             with files.open(place) as source, target.open("wb") as copy:
                 shutil.copyfileobj(source, copy)
+        staged[name] = target
+    return staged
 
 
 def _get_scripts_dir(project_dir: Optional[str] = None) -> Path:
@@ -144,6 +167,7 @@ def compile_content(
     latex_program: Literal["pdflatex", "xelatex"] = "pdflatex",
     *,
     figures: Mapping[str, bytes] | None = None,
+    expected_project_pictures: Mapping[str, str] | None = None,
 ) -> CompilationResult:
     """Compile raw LaTeX content to PDF.
 
@@ -181,6 +205,9 @@ def compile_content(
     figures : mapping of str to bytes, optional
         Image contents indexed by plain PNG, JPEG or PDF filenames. Use
         ``figures/<filename>`` as the path in the LaTeX source.
+    expected_project_pictures : mapping of str to str, optional
+        SHA-256 by picture path. If supplied, the staged project pictures
+        must match this mapping before either engine can publish a PDF.
 
     Returns
     -------
@@ -243,8 +270,11 @@ def compile_content(
                             [f"Invalid preview figure name: {filename!r}"]
                         )
                     (figure_dir / filename).write_bytes(data)
-            if project_dir:
+            staged = (
                 _stage_project_pictures(latex_content, project_dir, temp_dir)
+                if project_dir
+                else {}
+            )
         except InputPathRefused as refusal:
             return CompilationResult(
                 success=False,
@@ -257,6 +287,24 @@ def compile_content(
                 temp_dir=temp_dir,
                 message=str(refusal),
             )
+        if expected_project_pictures is not None:
+            digests = {}
+            for filename, path in staged.items():
+                with path.open("rb") as picture:
+                    digests[filename] = _picture_digest(picture)
+            if digests != expected_project_pictures:
+                message = "A figure changed while preparing the preview. Preview the section again."
+                return CompilationResult(
+                    success=False,
+                    exit_code=75,
+                    stdout="",
+                    stderr=message,
+                    output_pdf=None,
+                    log_file=None,
+                    color_mode=color_mode,
+                    temp_dir=temp_dir,
+                    message=message,
+                )
         if compile_places():
             from ._content_slots import compile_staged_in_slot
 
@@ -269,6 +317,8 @@ def compile_content(
                 keep_aux=keep_aux,
                 document=document,
                 latex_program=latex_program,
+                staged_pictures=staged,
+                explicit_figures=tuple(figures or ()),
             )
         require_engine_allowed()
         confined_env = tex_env(temp_dir)
@@ -439,6 +489,7 @@ __all__ = [
     "DOCUMENT_DIRS",
     "compile_content",
     "preamble_source_files",
+    "project_picture_digests",
     "project_pictures",
     "section_document",
 ]

@@ -420,3 +420,37 @@ def test_title_preview_refreshes_when_a_figure_in_the_authors_changes(tmp_path):
         unchanged["preview_id"] == updated["preview_id"],
         unchanged["cached"],
     ) == (True, True, True, True, False, True, True)
+
+
+@_REQUIRES_XELATEX
+def test_figure_change_before_staging_does_not_publish_a_preview(tmp_path):
+    # Arrange
+    from PIL import Image
+
+    from scitex_writer import compile as writer_compile
+    from scitex_writer._compile.content import project_picture_digests
+
+    body = (
+        r"\documentclass{article}\usepackage{graphicx}\begin{document}"
+        r"\includegraphics{picture.png}\end{document}"
+    )
+    project_dir = str(tmp_path)
+    picture = tmp_path / "picture.png"
+    Image.new("RGB", (12, 12), "red").save(picture)
+    expected_pictures = project_picture_digests(body, project_dir)
+
+    # Act
+    Image.new("RGB", (24, 24), "blue").save(picture)
+    result = writer_compile.content(
+        body,
+        project_dir=project_dir,
+        name="section-previous",
+        expected_project_pictures=expected_pictures,
+    )
+
+    # Assert
+    assert (
+        result.success,
+        "figure changed" in (result.message or ""),
+        (tmp_path / ".preview" / "section-previous.pdf").exists(),
+    ) == (False, True, False)

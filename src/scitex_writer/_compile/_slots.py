@@ -37,11 +37,10 @@ from . import _slot_queue as queue
 from ._slot_content import NAME as SNIPPET_NAME
 from ._slot_content import RESULT, SUFFIXES
 from ._slot_files import (
-    PREAMBLE_SUFFIXES,
     SlotUnavailable,
     copy_in,
+    copy_preview_in,
     read_text,
-    readable,
     take_back,
 )
 from ._slot_words import PLACE_DOWN, PLACE_LOST, SERVER_BUSY
@@ -203,6 +202,8 @@ def compile_content_in_slot(
     latex_program: str,
     slots: Optional[list] = None,
     queue_seconds: float = PREVIEW_QUEUE_SECONDS,
+    staged_pictures: Optional[dict[str, Path]] = None,
+    explicit_figures: tuple[str, ...] = (),
 ) -> dict:
     """Compile ``build/body.tex`` (with ``build/figures``) in a slot.
 
@@ -223,14 +224,15 @@ def compile_content_in_slot(
     made: dict = {}
 
     def fill(staging: Path, beat) -> None:
-        if project is not None:
-            copy_in(project, staging / PROJECT, PREAMBLE_SUFFIXES, beat=beat)
-        snippet = staging / SNIPPET
-        snippet.mkdir()
-        shutil.copyfile(build / "body.tex", snippet / "body.tex")
-        if (build / "figures").is_dir():
-            shutil.copytree(build / "figures", snippet / "figures")
-        readable(snippet)
+        copy_preview_in(
+            project,
+            staging / PROJECT,
+            staging / SNIPPET,
+            build,
+            staged_pictures or {},
+            explicit_figures,
+            beat,
+        )
 
     def take(source: Path, answer: dict, beat) -> list:
         for suffix in SUFFIXES:

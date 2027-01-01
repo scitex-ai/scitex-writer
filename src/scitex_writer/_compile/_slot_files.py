@@ -20,6 +20,7 @@ and never over a file that changed while the compile ran.
 
 from __future__ import annotations
 
+import filecmp
 import os
 import secrets
 import shutil
@@ -85,6 +86,7 @@ class _Copy:
             project, {**os.environ, CONFINE_LINKS_ENV: "refuse"}
         )
         self.state: dict = {}
+        self.staged_targets: set[Path] = set()
         self.bytes = self.files = self.folders = 0
 
     def refuse(self, path: Path):
@@ -144,6 +146,43 @@ class _Copy:
         os.symlink(os.path.relpath(self.target / inside, target.parent), target)
         return True
 
+    def staged_file(self, path: Path, base: Path, name: str) -> None:
+        """Copy a staged file to a canonical name inside the private payload."""
+        parts = plain_name(name)
+        if not parts or LEFT_OUT.intersection(parts):
+            raise InputPathRefused([name])
+        base = base.resolve(strict=True)
+        try:
+            # The copied workspace may have an internal directory link.
+            # Resolve it inside the payload, then write by the real path.
+            parent = base.joinpath(*parts[:-1]).resolve()
+            relative = parent.relative_to(base)
+        except (OSError, RuntimeError, ValueError) as error:
+            raise InputPathRefused([name]) from error
+        if LEFT_OUT.intersection(relative.parts):
+            raise InputPathRefused([name])
+        if max(len(parts) - 1, len(relative.parts)) > MAX_DEPTH:
+            raise SlotUnavailable(TOO_LARGE, f"folders more than {MAX_DEPTH} deep")
+        folder = base
+        for dirname in relative.parts:
+            folder /= dirname
+            if folder.exists() and not folder.is_dir():
+                raise InputPathRefused([name])
+            if not folder.exists():
+                self.count(folders=1)
+                folder.mkdir(mode=0o755)
+        target = folder / parts[-1]
+        if target.is_symlink():
+            raise InputPathRefused([name])
+        if target.exists():
+            if target in self.staged_targets and filecmp.cmp(path, target, shallow=False):
+                return
+            raise InputPathRefused([name])
+        with path.open("rb") as reader:
+            info = os.fstat(reader.fileno())
+            self.write_file(reader, info, target)
+        self.staged_targets.add(target)
+
     def file(self, path: Path, target: Path, linked: bool) -> None:
         try:
             reader = _opened(path, self.root)
@@ -153,18 +192,21 @@ class _Copy:
             info = os.fstat(reader.fileno())
             if not stat.S_ISREG(info.st_mode):
                 return
-            self.count(files=1, size=info.st_size)
-            with open(target, "xb") as writer:
-                left = info.st_size  # no more than was counted, should it grow
-                while left > 0 and (chunk := reader.read(min(left, 1024**2))):
-                    writer.write(chunk)
-                    left -= len(chunk)
-                    self.beat()
-        os.chmod(target, 0o644)
+            self.write_file(reader, info, target)
         # The engine compares ages to see what it need not make again.
         os.utime(target, ns=(info.st_atime_ns, info.st_mtime_ns))
         if not linked:
             self.state[path.relative_to(self.project).as_posix()] = _state(info)
+
+    def write_file(self, reader, info, target: Path) -> None:
+        self.count(files=1, size=info.st_size)
+        with target.open("xb") as writer:
+            left = info.st_size  # no more than was counted, should it grow
+            while left > 0 and (chunk := reader.read(min(left, 1024**2))):
+                writer.write(chunk)
+                left -= len(chunk)
+                self.beat()
+        os.chmod(target, 0o644)
 
 
 def copy_in(
@@ -195,6 +237,40 @@ def copy_in(
             + ". If the paper needs it, put the folder itself there."
         )
     return copy.state
+
+
+def copy_preview_in(
+    project: Optional[Path],
+    target: Path,
+    snippet: Path,
+    build: Path,
+    staged: dict[str, Path],
+    explicit: tuple[str, ...],
+    beat,
+) -> None:
+    """Stage all preview inputs within one transfer budget."""
+    copy = _Copy(
+        project or build,
+        target,
+        PREAMBLE_SUFFIXES,
+        (COPY_FILES, COPY_BYTES, COPY_FOLDERS),
+        beat,
+    )
+    if project is not None:
+        target.mkdir(mode=0o755)
+        copy.folder(project, target)
+    snippet.mkdir()
+    copy.staged_file(build / "body.tex", snippet, "body.tex")
+    provided = {f"figures/{name}" for name in explicit}
+    for name in sorted(provided):
+        copy.staged_file(build / name, snippet, name)
+    for name, path in staged.items():
+        if name in provided:
+            continue
+        # The worker applies the explicit-figure naming rules to the snippet.
+        # Workspace pictures keep their original names in the project payload.
+        copy.staged_file(path, target, name)
+    readable(snippet)
 
 
 def readable(folder: Path) -> None:
