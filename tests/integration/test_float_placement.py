@@ -24,9 +24,20 @@ pytestmark = requires_latex
         ("inline", ""),
         ("inline", r"\iffalse \iftrue \scitexfig{01}\fi\fi"),
         ("inline", r"\iftrue Text.\else \scitexfig{01}\fi"),
+        (
+            "inline",
+            "\\iftrue \\newif% declaration\n\\ifdraft\\else \\scitexfig{01}\\fi",
+        ),
         ("inline", r"\iffalse Text.\else \scitexfig{01}\fi"),
     ],
-    ids=["default", "inline", "inactive-nested", "inactive-else", "active-else"],
+    ids=[
+        "default",
+        "inline",
+        "inactive-nested",
+        "inactive-else",
+        "inactive-else-after-newif",
+        "active-else",
+    ],
 )
 def float_placement_pdf(request, tmp_path):
     layout, manual = request.param

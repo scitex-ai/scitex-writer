@@ -11,6 +11,7 @@ _TOKEN = re.compile(
     rf"(?P<literal>{_LITERAL.pattern})"
     r"|\\begin\{(?P<opaque>comment|filecontents\*?)\}.*?\\end\{(?P=opaque)\}"
     r"|%[^\n]*"
+    r"|\\newif(?:[ \t\r\n]|%[^\n]*\n)*\\if[A-Za-z@]+"
     r"|\\ref[ \t]*\{(?P<label>(?:fig|tab):[^{}\s]+)\}"
     r"|\\label[ \t]*\{(?P<definition>(?:fig|tab):[^{}\s]+)\}"
     r"|(?P<manual>\\scitex(?:fig|tab))[ \t]*\{(?P<number>[0-9]+)\}"
