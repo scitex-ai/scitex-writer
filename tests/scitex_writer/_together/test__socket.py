@@ -272,9 +272,7 @@ def test_nothing_lies_beside_the_section(paper):
     # Act
     asyncio.run(scene())
     # Assert
-    assert [f.name for f in paper.file.parent.iterdir() if f.is_file()] == [
-        "methods.tex"
-    ]
+    assert [f.name for f in paper.file.parent.iterdir() if f.is_file()] == ["methods.tex"]
 
 
 def test_when_the_file_is_taken_away_the_page_is_told(paper):

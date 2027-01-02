@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.68.0] - 2027-01-02
+
 ### Added
 
 - Under each comment beside the PDF there is a box to answer. An open page shows what others
@@ -19,7 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   changed since the last one. The earlier PDF is shown meanwhile, the button goes first, and it
   ends when the page is left. Off unless a site sets `SCITEX_WRITER_COMPILE_BY_ITSELF=1`; it needs
   compile places.
-- The page says in English and Japanese which number of the PDF differs from an older `claims.json`.
+- Figures and tables can appear near their first reference in the manuscript with
+  `float_placement: inline`.
 - A proposed change is shown in its place in the text: words that go out in red, new ones in green,
   with buttons to take it or to leave the text as it was. Taken words go into the text itself. Each
   change is decided by itself, also after somebody typed elsewhere. The list of proposals leads
@@ -33,7 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The button for the PDF is no longer refused while a PDF made by itself is still ending: the page
   asks again. An older question that fails meanwhile does not mark the new PDF as old.
-- In an author's own `CJK` block a Japanese full stop is printed as typed, no longer as ".".
+- Section previews refresh when linked pictures, preamble files, or nested TeX inputs change.
+  Pictures arrive at the preview worker under their original project names.
 - Who may only read a paper was told "You are signed out" when a PDF was asked for.
 - The page for a paper that does not open speaks the reader's language, and says what somebody
   who was invited can do.
