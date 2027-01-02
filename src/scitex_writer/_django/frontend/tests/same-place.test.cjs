@@ -37,6 +37,10 @@ test("the text of the page that was read is opened", () => {
   assert.equal(same.sectionFor(PLACES, 4, "abstract"), "methods");
 });
 
+test("a heading on the page takes priority over the preceding section", () => {
+  assert.equal(same.sectionFor(PLACES, 2, "abstract"), "methods");
+});
+
 test("the open section stays when it is on the page that was read", () => {
   assert.equal(same.sectionFor(PLACES, 2, "introduction"), null);
 });

@@ -17,9 +17,10 @@ export function sectionsOn(places: SectionPage[], page: number): string[] {
   return [...last, ...begin].map(({ path }) => path);
 }
 
-/** The section to open beside `page`; null when the open one can be read there, or nobody knows. */
+/** Prefer sections beginning on the page, or the last heading on a continuation page. */
 export function sectionFor(places: SectionPage[], page: number, open: string | null): string | null {
-  const there = sectionsOn(places, page);
+  const starting = places.filter((place) => place.page === page).map(({ path }) => path);
+  const there = starting.length ? starting : sectionsOn(places, page);
   if (!there.length || (open !== null && there.includes(open))) return null;
   return there[there.length - 1];
 }

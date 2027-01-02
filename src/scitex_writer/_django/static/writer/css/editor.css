@@ -759,6 +759,10 @@ select:focus {
   overflow: auto;
   background: var(--bg-tertiary);
 }
+/* Keep unrendered page boxes at their scaled height so they can be scrolled to. */
+.pdf-container > .stx-pdf-page {
+  flex-shrink: 0;
+}
 .pdf-placeholder {
   display: flex;
   flex-direction: column;
