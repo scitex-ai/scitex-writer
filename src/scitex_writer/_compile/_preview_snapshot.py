@@ -19,13 +19,18 @@ def fingerprint_preamble(workspace, document, body, color, in_slot, target=None)
     """Return the input key and optionally stage the captured bytes for replay."""
     from ..workspace_layout import package_scripts_dir
 
-    scripts = package_scripts_dir()
-    if scripts is None:
+    # The web process prepares the worker request using its own package.
+    # A local engine override can supply the matching reader for local previews.
+    reader = Path("python/preview_preamble_inputs.py")
+    scripts = package_scripts_dir(bundled=in_slot)
+    if not in_slot and (scripts is None or not (scripts / reader).is_file()):
+        scripts = package_scripts_dir(bundled=True)
+    if scripts is None or not (scripts / reader).is_file():
         raise FileNotFoundError("Cannot find Writer's preview input reader")
     command = [
         sys.executable,
         "-B",
-        str(scripts / "python" / "preview_preamble_inputs.py"),
+        str(scripts / reader),
         str(workspace),
         document,
         color,
