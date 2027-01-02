@@ -118,4 +118,3 @@ Expecting `+D.join(", ")+", got '"+(this.terminals_[$]||$)+"'":K="Parse error on
    filter: brightness(120%);
   }
 `},"getStyles"),fe=ge,ye={setConf:l(()=>{},"setConf"),draw:l((e,t,n,i)=>{var c,a;return(((a=(c=i==null?void 0:i.db)==null?void 0:c.getDirection)==null?void 0:a.call(c))??"LR")==="TD"?de.draw(e,t,n,i):ie.draw(e,t,n,i)},"draw")},ke={db:yt,renderer:ye,parser:Dt,styles:fe};export{ke as diagram};
-//# sourceMappingURL=timeline-definition-Z64GVDOM-Dv6csBvw.js.map

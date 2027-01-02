@@ -13,4 +13,3 @@ import{_ as e}from"./mermaid.core-C3yB-vzk.js";var l=e(()=>`
     stroke-width: revert;
   }
 `,"getIconStyles");export{l as g};
-//# sourceMappingURL=chunk-5VM5RSS4-Cf9zDh1I.js.map

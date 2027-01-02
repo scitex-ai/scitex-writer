@@ -94,4 +94,3 @@ Expecting `+j.join(", ")+", got '"+(this.terminals_[S]||S)+"'":J="Parse error on
   }
   ${t.useGradient&&o&&t.mainBkg?ve(t.THEME_COLOR_LIMIT,o,t.mainBkg):""}
 `},"getStyles"),Oe=Te,Ae={get db(){return new xe},renderer:De,parser:be,styles:Oe};export{Ae as diagram};
-//# sourceMappingURL=mindmap-definition-FAOFIHXS-WtS82P8o.js.map

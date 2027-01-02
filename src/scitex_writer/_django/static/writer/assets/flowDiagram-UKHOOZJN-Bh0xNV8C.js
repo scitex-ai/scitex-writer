@@ -154,4 +154,3 @@ Expecting `+X1.join(", ")+", got '"+(this.terminals_[Y]||Y)+"'":et="Parse error 
   }
   ${Xt()}
 `,"getStyles"),xe=ye,Wt=m(({defaultLayout:s,styles:i=xe}={})=>({parser:Ce,get db(){return new ke},renderer:Te,styles:i,init:m(a=>{a.flowchart||(a.flowchart={});const n=Zt().layout??s??a.layout;n&&Mt({layout:n}),a.flowchart.arrowMarkerAbsolute=a.arrowMarkerAbsolute,Mt({flowchart:{arrowMarkerAbsolute:a.arrowMarkerAbsolute}})},"init")}),"createFlowDiagram"),Ee=Wt();const Ie=Object.freeze(Object.defineProperty({__proto__:null,createFlowDiagram:Wt,diagram:Ee},Symbol.toStringTag,{value:"Module"}));export{Wt as c,Ie as f,xe as s};
-//# sourceMappingURL=flowDiagram-UKHOOZJN-Bh0xNV8C.js.map

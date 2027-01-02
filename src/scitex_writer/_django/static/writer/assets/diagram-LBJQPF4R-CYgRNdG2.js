@@ -22,4 +22,3 @@ import{p as $}from"./chunk-JWPE2WC7-B3TOKg2B.js";import{_ as b,B as m,F as C,e a
 		fill: ${t.blockFillColor};
 	}
 	`},"styles"),J={parser:x,get db(){return new v},renderer:q,styles:H};export{J as diagram};
-//# sourceMappingURL=diagram-LBJQPF4R-CYgRNdG2.js.map

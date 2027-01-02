@@ -68,4 +68,3 @@ Expecting `+Y.join(", ")+", got '"+(this.terminals_[A]||A)+"'":Q="Parse error on
   dominant-baseline: hanging;
 }
 `,"getStyles"),Ot=Dt,Vt={parser:xt,get db(){return new vt},renderer:Nt,styles:Ot};export{Vt as diagram};
-//# sourceMappingURL=ishikawaDiagram-WSZJBQD7-C7Q1axtK.js.map

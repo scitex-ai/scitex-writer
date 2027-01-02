@@ -87,4 +87,3 @@ Expecting `+Y.join(", ")+", got '"+(this.terminals_[E]||E)+"'":Z="Parse error on
   }
     ${Ne()}
 `,"getStyles"),Ue=Me,ze={db:Ve,renderer:Fe,parser:xe,styles:Ue};export{ze as diagram};
-//# sourceMappingURL=kanban-definition-27J2QSJJ-CGY9lV19.js.map
