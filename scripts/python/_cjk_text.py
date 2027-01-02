@@ -142,7 +142,13 @@ def own_set_up(text: str) -> bool:
     )
 
 
-def _pdflatex_only(preamble: str, folders) -> Optional[str]:
+def _project_text(path, read_text):
+    if read_text is not None:
+        return read_text(path, errors="replace")
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def _pdflatex_only(preamble: str, folders, *, read_text=None) -> Optional[str]:
     """The template or style that accepts only pdfLaTeX, or ``None``."""
     match = _CLASS.search(preamble)
     name = match.group(2).strip() if match else ""
@@ -154,7 +160,7 @@ def _pdflatex_only(preamble: str, folders) -> Optional[str]:
         for filename in files:
             source = Path(folder) / filename
             try:
-                text = source.read_text(encoding="utf-8", errors="replace")
+                text = _project_text(source, read_text)
             except OSError:
                 continue
             if "\\RequirePDFTeX" in visible(text):
@@ -205,7 +211,7 @@ def _whole_names(names: str) -> str:
     return " and ".join(kept)
 
 
-def printed_references(content: str, root: Path) -> tuple:
+def printed_references(content: str, root: Path, *, read_text=None) -> tuple:
     r"""``(letters, files)`` of the cited references of ``content``.
 
     ``letters`` is the printed text of the cited entries that hold such
@@ -220,7 +226,7 @@ def printed_references(content: str, root: Path) -> tuple:
     for name in (n.strip() for n in match.group(2).split(",")):
         path = root / (name if name.endswith(".bib") else f"{name}.bib")
         try:
-            bib = path.read_text(encoding="utf-8", errors="replace")
+            bib = _project_text(path, read_text)
         except OSError:
             continue
         changed = bib
@@ -304,7 +310,7 @@ def joined_lines(body: str) -> str:
 
 
 def prepare_cjk(
-    content: str, root: Path = Path("."), document_dir=None, beside: str = ""
+    content: str, root: Path = Path("."), document_dir=None, beside: str = "", *, read_text=None
 ) -> str:
     r"""``content`` ready to print its Japanese, Chinese or Korean letters.
 
@@ -323,7 +329,7 @@ def prepare_cjk(
     # A title is often a macro of the preamble. A mapping of single characters
     # (\DeclareUnicodeCharacter) names them by number, so it does not count.
     first = CJK.search(body) or CJK.search(preamble)
-    references, files = printed_references(content, Path(root))
+    references, files = printed_references(content, Path(root), read_text=read_text)
     if first is None and not references:
         return content
 
@@ -337,7 +343,7 @@ def prepare_cjk(
     folders = [root, root / "00_shared", root / "00_shared" / "latex_styles"]
     if document_dir is not None:
         folders += [Path(document_dir), Path(document_dir) / "contents"]
-    template = _pdflatex_only(preamble, folders)
+    template = _pdflatex_only(preamble, folders, read_text=read_text)
     own_text = "\n".join([body, *CJK.findall(preamble), visible(beside)])
     letters = "\n".join([body, *CJK.findall(preamble), references])
     # What the paper says decides; a cited name does so only when alone.
@@ -359,7 +365,7 @@ def prepare_cjk(
     return (
         f"{PROGRAM_MARKER}\n"
         + content[: begin.start()]
-        + preamble_block(letters, spoken, text + _cited_text(content, root))
+        + preamble_block(letters, spoken, text + _cited_text(content, root, read_text=read_text))
         + joined_lines(content[begin.start() :])
     )
 

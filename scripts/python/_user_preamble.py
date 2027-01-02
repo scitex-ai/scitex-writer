@@ -22,7 +22,7 @@ SENTINEL = "% The author's preamble (00_shared/preamble.tex)"
 _BEGIN_DOCUMENT = re.compile(r"(?m)^[ \t]*\\begin\{document\}")
 
 
-def user_preamble(workspace: Path) -> str:
+def user_preamble(workspace: Path, read_text=None) -> str:
     """The text to put before ``\\begin{document}``; empty without the file."""
     path = Path(workspace) / USER_PREAMBLE
     if not path.is_file():
@@ -30,7 +30,11 @@ def user_preamble(workspace: Path) -> str:
     rule = _confine_rule.load()
     if rule.outside_target(path, rule.confinement_root(workspace)):
         return ""
-    return f"{SENTINEL}\n{path.read_text(encoding='utf-8')}\n"
+    if read_text is None:
+        contents = path.read_text(encoding="utf-8")
+    else:
+        contents = read_text(path)
+    return f"{SENTINEL}\n{contents}\n"
 
 
 def inject_user_preamble(document: str, workspace: Path) -> str:

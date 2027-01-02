@@ -15,7 +15,7 @@ changes with the checkout and leaks where the authors keep their files.
 from pathlib import Path
 
 
-def shown_path(path) -> str:
+def shown_path(path, *, compile_dir=None) -> str:
     """``path`` relative to the working directory (the project root the
     compile runs from), ``./``-prefixed, when it lies inside it; otherwise as
     given (a file outside the project has no portable name)."""
@@ -23,7 +23,7 @@ def shown_path(path) -> str:
     if not p.is_absolute():
         return str(path)
     try:
-        return "./" + p.relative_to(Path.cwd().resolve()).as_posix()
+        return "./" + p.relative_to((compile_dir or Path.cwd()).resolve()).as_posix()
     except ValueError:
         return str(path)
 

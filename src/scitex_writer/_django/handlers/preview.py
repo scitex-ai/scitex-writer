@@ -220,8 +220,6 @@ def _read_notes(project, artifact):
 
 def handle_section_preview(request, project):
     """Compile the current buffer without saving or overwriting manuscript PDF."""
-    from scitex_writer import __version__
-    from scitex_writer import compile as writer_compile
     from scitex_writer._compile.content import project_picture_digests, section_document
 
     try:
@@ -255,24 +253,83 @@ def handle_section_preview(request, project):
                 "error": "Could not read a figure. Preview the section again.",
             }
         )
-    preview_id = hashlib.sha256(
-        json.dumps(
-            [
+    from scitex_writer._compile._confine import InputPathRefused
+    from scitex_writer._compile._preview_snapshot import (
+        fingerprint_preamble,
+        snapshot_location,
+    )
+    from scitex_writer._compile._slot_files import SlotUnavailable
+    from scitex_writer._compile._turned_off import compile_places
+
+    in_slot = bool(compile_places())
+    try:
+        workspace = Path(project.project_dir)
+        fingerprint = fingerprint_preamble(workspace, document, body, color, in_slot)
+        preview_id = _preview_cache_id(
+            path, body, color, in_slot, fingerprint, pictures
+        )
+        artifact, cached = _cached_preview(project, path, preview_id)
+        if cached is not None:
+            return cached
+        if data.get("existing_only"):
+            return JsonResponse({"success": False, "section_path": path})
+        with tempfile.TemporaryDirectory(
+            prefix="scitex_preview_preamble_"
+        ) as directory:
+            snapshot = Path(directory) / "workspace"
+            frozen = fingerprint_preamble(
+                workspace, document, body, color, in_slot, snapshot
+            )
+            if frozen != fingerprint:
+                preview_id = _preview_cache_id(
+                    path, body, color, in_slot, frozen, pictures
+                )
+                artifact, cached = _cached_preview(project, path, preview_id)
+                if cached is not None:
+                    return cached
+            return _compile_preview(
+                project,
                 path,
+                content,
                 body,
                 color,
-                __version__,
-                _preamble_fingerprint(project, document),
-                sorted(pictures.items()),
-            ],
-            ensure_ascii=False,
-        ).encode()
-    ).hexdigest()[:32]
+                document,
+                pictures,
+                snapshot / snapshot_location(workspace, in_slot),
+                preview_id,
+                artifact,
+            )
+    except (InputPathRefused, SlotUnavailable, OSError, ValueError):
+        return JsonResponse(
+            {
+                "success": False,
+                "section_path": path,
+                "error": "Could not prepare the project settings for preview.",
+            }
+        )
+
+
+def _preview_cache_id(path, body, color, in_slot, fingerprint, pictures):
+    from scitex_writer import __version__
+
+    key = [
+        path,
+        body,
+        color,
+        __version__,
+        in_slot,
+        fingerprint,
+        sorted(pictures.items()),
+    ]
+    return hashlib.sha256(json.dumps(key, ensure_ascii=False).encode()).hexdigest()[:32]
+
+
+def _cached_preview(project, path, preview_id):
     artifact = _artifact(project, preview_id)
     if artifact is None:
-        return JsonResponse({"error": "Access denied"}, status=403)
+        return None, JsonResponse({"error": "Access denied"}, status=403)
     if project.files.is_file(artifact):
-        return JsonResponse(
+        return artifact, JsonResponse(
             {
                 "success": True,
                 "preview_id": preview_id,
@@ -281,9 +338,23 @@ def handle_section_preview(request, project):
                 "diagnostics": _read_notes(project, artifact),
             }
         )
-    if data.get("existing_only"):
-        # Asked by the editor while compiling is turned off: never compile.
-        return JsonResponse({"success": False, "section_path": path})
+    return artifact, None
+
+
+def _compile_preview(
+    project,
+    path,
+    content,
+    body,
+    color,
+    document,
+    pictures,
+    snapshot,
+    preview_id,
+    artifact,
+):
+    from scitex_writer import compile as writer_compile
+
     result = writer_compile.content(
         body,
         project_dir=str(project.project_dir),
@@ -293,6 +364,7 @@ def handle_section_preview(request, project):
         document=document,
         keep_aux=True,
         expected_project_pictures=pictures,
+        _preamble_dir=str(snapshot),
     )
     try:
         if not result.success or not project.files.is_file(artifact):

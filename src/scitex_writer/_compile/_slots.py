@@ -204,6 +204,7 @@ def compile_content_in_slot(
     queue_seconds: float = PREVIEW_QUEUE_SECONDS,
     staged_pictures: Optional[dict[str, Path]] = None,
     explicit_figures: tuple[str, ...] = (),
+    preamble_dir: str | None = None,
 ) -> dict:
     """Compile ``build/body.tex`` (with ``build/figures``) in a slot.
 
@@ -225,7 +226,7 @@ def compile_content_in_slot(
 
     def fill(staging: Path, beat) -> None:
         copy_preview_in(
-            project,
+            Path(preamble_dir) if preamble_dir else project,
             staging / PROJECT,
             staging / SNIPPET,
             build,

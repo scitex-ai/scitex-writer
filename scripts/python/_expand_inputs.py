@@ -11,6 +11,7 @@ r"""Recursive ``\input`` expansion: the flattener's inlining step."""
 import os
 import re
 from collections import deque
+from functools import partial
 from pathlib import Path
 from typing import Optional, Set, Tuple
 
@@ -89,7 +90,17 @@ def _fatal(message: str, errors: list) -> str:
     return f"% FATAL: {message}\n"
 
 
-def _style_fallback(input_path: Path) -> Optional[Path]:
+def _consider(path, present, observe):
+    if observe is not None:
+        observed = observe(Path(os.path.abspath(path)), present)
+        if observed is not None:
+            return observed
+    return present
+
+
+def _style_fallback(
+    input_path: Path, consider=None, *, compile_dir=Path(".")
+) -> Optional[Path]:
     r"""Resolve a latex_styles \input against 00_shared/latex_styles by basename.
 
     Preamble styles are \input via contents/latex_styles/ -- a dev-only,
@@ -98,23 +109,28 @@ def _style_fallback(input_path: Path) -> Optional[Path]:
     None if not a style input or the fallback is absent.
     """
     if "latex_styles" in input_path.parts:
-        candidate = Path("00_shared") / "latex_styles" / input_path.name
-        if candidate.exists():
+        candidate = compile_dir / "00_shared" / "latex_styles" / input_path.name
+        if _consider(candidate, candidate.exists(), consider):
             return candidate
     return None
 
 
-def _in_project_folder(input_file: str) -> Optional[Path]:
+def _in_project_folder(
+    input_file: str, workspace: Path, consider=None
+) -> Optional[Path]:
     """``input_file`` in the main folder of ``<project>/.scitex/writer``."""
-    workspace = Path.cwd()
+    if getattr(consider, "allow_project_fallback", True) is False:
+        return None
     written = Path(input_file)
     if workspace.parts[-2:] != (".scitex", "writer") or written.is_absolute():
         return None
     candidate = workspace.parents[1] / written
-    return candidate if candidate.is_file() else None
+    return candidate if _consider(candidate, candidate.is_file(), consider) else None
 
 
-def _resolve_input(input_file: str, file_path: Path) -> Tuple[str, Path]:
+def _resolve_input(
+    input_file: str, file_path: Path, consider=None, *, compile_dir=None
+) -> Tuple[str, Path]:
     r"""``(name with .tex, path)`` for an ``\input{input_file}`` in ``file_path``.
 
     ``./``-prefixed paths are relative to the compile directory (the project
@@ -125,18 +141,31 @@ def _resolve_input(input_file: str, file_path: Path) -> Tuple[str, Path]:
     if not input_file.endswith(".tex"):
         input_file += ".tex"
     input_path = Path(input_file)
-    if not input_path.is_absolute() and not input_file.startswith("./"):
-        input_path = file_path.parent / input_path
-    if not input_path.exists():
-        fb = _style_fallback(input_path)
+    if not input_path.is_absolute():
+        parent = (
+            (compile_dir or Path("."))
+            if input_file.startswith("./")
+            else file_path.parent
+        )
+        input_path = parent / input_path
+    if not _consider(input_path, input_path.exists(), consider):
+        fb = _style_fallback(input_path, consider, compile_dir=compile_dir or Path("."))
         if fb is None:
-            fb = _in_project_folder(input_file)
+            fb = _in_project_folder(input_file, compile_dir or Path.cwd(), consider)
         if fb is not None:
             input_path = fb
     return input_file, input_path
 
 
-def _runtime_input(line: str, match: "re.Match", file_path: Path, root: Path) -> str:
+def _runtime_input(
+    line: str,
+    match: "re.Match",
+    file_path: Path,
+    root: Path,
+    consider=None,
+    *,
+    compile_dir=None,
+) -> str:
     r"""``line`` with its ``\input`` kept, its path made compile-dir relative.
 
     Used for an ``\input`` inside an open brace group, which the flattener
@@ -144,10 +173,14 @@ def _runtime_input(line: str, match: "re.Match", file_path: Path, root: Path) ->
     compile directory, so it is rewritten to the file the flattener would have
     inlined. A file that does not exist is left as written: LaTeX reports it.
     """
-    _, input_path = _resolve_input(match.group(1), file_path)
-    if not input_path.exists() or _outside_project(input_path, root):
+    _, input_path = _resolve_input(
+        match.group(1), file_path, consider, compile_dir=compile_dir
+    )
+    if not _consider(input_path, input_path.exists(), consider) or _outside_project(
+        input_path, root
+    ):
         return line
-    target = Path(os.path.relpath(input_path.absolute(), Path.cwd())).as_posix()
+    target = Path(os.path.relpath(input_path, compile_dir or Path.cwd())).as_posix()
     return line[: match.start(1)] + target + line[match.end(1) :]
 
 
@@ -159,6 +192,10 @@ def expand_inputs(
     errors: Optional[list] = None,
     root: Optional[Path] = None,
     once: Optional[Set[Path]] = None,
+    consider=None,
+    read_text=None,
+    *,
+    compile_dir: Optional[Path] = None,
 ) -> str:
     r"""
     Recursively expand \input{} commands.
@@ -177,10 +214,12 @@ def expand_inputs(
         root: Directory nothing outside of which is read (default: the
             confinement root of the top-level file's workspace).
         once: Style files read so far; each is read once.
+        compile_dir: Base directory for project-relative paths. Defaults to cwd.
 
     Returns:
         Expanded content as string
     """
+    show = partial(_shown, compile_dir=compile_dir)
     if processed is None:
         processed = set()
     if errors is None:
@@ -189,37 +228,39 @@ def expand_inputs(
         root = _project_root(file_path)
 
     if depth > max_depth:
-        msg = f"Max recursion depth ({max_depth}) exceeded at {_shown(file_path)}"
+        msg = f"Max recursion depth ({max_depth}) exceeded at {show(file_path)}"
         return _fatal(msg, errors)
 
-    if not file_path.exists():
-        return _fatal(f"file not found: {_shown(file_path)}", errors)
+    if not _consider(file_path, file_path.exists(), consider):
+        return _fatal(f"file not found: {show(file_path)}", errors)
 
     if _outside_project(file_path, root):
-        msg = f"input is outside the project and was not read: {_shown(file_path)}"
+        msg = f"input is outside the project and was not read: {show(file_path)}"
         return _fatal(msg, errors)
 
     # Prevent infinite loops
     file_path = file_path.resolve()
     if file_path in processed:
-        msg = f"circular reference: {_shown(file_path)} inputs itself without end"
+        msg = f"circular reference: {show(file_path)} inputs itself without end"
         return _fatal(msg, errors)
     if once is None:
         once = set()
     if _is_style_input(file_path.as_posix()):
         # Definitions, not text: a second \newcommand of one name is an error.
         if file_path in once:
-            return f"% \\input{{{_shown(file_path)}}}: this style file was read above\n"
+            return f"% \\input{{{show(file_path)}}}: this style file was read above\n"
         once.add(file_path)
 
     processed = processed | {file_path}
 
     # Read file
     try:
-        with open(file_path, "r", encoding="utf-8") as f:
-            content = f.read()
+        if read_text is None:
+            content = file_path.read_text(encoding="utf-8")
+        else:
+            content = read_text(file_path)
     except Exception as e:
-        msg = f"cannot read {_shown(file_path)} (is it saved as UTF-8?): {e}"
+        msg = f"cannot read {show(file_path)} (is it saved as UTF-8?): {e}"
         return _fatal(msg, errors)
 
     # A writer-managed style file (its macros print claim values) is compiled
@@ -248,7 +289,12 @@ def expand_inputs(
         match = re.search(r"\\input\{([^}]+)\}", line)
         if match and in_comment(line, match.start()):
             match = None
-        if match and not _resolve_input(match.group(1), file_path)[1].exists():
+        if (
+            match
+            and not _resolve_input(
+                match.group(1), file_path, consider, compile_dir=compile_dir
+            )[1].exists()
+        ):
             before = "\n".join([*above[:-1], line[: match.start()]])
             name = match.group(1).removesuffix(".tex")
             if name in _OF_TEX or left_to_latex(before):
@@ -272,21 +318,27 @@ def expand_inputs(
         if match and site_depth > 0:
             # Inside an open group (a macro argument): inlining would tokenize
             # the file before its own catcode changes run. Keep the \input.
-            result_lines.append(_runtime_input(line, match, file_path, root))
+            result_lines.append(
+                _runtime_input(
+                    line, match, file_path, root, consider, compile_dir=compile_dir
+                )
+            )
             continue
 
         if match:
-            input_file, input_path = _resolve_input(match.group(1), file_path)
+            input_file, input_path = _resolve_input(
+                match.group(1), file_path, consider, compile_dir=compile_dir
+            )
 
             # Add header comment. An empty line is a new paragraph: none where
             # the file stands in a sentence ("was \input{acc} percent").
             if not beside:
                 result_lines.append("")
             result_lines.append("% " + "=" * 70)
-            result_lines.append(f"% File: {_shown(input_file)}")
+            result_lines.append(f"% File: {show(input_file)}")
             result_lines.append("% " + "=" * 70)
 
-            if input_path.exists():
+            if _consider(input_path, input_path.exists(), consider):
                 expanded = expand_inputs(
                     input_path,
                     processed=processed,
@@ -295,6 +347,9 @@ def expand_inputs(
                     errors=errors,
                     root=root,
                     once=once,
+                    consider=consider,
+                    read_text=read_text,
+                    compile_dir=compile_dir,
                 )
                 # Beside other text, the end of the file is one line end, as in
                 # TeX: a space, and not a new paragraph.
@@ -317,7 +372,7 @@ def expand_inputs(
             else:
                 note = f"% SKIPPED: \\input{{{input_file}}} (file not found)"
                 if not _may_be_absent(input_file, file_path):
-                    msg = f"\\input{{{match.group(1)}}} in {_shown(file_path)}"
+                    msg = f"\\input{{{match.group(1)}}} in {show(file_path)}"
                     note = _fatal(f"file not found: {msg}", errors).rstrip("\n")
                 result_lines.append(note)
             if not beside:

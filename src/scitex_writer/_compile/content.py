@@ -25,6 +25,7 @@ from .._dataclasses import CompilationResult
 from .._utils._workspace_files import UNREADABLE, WorkspaceFiles
 from ._confine import InputPathRefused, refuse_escaping_paths, tex_env
 from ._missing_parts import missing_parts_result
+from ._preview_snapshot import PROJECT_PREAMBLE_FILES
 from ._project_images import pictures, project_of, spellings
 from ._turned_off import (
     compile_places,
@@ -36,11 +37,6 @@ from ._turned_off import (
 
 #: Exit code reported when a source names a path outside its directory.
 EXIT_INPUT_REFUSED = 77
-
-#: Project files holding generated macro definitions a section may use
-#: (``\\vclaim``). Copied into the private compile directory, never read in
-#: place, so the confined compile still names nothing outside it.
-PROJECT_PREAMBLE_FILES = ("00_shared/claims_rendered.tex",)
 
 #: Documents of a writer project; a section previews in its document's preamble.
 DOCUMENT_DIRS = ("01_manuscript", "02_supplementary", "03_revision")
@@ -168,6 +164,7 @@ def compile_content(
     *,
     figures: Mapping[str, bytes] | None = None,
     expected_project_pictures: Mapping[str, str] | None = None,
+    preamble_dir: str | None = None,
 ) -> CompilationResult:
     """Compile raw LaTeX content to PDF.
 
@@ -319,6 +316,7 @@ def compile_content(
                 latex_program=latex_program,
                 staged_pictures=staged,
                 explicit_figures=tuple(figures or ()),
+                preamble_dir=preamble_dir,
             )
         require_engine_allowed()
         confined_env = tex_env(temp_dir)
@@ -338,15 +336,17 @@ def compile_content(
         if is_complete:
             build_cmd.append("--complete-document")
         else:
-            for preamble in _stage_project_preamble(project_dir, temp_dir):
+            preamble_dir = preamble_dir or project_dir
+            for preamble in _stage_project_preamble(preamble_dir, temp_dir):
                 build_cmd.extend(["--preamble-file", str(preamble)])
-            if project_dir:
+            if preamble_dir:
                 build_cmd.extend(
                     [
                         "--project-root",
-                        str(Path(project_dir).resolve()),
+                        str(Path(preamble_dir).resolve()),
                         "--document",
                         document or DOCUMENT_DIRS[0],
+                        "--stage-preview-inputs",
                     ]
                 )
 

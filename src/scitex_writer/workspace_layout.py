@@ -402,6 +402,10 @@ def engine_root() -> Path:
             )
         return Path(override).resolve()
 
+    return _bundled_engine_root()
+
+
+def _bundled_engine_root() -> Path:
     import scitex_writer
 
     pkg = Path(scitex_writer.__file__).resolve().parent
@@ -417,12 +421,13 @@ def engine_root() -> Path:
     )
 
 
-def package_scripts_dir() -> Optional[Path]:
-    """The installed engine's ``scripts/`` directory, or ``None`` if absent."""
+def package_scripts_dir(*, bundled: bool = False) -> Optional[Path]:
+    """Resolve engine scripts, optionally ignoring the local engine override."""
     try:
-        return engine_root() / "scripts"
+        root = _bundled_engine_root() if bundled else engine_root()
     except EngineNotFoundError:
         return None
+    return root / "scripts"
 
 
 def engine_script(doc_type: str) -> Path:
