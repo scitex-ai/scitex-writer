@@ -47,11 +47,16 @@ echo
 log_info "Running $0 ..."
 
 gather_tex_contents() {
+    local float_placement=end
+    if [ "$SCITEX_WRITER_DOC_TYPE" = manuscript ] &&
+        [ "$SCITEX_WRITER_FLOAT_PLACEMENT" = inline ]; then
+        float_placement=inline
+    fi
     # Use fast Python-based recursive expansion (O(n) instead of O(n²))
     if python3 "$SCITEX_WRITER_ENGINE_ROOT"/scripts/python/compile_tex_structure.py \
         "$SCITEX_WRITER_BASE_TEX" \
         "$SCITEX_WRITER_COMPILED_TEX" \
-        --quiet; then
+        --quiet --float-placement "$float_placement"; then
         echo_success "    $SCITEX_WRITER_COMPILED_TEX compiled"
     else
         echo_error "    Failed to compile TeX structure"

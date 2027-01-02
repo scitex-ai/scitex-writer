@@ -32,6 +32,7 @@ from _expand_inputs import (  # noqa: E402,F401  (re-exported)
     runtime_text,
 )
 from _figure_anchors import inject_recorder as inject_figure_recorder  # noqa: E402
+from _float_placement import place_referenced_floats  # noqa: E402
 from _label_words import COUNT_LINE, count_line, label_words  # noqa: E402
 from _printed_claims import count_printed_claims  # noqa: E402
 from _project_pictures import link_project_pictures  # noqa: E402
@@ -160,6 +161,7 @@ def compile_tex_structure(
     tectonic_mode: bool = False,
     signature_footer: bool = False,
     omit_word_count: bool = False,
+    float_placement: str = "end",
 ) -> bool:
     r"""
     Compile TeX structure by expanding all \input{} commands.
@@ -172,6 +174,7 @@ def compile_tex_structure(
         tectonic_mode: Disable incompatible packages for tectonic engine
         signature_footer: Inject the opt-in visible footer (default OFF)
         omit_word_count: Omit generated word totals when texcount is unavailable
+        float_placement: Place figures and tables at the end or near their first reference
 
     Returns:
         True if successful
@@ -215,6 +218,8 @@ def compile_tex_structure(
     runtime = runtime_text(expanded_content, base_tex)
     if base_tex.resolve().parent.name != "03_revision":
         expanded_content = leave_out_unwritten(expanded_content, runtime)
+    if float_placement == "inline":
+        expanded_content = place_referenced_floats(expanded_content, base_tex)
     expanded_content = drop_box_without_marks(expanded_content, runtime)
     expanded_content = count_printed_claims(expanded_content, runtime)
 
@@ -447,6 +452,7 @@ def main():
     parser.add_argument("base_tex", type=Path, help="Base TeX file")
     parser.add_argument("output_tex", type=Path, help="Output compiled TeX file")
     parser.add_argument("-q", "--quiet", action="store_true", help="Quiet mode")
+    parser.add_argument("--float-placement", choices=("end", "inline"), default="end")
     parser.add_argument(
         "--dark-mode",
         action="store_true",
@@ -489,6 +495,7 @@ def main():
         tectonic_mode=tectonic_mode,
         signature_footer=signature_footer,
         omit_word_count=os.getenv("SCITEX_WRITER_OMIT_WORD_COUNT") == "true",
+        float_placement=args.float_placement,
     )
 
     exit(0 if success else 1)

@@ -87,6 +87,10 @@ paths:
   mermaid_apptainer_sif: "~/.scitex/writer/containers/mermaid.sif"
   imagemagick_apptainer_sif: "~/.scitex/writer/containers/imagemagick.sif"
   
+# end | inline. Inline places figures and tables near their first prose
+# reference. Explicit \scitexfig and \scitextab placements take precedence.
+float_placement: end
+
 figures:
   # Cap figure image height at this fraction of \textheight so the caption
   # stays on the same page (tall figures otherwise push the caption off-page

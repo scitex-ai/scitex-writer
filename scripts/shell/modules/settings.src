@@ -22,6 +22,7 @@ STXW_SETTINGS=(
     "SCITEX_WRITER_VERBOSE_PDFLATEX flag .verbosity.pdflatex"
     "SCITEX_WRITER_VERBOSE_BIBTEX flag .verbosity.bibtex"
     "SCITEX_WRITER_CITATION_STYLE style .citation.style"
+    "SCITEX_WRITER_FLOAT_PLACEMENT placement .float_placement"
     "SCITEX_WRITER_ROOT_DIR path .paths.doc_root_dir"
     "LOG_DIR path .paths.doc_log_dir"
     "SCITEX_WRITER_GLOBAL_LOG_FILE path .paths.global_log_file"
@@ -74,6 +75,7 @@ _stxw_setting_fits() {
         ;;
     style) case "$value" in -* | *[!A-Za-z0-9._+/-]*) return 1 ;; esac ;;
     number) [[ "$value" =~ ^([0-9]+(\.[0-9]*)?|\.[0-9]+)$ ]] || return 1 ;;
+    placement) [[ "$value" == end || "$value" == inline ]] || return 1 ;;
     color) case "$value" in *[!A-Za-z0-9#]*) return 1 ;; esac ;;
     flag) case "$value" in *[!A-Za-z0-9]*) return 1 ;; esac ;;
     *) return 1 ;;
