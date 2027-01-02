@@ -93,7 +93,7 @@ const LABELS_JA: Record<string, string> = {
   Next: "次へ",
   "Proposed changes in this section": "この章の変更案",
   "Not shown, because the paragraph has changed": "本文が変わったため出せない案",
-  "The change was not taken. Please look at it again.": "変更は入りませんでした。もう一度確かめてください。",
+  "Please recheck the proposal and the draft.": "提案と原稿をもう一度確かめてください。",
 };
 
 const isJapanese = (): boolean =>

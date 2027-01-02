@@ -4,13 +4,16 @@ import json
 from pathlib import Path
 
 from django.http import JsonResponse
-from scitex_sdk.file_versions import FileBusy
-from scitex_sdk.host import CapabilityUnavailable
+from scitex_sdk.file_versions import FileBusy, FileChanged
+from scitex_sdk.host import AccessError, CapabilityUnavailable
 
 from ..._utils._approvals import OnlyPeople, Unreadable
+from ..._utils._in_use import InUse
+from ..._utils._paper_languages import OriginalIsKept
 from ..._utils._proposals import MissingSource, ProposalBook, StaleBase
-from .._editing_now import is_program, name_of_sender
+from .._editing_now import is_program, name_of_sender, sent_holder
 from .._host_boundary import for_who_works_on_it, works_on_it
+from .._saving import refused_save, sent_version
 from .claim import _project_store
 
 
@@ -64,6 +67,8 @@ def handle_proposals(request, project):
                 body.get("decision"),
                 author,
                 agent=is_program(request),
+                holder=sent_holder(body),
+                expected=sent_version(body) if "version" in body else None,
                 verify=lambda claim: _verified(project, claim),
             )
         )
@@ -77,8 +82,12 @@ def handle_proposals(request, project):
         return _error(404, "not_found", "Proposal, revision or section not found")
     except (ValueError, RecursionError) as error:
         return _error(400, "invalid_proposal", str(error))
+    except (FileChanged, InUse, OriginalIsKept) as error:
+        return refused_save(error, request)
     except (OSError, FileBusy, CapabilityUnavailable):
         return _error(503, "unavailable", "Could not read or save the proposal")
+    except AccessError:
+        return _error(403, "file_not_allowed", "This section cannot be edited")
 
 
 def _verified(project, claim_id):

@@ -39,10 +39,11 @@ def _submit(client, after="We observed sleep.", **headers):
     )
 
 
-def _decide(client, proposal_id, **headers):
-    return client.patch(
+def _decide(client, proposal_id, decision="accept", **headers):
+    return client.generic(
+        "PATCH",
         WAY,
-        json.dumps({"id": proposal_id, "decision": "accept"}),
+        json.dumps({"id": proposal_id, "decision": decision}),
         "application/json",
         **headers,
     )
@@ -72,6 +73,34 @@ def test_an_agent_cannot_accept_the_proposal(text):  # noqa: F811
     decision = _decide(ada, sent["id"], HTTP_AUTHORIZATION="Bearer ada")
     # Assert
     assert (decision.status_code, ada.get(WAY).json()["revisions"]) == (403, [])
+
+
+def test_apply_returns_only_after_the_draft_has_the_change(text):  # noqa: F811
+    # Arrange
+    ada = _client("ada")
+    number = _submit(ada).json()["id"]
+    # Act
+    decision = _decide(ada, number, "apply")
+    # Assert
+    assert (
+        decision.status_code,
+        decision.json()["state"],
+        text.read_text(),
+    ) == (200, "accept", "We observed sleep.")
+
+
+def test_an_old_page_cannot_record_acceptance_before_writing(text):  # noqa: F811
+    # Arrange
+    ada = _client("ada")
+    number = _submit(ada).json()["id"]
+    # Act
+    decision = _decide(ada, number, "take")
+    # Assert
+    assert (
+        decision.status_code,
+        ada.get(WAY).json()["proposals"][0]["state"],
+        text.read_text(),
+    ) == (409, "pending", "We measured sleep.")
 
 
 def test_an_unsourced_result_is_visible_as_a_pending_proposal(text):  # noqa: F811

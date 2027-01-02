@@ -440,22 +440,34 @@ export class SaveQueue {
   }
 
   /** Has somebody else changed the file? Quiet when the server cannot say. */
-  look(): Promise<void> {
+  async look(): Promise<void> {
+    await this.checkFile();
+  }
+
+  /** Refresh an opening, keeping typed text in the existing conflict flow. */
+  refresh(wanted: () => boolean): Promise<boolean> {
+    return this.checkFile(wanted);
+  }
+
+  private checkFile(wanted?: () => boolean): Promise<boolean> {
     return this.serial(async () => {
       const file = this.file;
-      if (!file || this.conflict || file.version === undefined) return;
+      if (!file || this.conflict || (wanted ? !wanted() : file.version === undefined))
+        return false;
       const theirs = await readOpenDraft(() => this.read(file.path));
-      if (theirs === undefined || file !== this.file) return;
-      if (theirs && theirs.version === file.version) {
+      if (theirs === undefined || file !== this.file || (wanted && !wanted()))
+        return false;
+      if (theirs && file.version !== undefined && theirs.version === file.version) {
         // Nobody did. A save that failed earlier is due now.
       } else if (theirs && this.isOurs(file, theirs)) this.adopt(file, theirs);
       else if (theirs && file.text === file.saved) {
         // Not into a word that is being converted: the next look shows it.
-        if (this.before !== null) return;
+        if (this.before !== null) return false;
         this.show(file, theirs);
       }
       else this.stop({}, theirs === null);
       await this.save();
+      return !this.conflict;
     });
   }
 

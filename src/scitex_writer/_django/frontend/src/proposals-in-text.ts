@@ -6,8 +6,9 @@
 
 import type { MonacoEditor } from "@scitex/sdk/ui/monaco-editor";
 import { apiGet, apiPost } from "./api";
+import { applyProposal } from "./apply-proposal";
 import { labelText as words } from "./comments-i18n";
-import { type Place, placesOf, type Proposal, take } from "./proposed-places";
+import { type Place, placesOf, type Proposal } from "./proposed-places";
 
 const ENDPOINT = "api/proposals";
 const LOOK_AGAIN_MS = 30_000;
@@ -43,7 +44,10 @@ export class ProposalsInText {
   constructor(
     private readonly editor: MonacoEditor,
     before: HTMLElement,
-    private readonly settled: () => Promise<void>,
+    private readonly drafts: {
+      prepare(path: string): Promise<{ version?: string } | null>;
+      refresh(path: string): Promise<boolean>;
+    },
   ) {
     this.line.className = "since-read-line proposed-line";
     this.line.setAttribute("role", "status");
@@ -71,6 +75,7 @@ export class ProposalsInText {
 
   /** Another section is on the screen; null while none is. */
   opened(path: string | null): void {
+    this.asked += 1;
     this.path = path;
     this.note = "";
     this.proposals = [];
@@ -177,9 +182,7 @@ export class ProposalsInText {
     row.style.height = `${ROW_PX}px`;
     if (this.mayReview && this.mayWrite()) {
       row.append(
-        this.button("Take", "proposed-take", () => this.decide(async () => {
-          if (!(await take(proposal, this.page(proposal.path)))) throw new Error("the paragraph changed");
-        })),
+        this.button("Take", "proposed-take", () => this.decide(() => this.apply(proposal))),
         this.button("Leave as it was", "proposed-leave", () => this.decide(async () => {
           await this.send(proposal.id, "reject");
         })),
@@ -212,38 +215,35 @@ export class ProposalsInText {
       this.editor.getEditor()?.revealLineInCenter(model.getPositionAt(place.from).lineNumber);
   }
 
-  private page(path: string) {
-    return {
-      settled: this.settled,
-      decide: (id: string, decision: string) => this.send(id, decision),
-      text: () => (this.path === path && this.mayWrite() ? this.editor.getValue() : null),
-      write: (from: number, to: number, text: string) => {
-        const monaco = this.editor.getEditor();
-        const model = monaco?.getModel();
-        if (!monaco || !model) return false;
-        const start = model.getPositionAt(from);
-        const end = model.getPositionAt(to);
-        monaco.pushUndoStop();
-        const done = monaco.executeEdits("take-proposal", [{
-          range: {
-            startLineNumber: start.lineNumber, startColumn: start.column,
-            endLineNumber: end.lineNumber, endColumn: end.column,
-          },
-          text,
-        }]);
-        monaco.pushUndoStop();
-        return done;
-      },
-    };
+  private async apply(proposal: Proposal): Promise<void> {
+    const { id, path } = proposal;
+    const ready = await this.drafts.prepare(path);
+    if (!ready || this.path !== path || !this.mayWrite()) throw new Error("Section is not ready");
+    let refreshed = false;
+    let checkDraft = true;
+    try {
+      const decision = await applyProposal(id, ready.version);
+      if (decision.id !== id || decision.state !== "accept" || !decision.applied_to_draft)
+        throw new Error("The server did not confirm that it applied the proposal");
+    } catch (error) {
+      const { body, status } = error as { body?: { error?: string }; status?: number };
+      // A refusal from Writer is definite. A transport or server failure may follow a write.
+      checkDraft = !(body?.error && status !== undefined && status >= 400 && status < 500);
+      throw error;
+    } finally {
+      if (checkDraft && this.path === path) refreshed = await this.drafts.refresh(path);
+    }
+    if (!refreshed && this.path === path) throw new Error("Could not refresh the draft");
   }
 
-  private async send(id: string, decision: string): Promise<void> {
+  private async send(id: string, decision: "reject"): Promise<void> {
     await apiPost(ENDPOINT, { id, decision }, undefined, { method: "PATCH" });
   }
 
   private async decide(action: () => Promise<void>): Promise<void> {
     if (this.busy) return;
     this.busy = true;
+    const path = this.path;
     this.asked += 1; // an answer on its way knows nothing of this decision
     this.note = "";
     this.draw();
@@ -251,10 +251,12 @@ export class ProposalsInText {
       await action();
     } catch (error) {
       const { body } = error as { body?: { code?: string } };
-      this.note = words(body?.code === "missing_source"
-        ? "Add a verified source for each new result before accepting."
-        : "The change was not taken. Please look at it again.");
-      console.warn("[writer] the proposal was not decided", error);
+      if (this.path === path) {
+        this.note = words(body?.code === "missing_source"
+          ? "Add a verified source for each new result before accepting."
+          : "Please recheck the proposal and the draft.");
+      }
+      console.warn("[writer] could not confirm the proposal decision or refresh the draft", error);
     } finally {
       this.busy = false;
       await this.look();

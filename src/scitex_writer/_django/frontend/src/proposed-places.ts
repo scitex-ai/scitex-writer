@@ -1,4 +1,4 @@
-/** Where the proposals of a section stand in its text, and what happens when one is taken. */
+/** Where the proposals of a section stand in its text. */
 
 import { onlyPlace, proposedPieces } from "./proposed-words";
 
@@ -48,32 +48,4 @@ export function placesOf(text: string, path: string, proposals: Proposal[]): { p
   }
   places.sort((a, b) => a.from - b.from);
   return { places, lost: open.length - places.length };
-}
-
-export interface Taking {
-  /** What was typed until now is in the file. */
-  settled(): Promise<void>;
-  decide(id: string, decision: "take" | "reopen"): Promise<void>;
-  /** The text on the screen; null when another section is open or it may not be changed. */
-  text(): string | null;
-  /** Writes the words as an edit of this person; false when that was not possible. */
-  write(from: number, to: number, words: string): boolean;
-}
-
-/** False: the paragraph changed meanwhile, and the proposal is open again. */
-export async function take(proposal: Proposal, page: Taking): Promise<boolean> {
-  await page.settled();
-  try {
-    await page.decide(proposal.id, "take");
-  } catch (error) {
-    // No word of the server came, or a gateway's error page: it may have kept
-    // the yes, and the words are not in the text. It reopens only one's own yes.
-    const { body } = error as { body?: Record<string, unknown> };
-    if (!body?.error) await page.decide(proposal.id, "reopen").catch(() => undefined);
-    throw error;
-  }
-  const from = onlyPlace(page.text() ?? "", proposal.before);
-  if (from >= 0 && page.write(from, from + proposal.before.length, proposal.after)) return true;
-  await page.decide(proposal.id, "reopen");
-  return false;
 }

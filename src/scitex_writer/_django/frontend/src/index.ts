@@ -671,7 +671,9 @@ async function bootstrap(): Promise<void> {
     },
   });
 
-  const inText = mountProposalsInText(editor, editorContainer, saving);
+  const inText = mountProposalsInText(
+    editor, editorContainer, saving, (path) => currentPath === path && !openingPath,
+  );
 
   // A finished LaTeX paper: beside the sections, where a new project is empty.
   const importButton = root.querySelector<HTMLButtonElement>("#btn-import-paper");

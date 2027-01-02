@@ -775,6 +775,35 @@ export class FileSaving {
     await settleDraft(this.live, this.queue);
   }
 
+  /** Settle the typing before asking the server to change this draft. */
+  async prepareProposal(path: string): Promise<{ version?: string } | null> {
+    const opening = this.opening;
+    if (!this.canRefreshDraft(path)) return null;
+    await this.settled();
+    if (opening !== this.opening || !this.canRefreshDraft(path) ||
+        this.composing || this.queue.unsaved || this.live?.unsaved) return null;
+    const version = this.live ? this.live.version || undefined : this.queue.version;
+    return { version: version === NO_FILE ? undefined : version };
+  }
+
+  async refreshProposalDraft(path: string): Promise<boolean> {
+    if (!this.canRefreshDraft(path)) return false;
+    if (this.live) {
+      // Reopen through the shared-text recovery path, which keeps typing.
+      const opening = this.opening + 1;
+      await this.goOnAlone(this.live, true);
+      return this.opening === opening && this.queue.isOpen && this.canRefreshDraft(path);
+    }
+    const opening = this.opening;
+    return this.queue.refresh(() =>
+      opening === this.opening && !this.live && this.canRefreshDraft(path));
+  }
+
+  private canRefreshDraft(path: string): boolean {
+    return this.path === path && !this.reading && !this.locked && !this.fallback &&
+      !this.stranded && !this.queue.inConflict;
+  }
+
   /** Show `path` without a way to change it. It is not the open file. */
   async showOnly(path: string): Promise<boolean> {
     const opening = ++this.opening;

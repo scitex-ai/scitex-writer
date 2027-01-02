@@ -9,12 +9,15 @@ from collections import Counter
 from collections.abc import Callable
 from uuid import uuid4
 
-from scitex_sdk.file_versions import update_below
+from scitex_sdk.file_versions import file_version, update_below
 from scitex_sdk.files_below import exists_below, read_below, write_below
+from scitex_sdk.host import AccessError
 
 from ._approvals import Approvals, OnlyPeople, Version
+from ._history import remember
 from ._in_use import hide_from_git
 from ._manuscript_lock import manuscript_lock
+from ._paper_languages import refuse_a_person
 from ._workspace_files import WorkspaceFiles
 
 _FOLDER = "runtime/.proposals"
@@ -72,8 +75,8 @@ class ProposalBook:
     """One ledger commit publishes the decision and its full manuscript snapshot.
 
     Accepted revisions are immutable. The open editor remains a working draft;
-    publishing a revision never replaces a collaborator's open buffer. A proposal
-    that is taken makes no revision: its words go into the draft itself.
+    publishing a revision never replaces a collaborator's open buffer. Applying
+    a proposal changes the draft itself and records the decision after the save.
     """
 
     def __init__(self, files: WorkspaceFiles):
@@ -91,6 +94,10 @@ class ProposalBook:
 
     def status(self) -> dict:
         state = self._state()
+        if state.get("draft_writes"):
+            with manuscript_lock(self._paper):
+                self.recover_draft_writes()
+                state = self._state()
         draft = self._manuscript.version()
         return {
             "base": _base(draft.name, _head(state)),
@@ -146,19 +153,19 @@ class ProposalBook:
         reviewer,
         *,
         agent=False,
+        holder=None,
+        expected=None,
         verify=lambda _claim: False,
     ) -> dict:
         if agent:
             raise OnlyPeople(reviewer)
-        if decision not in ("accept", "take", "reopen", "reject"):
-            raise ValueError("Choose accept, take, reopen or reject")
+        if decision in ("take", "reopen"):
+            raise StaleBase("Reload the editor before applying a proposal")
+        if decision not in ("accept", "apply", "reject"):
+            raise ValueError("Choose accept, apply or reject")
 
         def review(state):
             proposal = state["proposals"][proposal_id]
-            if decision == "take":
-                return self._take(proposal, reviewer, verify)
-            if decision == "reopen":
-                return self._reopen(proposal, reviewer)
             if proposal["state"] == decision:
                 return proposal
             if proposal["state"] != "pending":
@@ -167,10 +174,14 @@ class ProposalBook:
             revision = (
                 self._accept(state, proposal, verify) if decision == "accept" else ""
             )
+            state.get("draft_writes", {}).pop(proposal_id, None)
             proposal.update(state=decision, reviewer=reviewer, revision=revision)
             return proposal
 
         with manuscript_lock(self._paper):
+            self.recover_draft_writes()
+            if decision == "apply":
+                return self._apply(proposal_id, reviewer, holder, expected, verify)
             return self._update(review)
 
     def read_revision(self, revision: str, path: str) -> str:
@@ -179,29 +190,84 @@ class ProposalBook:
             raise LookupError(path)
         return self._text(path, files[path], False)
 
-    def _take(self, proposal, reviewer, verify) -> dict:
-        """Say yes to one paragraph of the text as it is now, whatever changed elsewhere.
-
-        The page of who said yes writes the words, as an edit of that person, so
-        nobody's open text is written over. Only one person gets this yes: two
-        would put the words in twice.
-        """
+    def _apply(self, proposal_id, reviewer, holder, expected, verify) -> dict:
+        """Safely apply one change to the current draft, even if a reply is lost."""
+        state = self._state()
+        proposal = state["proposals"][proposal_id]
+        if proposal.get("applied_to_draft") and proposal["reviewer"] == reviewer:
+            return proposal
         if proposal["state"] != "pending":
             raise StaleBase("This proposal already has a decision")
-        text = self.files.read_bytes(proposal["path"], inside=self._paper).decode()
-        if text.count(proposal["before"]) != 1:
+        path = proposal["path"]
+        refuse_a_person(self.files, path)
+        self.files.refuse_if_held(path, holder)
+        original = self.files.read_bytes(path, inside=self._paper)
+        version = file_version(original)
+        if expected is not None and version != expected:
+            raise StaleBase("The section changed after it was opened")
+        previous = state.get("draft_writes", {}).get(proposal_id)
+        if previous and previous["before"] != version:
+            raise StaleBase(
+                "The draft changed during an earlier attempt; review it again"
+            )
+        text = original.decode()
+        before = proposal["before"]
+        start = text.find(before)
+        if start < 0 or text.find(before, start + 1) >= 0:
             raise StaleBase("This paragraph changed after the proposal")
-        patched = _replacement(text, proposal["before"], proposal["after"])
+        patched = _replacement(text, before, proposal["after"])
         _with_sources(text, patched, verify)
-        proposal.update(state="accept", reviewer=reviewer, revision="", taken=True)
-        return proposal
+        data = patched.encode()
+        intent = {
+            "before": version,
+            "after": file_version(data),
+            "reviewer": reviewer,
+        }
 
-    def _reopen(self, proposal, reviewer) -> dict:
-        """The words could not be written after all: the question stands again."""
-        if not proposal.get("taken") or proposal["reviewer"] != reviewer:
-            raise StaleBase("Only who took a proposal can open it again")
-        proposal.update(state="pending", reviewer="", taken=False)
-        return proposal
+        def prepare(state):
+            state.setdefault("draft_writes", {})[proposal_id] = intent
+            return {}
+
+        self._update(prepare)
+        self.files.save(
+            path,
+            data,
+            expected=version,
+            inside=self._paper,
+            holder=holder,
+            written=remember(self.files, path, [(reviewer, False)]),
+        )
+        return self._finish_draft_write(proposal_id, intent)
+
+    def recover_draft_writes(self, target=None) -> None:
+        """With the manuscript lock held, finish decisions whose bytes reached disk."""
+        state = self._state()
+        for proposal_id, intent in state.get("draft_writes", {}).items():
+            path = state["proposals"][proposal_id]["path"]
+            try:
+                if target is not None:
+                    folder, below = self.files.place(path, self._paper)
+                    if folder / below != target:
+                        continue
+                current = self.files.read_bytes(path, inside=self._paper)
+            except (FileNotFoundError, AccessError):
+                continue
+            if file_version(current) == intent["after"]:
+                self._finish_draft_write(proposal_id, intent)
+
+    def _finish_draft_write(self, proposal_id, intent) -> dict:
+        def finish(state):
+            proposal = state["proposals"][proposal_id]
+            proposal.update(
+                state="accept",
+                reviewer=intent["reviewer"],
+                revision="",
+                applied_to_draft=True,
+            )
+            del state["draft_writes"][proposal_id]
+            return proposal
+
+        return self._update(finish)
 
     def _accept(self, state, proposal, verify) -> str:
         draft, files = self._source(state, proposal["base"])
