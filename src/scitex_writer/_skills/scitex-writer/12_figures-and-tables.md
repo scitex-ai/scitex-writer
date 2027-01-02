@@ -7,6 +7,19 @@ tags: [scitex-writer-figures-and-tables]
 
 # Figures and Tables
 
+## Place floats near their first reference
+
+Add `float_placement: inline` to the project's
+`config/config_manuscript.yaml` and compile the whole manuscript. Writer
+places figures and tables after the first prose paragraph that cites them
+with `\ref{fig:...}` or `\ref{tab:...}`. LaTeX chooses the final position
+on a nearby page. Explicit `\scitexfig{...}` and `\scitextab{...}`
+placements take precedence, and unreferenced floats remain at the end.
+Writer ignores manual commands in inactive `\iftrue` and `\iffalse`
+branches. For conditions evaluated only by LaTeX, Writer reserves manual
+placements from either branch.
+Use `float_placement: end` for the default layout.
+
 ## File Structure
 
 The compile script auto-discovers figures and tables from source directories:
