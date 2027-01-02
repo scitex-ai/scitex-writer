@@ -117,8 +117,8 @@
     "file": "assets/graph-C2PyVmSI.js",
     "name": "graph"
   },
-  "_index-XHWaERqA.js": {
-    "file": "assets/index-XHWaERqA.js",
+  "_index-CwPpKVWu.js": {
+    "file": "assets/index-CwPpKVWu.js",
     "name": "index",
     "isDynamicEntry": true,
     "imports": [
@@ -834,7 +834,7 @@
   },
   "node_modules/monaco-editor/esm/vs/base/browser/ui/codicons/codicon/codicon.ttf": {
     "file": "assets/codicon.ttf",
-    "src": "node_modules/monaco-editor/min/vs/base/browser/ui/codicons/codicon/codicon.ttf"
+    "src": "node_modules/monaco-editor/esm/vs/base/browser/ui/codicons/codicon/codicon.ttf"
   },
   "node_modules/monaco-editor/esm/vs/basic-languages/abap/abap.js": {
     "file": "assets/abap-HeDQy6fh.js",
@@ -945,12 +945,12 @@
     "isDynamicEntry": true
   },
   "node_modules/monaco-editor/esm/vs/basic-languages/freemarker2/freemarker2.js": {
-    "file": "assets/freemarker2-CKGYors8.js",
+    "file": "assets/freemarker2-BmF83Rxa.js",
     "name": "freemarker2",
     "src": "node_modules/monaco-editor/esm/vs/basic-languages/freemarker2/freemarker2.js",
     "isDynamicEntry": true,
     "imports": [
-      "_index-XHWaERqA.js",
+      "_index-CwPpKVWu.js",
       "_load-WfpJG7Xp.js",
       "_monaco-common-DbOToA-h.js",
       "_monaco-base-zEEo3n0P.js",
@@ -977,12 +977,12 @@
     "isDynamicEntry": true
   },
   "node_modules/monaco-editor/esm/vs/basic-languages/handlebars/handlebars.js": {
-    "file": "assets/handlebars-CcCiLBf4.js",
+    "file": "assets/handlebars-B5696vBx.js",
     "name": "handlebars",
     "src": "node_modules/monaco-editor/esm/vs/basic-languages/handlebars/handlebars.js",
     "isDynamicEntry": true,
     "imports": [
-      "_index-XHWaERqA.js",
+      "_index-CwPpKVWu.js",
       "_load-WfpJG7Xp.js",
       "_monaco-common-DbOToA-h.js",
       "_monaco-base-zEEo3n0P.js",
@@ -997,12 +997,12 @@
     "isDynamicEntry": true
   },
   "node_modules/monaco-editor/esm/vs/basic-languages/html/html.js": {
-    "file": "assets/html-9nvBcgij.js",
+    "file": "assets/html-CEPc0hKv.js",
     "name": "html",
     "src": "node_modules/monaco-editor/esm/vs/basic-languages/html/html.js",
     "isDynamicEntry": true,
     "imports": [
-      "_index-XHWaERqA.js",
+      "_index-CwPpKVWu.js",
       "_load-WfpJG7Xp.js",
       "_monaco-common-DbOToA-h.js",
       "_monaco-base-zEEo3n0P.js",
@@ -1023,13 +1023,13 @@
     "isDynamicEntry": true
   },
   "node_modules/monaco-editor/esm/vs/basic-languages/javascript/javascript.js": {
-    "file": "assets/javascript-fidO3i8y.js",
+    "file": "assets/javascript-Dxb_kx-O.js",
     "name": "javascript",
     "src": "node_modules/monaco-editor/esm/vs/basic-languages/javascript/javascript.js",
     "isDynamicEntry": true,
     "imports": [
       "node_modules/monaco-editor/esm/vs/basic-languages/typescript/typescript.js",
-      "_index-XHWaERqA.js",
+      "_index-CwPpKVWu.js",
       "_load-WfpJG7Xp.js",
       "_monaco-common-DbOToA-h.js",
       "_monaco-base-zEEo3n0P.js",
@@ -1062,12 +1062,12 @@
     "isDynamicEntry": true
   },
   "node_modules/monaco-editor/esm/vs/basic-languages/liquid/liquid.js": {
-    "file": "assets/liquid-BQU3-muQ.js",
+    "file": "assets/liquid-mNU_Xo6a.js",
     "name": "liquid",
     "src": "node_modules/monaco-editor/esm/vs/basic-languages/liquid/liquid.js",
     "isDynamicEntry": true,
     "imports": [
-      "_index-XHWaERqA.js",
+      "_index-CwPpKVWu.js",
       "_load-WfpJG7Xp.js",
       "_monaco-common-DbOToA-h.js",
       "_monaco-base-zEEo3n0P.js",
@@ -1094,12 +1094,12 @@
     "isDynamicEntry": true
   },
   "node_modules/monaco-editor/esm/vs/basic-languages/mdx/mdx.js": {
-    "file": "assets/mdx-9GTohQiC.js",
+    "file": "assets/mdx-CJbUk02x.js",
     "name": "mdx",
     "src": "node_modules/monaco-editor/esm/vs/basic-languages/mdx/mdx.js",
     "isDynamicEntry": true,
     "imports": [
-      "_index-XHWaERqA.js",
+      "_index-CwPpKVWu.js",
       "_load-WfpJG7Xp.js",
       "_monaco-common-DbOToA-h.js",
       "_monaco-base-zEEo3n0P.js",
@@ -1198,12 +1198,12 @@
     "isDynamicEntry": true
   },
   "node_modules/monaco-editor/esm/vs/basic-languages/python/python.js": {
-    "file": "assets/python-lLG37cNP.js",
+    "file": "assets/python-CPHFAo3V.js",
     "name": "python",
     "src": "node_modules/monaco-editor/esm/vs/basic-languages/python/python.js",
     "isDynamicEntry": true,
     "imports": [
-      "_index-XHWaERqA.js",
+      "_index-CwPpKVWu.js",
       "_load-WfpJG7Xp.js",
       "_monaco-common-DbOToA-h.js",
       "_monaco-base-zEEo3n0P.js",
@@ -1224,12 +1224,12 @@
     "isDynamicEntry": true
   },
   "node_modules/monaco-editor/esm/vs/basic-languages/razor/razor.js": {
-    "file": "assets/razor-DFjew6lN.js",
+    "file": "assets/razor-DoeNdvsc.js",
     "name": "razor",
     "src": "node_modules/monaco-editor/esm/vs/basic-languages/razor/razor.js",
     "isDynamicEntry": true,
     "imports": [
-      "_index-XHWaERqA.js",
+      "_index-CwPpKVWu.js",
       "_load-WfpJG7Xp.js",
       "_monaco-common-DbOToA-h.js",
       "_monaco-base-zEEo3n0P.js",
@@ -1352,12 +1352,12 @@
     "isDynamicEntry": true
   },
   "node_modules/monaco-editor/esm/vs/basic-languages/typescript/typescript.js": {
-    "file": "assets/typescript-OTUmydVc.js",
+    "file": "assets/typescript-B4HrDFtd.js",
     "name": "typescript",
     "src": "node_modules/monaco-editor/esm/vs/basic-languages/typescript/typescript.js",
     "isDynamicEntry": true,
     "imports": [
-      "_index-XHWaERqA.js",
+      "_index-CwPpKVWu.js",
       "_load-WfpJG7Xp.js",
       "_monaco-common-DbOToA-h.js",
       "_monaco-base-zEEo3n0P.js",
@@ -1378,12 +1378,12 @@
     "isDynamicEntry": true
   },
   "node_modules/monaco-editor/esm/vs/basic-languages/xml/xml.js": {
-    "file": "assets/xml-Q5BrSS3d.js",
+    "file": "assets/xml-Di_Quz3A.js",
     "name": "xml",
     "src": "node_modules/monaco-editor/esm/vs/basic-languages/xml/xml.js",
     "isDynamicEntry": true,
     "imports": [
-      "_index-XHWaERqA.js",
+      "_index-CwPpKVWu.js",
       "_load-WfpJG7Xp.js",
       "_monaco-common-DbOToA-h.js",
       "_monaco-base-zEEo3n0P.js",
@@ -1392,12 +1392,12 @@
     ]
   },
   "node_modules/monaco-editor/esm/vs/basic-languages/yaml/yaml.js": {
-    "file": "assets/yaml-BXaEI255.js",
+    "file": "assets/yaml-C01y6ytc.js",
     "name": "yaml",
     "src": "node_modules/monaco-editor/esm/vs/basic-languages/yaml/yaml.js",
     "isDynamicEntry": true,
     "imports": [
-      "_index-XHWaERqA.js",
+      "_index-CwPpKVWu.js",
       "_load-WfpJG7Xp.js",
       "_monaco-common-DbOToA-h.js",
       "_monaco-base-zEEo3n0P.js",
@@ -1406,12 +1406,12 @@
     ]
   },
   "node_modules/monaco-editor/esm/vs/language/css/cssMode.js": {
-    "file": "assets/cssMode-ClxQhwRg.js",
+    "file": "assets/cssMode-Csd3PxkT.js",
     "name": "cssMode",
     "src": "node_modules/monaco-editor/esm/vs/language/css/cssMode.js",
     "isDynamicEntry": true,
     "imports": [
-      "_index-XHWaERqA.js",
+      "_index-CwPpKVWu.js",
       "_load-WfpJG7Xp.js",
       "_monaco-common-DbOToA-h.js",
       "_monaco-base-zEEo3n0P.js",
@@ -1420,12 +1420,12 @@
     ]
   },
   "node_modules/monaco-editor/esm/vs/language/html/htmlMode.js": {
-    "file": "assets/htmlMode-pb7yMcl2.js",
+    "file": "assets/htmlMode-BtJ_5rE8.js",
     "name": "htmlMode",
     "src": "node_modules/monaco-editor/esm/vs/language/html/htmlMode.js",
     "isDynamicEntry": true,
     "imports": [
-      "_index-XHWaERqA.js",
+      "_index-CwPpKVWu.js",
       "_load-WfpJG7Xp.js",
       "_monaco-common-DbOToA-h.js",
       "_monaco-base-zEEo3n0P.js",
@@ -1434,12 +1434,12 @@
     ]
   },
   "node_modules/monaco-editor/esm/vs/language/json/jsonMode.js": {
-    "file": "assets/jsonMode-BTv_h8nC.js",
+    "file": "assets/jsonMode-Bntf8D-1.js",
     "name": "jsonMode",
     "src": "node_modules/monaco-editor/esm/vs/language/json/jsonMode.js",
     "isDynamicEntry": true,
     "imports": [
-      "_index-XHWaERqA.js",
+      "_index-CwPpKVWu.js",
       "_load-WfpJG7Xp.js",
       "_monaco-common-DbOToA-h.js",
       "_monaco-base-zEEo3n0P.js",
@@ -1448,12 +1448,12 @@
     ]
   },
   "node_modules/monaco-editor/esm/vs/language/typescript/tsMode.js": {
-    "file": "assets/tsMode-5B_lgxG1.js",
+    "file": "assets/tsMode-DIlK7CZP.js",
     "name": "tsMode",
     "src": "node_modules/monaco-editor/esm/vs/language/typescript/tsMode.js",
     "isDynamicEntry": true,
     "imports": [
-      "_index-XHWaERqA.js",
+      "_index-CwPpKVWu.js",
       "_load-WfpJG7Xp.js",
       "_monaco-common-DbOToA-h.js",
       "_monaco-base-zEEo3n0P.js",
@@ -1463,7 +1463,7 @@
   },
   "node_modules/monaco-editor/min/vs/base/browser/ui/codicons/codicon/codicon.ttf": {
     "file": "assets/codicon.ttf",
-    "src": "node_modules/monaco-editor/min/vs/base/browser/ui/codicons/codicon/codicon.ttf"
+    "src": "node_modules/monaco-editor/esm/vs/base/browser/ui/codicons/codicon/codicon.ttf"
   },
   "node_modules/pdfjs-dist/build/pdf.mjs": {
     "file": "assets/pdf-BnPRJEQ6.js",
@@ -1476,12 +1476,12 @@
     "src": "node_modules/pdfjs-dist/build/pdf.worker.min.mjs"
   },
   "src/compare-texts.ts": {
-    "file": "assets/compare-texts-DHfVsItg.js",
+    "file": "assets/compare-texts-BKnD931D.js",
     "name": "compare-texts",
     "src": "src/compare-texts.ts",
     "isDynamicEntry": true,
     "imports": [
-      "_index-XHWaERqA.js",
+      "_index-CwPpKVWu.js",
       "_monaco-common-DbOToA-h.js",
       "_load-WfpJG7Xp.js",
       "_monaco-base-zEEo3n0P.js",
@@ -1490,12 +1490,12 @@
     ]
   },
   "src/kept-words.ts": {
-    "file": "assets/kept-words-CSvzZnRk.js",
+    "file": "assets/kept-words-D2s577cp.js",
     "name": "kept-words",
     "src": "src/kept-words.ts",
     "isDynamicEntry": true,
     "imports": [
-      "_index-XHWaERqA.js",
+      "_index-CwPpKVWu.js",
       "_load-WfpJG7Xp.js",
       "_monaco-common-DbOToA-h.js",
       "_monaco-base-zEEo3n0P.js",
@@ -1510,12 +1510,12 @@
     "isDynamicEntry": true
   },
   "src/live-text.ts": {
-    "file": "assets/live-text-D6P_hx4A.js",
+    "file": "assets/live-text-BGrD3Lvo.js",
     "name": "live-text",
     "src": "src/live-text.ts",
     "isDynamicEntry": true,
     "imports": [
-      "_index-XHWaERqA.js",
+      "_index-CwPpKVWu.js",
       "_load-WfpJG7Xp.js",
       "_monaco-common-DbOToA-h.js",
       "_monaco-base-zEEo3n0P.js",
@@ -1524,13 +1524,13 @@
     ]
   },
   "src/people.ts": {
-    "file": "assets/people-DehwoolO.js",
+    "file": "assets/people-CGp3OQ5V.js",
     "name": "people",
     "src": "src/people.ts",
     "isDynamicEntry": true,
     "imports": [
       "_pdf-menu-BcHTGGyh.js",
-      "_index-XHWaERqA.js",
+      "_index-CwPpKVWu.js",
       "_load-WfpJG7Xp.js",
       "_monaco-common-DbOToA-h.js",
       "_monaco-base-zEEo3n0P.js",
@@ -1546,8 +1546,8 @@
       "_load-WfpJG7Xp.js"
     ],
     "dynamicImports": [
-      "_index-XHWaERqA.js",
-      "_index-XHWaERqA.js"
+      "_index-CwPpKVWu.js",
+      "_index-CwPpKVWu.js"
     ]
   },
   "src/viewer.ts": {

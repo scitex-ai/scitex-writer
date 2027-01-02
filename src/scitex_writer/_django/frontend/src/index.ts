@@ -40,7 +40,7 @@ import { beginsWith, languageOfText } from "./file-server";
 import { SectionTabs } from "./sections";
 import { Approvals } from "./approvals";
 import { openProposals } from "./proposals";
-import { pageFor, sectionFor } from "./same-place";
+import { followEditorInPdf, sectionFor } from "./same-place";
 import { mountProposalsInText } from "./mount-proposals-in-text";
 import { SinceRead } from "./since-read";
 import { mountToolbar } from "./toolbar";
@@ -341,12 +341,12 @@ async function bootstrap(): Promise<void> {
   });
 
   // The switch: the other side opens at the section that was read or edited.
-  const pdfFollows = async () => {
-    const path = currentPath;
-    const places = (await pdf?.sectionPages()) ?? [];
-    if (!pdf || !path || path !== currentPath || mobile.activePane !== "preview") return;
-    const page = pageFor(places, path, pdf.pageShown);
-    if (page !== null) pdf.goToPage(page);
+  let sectionPdf: Promise<void> | undefined;
+  const pdfFollows = () => {
+    const loading = sectionPdf;
+    return followEditorInPdf(pdf, loading, () =>
+      loading === sectionPdf && mobile.activePane === "preview" ? currentPath : null,
+    );
   };
   const textFollows = async (page: number) => {
     const open = currentPath;
@@ -981,7 +981,7 @@ async function bootstrap(): Promise<void> {
       sections?.typed(editor.getValue());
       plain?.opened();
       tellSample();
-      void compile?.sectionChanged();
+      sectionPdf = compile?.sectionChanged();
       return true;
     } catch (err) {
       console.error("[writer] loadSection failed", err);

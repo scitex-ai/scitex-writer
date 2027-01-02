@@ -58,11 +58,33 @@ def _picture(page, name):
 
 def test_the_pdf_opens_at_the_section_that_was_edited(page):
     # Arrange
-    page.locator("#section-tabs select").select_option(f"{phones.CONTENTS}/results.tex")
+    results = f"{phones.CONTENTS}/results.tex"
+    preview_requests = []
+
+    def is_results_preview(request):
+        return (
+            "/api/preview?" in request.url
+            and request.method == "POST"
+            and request.post_data_json.get("section_path") == results
+        )
+
+    def pause_results_preview(route):
+        if is_results_preview(route.request):
+            preview_requests.append(route)
+        else:
+            route.continue_()
+
+    page.route("**/api/preview?*", pause_results_preview)
+    with page.expect_request(is_results_preview):
+        page.locator("#section-tabs select").select_option(results)
     page.locator(".view-line", has_text="Results").first.wait_for()
     # Act
     page.locator(SWITCH.format("preview")).click()
+    page.evaluate("() => new Promise(resolve => setTimeout(resolve, 0))")
+    preview_requests[0].continue_()
     page.wait_for_function(f"() => ({PAGE_SHOWN})() === 3")
+    third_page = page.locator(".stx-pdf-page").nth(2)
+    third_page.locator('[data-stx-pdf-layer="text"] span').first.wait_for()
     _picture(page, "same-section-pdf")
     # Assert
     assert page.evaluate(PAGE_SHOWN) == 3
@@ -72,7 +94,9 @@ def test_the_text_opens_at_the_section_that_was_read(page):
     # Arrange
     page.locator(SWITCH.format("preview")).click()
     page.locator(".stx-pdf-page").nth(1).wait_for(state="attached")
-    page.locator(".stx-pdf-page").nth(1).evaluate("page => page.scrollIntoView({ block: 'start' })")
+    page.locator(".stx-pdf-page").nth(1).evaluate(
+        "page => page.scrollIntoView({ block: 'start' })"
+    )
     page.wait_for_function(f"() => ({PAGE_SHOWN})() === 2")
     # Act
     page.locator(SWITCH.format("editor")).click()
