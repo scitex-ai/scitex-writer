@@ -11,7 +11,9 @@ import {
 } from "@scitex/sdk/ui/monaco-editor";
 
 import {
+  PERSON,
   PROJECT_DIR,
+  PROJECT_ID,
   commentsAddress,
   listFigures,
   listTables,
@@ -38,8 +40,9 @@ import { beginsWith, languageOfText } from "./file-server";
 import { SectionTabs } from "./sections";
 import { Approvals } from "./approvals";
 import { openProposals } from "./proposals";
+import { followEditorInPdf, sectionFor } from "./same-place";
+import { mountProposalsInText } from "./mount-proposals-in-text";
 import { SinceRead } from "./since-read";
-import { renderPeople } from "./people";
 import { mountToolbar } from "./toolbar";
 import { wireHostThemeToggle } from "./host-theme-fallback";
 import { LeftOutLine } from "./left-out-line";
@@ -49,6 +52,7 @@ import { PhoneBars } from "./phone-bars";
 import { PDFViewer } from "./pdf-viewer";
 import { type AnnotationUIHandle, mountAnnotationUI } from "./annotation-ui";
 import { CommentKeeping } from "./comment-keeping";
+import { NewComments, SeenComments } from "./new-comments";
 import { CompileController } from "./compile";
 import { InsertPanel, type InsertPaneId } from "./insert-panel";
 import { DetailsPanel } from "./details-panel";
@@ -150,7 +154,9 @@ async function bootstrap(): Promise<void> {
     ? new SectionTabs(
         tabsEl,
         (section) => {
-          void loadSection(section);
+          void loadSection(section).then((shown) => {
+            if (shown && mobile.activePane === "preview") void pdfFollows();
+          });
           // Tapping a file on a phone means "open it": the pane the writer
           // wanted is the editor, not the list they picked from.
           if (isMobileViewport()) mobile.setPane("editor");
@@ -178,6 +184,7 @@ async function bootstrap(): Promise<void> {
   // forwarded through a mutable handle so the two can be wired in either order.
   const pdfContainer = root.querySelector<HTMLElement>("#pdf-container");
   let annotationUI: AnnotationUIHandle | null = null;
+  let newComments: NewComments | null = null;
   const commentKeeping = new CommentKeeping(commentsAddress, (state) =>
     annotationUI?.setKeeping(state),
   );
@@ -186,7 +193,10 @@ async function bootstrap(): Promise<void> {
         container: pdfContainer,
         onAnnotate: (annotation) => annotationUI?.onAnnotate(annotation),
         keeping: commentKeeping,
-        onComments: () => annotationUI?.refresh(),
+        onComments: () => {
+          annotationUI?.refresh();
+          newComments?.set(pdf?.annotations() ?? []);
+        },
       })
     : null;
   pdf?.renderPlaceholder();
@@ -212,10 +222,15 @@ async function bootstrap(): Promise<void> {
   }
 
   // What the others write beside the PDF, while somebody looks at this window.
-  const newerComments = () => {
-    if (document.visibilityState === "visible") void pdf?.refreshComments();
+  // One question at a time: a slow site is not asked again before it has answered.
+  let askedAt = 0;
+  const newerComments = async () => {
+    if (document.visibilityState !== "visible" || Date.now() - askedAt < 20_000) return;
+    askedAt = Date.now();
+    await pdf?.refreshComments();
+    askedAt = 0;
   };
-  window.setInterval(newerComments, 20_000);
+  window.setInterval(newerComments, 3_000);
   document.addEventListener("visibilitychange", newerComments);
 
   // Details right panel (Hints / Compilation / Overleaf / Prism / Project /
@@ -299,10 +314,23 @@ async function bootstrap(): Promise<void> {
   // what they own. No bottom action bar: Save/Log/Compile live in the
   // toolbar row on every viewport, so there is nothing to forward here.
   const phoneBars = new PhoneBars(root, () => sections?.arrange());
+  // After the bars: they write the words of their buttons anew.
+  if (annotPanel) {
+    newComments = new NewComments(
+      new SeenComments(`writer-seen-comments:${PERSON}:${PROJECT_ID || PROJECT_DIR}`),
+      root.querySelectorAll<HTMLElement>(
+        '#writer-pane-switch [data-mobile-pane="preview"], #insert-bar [data-pane="pdf"]',
+      ),
+      annotPanel,
+    );
+  }
   const mobile = new MobileLayout(root, {
     onPaneChange: (pane) => {
       phoneBars.paneChanged(pane);
-      if (!isMobileViewport()) return;
+      if (!isMobileViewport()) {
+        editor.getEditor()?.layout();
+        return;
+      }
       if (pane === "editor") {
         compactPhoneEditor(editor.getEditor());
         editor.getEditor()?.layout();
@@ -311,6 +339,34 @@ async function bootstrap(): Promise<void> {
       if (pane === "details") void details?.shown();
     },
   });
+
+  // The switch: the other side opens at the section that was read or edited.
+  let sectionPdf: Promise<void> | undefined;
+  const pdfFollows = () => {
+    const loading = sectionPdf;
+    return followEditorInPdf(pdf, loading, () =>
+      loading === sectionPdf && mobile.activePane === "preview" ? currentPath : null,
+    );
+  };
+  const textFollows = async (page: number) => {
+    const open = currentPath;
+    const path = sectionFor((await pdf?.sectionPages()) ?? [], page, open);
+    if (!path || open !== currentPath || mobile.activePane !== "editor") return;
+    const section = sections?.at(path);
+    if (section && (await loadSection(section))) sections?.markActive(section);
+  };
+  // Before the panes change places: a hidden PDF shows no page.
+  root.querySelector("#writer-pane-switch")?.addEventListener(
+    "click",
+    (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLElement>("[data-mobile-pane]");
+      const wanted = button?.dataset.mobilePane;
+      if (!wanted || wanted === mobile.activePane) return;
+      const page = pdf?.pageShown ?? 0;
+      window.setTimeout(() => void (wanted === "preview" ? pdfFollows() : textFollows(page)));
+    },
+    true,
+  );
 
   // On a phone the editor and the PDF are separate panes: pressing Compile
   // shows the PDF pane, where the result appears when the compile finishes.
@@ -439,6 +495,8 @@ async function bootstrap(): Promise<void> {
           insertAtCursor: (snippet) => {
             const mEditor = editor.getEditor();
             if (!mEditor) return false;
+            // Nothing is put into a text that is not on the screen.
+            if (!isMobileViewport()) mobile.setPane("editor");
             const selection = mEditor.getSelection();
             const line = selection && mEditor.getModel()?.getLineContent(selection.startLineNumber);
             const before = line ? line.slice(0, selection.startColumn - 1) : "";
@@ -453,11 +511,14 @@ async function bootstrap(): Promise<void> {
             return inserted;
           },
           renderHistory: (pane) => sinceRead.render(asHistory(pane), true),
-          renderPeople: (pane) =>
+          renderPeople: async (pane) => {
+            const { renderPeople } = await import("./people");
+            if (!pane.isConnected) return; // another one was opened meanwhile
             renderPeople(pane, {
               getDocType: () => currentDocType,
               renderApprovals: (box) => approvals.render(box),
-            }),
+            });
+          },
           onSelect: (pane) => {
             if (previewView === pane) {
               insert?.close();
@@ -474,7 +535,7 @@ async function bootstrap(): Promise<void> {
     showPreviewView("pdf");
     // The history opens in the place of the PDF: this is the way back on a phone.
     root
-      .querySelector("#writer-mobile-panes [data-mobile-pane=preview]")
+      .querySelector("#writer-pane-switch [data-mobile-pane=preview]")
       ?.addEventListener("click", () => showPreviewView("pdf"));
   }
   root
@@ -551,7 +612,9 @@ async function bootstrap(): Promise<void> {
     const selected = model && selection ? model.getValueInRange(selection) : "";
     const base = currentPath ? saving.proposalBase(currentPath) : undefined;
     const section = currentPath && base ? { path: currentPath, selected, base } : null;
-    openProposals(section, thread);
+    openProposals(section, thread, () => void inText.look(), (path) => {
+      void openFile(path).then(() => inText.showFirst());
+    });
   }
   const asHistory = (pane: HTMLElement): HTMLElement => {
     const changes = document.createElement("div");
@@ -607,6 +670,10 @@ async function bootstrap(): Promise<void> {
       return withPlace(href, place);
     },
   });
+
+  const inText = mountProposalsInText(
+    editor, editorContainer, saving, (path) => currentPath === path && !openingPath,
+  );
 
   // A finished LaTeX paper: beside the sections, where a new project is empty.
   const importButton = root.querySelector<HTMLButtonElement>("#btn-import-paper");
@@ -738,6 +805,7 @@ async function bootstrap(): Promise<void> {
   }
   void leftOut?.refresh(currentDocType).then(tellSample);
   if (paperLanguage) compile?.showLanguage(sections?.language ?? "");
+  if (compile) compile.byItself = info.whole_by_itself === true;
   if (compile && info.whole_pdfs?.includes(compile.paperName)) compile.openWithWholePaper();
   await sections?.load(currentDocType, tried || asked.section || last.section);
   if (missing.length)
@@ -909,10 +977,11 @@ async function bootstrap(): Promise<void> {
       keepPlace({ docType: currentDocType, section: section.name });
       frontMatter.opened(section.path);
       void sinceRead.opened(section.path);
+      inText.opened(section.path);
       sections?.typed(editor.getValue());
       plain?.opened();
       tellSample();
-      void compile?.sectionChanged();
+      sectionPdf = compile?.sectionChanged();
       return true;
     } catch (err) {
       console.error("[writer] loadSection failed", err);
@@ -969,7 +1038,7 @@ async function bootstrap(): Promise<void> {
       if (!(await loadSection(match))) return true;
       sections?.markActive(match);
     }
-    if (isMobileViewport()) mobile.setPane("editor");
+    mobile.setPane("editor");
     plain?.reveal(line);
     mEditor.revealLineInCenter(line);
     mEditor.setPosition({ lineNumber: line, column: 1 });
@@ -983,7 +1052,7 @@ async function bootstrap(): Promise<void> {
     if (section.path !== currentPath && (await loadSection(section))) {
       sections?.markActive(section);
     }
-    if (isMobileViewport()) mobile.setPane("editor");
+    mobile.setPane("editor");
     editor.getEditor()?.focus();
   }
 

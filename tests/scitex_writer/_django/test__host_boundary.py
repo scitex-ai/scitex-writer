@@ -695,7 +695,7 @@ def test_grantless_user_compile_refusal_names_write_access(mounted):
     # Act: exercise the real scenario.
     response = client.post('/plugin/writer/api/compile?project=owned', {'doc_type': 'manuscript'}, content_type='application/json', HTTP_AUDIT_SESSION='synthetic', HTTP_X_CSRFTOKEN=csrf)
     # Assert
-    assert response.json() == {"error": "Write access required"}
+    assert response.json() == {"error": "Write access required", "code": "only_reads"}
 
 
 def test_standalone_local_file_save_requires_session_csrf_writes_authorized_file(mounted):

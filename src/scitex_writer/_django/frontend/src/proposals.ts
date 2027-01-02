@@ -1,17 +1,6 @@
 import { apiGet, apiPost } from "./api";
 import { labelText as words } from "./comments-i18n";
-
-interface Proposal {
-  id: string;
-  path: string;
-  before: string;
-  after: string;
-  author: string;
-  thread: string;
-  claims: string[];
-  state: "pending" | "accept" | "reject";
-  revision: string;
-}
+import type { Proposal } from "./proposed-places";
 
 interface Review {
   proposals: Proposal[];
@@ -32,6 +21,9 @@ export function proposalButton(label: string, action: () => void): HTMLButtonEle
 export function openProposals(
   section: { path: string; selected: string; base: string } | null,
   thread = "",
+  closed: () => void = () => undefined,
+  /** Opens the section where the change stands in colour: there it is taken. */
+  showInText: (path: string) => void = () => undefined,
 ): void {
   const dialog = document.createElement("dialog");
   dialog.className = "writer-proposals";
@@ -64,7 +56,10 @@ export function openProposals(
   fields.append(where, original, replacement, send);
   fields.hidden = !section;
   dialog.append(title, close, note, fields, list);
-  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    closed();
+  }, { once: true });
   document.body.append(dialog);
   dialog.showModal();
   void run(refresh);
@@ -104,19 +99,24 @@ export function openProposals(
     heading.textContent = [proposal.path.split("/").pop(), proposal.author].filter(Boolean).join(" · ");
     const status = document.createElement("p");
     status.textContent = words({
-      pending: "Awaiting review", accept: "Accepted revision", reject: "Rejected",
+      pending: "Awaiting review", accept: "Taken", reject: "Rejected",
     }[proposal.state]);
     const claims = document.createElement("p");
     claims.textContent = [words("Source references"), proposal.claims.join(", ") || words("None")].join(" · ");
     result.append(heading, status, paragraph("Original paragraph", proposal.before),
       paragraph("Proposed paragraph", proposal.after), claims);
     if (proposal.state === "pending" && mayReview) {
-      for (const [decision, label] of [["accept", "Accept"], ["reject", "Reject"]]) {
-        result.append(proposalButton(label, () => void run(async () => {
-          await apiPost(endpoint, { id: proposal.id, decision }, undefined, { method: "PATCH" });
+      result.append(
+        proposalButton("Show in the text", () => {
+          dialog.close();
+          showInText(proposal.path);
+        }),
+        // Also for a change whose paragraph is not in the text any more.
+        proposalButton("Leave as it was", () => void run(async () => {
+          await apiPost(endpoint, { id: proposal.id, decision: "reject" }, undefined, { method: "PATCH" });
           await refresh();
-        })));
-      }
+        })),
+      );
     }
     if (proposal.revision) {
       const text = paragraph("Accepted revision", "");

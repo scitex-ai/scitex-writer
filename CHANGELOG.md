@@ -7,13 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.68.0] - 2027-01-02
+
 ### Added
 
+- Under each comment beside the PDF there is a box to answer. An open page shows what others
+  answer within seconds, and the PDF button says how many are new.
 - Before a site stops its server it can have every shared text saved, and hears which could not
   be (`save_and_close_rooms` in `scitex_writer._django.live_editing`).
+- Who may only read a paper is told so above the text, and whom to ask, and sees its whole PDF as
+  it was made last.
+- The PDF of the whole paper is made by itself when "whole paper" is chosen and the text has
+  changed since the last one. The earlier PDF is shown meanwhile, the button goes first, and it
+  ends when the page is left. Off unless a site sets `SCITEX_WRITER_COMPILE_BY_ITSELF=1`; it needs
+  compile places.
+- Figures and tables can appear near their first reference in the manuscript with
+  `float_placement: inline`.
+- A proposed change is shown in its place in the text: words that go out in red, new ones in green,
+  with buttons to take it or to leave the text as it was. Taken words go into the text itself. Each
+  change is decided by itself, also after somebody typed elsewhere. The list of proposals leads
+  to that place instead of taking them itself.
+- One switch at the top, "PDF | Edit", on the phone and on a wide screen: the other side opens at
+  the section that was read or edited, also in the PDF of the whole paper. On the phone it takes the
+  place of two buttons of the bar below. On a wide screen "Edit" keeps the PDF beside the text.
+- Agents propose such a change with `scitex-writer sections propose` or `writer_sections_propose`.
 
 ### Fixed
 
+- The button for the PDF is no longer refused while a PDF made by itself is still ending: the page
+  asks again. An older question that fails meanwhile does not mark the new PDF as old.
+- Section previews refresh when linked pictures, preamble files, or nested TeX inputs change.
+  Pictures arrive at the preview worker under their original project names.
+- Who may only read a paper was told "You are signed out" when a PDF was asked for.
+- The page for a paper that does not open speaks the reader's language, and says what somebody
+  who was invited can do.
 - The engine `tectonic` makes a PDF again. It was called with an option that Tectonic refuses, so
   `auto` always fell back to `latexmk`, and with Tectonic alone there was no PDF.
 - Who saved the first words into the legend of a figure's panel while the paper was being

@@ -96,6 +96,12 @@ export interface Answer {
   text: string;
   name: string;
   agent: boolean;
+  /** False: somebody else's. */
+  me?: boolean;
+  /** When the server took it, in seconds. */
+  at?: number;
+  /** The number the page gave it: sent again, it is the same answer. */
+  mark?: string;
 }
 
 /** One coordinate-tied annotation. */
@@ -127,6 +133,8 @@ export interface Annotation {
   agent?: boolean;
   /** The oldest first. */
   answers?: Answer[];
+  /** Which PDF of the paper that is: "manuscript", "manuscript.ja". */
+  paper?: string;
   /** The PDF it was drawn on, as the server names it. */
   build?: string;
   /** That is not the PDF on the screen: its place may have moved. */
@@ -197,7 +205,16 @@ export class AnnotationStore {
 
   /** All annotations, ordered by page then top-to-bottom (PDF y-down). */
   list(): Annotation[] {
-    return [...this.items.values()].sort(
+    return this.inOrder([...this.items.values()]);
+  }
+
+  /** Whether these are, word for word, the ones that are here. */
+  isSame(annotations: readonly Annotation[]): boolean {
+    return JSON.stringify(this.inOrder([...annotations])) === JSON.stringify(this.list());
+  }
+
+  private inOrder(annotations: Annotation[]): Annotation[] {
+    return annotations.sort(
       (a, b) => a.page - b.page || a.anchor.pdfY - b.anchor.pdfY,
     );
   }

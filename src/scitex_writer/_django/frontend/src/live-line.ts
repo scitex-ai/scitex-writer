@@ -26,6 +26,8 @@ export class LiveLine {
   private readonly cursors = document.createElement("style");
   private writers = new Map<number, Writer>();
   private own = 0;
+  private state: LiveState = "saved";
+  private reads = false;
   /** When each cursor moved last, and whether it is so far right that its name goes to the left. */
   private readonly moves = new Map<number, { at: string; time: number; right: boolean }>();
   private nameTimer = 0;
@@ -55,7 +57,21 @@ export class LiveLine {
   }
 
   say(state: LiveState): void {
-    this.words.textContent = state === "saved" || state === "saving" ? "" : liveText(state);
+    this.state = state;
+    this.sayWords();
+  }
+
+  /** The text cannot be changed by this person: without a word it would only seem broken. */
+  onlyReads(yes: boolean): void {
+    if (yes === this.reads) return;
+    this.reads = yes;
+    this.sayWords();
+  }
+
+  private sayWords(): void {
+    const { state } = this;
+    const well = state === "saved" || state === "saving";
+    this.words.textContent = !well ? liveText(state) : this.reads ? liveText("onlyReads") : "";
     this.draw();
   }
 
@@ -123,8 +139,9 @@ export class LiveLine {
     this.writers = new Map();
     this.moves.clear();
     delete this.element.dataset.live;
-    this.words.textContent = "";
-    this.draw();
+    this.state = "saved";
+    this.reads = false;
+    this.sayWords();
   }
 
   private hideOrShow(): void {
@@ -135,7 +152,10 @@ export class LiveLine {
 
   private draw(): void {
     const others = [...this.writers].filter(([id]) => id !== this.own);
+    const lead = document.createElement("span");
+    lead.textContent = liveText("alsoHere");
     this.names.replaceChildren(
+      ...(others.length ? [lead] : []),
       ...others.map(([, writer]) => {
         const name = document.createElement("b");
         name.textContent = shownName(writer);

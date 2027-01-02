@@ -227,6 +227,11 @@
     flex: 1 0 auto;
     justify-content: flex-end;
   }
+  body[data-writer-mobile-pane] .writer-pane-switch-btn {
+    min-width: var(--writer-touch-target-min);
+    min-height: var(--writer-touch-target-min);
+    padding: 0 10px;
+  }
   body[data-writer-mobile-pane] .writer-toolbar-right {
     /* After the state of the text. */
     order: 1;

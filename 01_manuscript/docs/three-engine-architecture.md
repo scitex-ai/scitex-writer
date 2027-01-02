@@ -406,8 +406,8 @@ compile_with_tectonic() {
     fi
 
     # Verbosity
-    if [ "$SCITEX_WRITER_VERBOSE_TECTONIC" != "true" ]; then
-        opts="$opts --print=error"
+    if [ "$SCITEX_WRITER_VERBOSE_TECTONIC" = "true" ]; then
+        opts="$opts --print"
     fi
 
     # Run compilation

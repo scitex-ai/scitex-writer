@@ -9,6 +9,20 @@ const source = fs.readFileSync(path.join(__dirname, "../src/api.ts"), "utf8");
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
+const pageWordSource = fs.readFileSync(path.join(__dirname, "../src/page-word.ts"), "utf8");
+const compiledPageWord = ts.transpileModule(pageWordSource, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+
+function runApi(context) {
+  context.require = (name) => {
+    assert.equal(name, "./page-word");
+    const page = { exports: {}, crypto: context.crypto };
+    vm.runInNewContext(compiledPageWord, page);
+    return page.exports;
+  };
+  vm.runInNewContext(compiled, context);
+}
 
 function client(mode, token = "rendered-session-token", projectId = "alice/alpha", apiBase = "/plugin/writer/") {
   const requests = [];
@@ -32,7 +46,7 @@ function client(mode, token = "rendered-session-token", projectId = "alice/alpha
       return { ok: true, async json() { return { success: true }; } };
     },
   };
-  vm.runInNewContext(compiled, context);
+  runApi(context);
   return { api: context.exports, requests };
 }
 
@@ -374,7 +388,7 @@ function holdServerBehind(answer) {
       : { content: "rendered-session-token" }) },
     fetch: async () => answer,
   };
-  vm.runInNewContext(compiled, context);
+  runApi(context);
   const file = ts.transpileModule(fs.readFileSync(path.join(__dirname, "../src/file-server.ts"), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;

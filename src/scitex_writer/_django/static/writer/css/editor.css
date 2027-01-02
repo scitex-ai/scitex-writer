@@ -77,6 +77,37 @@
   flex: 1;
   background: var(--bg-editor);
 }
+/* PDF or text to edit: one switch (frontend/src/mobile.ts). */
+.writer-pane-switch {
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin-right: auto;
+  overflow: hidden;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+}
+.writer-pane-switch-btn {
+  min-height: 30px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.writer-pane-switch-btn.is-active {
+  background: var(--accent);
+  color: var(--bg-primary);
+}
+@media (min-width: 769px) {
+  /* "Edit" keeps the PDF beside the text; "PDF" gives it the whole width. */
+  body[data-writer-mobile-pane="preview"] .writer-editor-pane {
+    display: none;
+  }
+}
 /* The editor|rail split is fixed — the old drag resizer div is gone from
  * the markup (operator 2026-10-23: it rendered as a stray accent line).
  * Kept as documentation; no rule needed. */
@@ -727,6 +758,10 @@ select:focus {
   align-items: center;
   overflow: auto;
   background: var(--bg-tertiary);
+}
+/* Keep unrendered page boxes at their scaled height so they can be scrolled to. */
+.pdf-container > .stx-pdf-page {
+  flex-shrink: 0;
 }
 .pdf-placeholder {
   display: flex;

@@ -83,4 +83,3 @@ Expecting `+it.join(", ")+", got '"+(this.terminals_[g]||g)+"'":_t="Parse error 
     background-color: ${Ct(s.tertiaryColor,.5)};
   }
 `},"getStyles"),ne=re,ue={parser:te,get db(){return new ee},renderer:vt,styles:ne};export{ue as diagram};
-//# sourceMappingURL=erDiagram-JOGREHBK-BcSBBTtF.js.map

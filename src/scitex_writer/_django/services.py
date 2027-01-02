@@ -33,6 +33,9 @@ class ProjectState:
     _compiling: bool = False
     _compile_result: Optional[Dict[str, Any]] = None
     _compile_log: str = ""
+    #: The compile that runs, and what the PDFs made here were made from.
+    _job: Any = field(default=None, repr=False)
+    _made_from: Dict[Tuple, dict] = field(default_factory=dict, repr=False)
     _lock: Any = field(default=None, repr=False)
 
     def __post_init__(self) -> None:

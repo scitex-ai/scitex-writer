@@ -521,7 +521,9 @@ def test_a_stop_names_the_room_that_could_not_be_saved_and_saves_the_others(pape
 
     async def ask(scope):
         if scope.get("other"):
-            return Place(PathStore(other, other.with_name("results.room")), paper.answer)
+            return Place(
+                PathStore(other, other.with_name("results.room")), paper.answer
+            )
         return Place(Refused(paper.file, paper.keep), paper.answer)
 
     serve = _socket.serve(ask, paper.rooms)
@@ -531,14 +533,19 @@ def test_a_stop_names_the_room_that_could_not_be_saved_and_saves_the_others(pape
         await until(lambda: str(ada.text) == str(bob.text) == START)
         ada.type("Ada.")
         bob.type("Bob.")
-        await asyncio.sleep(0.05)
+        received = await until(
+            lambda: (
+                str(paper.rooms.open[paper.file].text) == START + "Ada."
+                and str(paper.rooms.open[other].text) == START + "Bob."
+            )
+        )
         unsaved = await paper.rooms.save_and_close(within=0.5)
-        return unsaved, other.read_text(), list(paper.rooms.open)
+        return received, unsaved, other.read_text(), list(paper.rooms.open)
 
     # Act
     seen = asyncio.run(scene())
     # Assert
-    assert seen == ([(paper.file, True)], START + "Bob.", [paper.file])
+    assert seen == (True, [(paper.file, True)], START + "Bob.", [paper.file])
 
 
 class Hangs(PathStore):

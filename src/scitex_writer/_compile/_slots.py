@@ -34,6 +34,7 @@ from scitex_logging import getLogger
 from .._dataclasses.config import DOC_TYPE_DIRS
 from .._utils._gone_links import gone_in_document
 from . import _slot_queue as queue
+from ._by_itself import go_on, note_made
 from ._slot_content import NAME as SNIPPET_NAME
 from ._slot_content import RESULT, SUFFIXES
 from ._slot_files import (
@@ -176,6 +177,7 @@ def run_in_slot(
         before.update(copied)
 
     def take(source: Path, answer: dict, beat) -> list:
+        note_made(answer)
         return left_out + take_back(project, source, answer, before, beat)
 
     asked = queue.asked_for(project, doc_type)
@@ -399,6 +401,7 @@ def _submit(job: dict, fill, slots: list, ticket, queue_seconds: float) -> tuple
     """Put the job into a slot when its turn has come: ``(slot, name)``."""
     started, together = time.monotonic(), at_once(slots)
     while True:
+        go_on()
         ready = _waiting_slots(slots)
         index = ticket.take([str(slot) for slot, _ in ready], together)
         if index is not None:
@@ -478,6 +481,7 @@ def _wait(slot: Path, name: str, seconds: float, ticket) -> dict:
     deadline = time.monotonic() + seconds
     last, seen = None, time.monotonic()
     while time.monotonic() < deadline:
+        go_on()
         ticket.refresh()
         if done.exists():
             answer = json.loads(read_text(done))

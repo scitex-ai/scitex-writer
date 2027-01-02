@@ -18,6 +18,7 @@ import pytest
 pytest.importorskip("django")
 from django.test import RequestFactory  # noqa: E402
 
+from scitex_writer._compile._by_itself import Job  # noqa: E402
 from scitex_writer._compile._event_log import EVENT_REFUSAL, read_events  # noqa: E402
 from scitex_writer._django.handlers.compile import handle_compile  # noqa: E402
 from scitex_writer._django.services import ProjectState  # noqa: E402
@@ -48,6 +49,17 @@ class TestBusy:
         resp = handle_compile(request, busy_project)
         # Assert
         assert resp.status_code == 409
+
+    @pytest.mark.parametrize("by_itself, code", [(True, "making_way"), (False, None)])
+    def test_it_says_whether_the_running_one_is_ending(
+        self, busy_project, by_itself, code
+    ):
+        # Arrange
+        busy_project._job = Job(by_itself)
+        # Act
+        resp = handle_compile(_post({"doc_type": "manuscript"}), busy_project)
+        # Assert
+        assert json.loads(resp.content).get("code") == code
 
     def test_busy_refusal_lands_in_the_log(self, busy_project):
         # Arrange

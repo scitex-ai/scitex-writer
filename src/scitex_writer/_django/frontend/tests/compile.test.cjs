@@ -256,6 +256,38 @@ test("only a refused identity tells the user they are signed out", async (t) => 
   assert.match(fixture.document.querySelector("#log-diagnostics").textContent, /signed out/);
 });
 
+test("who may only read is not told to sign in again", async (t) => {
+  const refusal = { error: "Write access required", code: "only_reads" };
+  const fixture = loadController(null, { respond: () => answer(403, refusal), section: SECTION });
+  t.after(() => fixture.dom.window.close());
+  await fixture.controller.compile();
+  const text = fixture.document.querySelector("#log-diagnostics").textContent;
+  assert.deepEqual([/signed out/.test(text), /ask the person who invited you/.test(text)], [false, true]);
+});
+
+const ONLY_READS = () => answer(403, { error: "Write access required", code: "only_reads" });
+
+for (const [what, pdfs, shown, said] of [
+  ["sees the whole paper as it was made last", ["manuscript"], "manuscript", "No PDF available."],
+  ["without a PDF reads whom to ask", [], null, "No PDF available."],
+])
+  test(`who may only read and opens a section ${what}`, async (t) => {
+    const fixture = loadController(null, { respond: ONLY_READS, section: SECTION, pdfs });
+    t.after(() => fixture.dom.window.close());
+    await fixture.controller.sectionChanged();
+    const closed = fixture.document.querySelector("#log-panel").classList.contains("u-hidden");
+    const asks = /ask the person who invited you/.test(fixture.pane.empty[1]);
+    assert.deepEqual([fixture.pane.shown, fixture.pane.empty[0], asks, closed], [shown, said, true, true]);
+  });
+
+test("who may only read and asks for a PDF keeps the whole paper and is answered", async (t) => {
+  const fixture = loadController(null, { respond: ONLY_READS, section: SECTION, pdfs: ["manuscript"] });
+  t.after(() => fixture.dom.window.close());
+  await fixture.controller.compile();
+  const said = fixture.document.querySelector("#compile-status-text").textContent;
+  assert.deepEqual([fixture.pane.shown, said], ["manuscript", "You can read this paper, but not make its PDF"]);
+});
+
 test("a server error does not blame the session", async (t) => {
   const fixture = loadController(null, { respond: () => answer(500, {}), section: SECTION });
   t.after(() => fixture.dom.window.close());
@@ -868,3 +900,98 @@ for (const [language, path, older] of [
     assert.equal(fixture.pane.older, older);
   });
 }
+
+// --- the whole paper is made by itself when it is chosen ------------------
+
+/** The whole paper is chosen where the server makes it by itself; its PDF of before is there. */
+async function chosenWhole(started, status = DONE, { savedBefore = true } = {}) {
+  const fixture = loadController(null, {
+    respond: (path) => answer(200, path.endsWith("api/compile/status") ? status : started),
+    section: SECTION, pdfs: ["manuscript"],
+  });
+  fixture.controller.byItself = true;
+  if (savedBefore) fixture.controller.textSaved();
+  fixture.controller.chooseWhole(true);
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  return fixture;
+}
+
+test("choosing the whole paper asks for its PDF by itself", async (t) => {
+  const fixture = await chosenWhole({ status: "started" });
+  t.after(() => fixture.dom.window.close());
+  assert.equal(asked(fixture).by_itself, true);
+});
+
+test("a PDF made by itself is not brought into view", async (t) => {
+  const fixture = await chosenWhole({ status: "started" });
+  t.after(() => fixture.dom.window.close());
+  assert.equal(fixture.pane.broughtIntoView, 0);
+});
+
+for (const [name, started, status, older] of [
+  ["was made", { status: "started" }, DONE, false],
+  ["failed", { status: "started" }, REFUSED_STATUS, true],
+  ["was called off", { status: "started" }, { compiling: false, result: { success: false }, called_off: true, log: "" }, true],
+  ["was begun by another page", { status: "running" }, DONE, true],
+  ["is not made here", { status: "off" }, DONE, true],
+]) {
+  test(`after a change, when the PDF by itself ${name}, the one shown is ${older ? "called older" : "not called older"}`, async (t) => {
+    const fixture = await chosenWhole(started, status);
+    t.after(() => fixture.dom.window.close());
+    assert.equal(fixture.pane.older, older);
+  });
+}
+
+test("the button takes the place of a PDF made by itself, and a failure leaves it older", async (t) => {
+  const fixture = loadController(REFUSED_STATUS, { section: SECTION, pdfs: ["manuscript"] });
+  t.after(() => fixture.dom.window.close());
+  fixture.controller.byItself = true;
+  fixture.controller.textSaved();
+  fixture.controller.chooseWhole(true);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  await fixture.controller.compile();
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  assert.equal(fixture.pane.older, true);
+});
+
+test("an old question that fails after the button was pressed leaves the button's run alone", async (t) => {
+  let fail, questions = 0, posts = 0;
+  const fixture = loadController(null, { section: SECTION, pdfs: ["manuscript"], respond: (path) => {
+    if (!path.endsWith("status")) { posts += 1; return answer(200, { status: "started" }); }
+    questions += 1;
+    if (questions === 1) return new Promise((_, no) => { fail = () => no(new TypeError("network")); });
+    return answer(200, questions < 4 ? { compiling: true, log: "" } : DONE);
+  }});
+  t.after(() => fixture.dom.window.close());
+  const c = fixture.controller; c.byItself = true; c.textSaved(); c.chooseWhole(true);
+  await new Promise((r) => setTimeout(r, 550));
+  await c.compile(); fail();
+  await new Promise((r) => setTimeout(r, 50));
+  const lamp = fixture.document.querySelector("#compile-lamp").className;
+  await new Promise((r) => setTimeout(r, 2600));
+  assert.deepEqual({ posts, lamp, older: fixture.pane.older }, { posts: 2, lamp: "writer-lamp lamp-compiling", older: false });
+});
+
+const pressedWhile = async (t, code, times) => {
+  let posts = 0;
+  const fixture = loadController(null, { section: SECTION, pdfs: ["manuscript"], respond: (path) => {
+    if (path.endsWith("status")) return answer(200, DONE);
+    posts += 1;
+    return posts <= times ? answer(409, { error: "Compilation already in progress", code }) : answer(200, { status: "started" });
+  }});
+  t.after(() => fixture.dom.window.close());
+  const select = fixture.root.querySelector("#compile-mode-select");
+  select.value = "full";
+  select.dispatchEvent(new fixture.dom.window.Event("change"));
+  await fixture.controller.compile();
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  return { posts, lamp: fixture.document.querySelector("#compile-lamp").className };
+};
+
+test("the button asks again while a PDF made by itself is still ending", async (t) => {
+  assert.deepEqual(await pressedWhile(t, "making_way", 2), { posts: 3, lamp: "writer-lamp lamp-ok" });
+});
+
+test("a PDF somebody else is making is said at once", async (t) => {
+  assert.deepEqual(await pressedWhile(t, undefined, 9), { posts: 1, lamp: "writer-lamp lamp-error" });
+});

@@ -6,7 +6,7 @@
  * word is lost while the page is open, and `unsaved` says that there is some.
  */
 
-import type { Annotation } from "./annotations";
+import type { Annotation, Answer } from "./annotations";
 
 /** What the server says about one comment. */
 export interface KeptComment extends Omit<Annotation, "source" | "ts"> {
@@ -44,6 +44,8 @@ interface Own {
   id: string;
   paper: string;
   change: Change;
+  /** Given here, and not known to be with the paper yet. */
+  answers: Answer[];
   removed: boolean;
   busy: boolean;
   trouble?: "failed" | "refused";
@@ -64,6 +66,8 @@ export class CommentKeeping {
   /** By the number this page knows a comment by. */
   private readonly own = new Map<string, Own>();
   private readonly gone = new Set<string>();
+  /** As it was shown last: an answer may come when somebody has deleted its comment. */
+  private readonly last = new Map<string, Annotation>();
   /** Counts what happens here, to know an answer that is older than that. */
   private steps = 0;
   /** The PDF on the screen; its name comes with the next answer. */
@@ -119,7 +123,17 @@ export class CommentKeeping {
       const own = this.own.get(id);
       return own?.draft && !own.removed && own.paper === paper;
     });
-    return [...kept.map((one) => this.shown(one)), ...missing];
+    return [...kept.map((one) => this.shown(one)), ...missing, ...this.unanswered(paper, kept)];
+  }
+
+  /** Comments deleted by others, with an answer from here that nobody has: its words stay. */
+  private unanswered(paper: string, kept: KeptComment[]): Annotation[] {
+    const there = new Set(kept.map(({ id }) => id));
+    return [...this.own].flatMap(([id, own]) => {
+      const last = this.last.get(id);
+      if (!last || last.paper !== paper || own.removed || there.has(own.id)) return [];
+      return own.answers.length > 0 ? [{ ...last, answers: [...own.answers] }] : [];
+    });
   }
 
   add(paper: string, drawn: Annotation): void {
@@ -128,6 +142,7 @@ export class CommentKeeping {
       id: "",
       paper,
       change: {},
+      answers: [],
       removed: false,
       busy: false,
     });
@@ -138,6 +153,15 @@ export class CommentKeeping {
     Object.assign(this.of(id).change, change);
     this.later(id, AFTER_THE_LAST_LETTER_MS);
     this.say();
+  }
+
+  /** What was said stays said: an answer goes at once, and is not changed later. */
+  answer(id: string, text: string): Answer {
+    const mark = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    const said = { text, name: "", agent: false, mark };
+    this.of(id).answers.push(said);
+    void this.send(id);
+    return said;
   }
 
   remove(id: string): void {
@@ -155,6 +179,7 @@ export class CommentKeeping {
         id,
         paper: "",
         change: {},
+        answers: [],
         removed: false,
         busy: false,
       };
@@ -167,19 +192,27 @@ export class CommentKeeping {
   private shown(kept: KeptComment): Annotation {
     const mine = [...this.own].find(([, own]) => own.id === kept.id);
     const { at, ...rest } = kept;
-    return {
+    const there = new Set(kept.answers?.map(({ mark }) => mark));
+    const onTheWay = (mine?.[1].answers ?? []).filter(({ mark }) => !there.has(mark));
+    const shown: Annotation = {
       ...rest,
       ...mine?.[1].change,
+      answers: [...(kept.answers ?? []), ...onTheWay],
       id: mine?.[0] ?? kept.id,
       earlier: Boolean(kept.build && this.pdf.build && kept.build !== this.pdf.build),
       source: "writer",
       ts: new Date(at * 1000).toISOString(),
     };
+    this.last.set(shown.id, shown);
+    return shown;
   }
 
   private toSend(own: Own): boolean {
     return (
-      own.draft !== null || own.removed || Object.keys(own.change).length > 0
+      own.draft !== null ||
+      own.removed ||
+      own.answers.length > 0 ||
+      Object.keys(own.change).length > 0
     );
   }
 
@@ -214,8 +247,12 @@ export class CommentKeeping {
           ).id;
           own.draft = null;
           if (own.removed) this.gone.add(own.id);
-        } else {
+        } else if (Object.keys(change).length > 0) {
           await this.address.edit({ id: own.id, ...change });
+        } else {
+          const [{ text, mark }] = own.answers;
+          await this.address.edit({ id: own.id, answer: text, mark });
+          own.answers.shift();
         }
         own.trouble = undefined;
         this.steps += 1;

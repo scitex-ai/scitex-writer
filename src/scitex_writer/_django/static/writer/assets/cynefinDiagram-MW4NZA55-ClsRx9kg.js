@@ -60,4 +60,3 @@ import{p as xt}from"./chunk-JWPE2WC7-B3TOKg2B.js";import{s as gt,g as $t,p as bt
 		fill: ${t.labelColor};
 	}
 	`},"styles"),Gt=Ht,qt={parser:Wt,db:Y,renderer:Vt,styles:Gt};export{qt as diagram};
-//# sourceMappingURL=cynefinDiagram-MW4NZA55-ClsRx9kg.js.map

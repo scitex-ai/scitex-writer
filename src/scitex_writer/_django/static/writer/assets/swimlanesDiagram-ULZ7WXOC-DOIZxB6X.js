@@ -6,4 +6,3 @@ import{c as r,s as e}from"./flowDiagram-UKHOOZJN-Bh0xNV8C.js";import{_ as a}from
     filter: none;
   }
 `,"getStyles"),s=o,n=r({defaultLayout:"swimlane",styles:s});export{n as diagram};
-//# sourceMappingURL=swimlanesDiagram-ULZ7WXOC-DOIZxB6X.js.map

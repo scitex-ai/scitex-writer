@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer._mcp.handlers._claim_clew &mdash; SciTeX Writer v2.67.0</title>
+  <title>scitex_writer._mcp.handlers._claim_clew &mdash; SciTeX Writer v2.68.0</title>
       <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../../_static/copybutton.css?v=76b2166b" />
@@ -13,7 +13,7 @@
   
       <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../../_static/documentation_options.js?v=959b4fbe"></script>
+      <script src="../../../../_static/documentation_options.js?v=2388e03a"></script>
       <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -349,6 +349,18 @@
     <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"SCITEX_STORE_DSN"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">host_gave_store</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""True when a HOST handed over this project's store (its web editor).</span>
+
+<span class="sd">    In-process through :func:`claims_store_scope`, or in an engine subprocess</span>
+<span class="sd">    through ``SCITEX_WRITER_CLAIMS_STORE=host`` (:func:`claims_store_engine_env`).</span>
+<span class="sd">    """</span>
+    <span class="n">active</span> <span class="o">=</span> <span class="n">_ACTIVE</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">active</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">active</span><span class="o">.</span><span class="n">available</span>
+    <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">CLAIMS_STORE_STATE_ENV</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"host"</span>
+
+
 <div class="viewcode-block" id="claims_store_scope">
 <a class="viewcode-back" href="../../../../api/scitex_writer.html#scitex_writer.compile.claims_store_scope">[docs]</a>
 <span class="nd">@contextmanager</span>
@@ -497,6 +509,7 @@
     <span class="s2">"host_declared_no_store"</span><span class="p">,</span>
     <span class="s2">"claims_store_engine_env"</span><span class="p">,</span>
     <span class="s2">"claims_store_scope"</span><span class="p">,</span>
+    <span class="s2">"host_gave_store"</span><span class="p">,</span>
 <span class="p">]</span>
 
 <span class="c1"># EOF</span>

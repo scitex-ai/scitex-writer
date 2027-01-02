@@ -22,7 +22,7 @@ import fnmatch
 import os
 import uuid
 from collections.abc import Callable, Iterator
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import BinaryIO, Optional, Union
 
@@ -296,15 +296,25 @@ class WorkspaceFiles:
             return nullcontext()
         if target.is_relative_to(paper) and (paper / "00_shared").is_dir():
             if target.relative_to(paper).parts[:1] != ("runtime",):
-                return manuscript_lock(paper, required=self.root is not None)
+                return self._lock_draft(paper, target)
         filed_as = Path(os.path.normpath(self.workspace / name))
         if filed_as.is_relative_to(paper) and filed_as.relative_to(paper).parts[:1] in (
             ("00_shared",),
             ("01_manuscript",),
             ("02_supplementary",),
         ):
-            return manuscript_lock(paper, required=self.root is not None)
+            return self._lock_draft(paper, target)
         return nullcontext()
+
+    @contextmanager
+    def _lock_draft(self, paper: Path, target: Path):
+        with manuscript_lock(paper, required=self.root is not None):
+            if target.suffix == ".tex":
+                from ._proposals import ProposalBook
+
+                files = self if self.workspace == paper else WorkspaceFiles(paper)
+                ProposalBook(files).recover_draft_writes(target)
+            yield
 
     def _place_to_write(self, name, inside) -> tuple[Path, str]:
         folder, below = self.place(name, inside)

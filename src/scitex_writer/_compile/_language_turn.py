@@ -19,6 +19,7 @@ import time
 from contextlib import contextmanager
 from typing import Callable, Iterator, Optional
 
+from ._by_itself import go_on
 from ._slot_files import COPY_BYTES, COPY_FILES, SlotUnavailable
 from ._slot_queue import person_digest
 from ._slot_words import SERVER_BUSY, TOO_LARGE
@@ -50,6 +51,7 @@ def copy_turn(workspace, wait_seconds: Optional[float] = None) -> Iterator[bool]
 @contextmanager
 def _one_of(locks: list, end: float) -> Iterator[None]:
     while True:
+        go_on()
         for path in locks:
             descriptor = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
             try:

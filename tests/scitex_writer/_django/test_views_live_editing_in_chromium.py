@@ -556,6 +556,16 @@ def test_who_may_only_read_changes_nothing(site):
     )
 
 
+def test_who_may_only_read_is_told_why_and_whom_to_ask(site):
+    # Arrange
+    rita = site.open("3")
+    # Act
+    said = rita.locator(".live-line p", has_text="ask the person who invited you")
+    said.wait_for()
+    # Assert
+    assert said.inner_text().startswith("You can read this paper, but not change it.")
+
+
 def test_who_lost_the_right_changes_nothing_any_more(site):
     # Arrange
     ada, bob = site.open("1"), site.open("2")

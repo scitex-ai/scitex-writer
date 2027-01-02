@@ -104,4 +104,3 @@ import{I as he}from"./chunk-2Q5K7J3B-DxH472NB.js";import{p as $e}from"./chunk-JW
     fill: ${e.textColor};
   }
 `},"getStyles"),Cr=Br,Or={parser:Xe,db:oe,renderer:xr,styles:Cr};export{Or as diagram};
-//# sourceMappingURL=gitGraphDiagram-DS77QQ5N-xh7NfvVu.js.map

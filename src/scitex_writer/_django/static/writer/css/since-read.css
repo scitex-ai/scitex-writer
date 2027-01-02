@@ -139,3 +139,38 @@
   margin: 12px 16px 0;
   font-size: 14px;
 }
+
+/* Proposed changes inside the text (frontend/src/proposals-in-text.ts). */
+.proposed-new {
+  background: color-mix(in srgb, var(--success) 18%, transparent);
+  text-decoration: underline 2px var(--success);
+  text-underline-offset: 3px;
+}
+.proposed-gone {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  text-decoration: line-through 2px var(--danger);
+}
+.proposed-row {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 5;
+  font-size: 13px;
+}
+.proposed-row .btn {
+  min-height: 40px;
+}
+.proposed-row .proposed-take {
+  border-color: var(--success);
+  background: var(--success);
+  color: var(--bg-primary);
+  font-weight: 700;
+}
+.proposed-row .proposed-leave {
+  border-color: var(--danger);
+  font-weight: 700;
+}
+.proposed-who {
+  color: var(--text-secondary);
+}

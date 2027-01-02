@@ -8,4 +8,3 @@ Expecting `+Yt.join(", ")+", got '"+(this.terminals_[I]||I)+"'":Zt="Parse error 
     fill: ${a.personBkg};
   }
 `,"getStyles"),D0=S0,M0={parser:Ue,db:te,renderer:ye,styles:D0,init:y(({c4:a,wrap:t})=>{ye.setConf(a),te.setWrap(t)},"init")};export{M0 as diagram};
-//# sourceMappingURL=c4Diagram-5PPSVZJV-f5M3XA82.js.map

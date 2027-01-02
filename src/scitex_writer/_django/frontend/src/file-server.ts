@@ -2,6 +2,7 @@
 
 import { HttpError, getFile, saveFile, signHold } from "./api";
 import type { Hold, HoldServer } from "./editing-now";
+import { liveText } from "./live-i18n";
 import {
   FileBusyError,
   SaveRefusedError,
@@ -55,6 +56,7 @@ export const fileServer: FileServer = {
       }
       if (code === "file_busy") throw new FileBusyError();
       if (code === "runtime_closed") throw new SaveRefusedError(String(error.body.error));
+      if (code === "only_reads") throw new SaveRefusedError(liveText("onlyReads"));
       if (code === "file_in_use") throw new FileInUseError(error.body.in_use as Hold);
       throw error;
     }

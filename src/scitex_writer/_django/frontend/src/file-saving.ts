@@ -17,6 +17,7 @@ import type { LiveState, LiveText } from "./live-text";
 import { KeptElsewhere, type Elsewhere } from "./kept-elsewhere";
 import { KEEP_AFTER_MS, NO_FILE, SaveQueue, type SaveState, type StoredFile } from "./save-queue";
 import type { KeptWords } from "./kept-words";
+import { settleDraft, SHARED_SAVE_MS } from "./settle-draft";
 import { carried, changed, movedBy, oneChange, type Change } from "./typed-before";
 
 const SAVE_DEBOUNCE_MS = 800;
@@ -26,8 +27,6 @@ const SIGN_EVERY_MS = 15000;
 const ENDED_AFTER_MS = 1500;
 /** A line that stood this long in front of the person was seen. */
 const SEEN_AFTER_MS = 3000;
-/** How long leaving a text, or a compile, waits for the shared text's save. */
-const SHARED_SAVE_MS = 5000;
 const JOIN_AGAIN_MS = 300;
 const REOPEN_AFTER_MS = 300;
 /** So long the words of the last visit may be on their way without a word about it. */
@@ -773,8 +772,36 @@ export class FileSaving {
   /** What was typed until now is saved, or known not to be. */
   async settled(): Promise<void> {
     this.stopTimer();
-    if (this.live) await this.live.settled(SHARED_SAVE_MS);
-    if (this.queue.unsaved) await this.queue.flush();
+    await settleDraft(this.live, this.queue);
+  }
+
+  /** Settle the typing before asking the server to change this draft. */
+  async prepareProposal(path: string): Promise<{ version?: string } | null> {
+    const opening = this.opening;
+    if (!this.canRefreshDraft(path)) return null;
+    await this.settled();
+    if (opening !== this.opening || !this.canRefreshDraft(path) ||
+        this.composing || this.queue.unsaved || this.live?.unsaved) return null;
+    const version = this.live ? this.live.version || undefined : this.queue.version;
+    return { version: version === NO_FILE ? undefined : version };
+  }
+
+  async refreshProposalDraft(path: string): Promise<boolean> {
+    if (!this.canRefreshDraft(path)) return false;
+    if (this.live) {
+      // Reopen through the shared-text recovery path, which keeps typing.
+      const opening = this.opening + 1;
+      await this.goOnAlone(this.live, true);
+      return this.opening === opening && this.queue.isOpen && this.canRefreshDraft(path);
+    }
+    const opening = this.opening;
+    return this.queue.refresh(() =>
+      opening === this.opening && !this.live && this.canRefreshDraft(path));
+  }
+
+  private canRefreshDraft(path: string): boolean {
+    return this.path === path && !this.reading && !this.locked && !this.fallback &&
+      !this.stranded && !this.queue.inConflict;
   }
 
   /** Show `path` without a way to change it. It is not the open file. */
@@ -925,6 +952,7 @@ export class FileSaving {
   private lock(locked: boolean): void {
     this.locked = locked;
     const others = this.live ? !this.mayWrite : this.hold.other !== null && !this.queue.unsaved;
+    this.liveLine.onlyReads(this.live !== null && !this.mayWrite);
     const hasText = this.live !== null || this.between !== null || this.queue.isOpen;
     this.editor.setReadOnly(locked || this.stranded || this.reading || others || !hasText);
   }

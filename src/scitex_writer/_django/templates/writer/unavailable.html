@@ -3,7 +3,7 @@
 A Writer page that cannot open its project (_host_boundary.refusal_page).
 Self-contained: it must render on any host, with no shell or static files.
 {% endcomment %}
-<html lang="en">
+<html lang="{{ language }}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -22,10 +22,11 @@ Self-contained: it must render on any host, with no shell or static files.
   </head>
   <body>
     <main data-writer-unavailable="{{ status }}">
-      <h1>Writer cannot open this project</h1>
-      <p>{{ reason }}.</p>
-      <a href="">Try again</a>
-      <a href="/">Home</a>
+      <h1>{{ words.title }}</h1>
+      <p>{{ help }}</p>
+      <p><small lang="en">{{ reason }}.</small></p>
+      <a href="">{{ words.again }}</a>
+      <a href="/">{{ words.home }}</a>
     </main>
   </body>
 </html>

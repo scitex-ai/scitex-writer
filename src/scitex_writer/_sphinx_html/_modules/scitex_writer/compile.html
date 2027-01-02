@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_writer.compile &mdash; SciTeX Writer v2.67.0</title>
+  <title>scitex_writer.compile &mdash; SciTeX Writer v2.68.0</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
@@ -13,7 +13,7 @@
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=959b4fbe"></script>
+      <script src="../../_static/documentation_options.js?v=2388e03a"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -430,6 +430,8 @@
     <span class="n">latex_program</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"pdflatex"</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">figures</span><span class="p">:</span> <span class="n">_Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">expected_project_pictures</span><span class="p">:</span> <span class="n">_Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">_preamble_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CompilationResult</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Compile raw LaTeX content to PDF.</span>
 
@@ -455,6 +457,8 @@
 <span class="sd">        latex_program: LaTeX program used by latexmk, pdflatex or xelatex.</span>
 <span class="sd">        figures: Image bytes keyed by filename. Reference each as</span>
 <span class="sd">            ``figures/&lt;filename&gt;`` in the LaTeX source.</span>
+<span class="sd">        expected_project_pictures: Expected SHA-256 hashes by project</span>
+<span class="sd">            picture path. A changed picture prevents publishing the preview.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        ``CompilationResult`` dataclass. Always carries ``success`` /</span>
@@ -488,6 +492,8 @@
         <span class="n">document</span><span class="o">=</span><span class="n">document</span><span class="p">,</span>
         <span class="n">latex_program</span><span class="o">=</span><span class="n">latex_program</span><span class="p">,</span>
         <span class="n">figures</span><span class="o">=</span><span class="n">figures</span><span class="p">,</span>
+        <span class="n">expected_project_pictures</span><span class="o">=</span><span class="n">expected_project_pictures</span><span class="p">,</span>
+        <span class="n">preamble_dir</span><span class="o">=</span><span class="n">_preamble_dir</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 

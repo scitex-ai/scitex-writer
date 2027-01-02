@@ -332,7 +332,7 @@ def test_opening_a_section_returns_to_the_editor_pane():
     # Arrange
     source = _INDEX_TS.read_text(encoding="utf-8")
     # Act
-    handler = source[source.index("void loadSection(section);") :]
+    handler = source[source.index("void loadSection(section)") :]
     # Assert
     assert 'mobile.setPane("editor")' in handler[:400]
 

@@ -21,7 +21,7 @@ import {
   type PenInput,
 } from "@scitex/sdk/ui/pdf-viewer";
 
-import { resourceUrl, postAnnotation } from "./api";
+import { apiGet, resourceUrl, postAnnotation } from "./api";
 import {
   ANNOTATION_CATEGORIES,
   type Annotation,
@@ -38,6 +38,7 @@ import { type ContextMenuItem, showContextMenu } from "./context-menu";
 
 import { isMobileViewport } from "./mobile";
 import { shownTextRange } from "./pdf-text-fit";
+import type { SectionPage } from "./same-place";
 import { type ContentFit, createWriterPdfViewer } from "./rich-pdf-adapter";
 
 interface PDFViewerOptions {
@@ -97,6 +98,8 @@ export class PDFViewer {
   private readonly onComments?: () => void;
   /** The PDF whose comments are kept; empty for the preview of a section. */
   private keptPaper = "";
+  /** Of which PDF the comments on the screen are. */
+  private commentsOf = "";
   private activeCategory: AnnotationCategory = "highlight";
   private activeTool: AnnotationTool = "highlight";
   private currentMode: EditorMode = "read";
@@ -104,6 +107,9 @@ export class PDFViewer {
   private currentEndpoint = "";
   private loadSequence = 0;
   private loading: Promise<boolean> = Promise.resolve(true);
+  /** Where the sections begin, and in which loaded PDF. */
+  private pages: Promise<SectionPage[]> = Promise.resolve([]);
+  private pagesOf = -1;
   private placeholder: HTMLElement | null = null;
   private emptyText = { message: "No PDF available.", hint: "Click Compile to generate." };
   /** The page follows the pane's width until the user picks a zoom. */
@@ -161,6 +167,7 @@ export class PDFViewer {
   async load(paper: string): Promise<boolean> {
     this.currentDocType = paper;
     this.keptPaper = this.keeping ? paper : "";
+    this.commentsOf = "";
     const [docType, language] = paper.split(".");
     const chosen = language ? `&language=${encodeURIComponent(language)}` : "";
     return this.loadResource(`api/pdf?doc_type=${encodeURIComponent(docType)}${chosen}`);
@@ -168,7 +175,7 @@ export class PDFViewer {
 
   async loadPreview(previewId: string): Promise<boolean> {
     this.currentDocType = `section-${previewId}`;
-    this.keptPaper = "";
+    this.keptPaper = this.commentsOf = "";
     return this.loadResource(`api/preview/pdf?preview_id=${encodeURIComponent(previewId)}`);
   }
 
@@ -287,6 +294,32 @@ export class PDFViewer {
     this.api.scrollToPage(page);
   }
 
+  /** The page in the middle of the pane, from 1; 0 when none is shown. */
+  get pageShown(): number {
+    const pane = this.container.getBoundingClientRect();
+    if (!pane.height) return 0;
+    const middle = pane.top + pane.height / 2;
+    const pages = [...this.container.querySelectorAll<HTMLElement>(".stx-pdf-page")];
+    return pages.findIndex((page) => page.getBoundingClientRect().bottom >= middle) + 1;
+  }
+
+  /** Where the sections begin in this PDF; empty for the preview of a section. */
+  async sectionPages(): Promise<SectionPage[]> {
+    await this.loading;
+    if (!this.currentEndpoint.startsWith("api/pdf?")) return [];
+    if (this.pagesOf !== this.loadSequence) {
+      this.pagesOf = this.loadSequence;
+      this.pages = apiGet<{ places: SectionPage[] }>(`${this.currentEndpoint}&places=1`).then(
+        ({ places }) => places,
+        (error) => {
+          console.warn("[pdf-viewer] nobody says where the sections are", error);
+          return [];
+        },
+      );
+    }
+    return this.pages;
+  }
+
   get zoomPercent(): number {
     return Math.round(this.api.getScale() * 100);
   }
@@ -332,6 +365,9 @@ export class PDFViewer {
     try {
       const newer = await this.keeping.read(paper, () => this.store.list());
       if (!newer || paper !== this.keptPaper) return;
+      // Nothing new: who marks words in the list to copy them keeps the marking.
+      if (this.commentsOf === paper && this.store.isSame(newer)) return;
+      this.commentsOf = paper;
       this.store.replaceAll(newer);
       this.echoMarks();
       this.onComments?.();
@@ -363,6 +399,12 @@ export class PDFViewer {
     this.store.update(id, { status });
     if (this.keptPaper) this.keeping?.change(id, { status });
     this.echoMarks();
+  }
+
+  answerAnnotation(id: string, text: string): void {
+    const said = this.keptPaper ? this.keeping?.answer(id, text) : undefined;
+    const answers = this.store.list().find((one) => one.id === id)?.answers ?? [];
+    if (said) this.store.update(id, { answers: [...answers, said] });
   }
 
   removeAnnotation(id: string): void {

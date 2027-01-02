@@ -177,9 +177,9 @@ def test_the_bar_below_ends_at_the_edge_of_the_screen(phone):
     assert abs(bar["y"] + bar["height"] - height) <= 1
 
 
-def test_the_bar_below_has_four_places_of_44_px(phone):
+def test_the_switch_and_the_bar_below_have_places_of_44_px(phone):
     # Arrange
-    buttons = phone.locator("#writer-mobile-panes button")
+    buttons = phone.locator("#writer-pane-switch button, #writer-mobile-panes button")
     # Act
     sizes = [box for box in (one.bounding_box() for one in buttons.all()) if box]
     # Assert
@@ -189,7 +189,7 @@ def test_the_bar_below_has_four_places_of_44_px(phone):
 def test_the_bar_above_fits_beside_the_state(phone):
     # Arrange
     width = phone.viewport_size["width"]
-    parts = ("#section-tabs select", "#save-status")
+    parts = ("#section-tabs select", "#writer-pane-switch", "#save-status")
     # Act
     edges = [edge for one in parts for box in [_box(phone, one)]
              for edge in (box["x"], box["x"] + box["width"])]
@@ -316,7 +316,7 @@ def test_a_japanese_page_has_japanese_bars(browser, writer):  # noqa: F811
         # Act
         bar = page.locator("#writer-mobile-panes button").all_text_contents()
     # Assert
-    assert bar == ["目次", "原稿", "PDF", "その他"]
+    assert bar == ["目次", "その他"]
 
 
 JAPANESE_CONTROLS = {
@@ -533,7 +533,7 @@ def test_the_words_of_a_state_can_be_read(one_at_a_time, browser, tmp_path, stat
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_the_places_of_the_bars_can_be_read(browser, tmp_path, scheme):  # noqa: F811
     # Arrange
-    places = "#writer-mobile-panes button, #section-tabs select"
+    places = "#writer-pane-switch button, #writer-mobile-panes button, #section-tabs select"
     with _in_state(browser, tmp_path, "saved", scheme, "en-US") as page:
         # Act
         seen = page.evaluate(READ, places)
@@ -559,7 +559,7 @@ def test_each_place_of_the_bar_below_has_an_icon_and_its_whole_word(browser, tmp
         # Act
         seen = page.evaluate(READ, "#writer-mobile-panes button")
     # Assert
-    assert [(bool(s["words"]), s["icon"] >= 14, s["cut"]) for s in seen] == [(True, True, False)] * 4
+    assert [(bool(s["words"]), s["icon"] >= 14, s["cut"]) for s in seen] == [(True, True, False)] * 2
 
 
 @pytest.mark.parametrize("width", [390, 320])
