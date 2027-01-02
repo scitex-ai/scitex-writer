@@ -109,6 +109,12 @@ _NUMBER = re.compile(
 )
 
 
+#: A cell that holds one number written by a macro: a claim value or siunitx.
+_NUMBER_MACRO = re.compile(
+    r"[<>]?\s*\\(?:clewval|vclaim|num)(?:\[[^\]]*\])?\{[^{}]*\}\s*(?:\\?%)?"
+)
+
+
 def read_table(csv_path: Union[str, Path]):
     """The CSV as text: every cell as it is written, an empty one as ``""``."""
     import pandas as pd
@@ -121,9 +127,14 @@ def is_number_column(values) -> bool:
 
     >>> is_number_column(["<0.001", "0.04", "N/A"]), is_number_column(["007", "12-14"])
     (True, False)
+    >>> is_number_column([r"\\clewval{n_seizures}", r"\\num{1497}"])
+    True
     """
     cells = (str(value).strip() for value in values)
-    return all(cell in _NO_VALUE or _NUMBER.fullmatch(cell) for cell in cells)
+    return all(
+        cell in _NO_VALUE or _NUMBER.fullmatch(cell) or _NUMBER_MACRO.fullmatch(cell)
+        for cell in cells
+    )
 
 
 _LONG_NUMBER = re.compile(r"([+\-\u2212]?)([1-9]\d{3,})(\.\d+)?")
