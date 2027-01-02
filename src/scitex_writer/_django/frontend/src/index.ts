@@ -41,7 +41,7 @@ import { SectionTabs } from "./sections";
 import { Approvals } from "./approvals";
 import { openProposals } from "./proposals";
 import { pageFor, sectionFor } from "./same-place";
-import { ProposalsInText } from "./proposals-in-text";
+import { mountProposalsInText } from "./mount-proposals-in-text";
 import { SinceRead } from "./since-read";
 import { mountToolbar } from "./toolbar";
 import { wireHostThemeToggle } from "./host-theme-fallback";
@@ -671,7 +671,7 @@ async function bootstrap(): Promise<void> {
     },
   });
 
-  const inText = new ProposalsInText(editor, editorContainer, () => saving.settled());
+  const inText = mountProposalsInText(editor, editorContainer, saving);
 
   // A finished LaTeX paper: beside the sections, where a new project is empty.
   const importButton = root.querySelector<HTMLButtonElement>("#btn-import-paper");

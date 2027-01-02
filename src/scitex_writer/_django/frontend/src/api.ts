@@ -5,6 +5,7 @@
 
 import type { KeptComment, KeptComments } from "./comment-keeping";
 import type { Hold, Sign } from "./editing-now";
+import { pageWord } from "./page-word";
 
 const root = document.querySelector<HTMLElement>(".writer-app");
 export const API_BASE: string =
@@ -31,16 +32,6 @@ export const NAMES_KNOWN = root?.dataset.personSure !== "";
 function namesIn(list: string | undefined): string[] {
   const names = JSON.parse(list || "[]");
   return Array.isArray(names) ? names.map(String) : [];
-}
-
-let madeUp = "";
-
-/** This page among all open pages; made up anew each time it is loaded. */
-function pageWord(): string {
-  madeUp ||= Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
-  return madeUp;
 }
 
 /**

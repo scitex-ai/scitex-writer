@@ -19,6 +19,7 @@
  */
 
 import type { Hold } from "./editing-now";
+import { readOpenDraft } from "./read-open-draft";
 
 /** A file as the server has it. `version` is an opaque word. */
 export interface StoredFile {
@@ -443,13 +444,8 @@ export class SaveQueue {
     return this.serial(async () => {
       const file = this.file;
       if (!file || this.conflict || file.version === undefined) return;
-      let theirs: StoredFile | null;
-      try {
-        theirs = await this.read(file.path);
-      } catch {
-        return;
-      }
-      if (file !== this.file) return;
+      const theirs = await readOpenDraft(() => this.read(file.path));
+      if (theirs === undefined || file !== this.file) return;
       if (theirs && theirs.version === file.version) {
         // Nobody did. A save that failed earlier is due now.
       } else if (theirs && this.isOurs(file, theirs)) this.adopt(file, theirs);

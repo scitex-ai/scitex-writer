@@ -14,7 +14,7 @@ function load(name) {
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  const sandbox = { exports: {}, console: { error() {} }, setTimeout };
+  const sandbox = { exports: {}, console: { error() {} }, setTimeout, require: (dependency) => load(`${dependency}.ts`) };
   vm.runInNewContext(compiled, sandbox);
   return sandbox.exports;
 }
