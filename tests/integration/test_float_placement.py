@@ -18,9 +18,19 @@ from tests.integration.test_end_headings import pytestmark as requires_latex
 pytestmark = requires_latex
 
 
-@pytest.fixture(params=["default", "inline"])
+@pytest.fixture(
+    params=[
+        ("default", ""),
+        ("inline", ""),
+        ("inline", r"\iffalse \iftrue \scitexfig{01}\fi\fi"),
+        ("inline", r"\iftrue Text.\else \scitexfig{01}\fi"),
+        ("inline", r"\iffalse Text.\else \scitexfig{01}\fi"),
+    ],
+    ids=["default", "inline", "inactive-nested", "inactive-else", "active-else"],
+)
 def float_placement_pdf(request, tmp_path):
-    options = ["--float-placement", "inline"] if request.param == "inline" else []
+    layout, manual = request.param
+    options = ["--float-placement", "inline"] if layout == "inline" else []
     _figure_list(tmp_path)
     _table_list(tmp_path)
     contents = tmp_path / "01_manuscript/contents"
@@ -30,6 +40,7 @@ def float_placement_pdf(request, tmp_path):
     (contents / "introduction.tex").write_text(
         "See Figure~\\ref{fig:01_Test} and Table~\\ref{tab:counts}.\n\n"
         "See Table~\\ref{tab:counts} again.\n"
+        f"\n{manual}\n"
     )
     base = tmp_path / "01_manuscript/base.tex"
     source = (
@@ -68,7 +79,7 @@ In brief, see Table~\ref{tab:counts}.
         check=True,
     )
     _pages_of(tmp_path)
-    return request.param, "\n".join(_pages_of(tmp_path)), base.read_text(), source
+    return layout, "\n".join(_pages_of(tmp_path)), base.read_text(), source
 
 
 def test_float_placement_keeps_manuscript_source(float_placement_pdf):

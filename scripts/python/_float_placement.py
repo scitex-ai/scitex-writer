@@ -15,7 +15,7 @@ _TOKEN = re.compile(
     r"|\\label[ \t]*\{(?P<definition>(?:fig|tab):[^{}\s]+)\}"
     r"|(?P<manual>\\scitex(?:fig|tab))[ \t]*\{(?P<number>[0-9]+)\}"
     r"|\\(?P<environment>begin|end)\{(?P<name_of_environment>[^{}\n]+)\}"
-    r"|\\(?P<conditional>if(?!f\b|thenelse\b)[A-Za-z@]*|fi)(?![A-Za-z@])"
+    r"|\\(?P<conditional>if(?!f\b|thenelse\b)[A-Za-z@]*|else|fi)(?![A-Za-z@])"
     r"|\\(?P<paragraph>par)(?![A-Za-z@])"
     r"|\\(?:[A-Za-z@]+|[^\n])"
     r"|(?P<brace>[{}])"
@@ -79,7 +79,7 @@ def _paragraph_references(body):
             braces = max(0, braces - 1)
         elif token["conditional"] == "fi":
             conditions = max(0, conditions - 1)
-        elif token["conditional"]:
+        elif token["conditional"] and token["conditional"] != "else":
             conditions += 1
         elif not (braces or conditions or environments):
             if token["label"]:
@@ -89,6 +89,23 @@ def _paragraph_references(body):
                 references = []
     if references and not (braces or conditions or environments):
         yield len(body), references
+
+
+def _manual_placements(content):
+    """Find manual commands outside statically inactive TeX branches."""
+    branches: list[bool | None] = []
+    for token in _TOKEN.finditer(content):
+        conditional = token["conditional"]
+        if conditional == "fi":
+            if branches:
+                branches.pop()
+        elif conditional == "else":
+            if branches and branches[-1] is not None:
+                branches[-1] = not branches[-1]
+        elif conditional:
+            branches.append({"iftrue": True, "iffalse": False}.get(conditional))
+        elif token["manual"] and False not in branches:
+            yield f"{token['manual']}{{{token['number']}}}"
 
 
 def place_referenced_floats(content: str, base_tex: Path) -> str:
@@ -101,11 +118,7 @@ def place_referenced_floats(content: str, base_tex: Path) -> str:
     labels = _active_labels(base_tex)
     if not labels:
         return content
-    placed = {
-        f"{token['manual']}{{{token['number']}}}"
-        for token in _TOKEN.finditer(content)
-        if token["manual"]
-    }
+    placed = set(_manual_placements(content))
     pieces = []
     start = 0
     for end, references in _paragraph_references(body["prose"]):

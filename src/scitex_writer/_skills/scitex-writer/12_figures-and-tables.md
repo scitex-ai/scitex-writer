@@ -15,6 +15,9 @@ places figures and tables after the first prose paragraph that cites them
 with `\ref{fig:...}` or `\ref{tab:...}`. LaTeX chooses the final position
 on a nearby page. Explicit `\scitexfig{...}` and `\scitextab{...}`
 placements take precedence, and unreferenced floats remain at the end.
+Writer ignores manual commands in inactive `\iftrue` and `\iffalse`
+branches. For conditions evaluated only by LaTeX, Writer reserves manual
+placements from either branch.
 Use `float_placement: end` for the default layout.
 
 ## File Structure
